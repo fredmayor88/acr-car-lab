@@ -37,7 +37,7 @@ test('the log is newest first, one entry per version', () => {
 
 test("the gears page links the car's own changelog above the footer, by the car's name", () => {
   assert.equal(CHANGELOG.href, '../changelog/');
-  assert.equal(CHANGELOG.link('Lancia Delta S4 1985'), 'Lancia Delta S4 1985 changelog');
+  assert.equal(CHANGELOG.link('Lancia Delta S4 1986'), 'Lancia Delta S4 1986 changelog');
   assert.match(CHANGELOG.after, /this car/);
   const src = read('js/app.js');
   assert.match(src, /h\('a', \{ href: CHANGELOG\.href, onclick: \(\) => track\('click-changelog'\) \},\s*CHANGELOG\.link\(car\.name\)\), CHANGELOG\.after\)\);/);
@@ -63,4 +63,16 @@ test('the site changelog: one hand-written page, linked from the picker and ever
   assert.ok(read('index.html').includes('<a href="changelog/">Changelog</a>'));
   assert.equal(SITE_CHANGELOG.href, '../../changelog/');
   assert.match(read('js/app.js'), /track\('click-site-changelog'\) \},\s*SITE_CHANGELOG\.link\)\)\);/);
+});
+
+test('the Delta S4 renamed from 1985 to 1986: the old pages forward to the new, hash kept', () => {
+  for (const [page, target] of [['lancia-delta-s4-1985/index.html', '../lancia-delta-s4-1986/gears/'],
+    ['lancia-delta-s4-1985/gears/index.html', '../../lancia-delta-s4-1986/gears/'],
+    ['lancia-delta-s4-1985/changelog/index.html', '../../lancia-delta-s4-1986/changelog/']]) {
+    const html = read(page);
+    assert.ok(html.includes(`location.replace('${target}'+location.search+location.hash)`), page);
+    assert.ok(html.includes(`<link rel="canonical" href="${target}">`), page);
+  }
+  assert.ok(!existsSync(new URL('../data/lancia-delta-s4-1985.json', import.meta.url)));
+  assert.ok(index.cars.some(c => c.slug === 'lancia-delta-s4-1986' && c.name === 'Lancia Delta S4 1986'));
 });

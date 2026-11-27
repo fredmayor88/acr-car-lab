@@ -346,6 +346,7 @@ node --test
 | `<slug>/gears/index.html` | A car's gearing page. Generated. Never edit by hand. |
 | `<slug>/drivetrain/index.html` | A car's drivetrain page. Static, generated with its prose from `drivetrain_notes.json` in acr-setup-engineer and kept current, but not linked from the site yet and marked noindex: set `PUBLISH_DRIVETRAIN_LINKS = True` in `export_car_data.py` to link them from the picker and each gearing page. Never edit by hand. |
 | `<slug>/index.html` | Forwards to `gears/`, keeping the hash, for links from before the move. Generated. |
+| `lancia-delta-s4-1985/` | Hand-written forwards to `lancia-delta-s4-1986/`, keeping the hash: the car was renamed to match the game's car-info screen. The exporter leaves it alone (it has no `data/` file). |
 | `<slug>/changelog/index.html` | What changed in the car's data per game release, from `car-changelogs.json`. Linked from a line above the gearing page's footer, noindex, not in the sitemap. Generated. |
 | `changelog/index.html` | The site's own changelog. Hand-written; the exporter never touches it. |
 | `car-changelogs.json` | Every car's changelog entries, newest first. Written by the exporter on each new game version and kept since: it is history, not regenerated. Not in `data/`, where every `.json` is a car. |
