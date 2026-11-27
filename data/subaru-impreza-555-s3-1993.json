@@ -3,8 +3,8 @@
  "name": "Subaru Impreza 555 (S3) 1993",
  "axle": "Rear",
  "engine": {
-  "redline": 6760,
-  "redline_source": "measured",
+  "redline": 6750,
+  "redline_source": "game",
   "game_v4": 6500,
   "peak_torque_rpm": 4000,
   "peak_power_rpm": 5500,
@@ -673,7 +673,7 @@
   }
  },
  "defaults": {
-  "loaded_radius_factor": 0.978
+  "loaded_radius_factor": 0.9812
  },
  "steering_lock": 900
 }

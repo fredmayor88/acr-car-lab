@@ -3,8 +3,8 @@
  "name": "Alfa Romeo GTA 1300 Junior 1972",
  "axle": "Rear",
  "engine": {
-  "redline": 8510,
-  "redline_source": "measured",
+  "redline": 8500,
+  "redline_source": "game",
   "game_v4": 8500,
   "peak_torque_rpm": 6500,
   "peak_power_rpm": 8500,
@@ -412,7 +412,7 @@
   }
  },
  "defaults": {
-  "loaded_radius_factor": 0.978
+  "loaded_radius_factor": 0.9812
  },
  "steering_lock": 1332
 }

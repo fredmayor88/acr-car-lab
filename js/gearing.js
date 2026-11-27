@@ -27,7 +27,7 @@
 
 // Fitted in acr-setup-engineer (tools/gearing-charts/calibration.json) against measured top
 // speeds at their measured rev limits. Every car's data carries the same value.
-export const DEFAULT_FACTOR = 0.978;
+export const DEFAULT_FACTOR = 0.9812;
 export const REV_FLOOR = 3000;
 
 // Frozen: these are shared across every chart module on the page, and one in-place

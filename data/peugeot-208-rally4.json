@@ -3,8 +3,8 @@
  "name": "Peugeot 208 Rally4 2020",
  "axle": "Front",
  "engine": {
-  "redline": 6780,
-  "redline_source": "measured",
+  "redline": 6750,
+  "redline_source": "game",
   "game_v4": 6750,
   "peak_torque_rpm": 3000,
   "peak_power_rpm": 5500,
@@ -214,7 +214,7 @@
   }
  },
  "defaults": {
-  "loaded_radius_factor": 0.978
+  "loaded_radius_factor": 0.9812
  },
  "steering_lock": 540
 }

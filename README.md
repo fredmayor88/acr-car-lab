@@ -8,8 +8,8 @@ where each gear tops out, shift points, and speed against revs.
 
 `<slug>/` forwards to `<slug>/gears/`, keeping the hash, for links from before the move.
 
-Every gearing number is read from the game's own files. The rev limits are measured in game
-and the rolling factor is fitted, not read — see below.
+Every gearing number, and every rev limit, is read from the game's own files. Only the rolling
+factor is fitted, not read — see below.
 
 ## Using a gearing page
 
@@ -44,7 +44,7 @@ only, no final drive). A **decimal · fraction** switch at the bottom left of th
 as `2.800` or as tooth counts, `42/15`, and **copy** beside it copies every gear's ratio, one
 per line, in the format in force. **Speed against revs** draws one line per gear of the gear set
 selected in the bar. The rolling factor, labelled **Rolling radius factor** (0.8–1.1), and the
-**Rev limit** (2000–15000 rpm, to the nearest 10) are editable at the foot of the page, each
+**Rev limit** (2000–15000 rpm, whole rpm) are editable at the foot of the page, each
 with a reset link.
 
 **Readouts.** With a mouse, hover over Power and torque, Where each gear tops out, Shift
@@ -100,7 +100,7 @@ Every speed on the site is:
 ```
 speed (km/h)             = rpm × tyre circumference (m) × 0.06 ÷ total ratio
 total ratio              = primary × gear × final drive
-tyre circumference (m)   = 2π × free radius × 0.978
+tyre circumference (m)   = 2π × free radius × 0.9812
 ```
 
 0.06 turns metres per minute into km/h: × 60 minutes per hour ÷ 1000 metres per kilometre.
@@ -108,10 +108,10 @@ This is `kmh`, `totalRatio` and `circumference` in `js/gearing.js`.
 
 **Free radius and rolling factor.** The free radius is the tyre's, read from the game files.
 A loaded tyre rolls on a smaller radius than the stored free one, so it is multiplied by a
-rolling factor, 0.978. The factor was fitted to the top speeds measured in game on 15 runs
+rolling factor, 0.9812. The factor was fitted to the top speeds measured in game on 15 runs
 across eight cars (Lancia Stratos, Peugeot 306 Maxi, Citroen Xsara WRC, Lancia 037, Peugeot
 206 WRC, Lancia Delta Integrale, Subaru Impreza, Alfa Romeo GTA Junior), each read at that
-car's measured rev limit, and is applied to every car and every surface.
+car's rev limit from the game files, and is applied to every car and every surface.
 
 **Primary.** A fixed gear pair in front of the gearbox that scales every gear in the set by
 the same amount. Each gear set in the game files carries its own: `primary = the gear set's own
@@ -156,11 +156,15 @@ formula is taken from the measured cars, and its gearing page warns while they d
 `final_drive.settings` and `final_drive.formula`.
 
 **Rev limit.** Every top speed is read at the rev limit (or the rev ceiling when lowered). The
-rev limits come from in-game telemetry (the highest rpm held over a few seconds at the
-limiter, rounded to the nearest 10), not from the end of the torque curve in the game files,
-which runs past the limiter on every car but the Lancia Delta Integrale (its curve ends at
-7250 rpm, 10 short of the limiter). A car that has not been measured gets an estimate from the
-shift-light rev stages in the game files, and its pages say so.
+rev limit is the car's own limiter, read from its `DA_<car>` asset: an int stored just before
+the shift-light rev stages (`rev_limiter` in `calibration.py`). It is not the end of the torque
+curve, which runs past the limiter on every car but the Lancia Delta Integrale (its curve ends
+exactly on its 7250 rpm limiter). Until 2026-11-27 the limits were measured in game with SimHub
+telemetry instead; those readings stay in `calibration.json` as a cross-check (0 to 60 rpm
+above the game's value on all 20 cars, never below), and the export warns if one is 100 rpm or
+more away. Only if the game value cannot be read does a car fall back to its telemetry
+measurement, or to an estimate from the shift-light rev stages. You can still set your own
+rev limit and rev ceiling on each car's page.
 
 **Peugeot 206 WRC.** The game files have no torque curve of its own: its car data points at
 the Citroen Xsara WRC's, so that is the curve its page draws, with a note saying so. Its
@@ -193,7 +197,8 @@ pages.
    the export fails before writing anything.
 
    What the exporter reads besides the game files, all in `acr-setup-engineer/tools/gearing-charts/`:
-   - `calibration.json`: the measured rev limits (each with its date, game version and the
+   - `calibration.json`: per car, the game's rev limiter (`game_rpm`, which the fit uses) and
+     the telemetry reading kept as a cross-check (with its date, game version and the
      shift-light value it was measured against), the speed runs and the fit. The runs and cars
      of the fit are also written to `data/index.json` as `fit`, which the gearing page's rolling
      factor note names.
@@ -205,10 +210,11 @@ pages.
      Fix the note and export again before committing.
 
 3. Check the result before committing:
-   - The export prints `!! <slug>: … re-measure` when a car's shift-light rev stages changed
-     since its rev limit was measured (or can no longer be read). That car's rev limit is
-     then shown as measured on an earlier game version: re-measure it and update
-     `calibration.json`.
+   - The export prints `!! <slug>: telemetry measured … the game files say …` when a stored
+     telemetry reading is 100 rpm or more from the game's limiter. The site uses the game's.
+     If a patch moves a limiter, the acr-setup-engineer test
+     `test_every_car_has_a_game_limiter_and_the_fit_uses_the_one_installed` fails: update that
+     car's `game_rpm` in `calibration.json` and refit (below).
    - New cars appear in `data/index.json` and have their own folder.
    - No car lost a surface. Three cars legitimately have four tyre entries instead of five
      (Alpine A110 1.8: no Sweden; Fiat 124 Abarth Rally and Lancia Fulvia Coupé HF: no

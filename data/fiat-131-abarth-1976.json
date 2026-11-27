@@ -3,8 +3,8 @@
  "name": "Fiat 131 Abarth 1976",
  "axle": "Rear",
  "engine": {
-  "redline": 8020,
-  "redline_source": "measured",
+  "redline": 7999,
+  "redline_source": "game",
   "game_v4": 7900,
   "peak_torque_rpm": 5500,
   "peak_power_rpm": 7000,
@@ -357,7 +357,7 @@
   }
  },
  "defaults": {
-  "loaded_radius_factor": 0.978
+  "loaded_radius_factor": 0.9812
  },
  "steering_lock": 720
 }

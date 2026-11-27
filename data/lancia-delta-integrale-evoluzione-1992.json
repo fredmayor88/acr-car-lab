@@ -3,8 +3,8 @@
  "name": "Lancia Delta Integrale Evoluzione 1992",
  "axle": "Rear",
  "engine": {
-  "redline": 7260,
-  "redline_source": "measured",
+  "redline": 7250,
+  "redline_source": "game",
   "game_v4": 7050,
   "peak_torque_rpm": 5000,
   "peak_power_rpm": 6500,
@@ -853,7 +853,7 @@
   }
  },
  "defaults": {
-  "loaded_radius_factor": 0.978
+  "loaded_radius_factor": 0.9812
  },
  "steering_lock": 1008
 }

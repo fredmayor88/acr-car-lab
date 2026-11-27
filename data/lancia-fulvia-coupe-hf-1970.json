@@ -3,8 +3,8 @@
  "name": "Lancia Fulvia Coup\u00e9 HF 1970",
  "axle": "Front",
  "engine": {
-  "redline": 7270,
-  "redline_source": "measured",
+  "redline": 7250,
+  "redline_source": "game",
   "game_v4": 7150,
   "peak_torque_rpm": 6000,
   "peak_power_rpm": 7250,
@@ -321,7 +321,7 @@
   }
  },
  "defaults": {
-  "loaded_radius_factor": 0.978
+  "loaded_radius_factor": 0.9812
  },
  "steering_lock": 1170
 }

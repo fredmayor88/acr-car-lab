@@ -40,16 +40,16 @@ const R = 0.2960;
 const CIRC = circumference(R, DEFAULT_FACTOR);
 
 test('circumference applies the loaded-radius factor to the free radius', () => {
-  near(CIRC, 2 * Math.PI * R * 0.978, 1e-9);
+  near(CIRC, 2 * Math.PI * R * 0.9812, 1e-9);
 });
 
 test('the factor is what makes the control real — a different factor moves the number', () => {
   assert.notEqual(circumference(R, 0.99), CIRC);
 });
 
-test('top gear at the measured 8520 rpm rev limit on the stock final drive is 214 km/h', () => {
+test('top gear at the game-file 8500 rpm rev limit on the stock final drive is 214 km/h', () => {
   const total = totalRatio(1.154, 1.100, 1.0 * 3.4211);
-  near(kmh(8520, total, CIRC), 214, 1);
+  near(kmh(8500, total, CIRC), 214, 1);
 });
 
 test('rpmAt inverts kmh', () => {
@@ -60,7 +60,7 @@ test('rpmAt inverts kmh', () => {
 
 test('gearTops gives each gear its speed at the rev limit', () => {
   const gears = [{ name: '', value: 2.8 }, { name: '', value: 1.154 }];
-  const tops = gearTops(gears, 1.100 * 3.4211, CIRC, 8520);
+  const tops = gearTops(gears, 1.100 * 3.4211, CIRC, 8500);
   near(tops[0], 88, 1);
   near(tops[1], 214, 1);
 });
@@ -78,7 +78,7 @@ test('gearAtSpeed clamps above the top gear rather than returning -1', () => {
 });
 
 test('constants match the spec', () => {
-  assert.equal(DEFAULT_FACTOR, 0.978);
+  assert.equal(DEFAULT_FACTOR, 0.9812);
   assert.equal(REV_FLOOR, 3000);
   assert.deepEqual(SURFACES.map(s => s.key),
     ['Tarmac_Dry', 'Tarmac_Wet', 'Gravel', 'Sweden', 'Montecarlo']);
@@ -231,10 +231,10 @@ test('no car in data/ can produce a non-finite speed through the public path', (
   }
 });
 
-test('Fabia gear set 1 is 59.7/84.2/114.6/151.5/188.2 km/h on dry tarmac', () => {
+test('Fabia gear set 1 is 59.5/84.0/114.2/151.0/187.5 km/h on dry tarmac', () => {
   const tops = gearTops(fabia.gear_sets[0].gears, overallRatio(fabia, 0, null),
                         dry(fabia), fabia.engine.redline);
-  [59.7, 84.2, 114.6, 151.5, 188.2].forEach((expected, i) => near(tops[i], expected, 0.2));
+  [59.5, 84.0, 114.2, 151.0, 187.5].forEach((expected, i) => near(tops[i], expected, 0.2));
 });
 
 test('Fabia: the gear set primary still applies even with no final drive object', () => {
@@ -283,7 +283,9 @@ test('every car has a whole-rpm rev limit in range, with a source the page knows
   for (const { slug } of index.cars) {
     const e = car(slug).engine;
     assert.ok(Number.isInteger(e.redline) && e.redline >= 2000 && e.redline <= 15000, slug);
-    assert.ok(['measured', 'estimated', 'measured-stale'].includes(e.redline_source), slug);
+    assert.ok(['game', 'measured', 'estimated', 'measured-stale'].includes(e.redline_source), slug);
+    // every car's limit comes from the game files since 2026-11-27
+    assert.equal(e.redline_source, 'game', slug);
   }
 });
 
@@ -297,7 +299,7 @@ test('the 206 WRC is published on the Xsara WRC curve, with its own gearing', ()
   assert.equal(p206.engine.curve_from.slug, 'citroen-xsara-wrc-2003');
   assert.equal(xsara.engine.curve_from, null);
   assert.equal(p206.gear_sets.length, 4);
-  assert.equal(p206.engine.redline, 7550);
+  assert.equal(p206.engine.redline, 7500);
 });
 
 test('withRevLimit swaps the limit without touching the data', async () => {

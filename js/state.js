@@ -39,12 +39,13 @@ export function setRatioFormat(state, fraction) {
 }
 
 /**
- * A typed or linked rev limit as an integer, or null when it is not a valid one. It goes to the
- * nearest 10 rpm, as the measured limits are stored and as the input steps.
+ * A typed or linked rev limit as a whole rpm, or null when it is not a valid one. Whole rpm, not
+ * the nearest 10: the limits come from the game files, which store some off the grid (7999 on
+ * both Fiats).
  */
 export function parseRevLimit(raw) {
   const n = wholeRpm(raw);
-  return n !== null && n >= REV_LIMIT_MIN && n <= REV_LIMIT_MAX ? Math.round(n / 10) * 10 : null;
+  return n !== null && n >= REV_LIMIT_MIN && n <= REV_LIMIT_MAX ? n : null;
 }
 
 /** The rev limit in force: the edited one, or the car's own from the data. */

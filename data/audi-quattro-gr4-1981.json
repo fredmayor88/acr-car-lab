@@ -3,8 +3,8 @@
  "name": "Audi Quattro Gr.4 1981",
  "axle": "Rear",
  "engine": {
-  "redline": 7020,
-  "redline_source": "measured",
+  "redline": 7000,
+  "redline_source": "game",
   "game_v4": 6950,
   "peak_torque_rpm": 4500,
   "peak_power_rpm": 6500,
@@ -433,7 +433,7 @@
   }
  },
  "defaults": {
-  "loaded_radius_factor": 0.978
+  "loaded_radius_factor": 0.9812
  },
  "steering_lock": 900
 }

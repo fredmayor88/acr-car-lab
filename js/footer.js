@@ -9,6 +9,7 @@ export function dataLine(index) {
 }
 
 const REV_LIMIT_NOTES = Object.freeze({
+  game: 'Read from the game files.',
   measured: 'Measured in game with telemetry.',
   estimated: 'Estimated from the game files, not yet measured.',
   'measured-stale': 'Measured on an earlier game version.',

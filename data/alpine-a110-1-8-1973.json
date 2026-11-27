@@ -3,8 +3,8 @@
  "name": "Alpine A110 1.8 1973",
  "axle": "Rear",
  "engine": {
-  "redline": 7030,
-  "redline_source": "measured",
+  "redline": 7000,
+  "redline_source": "game",
   "game_v4": 6900,
   "peak_torque_rpm": 5000,
   "peak_power_rpm": 7000,
@@ -333,7 +333,7 @@
   }
  },
  "defaults": {
-  "loaded_radius_factor": 0.978
+  "loaded_radius_factor": 0.9812
  },
  "steering_lock": 900
 }

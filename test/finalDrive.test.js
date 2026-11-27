@@ -81,7 +81,7 @@ test('shape-2 speeds are pinned: the Fiat 131 shortest combo on its three gear s
   const fiat = load('fiat-131-abarth-1976');
   const speeds = fiat.gear_sets.map((_, set) =>
     Number(layout(fiat, stateFor(fiat, { set })).rows[0].kmh.toFixed(1)));
-  assert.deepEqual(speeds, [167.1, 134.1, 154.1]);
+  assert.deepEqual(speeds, [167.2, 134.2, 154.2]);
 });
 
 test('the selected row is flagged once, wherever it sorts', () => {
@@ -141,7 +141,7 @@ test('a lowered ceiling reads km/h at the ceiling; ratios and percentages do not
     assert.ok(Math.abs(r.kmh - full.rows[i].kmh * 7000 / stratos.engine.redline) < 1e-9);
   });
   const stock = low.rows.find(r => r.primary.name === '33//31*31//30' && r.option.name === '65//19');
-  assert.equal(Math.round(stock.kmh), 176);
+  assert.equal(Math.round(stock.kmh), 177);
 });
 
 test('the caption names the rev limit at the default and the ceiling when it is lowered', async () => {
@@ -149,7 +149,7 @@ test('the caption names the rev limit at the default and the ceiling when it is 
   assert.equal(caption(stratos, stateFor(stratos)),
     'Every selectable combination. 100% is the shortest. Speed is top gear of gear set 1 '
     + 'at the rev limit. Click a row to use that final drive.');
-  assert.equal(caption(stratos, stateFor(stratos, { ceil: 8520 })), caption(stratos, stateFor(stratos)));
+  assert.equal(caption(stratos, stateFor(stratos, { ceil: 8500 })), caption(stratos, stateFor(stratos)));
   assert.equal(caption(stratos, stateFor(stratos, { set: 1, ceil: 7000 })),
     'Every selectable combination. 100% is the shortest. Speed is top gear of gear set 2 '
     + 'at the 7000 rpm rev ceiling. Click a row to use that final drive.');

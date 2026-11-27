@@ -3,8 +3,8 @@
  "name": "Fiat 124 Abarth Rally 16V 1974",
  "axle": "Rear",
  "engine": {
-  "redline": 8040,
-  "redline_source": "measured",
+  "redline": 7999,
+  "redline_source": "game",
   "game_v4": 8000,
   "peak_torque_rpm": 6000,
   "peak_power_rpm": 6750,
@@ -298,7 +298,7 @@
   }
  },
  "defaults": {
-  "loaded_radius_factor": 0.978
+  "loaded_radius_factor": 0.9812
  },
  "steering_lock": 990
 }

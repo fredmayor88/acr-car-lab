@@ -4,7 +4,7 @@
  "axle": "Rear",
  "engine": {
   "redline": 9500,
-  "redline_source": "measured",
+  "redline_source": "game",
   "game_v4": 9000,
   "peak_torque_rpm": 5500,
   "peak_power_rpm": 8000,
@@ -362,7 +362,7 @@
   }
  },
  "defaults": {
-  "loaded_radius_factor": 0.978
+  "loaded_radius_factor": 0.9812
  },
  "steering_lock": 900
 }

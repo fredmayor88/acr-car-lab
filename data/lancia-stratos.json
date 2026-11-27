@@ -3,8 +3,8 @@
  "name": "Lancia Stratos HF 1976",
  "axle": "Rear",
  "engine": {
-  "redline": 8520,
-  "redline_source": "measured",
+  "redline": 8500,
+  "redline_source": "game",
   "game_v4": 8000,
   "peak_torque_rpm": 6000,
   "peak_power_rpm": 7750,
@@ -355,7 +355,7 @@
   }
  },
  "defaults": {
-  "loaded_radius_factor": 0.978
+  "loaded_radius_factor": 0.9812
  },
  "steering_lock": 1196
 }

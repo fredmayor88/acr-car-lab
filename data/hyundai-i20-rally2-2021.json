@@ -3,8 +3,8 @@
  "name": "Hyundai i20 Rally2 2021",
  "axle": "Rear",
  "engine": {
-  "redline": 7540,
-  "redline_source": "measured",
+  "redline": 7500,
+  "redline_source": "game",
   "game_v4": 7300,
   "peak_torque_rpm": 4000,
   "peak_power_rpm": 5000,
@@ -258,7 +258,7 @@
   }
  },
  "defaults": {
-  "loaded_radius_factor": 0.978
+  "loaded_radius_factor": 0.9812
  },
  "steering_lock": 452
 }

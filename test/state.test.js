@@ -343,10 +343,10 @@ test('parseRevLimit: a whole rpm from 2000 to 15000, anything else is null', asy
   assert.equal(parseRevLimit('2000'), 2000);
   assert.equal(parseRevLimit(' 15000 '), 15000);
   assert.equal(parseRevLimit('8450'), 8450);
-  // to the nearest 10, as the measured limits and the input's step are
-  assert.equal(parseRevLimit('8515'), 8520);
-  assert.equal(parseRevLimit('8514'), 8510);
-  assert.equal(parseRevLimit('14996'), 15000, 'in range typed, so rounded, not refused');
+  // whole rpm, as the game files store them (7999 on both Fiats)
+  assert.equal(parseRevLimit('8515'), 8515);
+  assert.equal(parseRevLimit('7999'), 7999);
+  assert.equal(parseRevLimit('14996'), 14996);
   for (const raw of ['1999', '15001', '0', '-8000', '8450.5', '8e3', 'abc', '', null, undefined]) {
     assert.equal(parseRevLimit(raw), null, String(raw));
   }
@@ -404,21 +404,21 @@ test('app.js tracks rev limit edits as edit-rev-limit and reads the limit throug
   assert.doesNotMatch(src, /toHash\(state, car\)/);
 });
 
-// --- rev limits off the 100 rpm grid (measured 2026-09-14, rounded to 10 rpm) -------------
+// --- rev limits off the 100 rpm grid (the Fiats' 7999 from the game files) ---------------
 
-test('the Stratos at 8520: the ceiling opens on the limit, − goes to 8420, + back to 8520', () => {
-  const stratos = load('lancia-stratos');
-  assert.equal(stratos.engine.redline, 8520);
-  const s = defaultState(stratos);
-  assert.equal(s.ceil, 8520);
-  assert.equal(s.rl, 8520);
-  const down = stepCeil(s.ceil, -1, stratos, s.floor);
-  assert.equal(down, 8420);
-  assert.equal(stepCeil(down, 1, stratos, s.floor), 8520);
-  assert.equal(stepCeil(8520, 1, stratos, s.floor), 8520);
-  assert.equal(toHash(s, stratos).includes('ceil='), false);
-  assert.equal(parseHash('#ceil=8420', stratos).ceil, 8420);
-  assert.equal(stepFloor(8420, 1, stratos, 8520), 8420, 'the floor stays 100 under the ceiling');
+test('the Fiat 131 at 7999: the ceiling opens on the limit, − goes to 7899, + back to 7999', () => {
+  const fiat = load('fiat-131-abarth-1976');
+  assert.equal(fiat.engine.redline, 7999);
+  const s = defaultState(fiat);
+  assert.equal(s.ceil, 7999);
+  assert.equal(s.rl, 7999);
+  const down = stepCeil(s.ceil, -1, fiat, s.floor);
+  assert.equal(down, 7899);
+  assert.equal(stepCeil(down, 1, fiat, s.floor), 7999);
+  assert.equal(stepCeil(7999, 1, fiat, s.floor), 7999);
+  assert.equal(toHash(s, fiat).includes('ceil='), false);
+  assert.equal(parseHash('#ceil=7899', fiat).ceil, 7899);
+  assert.equal(stepFloor(7899, 1, fiat, 7999), 7899, 'the floor stays 100 under the ceiling');
 });
 
 test('every car: the default ceiling is its limit, and − then + comes back to it', () => {
@@ -429,13 +429,13 @@ test('every car: the default ceiling is its limit, and − then + comes back to 
     const s = defaultState(c);
     assert.equal(s.ceil, c.engine.redline, slug);
     assert.equal(stepCeil(stepCeil(s.ceil, -1, c, s.floor), 1, c, s.floor), c.engine.redline, slug);
-    assert.equal(c.engine.redline % 10, 0, `${slug}: limits are stored to the nearest 10 rpm`);
+    assert.ok(Number.isInteger(c.engine.redline), `${slug}: limits are whole rpm`);
   }
 });
 
-test('the rev limit input steps by 10, so every stored limit is a valid value of it', () => {
+test('the rev limit input steps by 1, so every stored limit is a valid value of it', () => {
   const src = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
-  assert.match(src, /id: 'rev-limit', type: 'number', step: '10',/);
+  assert.match(src, /id: 'rev-limit', type: 'number', step: '1',/);
 });
 
 // --- Power and torque's unit ---------------------------------------------------------------
