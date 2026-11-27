@@ -49,6 +49,22 @@ export const PROMO = Object.freeze({
   href: 'https://github.com/fredmayor88/acr-setup-engineer',
 });
 
+/** The car's own changelog, on a line of its own above the footer: what changed in this car's
+ *  data from one game release to the next. Relative to the gears page, <slug>/gears/. */
+export const CHANGELOG = Object.freeze({
+  link: name => `${name} changelog`,
+  after: ': what changed in this car’s data with each game release.',
+  href: '../changelog/',
+});
+
+/** Ends the promo line, which is about the whole site: the site's own changelog, at /changelog/.
+ *  Relative to the gears page, <slug>/gears/. Each car's own changes are CHANGELOG above. */
+export const SITE_CHANGELOG = Object.freeze({
+  before: ' · ',
+  link: 'Changelog',
+  href: '../../changelog/',
+});
+
 /** Closes the promo line: where to report a wrong number or ask for something. */
 export const ISSUES = Object.freeze({
   before: ' · ',

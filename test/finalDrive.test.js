@@ -168,7 +168,7 @@ test('equal front and rear ratios sit on a chart row and add none', () => {
 });
 
 test('different front and rear ratios get their own selected row, sorted into place', () => {
-  // front 39//8 (4.875), rear stock 35//9 (3.889), centre to rear 1.0: mean 4.3819
+  // front 39//8 (4.875), rear stock 31//8 (3.875), centre to rear 1.0: mean 4.375
   const state = stateFor(impreza, { ratios: ratiosFor(impreza, { dfr: 1 }) });
   const rows = layout(impreza, state).rows;
   assert.equal(rows.length, impreza.final_drive.options.length + 1);
@@ -177,7 +177,7 @@ test('different front and rear ratios get their own selected row, sorted into pl
   assert.equal(picked[0].custom, true);
   assert.equal(picked[0].index, -1);
   assert.equal(picked[0].label, 'Current settings');
-  assert.ok(Math.abs(picked[0].value - (4.875 + 35 / 9) / 2) < 1e-9);
+  assert.ok(Math.abs(picked[0].value - (4.875 + 31 / 8) / 2) < 1e-9);
   for (let i = 1; i < rows.length; i++) assert.ok(rows[i - 1].value >= rows[i].value);
   assert.ok(rows.every(r => r.pct >= 100 && Number.isFinite(r.kmh)));
 });
@@ -209,7 +209,7 @@ const stepOf = (car, key, name) =>
 
 test('the selected row carries its role and the final drive the bar reads out', () => {
   const rows = layout(impreza, stateFor(impreza, { ratios: ratiosFor(impreza) })).rows;
-  assert.equal(rows.find(r => r.selected).note, 'selected · final drive 3.89');
+  assert.equal(rows.find(r => r.selected).note, 'selected · final drive 3.88');
   assert.ok(rows.filter(r => !r.selected).every(r => r.note === ''));
   // a car without ratio settings has no readout to tie to: no note
   assert.ok(layout(stratos, stateFor(stratos)).rows.every(r => r.note === ''));
@@ -268,5 +268,5 @@ test('on the 206 the note adds the primary gear, so rows that differ by primary 
   assert.equal(layout(p206, at(2)).rows.find(r => r.selected).note,
     'selected · final drive 5.34 · with primary gear 4.49');
   // a car without a primary selector: the final drive alone
-  assert.equal(fullReadout(impreza, stateFor(impreza, { ratios: ratiosFor(impreza) })), 'final drive 3.89');
+  assert.equal(fullReadout(impreza, stateFor(impreza, { ratios: ratiosFor(impreza) })), 'final drive 3.88');
 });

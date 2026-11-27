@@ -98,6 +98,10 @@ a.brand:focus-visible,.crumb:focus-visible{outline:2px solid var(--accent);outli
 :root[data-theme="dark"] .theme .to-light{display:inline}
 h1{font-size:31px;margin:2px 0 3px;color:var(--fg-strong);letter-spacing:-.015em}
 .sub{color:var(--muted-text);font-size:13.5px;margin:0 0 20px}
+.subs{margin:0 0 20px}
+.subs .sub{margin:0 0 3px}
+.sub .nw{white-space:nowrap;color:inherit}
+.sub .nw span{color:var(--fg)}
 .sub span{color:var(--fg)}
 
 .bar{display:flex;gap:26px;align-items:flex-end;flex-wrap:wrap;
@@ -333,3 +337,15 @@ div.formula code{display:block;font:inherit;padding-left:2ch;text-indent:-2ch}
     border:1px solid var(--line);border-top:0;border-radius:0 0 3px 3px}
   .bar.open{border-radius:3px 3px 0 0}
 }
+.changelog{margin-bottom:34px}
+.carlog{font-size:12.5px;color:var(--muted-text);margin:0 0 26px}
+.carlog a{color:var(--link-text);text-decoration:underline;text-decoration-color:var(--link-line)}
+.carlog a:hover{text-decoration-color:currentColor}
+.changelog h2{font-size:15px;margin:22px 0 6px}
+.changelog h2 .when{font-weight:400;font-size:12px;color:var(--muted-text);margin-left:8px}
+.changelog ul{margin:0;padding-left:18px;font-size:14px;max-width:720px}
+.changelog li{margin-bottom:4px}
+.changelog p{font-size:14px;margin:0 0 6px}
+.changelog .cap{font-size:12.5px}
+.changelog a{color:var(--link-text);text-decoration:underline;text-decoration-color:var(--link-line)}
+.changelog a:hover{text-decoration-color:currentColor}

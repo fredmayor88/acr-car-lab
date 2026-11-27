@@ -226,3 +226,30 @@ test('hover past the last dot under a lowered ceiling clamps to the ceiling rpm'
   assert.match(hoverLine(car, { ...state, ceil: 7000 }, 0, 260),
     /^176 km\/h {2}· {2}gear 5 {2}· {2}7000 rpm$/);
 });
+
+test('the readout follows the pointer when given one, and parks after the lane without', async () => {
+  const { render } = await import('../js/charts/ladder.js');
+  const make = tag => ({
+    tag, attrs: {}, style: {}, children: [], textContent: '',
+    setAttribute(k, v) { this.attrs[k] = String(v); },
+    getAttribute(k) { return this.attrs[k]; },
+    appendChild(n) { this.children.push(n); return n; },
+    removeChild(n) { this.children.splice(this.children.indexOf(n), 1); return n; },
+    get firstChild() { return this.children[0] ?? null; },
+  });
+  const tipBox = hover => {
+    globalThis.document = { createElementNS: (_, tag) => make(tag) };
+    const svg = make('svg');
+    render(svg, car, state, hover);
+    delete globalThis.document;
+    const rect = svg.children.filter(n => n.tag === 'rect').at(-1);
+    const cursor = svg.children.filter(n => n.tag === 'line' && n.attrs['stroke-dasharray']).at(-1);
+    return { x: Number(rect.attrs.x), y: Number(rect.attrs.y), height: Number(rect.attrs.height),
+             line: Number(cursor.attrs.x1) };
+  };
+  const at = tipBox({ lane: 1, speed: 80, y: 200, gap: 50 });
+  assert.equal(at.x, at.line + 14);
+  assert.equal(at.y + at.height, 200 - 50);
+  // without a pointer: after the lane's last dot, far from a cursor at 80 km/h
+  assert.ok(tipBox({ lane: 1, speed: 80 }).x > at.x + 100);
+});

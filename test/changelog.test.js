@@ -1,0 +1,66 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, existsSync } from 'node:fs';
+import { CHANGELOG, SITE_CHANGELOG } from '../js/footer.js';
+
+const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+const index = JSON.parse(read('data/index.json'));
+const log = JSON.parse(read('car-changelogs.json'));
+const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;').replace(/'/g, '&#x27;');
+
+test('every car has a changelog entry list and a changelog page that says what it holds', () => {
+  for (const { slug, name } of index.cars) {
+    assert.ok(Array.isArray(log[slug]), slug);
+    const path = `${slug}/changelog/index.html`;
+    assert.ok(existsSync(new URL('../' + path, import.meta.url)), path);
+    const page = read(path);
+    assert.ok(page.includes(`<h1>${esc(name)} — changelog</h1>`), slug);
+    assert.ok(page.includes('<meta name="robots" content="noindex">'), slug);
+    assert.ok(page.includes('href="../gears/"'), slug);
+    for (const entry of log[slug]) {
+      assert.ok(page.includes(`ACR ${entry.version}`), `${slug} ${entry.version}`);
+      for (const change of entry.changes) assert.ok(page.includes(`<li>${esc(change)}</li>`), change);
+      if (!entry.changes.length) assert.ok(page.includes('<p>No changes.</p>'), slug);
+    }
+  }
+});
+
+test('the log is newest first, one entry per version', () => {
+  for (const [slug, entries] of Object.entries(log)) {
+    const versions = entries.map(e => e.version);
+    assert.equal(new Set(versions).size, versions.length, slug);
+    const sorted = [...versions].sort((a, b) => b.localeCompare(a, 'en', { numeric: true }));
+    assert.deepEqual(versions, sorted, slug);
+  }
+});
+
+test("the gears page links the car's own changelog above the footer, by the car's name", () => {
+  assert.equal(CHANGELOG.href, '../changelog/');
+  assert.equal(CHANGELOG.link('Lancia Delta S4 1985'), 'Lancia Delta S4 1985 changelog');
+  assert.match(CHANGELOG.after, /this car/);
+  const src = read('js/app.js');
+  assert.match(src, /h\('a', \{ href: CHANGELOG\.href, onclick: \(\) => track\('click-changelog'\) \},\s*CHANGELOG\.link\(car\.name\)\), CHANGELOG\.after\)\);/);
+  // not on the footer's promo line, which is about the whole site
+  assert.ok(src.indexOf("class: 'carlog'") < src.indexOf('buildFooter();'));
+  assert.doesNotMatch(src.slice(src.indexOf('function buildFooter')), /[^_]CHANGELOG\./);
+});
+
+test('the sitemap leaves the changelog pages out', () => {
+  assert.ok(!read('sitemap.xml').includes('/changelog/'));
+});
+
+test('the site changelog: one hand-written page, linked from the picker and every gears footer', () => {
+  const page = read('changelog/index.html');
+  assert.ok(page.includes('<h1>Changelog</h1>'));
+  assert.ok(page.includes('<meta name="robots" content="noindex">'));
+  // the cars it names as new exist, under their own names
+  for (const [, slug, name] of page.matchAll(/<a href="\.\.\/([a-z0-9-]+)\/gears\/">([^<]+)<\/a>/g)) {
+    const car = index.cars.find(c => c.slug === slug);
+    assert.ok(car, slug);
+    assert.equal(esc(car.name), name);
+  }
+  assert.ok(read('index.html').includes('<a href="changelog/">Changelog</a>'));
+  assert.equal(SITE_CHANGELOG.href, '../../changelog/');
+  assert.match(read('js/app.js'), /track\('click-site-changelog'\) \},\s*SITE_CHANGELOG\.link\)\)\);/);
+});

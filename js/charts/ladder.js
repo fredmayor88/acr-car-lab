@@ -12,7 +12,7 @@
 
 import { ceilingOf, circumference, finalDriveCombos, gearAtSpeed, gearTops, overallRatio, rpmAt }
   from '../gearing.js';
-import { C, el, text, tip, tipWidth, clear } from '../svg.js';
+import { C, el, text, tip, tipWidth, tipPlacement, clear } from '../svg.js';
 
 /**
  * The overall ratio below the individual gear, for one gear set (default: the selected
@@ -155,9 +155,13 @@ export function render(svg, car, state, hover = null) {
                         'stroke-width': 1.6 });
     const lines = [hoverLine(car, state, lane, speed)];
     const tops = l.lanes[lane].tops;
-    // after the lane's last dot, clamped, so it stays inside its own lane
-    tip(svg, Math.min(xs(tops[tops.length - 1]) + 16, 1096 - tipWidth(lines)),
-        y - 14, lines);
+    // Follows the pointer when the caller says where it is (hover.y, hover.gap: see
+    // tipPlacement), so a phone zoomed in on one lane still shows it. Without that it parks
+    // after the lane's last dot, clamped, inside its own lane.
+    const at = hover.gap != null
+      ? tipPlacement(xs(speed), hover.y ?? y, tipWidth(lines), lines.length * 15 + 13, hover.gap)
+      : { x: Math.min(xs(tops[tops.length - 1]) + 16, 1096 - tipWidth(lines)), y: y - 14 };
+    tip(svg, at.x, at.y, lines);
   }
 
   text(svg, (L + R) / 2, bottom + 42, axisTitle(car, state), 'lbl',

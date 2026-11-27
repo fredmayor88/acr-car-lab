@@ -206,7 +206,7 @@ test('every car\'s peak power in hp is the car template\'s peak_power, from the 
   const peakOf = slug => readFileSync(new URL(`${slug}.yaml`, templates), 'utf8')
     .match(/^\s+peak_power: "(\d+) hp at (\d+) rpm"/m);
   const { cars } = JSON.parse(readFileSync(new URL('../data/index.json', import.meta.url), 'utf8'));
-  assert.equal(cars.length, 18);
+  assert.equal(cars.length, 20);
   for (const { slug } of cars) {
     const data = JSON.parse(readFileSync(new URL(`../data/${slug}.json`, import.meta.url), 'utf8'));
     // the 206 WRC has no curve (and no peak_power) of its own: it runs on the Xsara WRC's
@@ -268,3 +268,45 @@ function stubDocument() {
   globalThis.document = { createElementNS: (_, tag) => make(tag) };
   return make('svg');
 }
+
+test('the peaks for the line under the name are the ones the chart labels, in the unit in force', async () => {
+  const { peakFacts, peakPowerLabel } = await import('../js/charts/powerTorque.js');
+  const l = layout(car);
+  assert.deepEqual(peakFacts(car, 'kW'), {
+    power: `${l.peakPower.kw.toFixed(0)} kW at ${l.peakPower.rpm} rpm`,
+    torque: `${l.peakTorque.nm.toFixed(0)} Nm at ${l.peakTorque.rpm} rpm`,
+  });
+  assert.equal(peakFacts(car, 'hp').power,
+    peakPowerLabel(l.peakPower, 'hp').replace('  ·  ', ' at '));
+});
+
+test('the readout sits a gap above the pointer, right of the line, and flips or slides when it must', async () => {
+  const { tipPlacement } = await import('../js/charts/powerTorque.js');
+  // room above: right of the line by 14, its bottom `gap` over the pointer
+  assert.deepEqual(tipPlacement(500, 250, 200, 58, 90), { x: 514, y: 250 - 90 - 58 });
+  // near the right edge it goes left of the line
+  assert.deepEqual(tipPlacement(1000, 250, 200, 58, 90), { x: 1000 - 14 - 200, y: 102 });
+  // no room above: at the top, `gap` to the side, so the finger still does not cover it
+  assert.deepEqual(tipPlacement(500, 100, 200, 58, 90), { x: 590, y: 4 });
+  assert.deepEqual(tipPlacement(1000, 100, 200, 58, 90), { x: 1000 - 90 - 200, y: 4 });
+  // never outside the viewBox
+  const far = tipPlacement(80, 300, 200, 58, 300);
+  assert.ok(far.x >= 4 && far.x + 200 <= 1096);
+});
+
+test('render puts the readout where the pointer is, and top-left without one', async () => {
+  const { render } = await import('../js/charts/powerTorque.js');
+  const boxAt = pointer => {
+    const svg = stubDocument();
+    render(svg, car, 5000, car.engine.redline, 'kW', pointer);
+    delete globalThis.document;
+    const rects = svg.children.filter(n => n.tag === 'rect');
+    return { x: Number(rects.at(-1).attrs.x), y: Number(rects.at(-1).attrs.y) };
+  };
+  const lineX = 64 + 5000 / (Math.ceil(Math.max(car.engine.redline, ...car.engine.curve.map(r => r[0]))
+    / 1000) * 1000 + 250) * (1030 - 64);
+  const near = boxAt({ y: 260, gap: 40 });
+  assert.ok(Math.abs(near.x - (lineX + 14)) < 1e-9);
+  assert.equal(near.y, 260 - 40 - 58);
+  assert.deepEqual(boxAt(null), { x: 80, y: 52 });
+});

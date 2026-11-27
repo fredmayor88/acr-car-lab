@@ -37,6 +37,14 @@
    "name": "Lancia Delta Integrale Evoluzione 1992"
   },
   {
+   "slug": "lancia-delta-s4-1985",
+   "name": "Lancia Delta S4 1985"
+  },
+  {
+   "slug": "lancia-delta-s4-evo2-italtecnica-2021",
+   "name": "Lancia Delta S4 Evo2 Italtecnica 2021"
+  },
+  {
    "slug": "lancia-fulvia-coupe-hf-1970",
    "name": "Lancia Fulvia Coup\u00e9 HF 1970"
   },
@@ -73,8 +81,8 @@
    "name": "Volkswagen Polo GTI R5 2018"
   }
  ],
- "generated": "2026-09-20",
- "game_version": "0.6",
+ "generated": "2026-11-27",
+ "game_version": "0.7",
  "fit": {
   "runs": 15,
   "cars": [

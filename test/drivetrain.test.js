@@ -152,7 +152,7 @@ const decode = s => s.replace(/&quot;/g, '"').replace(/&#x27;/g, "'").replace(/&
   .replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 
 test('every car has a drivetrain page that links back to its gears page', () => {
-  assert.equal(carDirs.length, 18);
+  assert.equal(carDirs.length, 20);
   for (const d of carDirs) {
     const html = read(`${d}/drivetrain/index.html`);
     const car = JSON.parse(read(`data/${d}.json`));
@@ -239,7 +239,7 @@ test('every drivetrain page writes the final drive as formula lines, the expande
       : "primary = the gear set's own primary";
     assert.equal(top[top.length - 1], primary, `${d}: the Primary gear fact`);
   }
-  assert.equal(carDirs.length, 18);
+  assert.equal(carDirs.length, 20);
   assert.equal(n, 5);
 });
 
@@ -258,10 +258,10 @@ test('every drivetrain page opens its workings with the speed formulas and where
   }
 });
 
-test('the picker keeps its 18 gears links and links no drivetrain page', () => {
+test('the picker keeps its 20 gears links and links no drivetrain page', () => {
   const html = read('index.html');
   const gears = [...html.matchAll(/href="([a-z0-9-]+)\/gears\/"/g)].map(m => m[1]);
-  assert.equal(gears.length, 18);
+  assert.equal(gears.length, 20);
   assert.doesNotMatch(html, /drivetrain\//);
   assert.doesNotMatch(html, /Drivetrain notes|dtlist/);
 });

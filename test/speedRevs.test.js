@@ -253,3 +253,20 @@ test('render at the default ceiling: lines end at the rev limit and there is no 
   assert.ok(!texts.some(n => n.textContent === 'rev ceiling'));
   delete globalThis.document;
 });
+
+test('the readout keeps the given gap above the pointer, and sits above its point without one', () => {
+  const tipBox = hover => {
+    const svg = stubDocument();
+    render(svg, car, state, hover, ['#111']);
+    delete globalThis.document;
+    const rect = svg.children.filter(n => n.tag === 'rect').at(-1);
+    const dot = svg.children.filter(n => n.tag === 'circle').at(-1);
+    return { x: Number(rect.attrs.x), y: Number(rect.attrs.y), height: Number(rect.attrs.height),
+             cx: Number(dot.attrs.cx), cy: Number(dot.attrs.cy) };
+  };
+  const at = tipBox({ set: 0, gear: 2, rpm: 5000, y: 300, gap: 60 });
+  assert.equal(at.x, at.cx + 14);
+  assert.equal(at.y + at.height, 300 - 60);
+  const old = tipBox({ set: 0, gear: 2, rpm: 5000 });
+  assert.equal(old.y, tipTop(old.cy));
+});

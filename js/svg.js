@@ -55,6 +55,22 @@ export function tip(parent, x, y, lines, warnIndex = -1) {
   return w;
 }
 
+/**
+ * Where a readout box goes, in viewBox units, for a pointer at (px, py) and a box w × h. It
+ * sits `gap` above the pointer and just right of the cursor line, so a finger on the chart does
+ * not cover it; with no room above, it moves to the top edge and `gap` to the side instead. It
+ * flips left of the line near the right edge and never leaves the viewBox. Shared by every chart
+ * whose readout follows the pointer (power and torque, where each gear tops out, speed against revs).
+ */
+export function tipPlacement(px, py, w, h, gap, W = 1100) {
+  const above = py - gap - h;
+  const side = above < 4;
+  const dx = side ? gap : 14;
+  let x = px + dx;
+  if (x + w > W - 4) x = px - dx - w;
+  return { x: Math.max(4, Math.min(W - 4 - w, x)), y: side ? 4 : above };
+}
+
 export function clear(node) {
   while (node.firstChild) node.removeChild(node.firstChild);
 }

@@ -2,7 +2,7 @@
 
 **→ https://fredmayor88.github.io/acr-car-lab/**
 
-Interactive gearing and power charts for 18 cars in Assetto Corsa Rally. Each car has a
+Interactive gearing and power charts for 20 cars in Assetto Corsa Rally. Each car has a
 gearing page at **`<slug>/gears/`**: the power and torque curve, every selectable final drive,
 where each gear tops out, shift points, and speed against revs.
 
@@ -12,6 +12,10 @@ Every gearing number is read from the game's own files. The rev limits are measu
 and the rolling factor is fitted, not read — see below.
 
 ## Using a gearing page
+
+**Under the car's name**, two lines: gears per set, the number of gear sets and the rev limit;
+then peak power and peak torque with their rpm (power in the unit of the kW · hp switch) and the
+steering lock, lock to lock, read from the car's `DA_<car>` asset (see below).
 
 **The control bar** at the top holds:
 
@@ -48,6 +52,21 @@ points or Speed against revs; the readout goes when the pointer leaves. On a tou
 tap to show a readout (it stays after the finger lifts), drag sideways to move it, and tap
 anywhere outside the charts to clear it. A vertical swipe scrolls the page as usual, and a
 tap on a lane name selects that gear set without drawing a readout.
+
+The readouts of Power and torque, Where each gear tops out and Speed against revs follow the
+pointer (`tipPlacement` in `js/svg.js`): just right of the cursor line and a fixed screen
+distance above the pointer (about a fingertip, 32 px, for a touch; 12 px for a
+mouse), worked back through the chart's scale and the pinch zoom, so a finger never covers it
+on a zoomed-in phone. With no room above it moves to the top of the chart, that distance to
+the side.
+
+**Changelog.** A line above the footer, "<car name> changelog: what changed in this car's data
+with each game release.", links `<slug>/changelog/`: one short line per change, per release.
+It sits with the car, not in the footer, because the footer is about the whole site.
+
+**Site changelog.** `changelog/index.html` at the root: changes to the site itself, newest
+first, one short line each. Hand-written, never generated: add an entry by hand with each
+release. Linked as `Changelog` at the end of the footer of the picker and every gearing page.
 
 **The URL hash** holds the state, so a link reopens the same view:
 
@@ -167,8 +186,8 @@ pages.
    make car-lab
    ```
 
-   This writes `data/`, `index.html`, and each car's `gears/`, `drivetrain/` and forwarding
-   page. The game version the footer names comes from the install: `ProjectVersion` in
+   This writes `data/`, `index.html`, and each car's `gears/`, `drivetrain/`, `changelog/` and
+   forwarding page. The game version the footer names comes from the install: `ProjectVersion` in
    `acr/Config/DefaultGame.ini` inside the paks (`0.6.0.100866` is shown as `0.6`). It is
    written to `data/index.json` as `game_version`, next to `generated`. If it cannot be read,
    the export fails before writing anything.
@@ -223,6 +242,13 @@ pages.
      value (`node --test` fails until it matches).
    - `node --test` here: the tests read the generated pages too.
 
+   - Read `car-changelogs.json`. On the first export of a new game version every car gets an entry:
+     what changed since the documents the last export wrote, `Added to the site.`, or nothing
+     (the page says "No changes."). Later exports of the same version keep that entry as it is,
+     so if the first one was wrong, restore `data/` and `car-changelogs.json` from the last commit
+     of the previous version and export again. The file is history: never delete it, and it
+     cannot be rebuilt from the game files.
+
 4. Commit here:
 
    ```bash
@@ -261,7 +287,7 @@ submitted by hand, once:
    it there — removing it un-verifies the property.
 4. In the left sidebar open **Sitemaps**. The field is relative to the property, so enter
    `sitemap.xml` and press Submit. It should read *Success* within a few minutes, and
-   *19 discovered pages* within a day or so.
+   *21 discovered pages* within a day or so.
 5. Optional, and the same idea: [Bing Webmaster Tools](https://www.bing.com/webmasters) can
    import the property straight from Search Console once step 4 is done.
 
@@ -314,6 +340,9 @@ node --test
 | `<slug>/gears/index.html` | A car's gearing page. Generated. Never edit by hand. |
 | `<slug>/drivetrain/index.html` | A car's drivetrain page. Static, generated with its prose from `drivetrain_notes.json` in acr-setup-engineer and kept current, but not linked from the site yet and marked noindex: set `PUBLISH_DRIVETRAIN_LINKS = True` in `export_car_data.py` to link them from the picker and each gearing page. Never edit by hand. |
 | `<slug>/index.html` | Forwards to `gears/`, keeping the hash, for links from before the move. Generated. |
+| `<slug>/changelog/index.html` | What changed in the car's data per game release, from `car-changelogs.json`. Linked from a line above the gearing page's footer, noindex, not in the sitemap. Generated. |
+| `changelog/index.html` | The site's own changelog. Hand-written; the exporter never touches it. |
+| `car-changelogs.json` | Every car's changelog entries, newest first. Written by the exporter on each new game version and kept since: it is history, not regenerated. Not in `data/`, where every `.json` is a car. |
 
 ## Licence
 

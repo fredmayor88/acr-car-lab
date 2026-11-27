@@ -434,5 +434,6 @@
  },
  "defaults": {
   "loaded_radius_factor": 0.978
- }
+ },
+ "steering_lock": 900
 }

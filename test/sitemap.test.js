@@ -14,7 +14,7 @@ const slugs = readdirSync(ROOT).filter(d => existsSync(new URL(`data/${d}.json`,
 const locs = [...read('sitemap.xml').matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]);
 
 test('the sitemap lists the home page and every car, in that order, and nothing else', () => {
-  assert.equal(slugs.length, 18);
+  assert.equal(slugs.length, 20);
   assert.deepEqual(locs, [SITE, ...slugs.map(s => `${SITE}${s}/gears/`)]);
 });
 

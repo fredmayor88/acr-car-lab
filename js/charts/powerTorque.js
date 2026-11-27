@@ -3,7 +3,7 @@
 // The peaks are annotated with their values rather than the words "peak torque" and
 // "peak power": where they sit on the curve already says which is which.
 
-import { C, el, text, tip, clear } from '../svg.js';
+import { C, el, text, tip, tipWidth, tipPlacement, clear } from '../svg.js';
 
 // Power in hp, as the car catalogue in acr-setup-engineer writes it (extract_torque_curves.py):
 // metric hp, kW = Nm × rpm / 9549, then hp = kW × 1.35962.
@@ -138,10 +138,29 @@ export const readoutLines = (r, unit = 'kW') => [
   `${powerIn(r.kw, unit).toFixed(0)} ${unit}    ${r.kwPct}% of peak`,
 ];
 
+/**
+ * The two peaks for the line under the car's name, in the power unit in force: the same
+ * peaks the chart labels.
+ */
+export function peakFacts(car, unit = 'kW') {
+  const l = layout(car);
+  return {
+    power: `${powerIn(l.peakPower.kw, unit).toFixed(0)} ${unit} at ${l.peakPower.rpm} rpm`,
+    torque: `${l.peakTorque.nm.toFixed(0)} Nm at ${l.peakTorque.rpm} rpm`,
+  };
+}
+
+export { tipPlacement };
+
 // The unit switch sits in the panel's padding above the chart, so the plot keeps its own margins.
 export const PLOT = Object.freeze({ L: 64, R: 1030, T: 46, B: 292, W: 1100, H: 340 });
 
-export function render(svg, car, hoverRpm = null, ceil = car.engine.redline, unit = 'kW') {
+/**
+ * `pointer` is where the readout was asked for, `{ y, gap }` in viewBox units (gap: how far to keep
+ * the box from it, see tipPlacement). Without one the box parks in the top-left corner.
+ */
+export function render(svg, car, hoverRpm = null, ceil = car.engine.redline, unit = 'kW',
+  pointer = null) {
   clear(svg);
   svg.setAttribute('viewBox', `0 0 ${PLOT.W} ${PLOT.H}`);
   const l = layout(car, ceil);
@@ -216,19 +235,15 @@ export function render(svg, car, hoverRpm = null, ceil = car.engine.redline, uni
                         stroke: C.halo, 'stroke-width': 1.6 });
     el(svg, 'circle', { cx: xs(r.rpm), cy: yp(r.kw), r: 4.4, fill: C.accent,
                         stroke: C.halo, 'stroke-width': 1.6 });
-    // Parks top-left. Bottom-left was tried and rejected: both curves start at zero,
-    // and zero is the bottom of the plot, so bottom-left is the one corner every car's
-    // torque curve is guaranteed to pass through at low rpm — it hid the curve. The
-    // top-left corner requires high torque at very low rpm, which no car's curve does;
-    // checked against all 17 curves in data/ (the 206 WRC shares the Xsara's), including
-    // the two closest-margin curves
-    // (Citroen Xsara WRC, Audi Quattro Gr4 — both turbo, both torque-heavy low down):
-    // the tooltip box's y-range never reaches the curve's y at the rpm the box's
-    // x-range spans. See task-6-report.md for the per-car numbers. Still true with the
-    // readout interpolated: the box and the curves are unchanged, and the axis now runs at
-    // least to the curve end, so the box spans no more rpm than it did. Rechecked in the
-    // rev-limit fix round (revlimit-report.md).
-    tip(svg, L + 16, T + 6, readoutLines(r, unit));
+    // Follows the pointer: a box parked in a corner is off screen on a phone zoomed in on
+    // another part of the curve. Without a pointer it parks top-left, the one corner no
+    // car's curve reaches (checked against every curve in data/ when it was the only place).
+    const lines = readoutLines(r, unit);
+    const at = pointer
+      ? tipPlacement(xs(r.rpm), Math.max(T, Math.min(B, pointer.y)), tipWidth(lines),
+        lines.length * 15 + 13, pointer.gap)
+      : { x: L + 16, y: T + 6 };
+    tip(svg, at.x, at.y, lines);
   }
 
   // rpm under the cursor, for the caller to feed back in as hoverRpm

@@ -298,7 +298,7 @@
     "value": 3.3636363636363638
    }
   ],
-  "stock_option": "41//10",
+  "stock_option": "43//11",
   "rest": 1.0
  },
  "fixed_final_drive": null,
@@ -322,5 +322,6 @@
  },
  "defaults": {
   "loaded_radius_factor": 0.978
- }
+ },
+ "steering_lock": 1170
 }

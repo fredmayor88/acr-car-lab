@@ -291,7 +291,7 @@ test('the 206 WRC is published on the Xsara WRC curve, with its own gearing', ()
   const p206 = car('peugeot-206-wrc-1999');
   const xsara = car('citroen-xsara-wrc-2003');
   assert.ok(index.cars.some(c => c.slug === 'peugeot-206-wrc-1999'));
-  assert.equal(index.cars.length, 18);
+  assert.equal(index.cars.length, 20);
   assert.deepEqual(p206.engine.curve, xsara.engine.curve);
   assert.equal(p206.engine.curve_source, 'CitroenXsaraWRC');
   assert.equal(p206.engine.curve_from.slug, 'citroen-xsara-wrc-2003');

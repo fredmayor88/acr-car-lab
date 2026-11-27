@@ -11,7 +11,7 @@
 import { SET_COLOURS, ceilingOf, circumference, kmh } from '../gearing.js';
 import { fdValue } from './ladder.js';
 import { ceilingMarker, drawCeilingMarker, revLimitLabel } from './powerTorque.js';
-import { C, el, text, tip, tipWidth, clear } from '../svg.js';
+import { C, el, text, tip, tipWidth, tipPlacement, clear } from '../svg.js';
 
 /** Plot frame in viewBox units. The km/h title sits above the plot, clear of the ticks. */
 export const FRAME = Object.freeze({ L: 64, R: 876, T: 38, B: 346, H: 416, titleY: 20 });
@@ -132,11 +132,18 @@ export function render(svg, car, state, hover = null, colours = SET_COLOURS) {
                           stroke: C.halo, 'stroke-width': 1.7 });
       const lines = [`${car.gear_sets[line.set].label}  ·  gear ${line.gear + 1}`,
                      `${hover.rpm.toFixed(0)} rpm    ${v.toFixed(0)} km/h`];
-      // tooltip sits left of the point by default, but that runs off the viewBox's
-      // left edge at low rpm — flip it to the right of the point instead when it would.
-      const leftX = xs(hover.rpm) - tipWidth(lines) - 13;
-      const tipX = leftX < 4 ? xs(hover.rpm) + 13 : leftX;
-      tip(svg, tipX, tipTop(ys(v)), lines);
+      // With the pointer known (hover.y, hover.gap) the box keeps the same distance from it as
+      // the other charts' readouts, so a finger never covers it (see tipPlacement). Without:
+      // left of the point, flipped right when that runs off the viewBox's left edge.
+      if (hover.gap != null) {
+        const at = tipPlacement(xs(hover.rpm), hover.y ?? ys(v), tipWidth(lines),
+          lines.length * 15 + 13, hover.gap, cols.width);
+        tip(svg, at.x, at.y, lines);
+      } else {
+        const leftX = xs(hover.rpm) - tipWidth(lines) - 13;
+        const tipX = leftX < 4 ? xs(hover.rpm) + 13 : leftX;
+        tip(svg, tipX, tipTop(ys(v)), lines);
+      }
     }
   }
 

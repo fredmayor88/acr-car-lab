@@ -474,7 +474,7 @@ test('app.js: the kW · hp switch tracks toggle-power-unit and draws the chart i
   // pressing the unit already in force changes nothing and tracks nothing
   assert.match(build, /if \(powerUnitOf\(state\) === unit\) return;\s*state = setPowerUnit\(state, unit === 'hp'\);\s*track\('toggle-power-unit'\);\s*commit\(\);/);
   assert.match(build, /h\('div', \{ class: 'unitbox', role: 'group', 'aria-label': 'Power unit' \},\s*buttons\.kW, h\('span', \{ class: 'sep', 'aria-hidden': 'true' \}, '·'\), buttons\.hp\)/);
-  assert.match(src, /powerTorque\.render\(svgOf\('power'\), car, hover\.power, state\.ceil,\s*powerUnitOf\(state\)\)/);
+  assert.match(src, /powerTorque\.render\(svgOf\('power'\), car, hover\.power\?\.rpm \?\? null, state\.ceil,\s*powerUnitOf\(state\), hover\.power\)/);
   assert.match(src, /for \(const \[unit, button\] of Object\.entries\(controls\.powerUnit\)\) \{\s*button\.setAttribute\('aria-pressed', String\(powerUnitOf\(state\) === unit\)\);/);
 });
 

@@ -58,7 +58,7 @@ test('stock below the gearbox is the mean of the front and rear chains', () => {
   const stock = slug => { const c = load(slug); return averagedBelow(c.final_drive, stockRatios(c.final_drive)); };
   near(stock(DELTA), 51 / 13 * (1 + 13 / 34 * 30 / 12) / 2, 1e-12);
   near(stock(P206), 46 / 14 * 26 / 16, 1e-12);
-  near(stock(IMPREZA), 35 / 9, 1e-12);
+  near(stock(IMPREZA), 31 / 8, 1e-12);
   near(stock(XSARA), 37 / 26 * (75 / 27 + 26 / 28 * 27 / 9) / 2, 1e-12);
   near(stock(AUDI), 37 / 10, 1e-12);
 });

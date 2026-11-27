@@ -29,14 +29,15 @@ const load = slug => JSON.parse(read(`data/${slug}.json`));
 const description = html => html.match(/<meta name="description" content="([^"]+)">/)[1];
 
 test('no generated page and not the README says average or names a person', () => {
-  assert.equal(slugs.length, 18);
+  assert.equal(slugs.length, 20);
   const pages = ['index.html', 'README.md'];
   for (const d of slugs) {
-    for (const p of [`${d}/index.html`, `${d}/gears/index.html`, `${d}/drivetrain/index.html`]) {
+    for (const p of [`${d}/index.html`, `${d}/gears/index.html`, `${d}/drivetrain/index.html`,
+      `${d}/changelog/index.html`]) {
       if (existsSync(new URL(p, ROOT))) pages.push(p);
     }
   }
-  assert.equal(pages.length, 2 + 18 * 3);
+  assert.equal(pages.length, 2 + 20 * 4);
   for (const p of pages) clean(read(p), p);
 });
 

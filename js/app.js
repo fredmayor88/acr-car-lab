@@ -10,7 +10,8 @@ import { REV_LIMIT_MAX, REV_LIMIT_MIN, applyRevLimit, floorFocusAfterStep, parse
   setPrimary, setRatio, stepCeil, stepFloor, toHash } from './state.js';
 import { settingsText } from './settingsText.js';
 import { barSummaryParts, setLabel } from './barSummary.js';
-import { ISSUES, PROMO, dataLine, factorNote, revLimitNote } from './footer.js';
+import { CHANGELOG, ISSUES, PROMO, SITE_CHANGELOG, dataLine, factorNote, revLimitNote }
+  from './footer.js';
 import { currentTheme, onThemeChange } from './theme.js';
 import { track } from './tracking.js';
 import { coarseClick, isTap, leaveRedraws, movesHover, slopInViewBox, touchStep } from './hover.js';
@@ -76,17 +77,30 @@ const h = (tag, attrs = {}, ...kids) => {
 
 const svgOf = id => document.getElementById('svg-' + id);
 
-/** The line under the name. The rev limit span is kept, so an edited limit repaints it. */
+/**
+ * The two lines under the name: the gearing and rev limit, then the peaks and the steering
+ * lock. The rev limit and peak power spans are kept, so an edited limit or a unit switch
+ * repaints them.
+ */
 function subtitle() {
   const counts = car.gear_sets.map(s => s.gears.length);
   const lo = Math.min(...counts);
   const hi = Math.max(...counts);
   const n = car.gear_sets.length;
   const limit = h('span', { class: 'sublimit' }, String(car.engine.redline));
-  return { limit, node: h('p', { class: 'sub' },
-    h('span', {}, lo === hi ? String(lo) : `${lo}–${hi}`), ' speed · ',
-    h('span', {}, String(n)), n === 1 ? ' gear set · ' : ' gear sets · ',
-    'rev limit ', limit, ' rpm') };
+  const peaks = powerTorque.peakFacts(car, powerUnitOf(state));
+  const power = h('span', {}, peaks.power);
+  // each figure with its label stays on one line when the line wraps on a phone
+  const item = (label, value) => h('span', { class: 'nw' }, label, value);
+  const lock = car.steering_lock
+    ? [' · ', item('steering lock ', h('span', {}, `${car.steering_lock}°`))] : [];
+  return { limit, power, node: h('div', { class: 'subs' },
+    h('p', { class: 'sub' },
+      h('span', {}, lo === hi ? String(lo) : `${lo}–${hi}`), ' speed · ',
+      h('span', {}, String(n)), n === 1 ? ' gear set · ' : ' gear sets · ',
+      'rev limit ', limit, ' rpm'),
+    h('p', { class: 'sub' }, item('peak power ', power), ' · ',
+      item('peak torque ', h('span', {}, peaks.torque)), ...lock)) };
 }
 
 /** A state change that is not a control's own: the rev limit and the ceiling under it. */
@@ -222,17 +236,28 @@ function buildShell() {
       ...(formula ? [h('p', { class: 'cap formula' }, formula)] : []),
       ...(warn ? [h('p', { class: 'cap axlewarn', role: 'status' })] : []), panel));
   }
+  // this car's changelog sits with the car, above the site-wide footer, and names the car
+  root.appendChild(h('p', { class: 'carlog' },
+    h('a', { href: CHANGELOG.href, onclick: () => track('click-changelog') },
+      CHANGELOG.link(car.name)), CHANGELOG.after));
   const { foot, factor, revLimit } = buildFooter();
   root.appendChild(foot);
 
-  wireHover('power', (map, p) => map.xToRpm(p.x));
-  wireHover('ladder', (map, p) => ({ lane: map.yToLane(p.y), speed: map.xToSpeed(p.x) }));
+  // the readouts that follow the pointer also get how far to keep from it (readoutGap)
+  const near = (id, p, e) => ({ y: p.y, gap: readoutGap(svgOf(id), e.pointerType === 'touch') });
+  wireHover('power', (map, p, e) => ({ rpm: map.xToRpm(p.x), ...near('power', p, e) }));
+  wireHover('ladder', (map, p, e) => ({ lane: map.yToLane(p.y), speed: map.xToSpeed(p.x),
+    ...near('ladder', p, e) }));
   wireHover('shift', (map, p) => ({ gear: map.yToGear(p.y), speed: map.xToSpeed(p.x) }));
-  wireHover('revs', (map, p) => map.atPoint(p.x, p.y));
+  wireHover('revs', (map, p, e) => {
+    const at = map.atPoint(p.x, p.y);
+    return at && { ...at, ...near('revs', p, e) };
+  });
   wireLanePick();
   wireTouchDismiss();
 
   return { surfaceSel, fdSel, setSel, factor, revLimit, revs, summary, subLimit: sub.limit,
+    subPower: sub.power,
     ceils: [revs.ceil, barCeil], ratios, powerUnit: power.buttons,
     ratioFormat: ratioFormat.buttons };
 }
@@ -510,7 +535,10 @@ function buildFooter() {
     h('p', { class: 'promo' }, PROMO.before,
       h('a', { href: PROMO.href, onclick: () => track('click-setup-engineer') }, PROMO.link),
       PROMO.after, ISSUES.before,
-      h('a', { href: ISSUES.href, onclick: () => track('click-issues') }, ISSUES.link)));
+      h('a', { href: ISSUES.href, onclick: () => track('click-issues') }, ISSUES.link),
+      SITE_CHANGELOG.before,
+      h('a', { href: SITE_CHANGELOG.href, onclick: () => track('click-site-changelog') },
+        SITE_CHANGELOG.link)));
   return { foot, factor, revLimit };
 }
 
@@ -527,6 +555,22 @@ function toViewBox(svg, e) {
   };
 }
 
+// How far the power readout keeps from the pointer, in screen pixels: about a fingertip for a
+// touch, so the finger never covers it, and a small offset for a mouse.
+const READOUT_GAP_PX = { touch: 32, mouse: 12 };
+
+/**
+ * READOUT_GAP_PX in the chart's viewBox units. The SVG scales with the page and a phone can be
+ * pinch-zoomed on top of that, so the same screen distance is a different number of units.
+ */
+function readoutGap(svg, touch) {
+  const box = svg.getBoundingClientRect();
+  const vb = svg.viewBox.baseVal;
+  const zoom = globalThis.visualViewport?.scale || 1;
+  const unitsPerCssPx = (vb.width || box.width) / (box.width || 1);
+  return (touch ? READOUT_GAP_PX.touch : READOUT_GAP_PX.mouse) / zoom * unitsPerCssPx;
+}
+
 const HOVER_IDS = ['power', 'ladder', 'shift', 'revs'];
 
 function wireHover(id, toHover) {
@@ -534,7 +578,7 @@ function wireHover(id, toHover) {
   const show = e => {
     const map = maps[id];
     if (!map) return;
-    hover[id] = toHover(map, toViewBox(svg, e));
+    hover[id] = toHover(map, toViewBox(svg, e), e);
     if (id === 'shift') track('shift-helper');
     RENDER[id]();
   };
@@ -667,8 +711,8 @@ function renderFinalDrive() {
 // One entry per chart, so a hover redraws only the chart under the pointer.
 const RENDER = {
   power: () => {
-    maps.power = powerTorque.render(svgOf('power'), car, hover.power, state.ceil,
-      powerUnitOf(state));
+    maps.power = powerTorque.render(svgOf('power'), car, hover.power?.rpm ?? null, state.ceil,
+      powerUnitOf(state), hover.power);
   },
   fd: renderFinalDrive,
   ladder: () => {
@@ -718,6 +762,7 @@ function syncControls() {
   controls.factor.value = String(state.k);
   controls.revLimit.value = String(state.rl);
   controls.subLimit.textContent = String(car.engine.redline);
+  controls.subPower.textContent = powerTorque.peakFacts(car, powerUnitOf(state)).power;
   syncSummary();
   const views = revControlViews(car, state);
   paintRpm(controls.revs.floor, views.floor);
