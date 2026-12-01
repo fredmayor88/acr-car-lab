@@ -17,7 +17,8 @@ import { Corner } from './kinematics.js';
 import { changed, check, decimals, format, isNumeric, options, parse, problems, settle, step } from './model.js';
 import { addSetup, listSetups, parseSave, serializeSave, valuesFromSave } from './savefile.js';
 import * as store from './store.js';
-import { track } from '../tracking.js';
+// as trackEvent: `track` is also the stage of a setup in this file (saveToGame, pick)
+import { track as trackEvent } from '../tracking.js';
 
 const root = document.getElementById('setups');
 const slug = root.dataset.car;
@@ -225,10 +226,10 @@ async function openSaveFile() {
     useSave(bytes, file);
     keepSave(bytes, file);
     S.saved = '';
-    track('setups-open-save');
+    trackEvent('setups-open-save');
   } catch (e) {
     S.saveStatus = 'error'; S.saveError = e.message;
-    track('setups-open-save-error');
+    trackEvent('setups-open-save-error');
   }
   renderAll();
 }
@@ -276,7 +277,7 @@ async function saveToGame({ name, track, surface }, msg) {
     const bytes = serializeSave(next);
     parseSave(bytes); // never hand over something this reader could not read back
     download(bytes, SAVE_FILE);
-    track('setups-save');
+    trackEvent('setups-save');
     const file = { name: SAVE_FILE, time: new Date(), downloaded: true };
     useSave(bytes, file);
     keepSave(bytes, file);
@@ -387,7 +388,7 @@ function pick(src) {
 }
 
 function setValue(id, v) {
-  track('setups-edit-value');
+  trackEvent('setups-edit-value');
   S.current.values = settle(P(), { ...S.current.values, [id]: v });
   S.saved = '';
   anchored(id, renderAll);
@@ -727,7 +728,7 @@ function layout() {
   $('#grid').classList.toggle('collapsed', !listOpen);
   view = new View3D($('#view'));
   // any click or touch on the 3D view: turning it, moving it, or lifting the car by a handle
-  $('#view').addEventListener('pointerdown', () => track('setups-click-wireframe'));
+  $('#view').addEventListener('pointerdown', () => trackEvent('setups-click-wireframe'));
   view.onGrab = (x, z) => SIM.sim?.grab(x, z);
   // the hand reaches 50 cm up and 30 cm down: enough to lift the car clear, and it stays in view
   view.onPull = lift => SIM.sim?.pull(Math.max(-0.3, Math.min(0.5, lift)));
@@ -781,7 +782,7 @@ function renderList() {
   const item = (src, title, sub, warn) => {
     const on = S.current && S.current.kind === src.kind && S.current.key === src.key;
     return h('li', {}, h('button', { type: 'button', class: on ? 'on' : '', 'aria-current': on ? 'true' : null,
-      onclick: () => { track(src.kind === 'default' ? 'setups-pick-default' : 'setups-pick-own'); pick(src); } },
+      onclick: () => { trackEvent(src.kind === 'default' ? 'setups-pick-default' : 'setups-pick-own'); pick(src); } },
       h('span', { class: 't' }, title), sub && h('span', { class: 's' }, sub), warn && h('span', { class: 'w' }, warn)));
   };
   const defaults = S.data.setups.map(s => item({ kind: 'default', key: s.name }, s.name, `Game default · ACR ${S.data.gameVersion}`));
@@ -1114,7 +1115,7 @@ let liveFrame = 0;
 /** Set a value while it is being dragged: this row now, the measurements and 3D once per frame. */
 function setLive(p, v) {
   if (v === S.current.values[p.id]) return;
-  track('setups-edit-value');
+  trackEvent('setups-edit-value');
   S.current.values = settle(P(), { ...S.current.values, [p.id]: v });
   S.saved = '';
   const input = document.getElementById(`in-${p.id}`);

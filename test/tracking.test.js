@@ -71,6 +71,12 @@ test('the Setups page sends its seven events, and the README names them', () => 
   const names = ['setups-open-save', 'setups-open-save-error', 'setups-pick-default',
     'setups-pick-own', 'setups-edit-value', 'setups-click-wireframe', 'setups-save'];
   assert.deepEqual([...sent].sort(), [...names].sort());
+  // `track` is a setup's stage in that file, and a parameter of that name hides the import:
+  // the save function once called the stage's name and saving failed. So the import has
+  // another name there, and nothing calls a bare track().
+  assert.match(src, /import \{ track as trackEvent \} from '\.\.\/tracking\.js';/);
+  assert.doesNotMatch(src, /(?<![.\w])track\(/);
+  assert.equal([...src.matchAll(/trackEvent\(/g)].length, 7);
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
   for (const n of names) assert.ok(readme.includes('`' + n + '`'), n);
 });
