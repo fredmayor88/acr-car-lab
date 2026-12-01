@@ -1,5 +1,6 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { track, resetTracking, flush, _queue } from '../js/tracking.js';
 
 beforeEach(() => {
@@ -59,4 +60,17 @@ test('calling flush() twice sends each event once', () => {
   flush();
   assert.deepEqual(seen.map(e => e.path), ['event-one']);
   assert.equal(_queue().length, 0);
+});
+
+// The Setups page counts what the player does with it, each once per page view: the way from
+// opening the save file to downloading it with a setup added, and whether the 3D view is touched. The names are what the GoatCounter
+// dashboard lists, so a rename here starts a new line there and ends the old one.
+test('the Setups page sends its seven events, and the README names them', () => {
+  const src = readFileSync(new URL('../js/setups/page.js', import.meta.url), 'utf8');
+  const sent = new Set([...src.matchAll(/'(setups-[a-z-]+)'/g)].map(m => m[1]));
+  const names = ['setups-open-save', 'setups-open-save-error', 'setups-pick-default',
+    'setups-pick-own', 'setups-edit-value', 'setups-click-wireframe', 'setups-save'];
+  assert.deepEqual([...sent].sort(), [...names].sort());
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  for (const n of names) assert.ok(readme.includes('`' + n + '`'), n);
 });
