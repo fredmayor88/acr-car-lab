@@ -1,0 +1,949 @@
+{
+ "slug": "lancia-stratos",
+ "saveId": "LanciaStratosHF",
+ "gameVersion": "0.7",
+ "asset": "DA_LanciaStratosHF",
+ "wheelsSet": "LanciaStratosHF",
+ "compounds": [
+  {
+   "id": "TarmacSoft",
+   "label": "Tarmac Soft"
+  },
+  {
+   "id": "TarmacMedium",
+   "label": "Tarmac Medium"
+  },
+  {
+   "id": "TarmacHard",
+   "label": "Tarmac Hard"
+  },
+  {
+   "id": "TarmacWet",
+   "label": "Tarmac Wet"
+  },
+  {
+   "id": "TarmacWinter",
+   "label": "Tarmac Winter"
+  },
+  {
+   "id": "TarmacSnow",
+   "label": "Tarmac Snow"
+  },
+  {
+   "id": "GravelSoft",
+   "label": "Gravel Soft"
+  },
+  {
+   "id": "GravelMedium",
+   "label": "Gravel Medium"
+  },
+  {
+   "id": "GravelHard",
+   "label": "Gravel Hard"
+  },
+  {
+   "id": "FullSnow",
+   "label": "Snow (Studs)"
+  }
+ ],
+ "defaultCompound": {
+  "Tarmac": "TarmacSoft",
+  "Gravel": "GravelSoft",
+  "Snow": "FullSnow"
+ },
+ "body": {
+  "pickup": {
+   "front": [
+    -0.0,
+    -0.40203,
+    0.89723
+   ],
+   "rear": [
+    0.0,
+    -0.36663,
+    -1.40432
+   ]
+  },
+  "floorY": -0.37342,
+  "floorSlope": -0.0,
+  "boxes": [
+   {
+    "name": "CentralBox",
+    "centre": [
+     0.0,
+     0.20692,
+     -0.21794
+    ],
+    "half": [
+     0.83728,
+     0.58034,
+     1.1368
+    ]
+   },
+   {
+    "name": "HoodBox",
+    "centre": [
+     0.0,
+     0.01901,
+     1.48084
+    ],
+    "half": [
+     0.84604,
+     0.39186,
+     0.56197
+    ]
+   },
+   {
+    "name": "BootBox",
+    "centre": [
+     0.0,
+     0.06515,
+     -1.63485
+    ],
+    "half": [
+     0.79529,
+     0.31525,
+     0.28011
+    ]
+   }
+  ],
+  "fuelTank": [
+   0.0,
+   0.1115,
+   -0.507
+  ],
+  "driverEye": [
+   0.24903,
+   0.42596,
+   -0.06269
+  ],
+  "coDriverEye": [
+   -0.24903,
+   0.42596,
+   -0.06269
+  ],
+  "graphicOffsetCm": [
+   0.0,
+   19.3,
+   -48.85
+  ],
+  "graphicPitchDeg": 0.0
+ },
+ "params": [
+  {
+   "id": "Gearbox.GearboxMain.GearsSet",
+   "corners": [
+    "Gearbox.GearboxMain.GearsSet"
+   ],
+   "section": "Gearbox",
+   "label": "Gear Set",
+   "axle": "",
+   "suffix": "GearsSet",
+   "order": 1010,
+   "unit": "",
+   "kind": "option",
+   "wrap": "GearsSets",
+   "options": [
+    {
+     "id": "LanciaStratosSet0",
+     "label": "1"
+    },
+    {
+     "id": "LanciaStratosSet1",
+     "label": "2"
+    },
+    {
+     "id": "LanciaStratosSet2",
+     "label": "3"
+    }
+   ]
+  },
+  {
+   "id": "Gearbox.GearboxMain.GearPrimary",
+   "corners": [
+    "Gearbox.GearboxMain.GearPrimary"
+   ],
+   "section": "Gearbox",
+   "label": "Primary Gear",
+   "axle": "",
+   "suffix": "GearPrimary",
+   "order": 1020,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Gears",
+   "options": [
+    {
+     "id": "35//30*33//28",
+     "label": "35//30*33//28"
+    },
+    {
+     "id": "33//28*32//31",
+     "label": "33//28*32//31"
+    },
+    {
+     "id": "33//31*31//30",
+     "label": "33//31*31//30"
+    },
+    {
+     "id": "30//31*31//29",
+     "label": "30//31*31//29"
+    },
+    {
+     "id": "31//30*31//32",
+     "label": "31//30*31//32"
+    },
+    {
+     "id": "29//27*31//35",
+     "label": "29//27*31//35"
+    },
+    {
+     "id": "31//32*30//31",
+     "label": "31//32*30//31"
+    },
+    {
+     "id": "26//31*31//30",
+     "label": "26//31*31//30"
+    }
+   ]
+  },
+  {
+   "id": "Suspensions.Front.AdjusterRing",
+   "corners": [
+    "Suspensions.FrontLeft.AdjusterRing",
+    "Suspensions.FrontRight.AdjusterRing"
+   ],
+   "section": "Suspensions",
+   "label": "Adjuster Ring Front",
+   "axle": "Front",
+   "suffix": "AdjusterRing",
+   "order": 2010,
+   "unit": "m",
+   "kind": "float",
+   "min": 0.0,
+   "max": 0.25,
+   "step": 0.001
+  },
+  {
+   "id": "Suspensions.Front.SpringStiffness",
+   "corners": [
+    "Suspensions.FrontLeft.SpringStiffness",
+    "Suspensions.FrontRight.SpringStiffness"
+   ],
+   "section": "Suspensions",
+   "label": "Spring Stiffness Front",
+   "axle": "Front",
+   "suffix": "SpringStiffness",
+   "order": 2020,
+   "unit": "N/m",
+   "kind": "float",
+   "min": 35000.0,
+   "max": 80000.0,
+   "step": 7500.0
+  },
+  {
+   "id": "Suspensions.Rear.AdjusterRing",
+   "corners": [
+    "Suspensions.RearLeft.AdjusterRing",
+    "Suspensions.RearRight.AdjusterRing"
+   ],
+   "section": "Suspensions",
+   "label": "Adjuster Ring Rear",
+   "axle": "Rear",
+   "suffix": "AdjusterRing",
+   "order": 2030,
+   "unit": "m",
+   "kind": "float",
+   "min": 0.0,
+   "max": 0.3,
+   "step": 0.001
+  },
+  {
+   "id": "Suspensions.Rear.SpringStiffness",
+   "corners": [
+    "Suspensions.RearLeft.SpringStiffness",
+    "Suspensions.RearRight.SpringStiffness"
+   ],
+   "section": "Suspensions",
+   "label": "Spring Stiffness Rear",
+   "axle": "Rear",
+   "suffix": "SpringStiffness",
+   "order": 2040,
+   "unit": "N/m",
+   "kind": "float",
+   "min": 12500.0,
+   "max": 57500.0,
+   "step": 7500.0
+  },
+  {
+   "id": "Dampers.Front.SlowBump",
+   "corners": [
+    "Dampers.FrontLeft.SlowBump",
+    "Dampers.FrontRight.SlowBump"
+   ],
+   "section": "Dampers",
+   "label": "Slow Bump Front",
+   "axle": "Front",
+   "suffix": "SlowBump",
+   "order": 3010,
+   "unit": "Ns/m",
+   "kind": "float",
+   "min": 2500.0,
+   "max": 8250.0,
+   "step": 250.0
+  },
+  {
+   "id": "Dampers.Front.SlowRebound",
+   "corners": [
+    "Dampers.FrontLeft.SlowRebound",
+    "Dampers.FrontRight.SlowRebound"
+   ],
+   "section": "Dampers",
+   "label": "Slow Rebound Front",
+   "axle": "Front",
+   "suffix": "SlowRebound",
+   "order": 3020,
+   "unit": "Ns/m",
+   "kind": "float",
+   "min": 3500.0,
+   "max": 12500.0,
+   "step": 250.0
+  },
+  {
+   "id": "Dampers.Front.FastBump",
+   "corners": [
+    "Dampers.FrontLeft.FastBump",
+    "Dampers.FrontRight.FastBump"
+   ],
+   "section": "Dampers",
+   "label": "Fast Bump Front",
+   "axle": "Front",
+   "suffix": "FastBump",
+   "order": 3030,
+   "unit": "Ns/m",
+   "kind": "float",
+   "min": 2000.0,
+   "max": 7500.0,
+   "step": 250.0
+  },
+  {
+   "id": "Dampers.Front.FastRebound",
+   "corners": [
+    "Dampers.FrontLeft.FastRebound",
+    "Dampers.FrontRight.FastRebound"
+   ],
+   "section": "Dampers",
+   "label": "Fast Rebound Front",
+   "axle": "Front",
+   "suffix": "FastRebound",
+   "order": 3040,
+   "unit": "Ns/m",
+   "kind": "float",
+   "min": 3000.0,
+   "max": 11500.0,
+   "step": 250.0
+  },
+  {
+   "id": "Dampers.Rear.SlowBump",
+   "corners": [
+    "Dampers.RearLeft.SlowBump",
+    "Dampers.RearRight.SlowBump"
+   ],
+   "section": "Dampers",
+   "label": "Slow Bump Rear",
+   "axle": "Rear",
+   "suffix": "SlowBump",
+   "order": 3050,
+   "unit": "Ns/m",
+   "kind": "float",
+   "min": 1500.0,
+   "max": 5750.0,
+   "step": 250.0
+  },
+  {
+   "id": "Dampers.Rear.SlowRebound",
+   "corners": [
+    "Dampers.RearLeft.SlowRebound",
+    "Dampers.RearRight.SlowRebound"
+   ],
+   "section": "Dampers",
+   "label": "Slow Rebound Rear",
+   "axle": "Rear",
+   "suffix": "SlowRebound",
+   "order": 3060,
+   "unit": "Ns/m",
+   "kind": "float",
+   "min": 2000.0,
+   "max": 10000.0,
+   "step": 250.0
+  },
+  {
+   "id": "Dampers.Rear.FastBump",
+   "corners": [
+    "Dampers.RearLeft.FastBump",
+    "Dampers.RearRight.FastBump"
+   ],
+   "section": "Dampers",
+   "label": "Fast Bump Rear",
+   "axle": "Rear",
+   "suffix": "FastBump",
+   "order": 3070,
+   "unit": "Ns/m",
+   "kind": "float",
+   "min": 1000.0,
+   "max": 4500.0,
+   "step": 250.0
+  },
+  {
+   "id": "Dampers.Rear.FastRebound",
+   "corners": [
+    "Dampers.RearLeft.FastRebound",
+    "Dampers.RearRight.FastRebound"
+   ],
+   "section": "Dampers",
+   "label": "Fast Rebound Rear",
+   "axle": "Rear",
+   "suffix": "FastRebound",
+   "order": 3080,
+   "unit": "Ns/m",
+   "kind": "float",
+   "min": 1500.0,
+   "max": 9000.0,
+   "step": 250.0
+  },
+  {
+   "id": "Axles.Front.ARBStiffness",
+   "corners": [
+    "Axles.Front.ARBStiffness"
+   ],
+   "section": "Axles",
+   "label": "Anti-roll Bar Stiffness Front",
+   "axle": "Front",
+   "suffix": "ARBStiffness",
+   "order": 4010,
+   "unit": "N/m",
+   "kind": "float",
+   "min": 0.0,
+   "max": 7500.0,
+   "step": 250.0
+  },
+  {
+   "id": "Axles.Rear.ARBStiffness",
+   "corners": [
+    "Axles.Rear.ARBStiffness"
+   ],
+   "section": "Axles",
+   "label": "Anti-roll Bar Stiffness Rear",
+   "axle": "Rear",
+   "suffix": "ARBStiffness",
+   "order": 4020,
+   "unit": "N/m",
+   "kind": "float",
+   "min": 0.0,
+   "max": 9250.0,
+   "step": 250.0
+  },
+  {
+   "id": "Differentials.Rear.DifferentialRatio",
+   "corners": [
+    "Differentials.Rear.DifferentialRatio"
+   ],
+   "section": "Differentials",
+   "label": "Differential Ratio Rear",
+   "axle": "Rear",
+   "suffix": "DifferentialRatio",
+   "order": 5035,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Gears",
+   "options": [
+    {
+     "id": "65//17",
+     "label": "65//17"
+    },
+    {
+     "id": "65//19",
+     "label": "65//19"
+    }
+   ]
+  },
+  {
+   "id": "Differentials.Rear.LSDRamps",
+   "corners": [
+    "Differentials.Rear.LSDRamps"
+   ],
+   "section": "Differentials",
+   "label": "LSD Power/Coast Ramp Rear",
+   "axle": "Rear",
+   "suffix": "LSDRamps",
+   "order": 5040,
+   "unit": "",
+   "kind": "option",
+   "wrap": "LSDRampAngles",
+   "options": [
+    {
+     "id": "60_70",
+     "label": "60/70"
+    },
+    {
+     "id": "50_65",
+     "label": "50/65"
+    },
+    {
+     "id": "45_50",
+     "label": "45/50"
+    }
+   ]
+  },
+  {
+   "id": "Differentials.Rear.LSDPreload",
+   "corners": [
+    "Differentials.Rear.LSDPreload"
+   ],
+   "section": "Differentials",
+   "label": "LSD Preload Rear",
+   "axle": "Rear",
+   "suffix": "LSDPreload",
+   "order": 5050,
+   "unit": "Nm",
+   "kind": "float",
+   "min": 0.0,
+   "max": 220.0,
+   "step": 1.0
+  },
+  {
+   "id": "Differentials.Rear.LSDFrictionPlates",
+   "corners": [
+    "Differentials.Rear.LSDFrictionPlates"
+   ],
+   "section": "Differentials",
+   "label": "Plates Number Rear",
+   "axle": "Rear",
+   "suffix": "LSDFrictionPlates",
+   "order": 5060,
+   "unit": "",
+   "kind": "int",
+   "min": 2.0,
+   "max": 4.0,
+   "step": 1
+  },
+  {
+   "id": "Wheels.Front.TyrePressure",
+   "corners": [
+    "Wheels.FrontLeft.TyrePressure",
+    "Wheels.FrontRight.TyrePressure"
+   ],
+   "section": "Wheels",
+   "label": "Pressure Front",
+   "axle": "Front",
+   "suffix": "TyrePressure",
+   "order": 6020,
+   "unit": "psi",
+   "kind": "float",
+   "min": 10.0,
+   "max": 40.0,
+   "step": 1.0
+  },
+  {
+   "id": "Wheels.Front.Camber",
+   "corners": [
+    "Wheels.FrontLeft.Camber",
+    "Wheels.FrontRight.Camber"
+   ],
+   "section": "Wheels",
+   "label": "Camber Front",
+   "axle": "Front",
+   "suffix": "Camber",
+   "order": 6030,
+   "unit": "°",
+   "kind": "float",
+   "min": -3.0,
+   "max": 0.5,
+   "step": 0.1
+  },
+  {
+   "id": "Wheels.Front.Toe",
+   "corners": [
+    "Wheels.FrontLeft.Toe",
+    "Wheels.FrontRight.Toe"
+   ],
+   "section": "Wheels",
+   "label": "Toe Front",
+   "axle": "Front",
+   "suffix": "Toe",
+   "order": 6040,
+   "unit": "m",
+   "kind": "float",
+   "min": -0.001,
+   "max": 0.001,
+   "step": 0.0001
+  },
+  {
+   "id": "Wheels.Rear.TyrePressure",
+   "corners": [
+    "Wheels.RearLeft.TyrePressure",
+    "Wheels.RearRight.TyrePressure"
+   ],
+   "section": "Wheels",
+   "label": "Pressure Rear",
+   "axle": "Rear",
+   "suffix": "TyrePressure",
+   "order": 6050,
+   "unit": "psi",
+   "kind": "float",
+   "min": 10.0,
+   "max": 40.0,
+   "step": 1.0
+  },
+  {
+   "id": "Wheels.Rear.Camber",
+   "corners": [
+    "Wheels.RearLeft.Camber",
+    "Wheels.RearRight.Camber"
+   ],
+   "section": "Wheels",
+   "label": "Camber Rear",
+   "axle": "Rear",
+   "suffix": "Camber",
+   "order": 6060,
+   "unit": "°",
+   "kind": "float",
+   "min": -3.0,
+   "max": 0.0,
+   "step": 0.1
+  },
+  {
+   "id": "Brakes.Front.Disc",
+   "corners": [
+    "Brakes.FrontLeft.Disc",
+    "Brakes.FrontRight.Disc"
+   ],
+   "section": "Brakes",
+   "label": "Brake Discs Front",
+   "axle": "Front",
+   "suffix": "Disc",
+   "order": 7010,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Discs",
+   "options": [
+    {
+     "id": "APLockheed_CP4448-81_267x28_Baffled_5x108_APLockheedDisc00",
+     "label": "267/156x28 B Type1"
+    },
+    {
+     "id": "Girling_271mm_Type1_271x22_Planar_5x108_GirlingDisc00",
+     "label": "271/160x22 P Type1"
+    }
+   ]
+  },
+  {
+   "id": "Brakes.Front.Caliper",
+   "corners": [
+    "Brakes.FrontLeft.Caliper",
+    "Brakes.FrontRight.Caliper"
+   ],
+   "section": "Brakes",
+   "label": "Brake Calipers Front",
+   "axle": "Front",
+   "suffix": "Caliper",
+   "order": 7020,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Calipers",
+   "dependsOn": "Brakes.Front.Disc",
+   "optionsBy": {
+    "APLockheed_CP4448-81_267x28_Baffled_5x108_APLockheedDisc00": [
+     {
+      "id": "APLockheed_CP2279_4x44.5_APLockheedCaliper02",
+      "label": "4x44.4 Type1"
+     }
+    ],
+    "Girling_271mm_Type1_271x22_Planar_5x108_GirlingDisc00": [
+     {
+      "id": "ATE_Porsche_911_S-Type_2x48_ATECaliper00",
+      "label": "2x48 Type2"
+     },
+     {
+      "id": "ATE_Alfa_1750/2000_Wide_2x48_ATECaliper04",
+      "label": "2x48 Type4"
+     }
+    ]
+   }
+  },
+  {
+   "id": "Brakes.Front.PadCompound",
+   "corners": [
+    "Brakes.FrontLeft.PadCompound",
+    "Brakes.FrontRight.PadCompound"
+   ],
+   "section": "Brakes",
+   "label": "Brake Pads Front",
+   "axle": "Front",
+   "suffix": "PadCompound",
+   "order": 7030,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Pads",
+   "dependsOn": "Brakes.Front.Caliper",
+   "optionsBy": {
+    "APLockheed_CP2279_4x44.5_APLockheedCaliper02": [
+     {
+      "id": "Type13_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type13_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type13_Hard",
+      "label": "Hard"
+     }
+    ],
+    "ATE_Alfa_1750/2000_Wide_2x48_ATECaliper04": [
+     {
+      "id": "Type07_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type07_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type07_Hard",
+      "label": "Hard"
+     }
+    ],
+    "ATE_Porsche_911_S-Type_2x48_ATECaliper00": [
+     {
+      "id": "Type07_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type07_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type07_Hard",
+      "label": "Hard"
+     }
+    ]
+   }
+  },
+  {
+   "id": "Brakes.BrakesMain.FrontBias",
+   "corners": [
+    "Brakes.BrakesMain.FrontBias"
+   ],
+   "section": "Brakes",
+   "label": "Front Bias",
+   "axle": "",
+   "suffix": "FrontBias",
+   "order": 7040,
+   "unit": "",
+   "kind": "float",
+   "min": 0.25,
+   "max": 0.75,
+   "step": 0.01
+  },
+  {
+   "id": "Brakes.BrakesMain.HandbrakeForce",
+   "corners": [
+    "Brakes.BrakesMain.HandbrakeForce"
+   ],
+   "section": "Brakes",
+   "label": "Handbrake Force",
+   "axle": "",
+   "suffix": "HandbrakeForce",
+   "order": 7070,
+   "unit": "",
+   "kind": "float",
+   "min": 0.5,
+   "max": 1.5,
+   "step": 0.01
+  },
+  {
+   "id": "Brakes.Rear.Disc",
+   "corners": [
+    "Brakes.RearLeft.Disc",
+    "Brakes.RearRight.Disc"
+   ],
+   "section": "Brakes",
+   "label": "Brake Discs Rear",
+   "axle": "Rear",
+   "suffix": "Disc",
+   "order": 7080,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Discs",
+   "options": [
+    {
+     "id": "APLockheed_CP4448-81_267x28_Baffled_5x108_APLockheedDisc00_LanciaStratosHF_Rear",
+     "label": "267/156x28 B Type1"
+    },
+    {
+     "id": "Girling_271mm_Type2_271x20_Planar_5x108_GirlingDisc01",
+     "label": "271/180x20 P Type1"
+    }
+   ]
+  },
+  {
+   "id": "Brakes.Rear.Caliper",
+   "corners": [
+    "Brakes.RearLeft.Caliper",
+    "Brakes.RearRight.Caliper"
+   ],
+   "section": "Brakes",
+   "label": "Brake Calipers Rear",
+   "axle": "Rear",
+   "suffix": "Caliper",
+   "order": 7090,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Calipers",
+   "dependsOn": "Brakes.Rear.Disc",
+   "optionsBy": {
+    "APLockheed_CP4448-81_267x28_Baffled_5x108_APLockheedDisc00_LanciaStratosHF_Rear": [
+     {
+      "id": "APLockheed_CP2271_4x38.1_APLockheedCaliper01",
+      "label": "4x38.1 Type1"
+     }
+    ],
+    "Girling_271mm_Type2_271x20_Planar_5x108_GirlingDisc01": [
+     {
+      "id": "ATE_Lancia_Stratos_Wide_2x38_ATECaliper02",
+      "label": "2x38 Type2"
+     }
+    ]
+   }
+  },
+  {
+   "id": "Brakes.Rear.PadCompound",
+   "corners": [
+    "Brakes.RearLeft.PadCompound",
+    "Brakes.RearRight.PadCompound"
+   ],
+   "section": "Brakes",
+   "label": "Brake Pads Rear",
+   "axle": "Rear",
+   "suffix": "PadCompound",
+   "order": 7100,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Pads",
+   "dependsOn": "Brakes.Rear.Caliper",
+   "optionsBy": {
+    "APLockheed_CP2271_4x38.1_APLockheedCaliper01": [
+     {
+      "id": "Type09_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type09_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type09_Hard",
+      "label": "Hard"
+     }
+    ],
+    "ATE_Lancia_Stratos_Wide_2x38_ATECaliper02": [
+     {
+      "id": "Type08_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type08_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type08_Hard",
+      "label": "Hard"
+     }
+    ]
+   }
+  }
+ ],
+ "setups": [
+  {
+   "name": "Tarmac · Balanced",
+   "surface": "Tarmac",
+   "preset": "Balanced",
+   "values": {
+    "Gearbox.GearboxMain.GearsSet": "LanciaStratosSet0",
+    "Gearbox.GearboxMain.GearPrimary": "33//31*31//30",
+    "Suspensions.Front.AdjusterRing": 0.05,
+    "Suspensions.Front.SpringStiffness": 65000,
+    "Suspensions.Rear.AdjusterRing": 0.065,
+    "Suspensions.Rear.SpringStiffness": 42500,
+    "Dampers.Front.SlowBump": 4250,
+    "Dampers.Front.SlowRebound": 6750,
+    "Dampers.Front.FastBump": 3750,
+    "Dampers.Front.FastRebound": 6750,
+    "Dampers.Rear.SlowBump": 2250,
+    "Dampers.Rear.SlowRebound": 5250,
+    "Dampers.Rear.FastBump": 2000,
+    "Dampers.Rear.FastRebound": 5250,
+    "Axles.Front.ARBStiffness": 3250,
+    "Axles.Rear.ARBStiffness": 2500,
+    "Differentials.Rear.DifferentialRatio": "65//19",
+    "Differentials.Rear.LSDRamps": "50_65",
+    "Differentials.Rear.LSDPreload": 40,
+    "Differentials.Rear.LSDFrictionPlates": 4,
+    "Wheels.Front.TyrePressure": 25,
+    "Wheels.Front.Camber": -2.1,
+    "Wheels.Front.Toe": 0,
+    "Wheels.Rear.TyrePressure": 26,
+    "Wheels.Rear.Camber": -1.9,
+    "Brakes.Front.Disc": "APLockheed_CP4448-81_267x28_Baffled_5x108_APLockheedDisc00",
+    "Brakes.Front.Caliper": "APLockheed_CP2279_4x44.5_APLockheedCaliper02",
+    "Brakes.Front.PadCompound": "Type13_Medium",
+    "Brakes.BrakesMain.FrontBias": 0.53,
+    "Brakes.BrakesMain.HandbrakeForce": 1,
+    "Brakes.Rear.Disc": "APLockheed_CP4448-81_267x28_Baffled_5x108_APLockheedDisc00_LanciaStratosHF_Rear",
+    "Brakes.Rear.Caliper": "APLockheed_CP2271_4x38.1_APLockheedCaliper01",
+    "Brakes.Rear.PadCompound": "Type09_Medium"
+   }
+  },
+  {
+   "name": "Gravel · Balanced",
+   "surface": "Gravel",
+   "preset": "Balanced",
+   "values": {
+    "Gearbox.GearboxMain.GearsSet": "LanciaStratosSet1",
+    "Gearbox.GearboxMain.GearPrimary": "33//31*31//30",
+    "Suspensions.Front.AdjusterRing": 0.115,
+    "Suspensions.Front.SpringStiffness": 35000,
+    "Suspensions.Rear.AdjusterRing": 0.118,
+    "Suspensions.Rear.SpringStiffness": 35000,
+    "Dampers.Front.SlowBump": 2500,
+    "Dampers.Front.SlowRebound": 3750,
+    "Dampers.Front.FastBump": 2000,
+    "Dampers.Front.FastRebound": 3750,
+    "Dampers.Rear.SlowBump": 1500,
+    "Dampers.Rear.SlowRebound": 2750,
+    "Dampers.Rear.FastBump": 1250,
+    "Dampers.Rear.FastRebound": 2750,
+    "Axles.Front.ARBStiffness": 1250,
+    "Axles.Rear.ARBStiffness": 0,
+    "Differentials.Rear.DifferentialRatio": "65//19",
+    "Differentials.Rear.LSDRamps": "45_50",
+    "Differentials.Rear.LSDPreload": 120,
+    "Differentials.Rear.LSDFrictionPlates": 4,
+    "Wheels.Front.TyrePressure": 28,
+    "Wheels.Front.Camber": -2.5,
+    "Wheels.Front.Toe": 0,
+    "Wheels.Rear.TyrePressure": 28,
+    "Wheels.Rear.Camber": -3,
+    "Brakes.Front.Disc": "Girling_271mm_Type1_271x22_Planar_5x108_GirlingDisc00",
+    "Brakes.Front.Caliper": "ATE_Alfa_1750/2000_Wide_2x48_ATECaliper04",
+    "Brakes.Front.PadCompound": "Type07_Medium",
+    "Brakes.BrakesMain.FrontBias": 0.53,
+    "Brakes.BrakesMain.HandbrakeForce": 1,
+    "Brakes.Rear.Disc": "Girling_271mm_Type2_271x20_Planar_5x108_GirlingDisc01",
+    "Brakes.Rear.Caliper": "ATE_Lancia_Stratos_Wide_2x38_ATECaliper02",
+    "Brakes.Rear.PadCompound": "Type08_Medium"
+   }
+  }
+ ]
+}

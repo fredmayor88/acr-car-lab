@@ -1,0 +1,832 @@
+{
+ "slug": "peugeot-208-rally4",
+ "saveId": "Peugeot208Rally4",
+ "gameVersion": "0.7",
+ "asset": "DA_Peugeot208Rally4",
+ "wheelsSet": "Peugeot208Rally4",
+ "compounds": [
+  {
+   "id": "TarmacSoft",
+   "label": "Tarmac Soft"
+  },
+  {
+   "id": "TarmacMedium",
+   "label": "Tarmac Medium"
+  },
+  {
+   "id": "TarmacHard",
+   "label": "Tarmac Hard"
+  },
+  {
+   "id": "TarmacWet",
+   "label": "Tarmac Wet"
+  },
+  {
+   "id": "TarmacWinter",
+   "label": "Tarmac Winter"
+  },
+  {
+   "id": "TarmacSnow",
+   "label": "Tarmac Snow"
+  },
+  {
+   "id": "GravelSoft",
+   "label": "Gravel Soft"
+  },
+  {
+   "id": "GravelMedium",
+   "label": "Gravel Medium"
+  },
+  {
+   "id": "GravelHard",
+   "label": "Gravel Hard"
+  },
+  {
+   "id": "FullSnow",
+   "label": "Snow (Studs)"
+  }
+ ],
+ "defaultCompound": {
+  "Tarmac": "TarmacSoft",
+  "Gravel": "GravelSoft",
+  "Snow": "FullSnow"
+ },
+ "body": {
+  "pickup": {
+   "front": [
+    -0.0,
+    -0.48353,
+    0.68023
+   ],
+   "rear": [
+    0.0,
+    -0.44813,
+    -1.62132
+   ]
+  },
+  "floorY": -0.37333,
+  "floorSlope": -0.0,
+  "boxes": [
+   {
+    "name": "CentralBox",
+    "centre": [
+     0.0,
+     0.30837,
+     -0.24567
+    ],
+    "half": [
+     0.97369,
+     0.66154,
+     1.05346
+    ]
+   },
+   {
+    "name": "HoodBox",
+    "centre": [
+     0.0,
+     0.04485,
+     1.43365
+    ],
+    "half": [
+     0.87878,
+     0.41818,
+     0.62586
+    ]
+   },
+   {
+    "name": "BootBox",
+    "centre": [
+     0.0,
+     0.30539,
+     -1.71006
+    ],
+    "half": [
+     0.861,
+     0.56549,
+     0.41092
+    ]
+   }
+  ],
+  "fuelTank": [
+   0.0,
+   -0.02,
+   -0.774
+  ],
+  "driverEye": [
+   0.31937,
+   0.62327,
+   -0.45398
+  ],
+  "coDriverEye": [
+   -0.31937,
+   0.62327,
+   -0.45398
+  ],
+  "graphicOffsetCm": [
+   0.0,
+   -2.4,
+   -57.0
+  ],
+  "graphicPitchDeg": 0.0
+ },
+ "params": [
+  {
+   "id": "Suspensions.Front.AdjusterRing",
+   "corners": [
+    "Suspensions.FrontLeft.AdjusterRing",
+    "Suspensions.FrontRight.AdjusterRing"
+   ],
+   "section": "Suspensions",
+   "label": "Adjuster Ring Front",
+   "axle": "Front",
+   "suffix": "AdjusterRing",
+   "order": 2010,
+   "unit": "m",
+   "kind": "float",
+   "min": 0.0,
+   "max": 0.18,
+   "step": 0.0005
+  },
+  {
+   "id": "Suspensions.Front.SpringStiffness",
+   "corners": [
+    "Suspensions.FrontLeft.SpringStiffness",
+    "Suspensions.FrontRight.SpringStiffness"
+   ],
+   "section": "Suspensions",
+   "label": "Spring Stiffness Front",
+   "axle": "Front",
+   "suffix": "SpringStiffness",
+   "order": 2020,
+   "unit": "N/m",
+   "kind": "float",
+   "min": 31000.0,
+   "max": 56500.0,
+   "step": 5100.0
+  },
+  {
+   "id": "Suspensions.Rear.AdjusterRing",
+   "corners": [
+    "Suspensions.RearLeft.AdjusterRing",
+    "Suspensions.RearRight.AdjusterRing"
+   ],
+   "section": "Suspensions",
+   "label": "Adjuster Ring Rear",
+   "axle": "Rear",
+   "suffix": "AdjusterRing",
+   "order": 2030,
+   "unit": "m",
+   "kind": "float",
+   "min": 0.0,
+   "max": 0.18,
+   "step": 0.0005
+  },
+  {
+   "id": "Suspensions.Rear.SpringStiffness",
+   "corners": [
+    "Suspensions.RearLeft.SpringStiffness",
+    "Suspensions.RearRight.SpringStiffness"
+   ],
+   "section": "Suspensions",
+   "label": "Spring Stiffness Rear",
+   "axle": "Rear",
+   "suffix": "SpringStiffness",
+   "order": 2040,
+   "unit": "N/m",
+   "kind": "float",
+   "min": 28000.0,
+   "max": 52000.0,
+   "step": 4800.0
+  },
+  {
+   "id": "Dampers.Front.SlowBump",
+   "corners": [
+    "Dampers.FrontLeft.SlowBump",
+    "Dampers.FrontRight.SlowBump"
+   ],
+   "section": "Dampers",
+   "label": "Slow Bump Front",
+   "axle": "Front",
+   "suffix": "SlowBump",
+   "order": 3010,
+   "unit": "Ns/m",
+   "kind": "float",
+   "min": 2400.0,
+   "max": 6495.0,
+   "step": 105.0
+  },
+  {
+   "id": "Dampers.Front.SlowRebound",
+   "corners": [
+    "Dampers.FrontLeft.SlowRebound",
+    "Dampers.FrontRight.SlowRebound"
+   ],
+   "section": "Dampers",
+   "label": "Slow Rebound Front",
+   "axle": "Front",
+   "suffix": "SlowRebound",
+   "order": 3020,
+   "unit": "Ns/m",
+   "kind": "float",
+   "min": 3600.0,
+   "max": 9913.0,
+   "step": 107.0
+  },
+  {
+   "id": "Dampers.Front.FastBump",
+   "corners": [
+    "Dampers.FrontLeft.FastBump",
+    "Dampers.FrontRight.FastBump"
+   ],
+   "section": "Dampers",
+   "label": "Fast Bump Front",
+   "axle": "Front",
+   "suffix": "FastBump",
+   "order": 3030,
+   "unit": "Ns/m",
+   "kind": "float",
+   "min": 1500.0,
+   "max": 4097.0,
+   "step": 53.0
+  },
+  {
+   "id": "Dampers.Front.FastRebound",
+   "corners": [
+    "Dampers.FrontLeft.FastRebound",
+    "Dampers.FrontRight.FastRebound"
+   ],
+   "section": "Dampers",
+   "label": "Fast Rebound Front",
+   "axle": "Front",
+   "suffix": "FastRebound",
+   "order": 3040,
+   "unit": "Ns/m",
+   "kind": "float",
+   "min": 3600.0,
+   "max": 9913.0,
+   "step": 107.0
+  },
+  {
+   "id": "Dampers.Rear.SlowBump",
+   "corners": [
+    "Dampers.RearLeft.SlowBump",
+    "Dampers.RearRight.SlowBump"
+   ],
+   "section": "Dampers",
+   "label": "Slow Bump Rear",
+   "axle": "Rear",
+   "suffix": "SlowBump",
+   "order": 3050,
+   "unit": "Ns/m",
+   "kind": "float",
+   "min": 2100.0,
+   "max": 5805.0,
+   "step": 95.0
+  },
+  {
+   "id": "Dampers.Rear.SlowRebound",
+   "corners": [
+    "Dampers.RearLeft.SlowRebound",
+    "Dampers.RearRight.SlowRebound"
+   ],
+   "section": "Dampers",
+   "label": "Slow Rebound Rear",
+   "axle": "Rear",
+   "suffix": "SlowRebound",
+   "order": 3060,
+   "unit": "Ns/m",
+   "kind": "float",
+   "min": 3100.0,
+   "max": 8705.0,
+   "step": 95.0
+  },
+  {
+   "id": "Dampers.Rear.FastBump",
+   "corners": [
+    "Dampers.RearLeft.FastBump",
+    "Dampers.RearRight.FastBump"
+   ],
+   "section": "Dampers",
+   "label": "Fast Bump Rear",
+   "axle": "Rear",
+   "suffix": "FastBump",
+   "order": 3070,
+   "unit": "Ns/m",
+   "kind": "float",
+   "min": 1300.0,
+   "max": 3603.0,
+   "step": 47.0
+  },
+  {
+   "id": "Dampers.Rear.FastRebound",
+   "corners": [
+    "Dampers.RearLeft.FastRebound",
+    "Dampers.RearRight.FastRebound"
+   ],
+   "section": "Dampers",
+   "label": "Fast Rebound Rear",
+   "axle": "Rear",
+   "suffix": "FastRebound",
+   "order": 3080,
+   "unit": "Ns/m",
+   "kind": "float",
+   "min": 3100.0,
+   "max": 8705.0,
+   "step": 95.0
+  },
+  {
+   "id": "Axles.Front.ARBStiffness",
+   "corners": [
+    "Axles.Front.ARBStiffness"
+   ],
+   "section": "Axles",
+   "label": "Anti-roll Bar Stiffness Front",
+   "axle": "Front",
+   "suffix": "ARBStiffness",
+   "order": 4010,
+   "unit": "N/m",
+   "kind": "float",
+   "min": 3470.0,
+   "max": 17125.0,
+   "step": 2731.0
+  },
+  {
+   "id": "Axles.Rear.ARBStiffness",
+   "corners": [
+    "Axles.Rear.ARBStiffness"
+   ],
+   "section": "Axles",
+   "label": "Anti-roll Bar Stiffness Rear",
+   "axle": "Rear",
+   "suffix": "ARBStiffness",
+   "order": 4020,
+   "unit": "N/m",
+   "kind": "float",
+   "min": 12050.0,
+   "max": 21500.0,
+   "step": 3150.0
+  },
+  {
+   "id": "Differentials.Front.LSDRamps",
+   "corners": [
+    "Differentials.Front.LSDRamps"
+   ],
+   "section": "Differentials",
+   "label": "LSD Power/Coast Ramp Front",
+   "axle": "Front",
+   "suffix": "LSDRamps",
+   "order": 5010,
+   "unit": "",
+   "kind": "option",
+   "wrap": "LSDRampAngles",
+   "options": [
+    {
+     "id": "27_57",
+     "label": "27/57"
+    },
+    {
+     "id": "35_63",
+     "label": "35/63"
+    }
+   ]
+  },
+  {
+   "id": "Differentials.Front.LSDPreload",
+   "corners": [
+    "Differentials.Front.LSDPreload"
+   ],
+   "section": "Differentials",
+   "label": "LSD Preload Front",
+   "axle": "Front",
+   "suffix": "LSDPreload",
+   "order": 5020,
+   "unit": "Nm",
+   "kind": "float",
+   "min": 40.0,
+   "max": 200.0,
+   "step": 1.0
+  },
+  {
+   "id": "Differentials.Front.LSDFrictionPlates",
+   "corners": [
+    "Differentials.Front.LSDFrictionPlates"
+   ],
+   "section": "Differentials",
+   "label": "Plates Number Front",
+   "axle": "Front",
+   "suffix": "LSDFrictionPlates",
+   "order": 5030,
+   "unit": "",
+   "kind": "int",
+   "min": 2.0,
+   "max": 6.0,
+   "step": 1
+  },
+  {
+   "id": "Wheels.Front.TyrePressure",
+   "corners": [
+    "Wheels.FrontLeft.TyrePressure",
+    "Wheels.FrontRight.TyrePressure"
+   ],
+   "section": "Wheels",
+   "label": "Pressure Front",
+   "axle": "Front",
+   "suffix": "TyrePressure",
+   "order": 6020,
+   "unit": "psi",
+   "kind": "float",
+   "min": 10.0,
+   "max": 40.0,
+   "step": 1.0
+  },
+  {
+   "id": "Wheels.Front.Camber",
+   "corners": [
+    "Wheels.FrontLeft.Camber",
+    "Wheels.FrontRight.Camber"
+   ],
+   "section": "Wheels",
+   "label": "Camber Front",
+   "axle": "Front",
+   "suffix": "Camber",
+   "order": 6030,
+   "unit": "°",
+   "kind": "float",
+   "min": -6.5,
+   "max": 0.0,
+   "step": 0.1
+  },
+  {
+   "id": "Wheels.Front.Toe",
+   "corners": [
+    "Wheels.FrontLeft.Toe",
+    "Wheels.FrontRight.Toe"
+   ],
+   "section": "Wheels",
+   "label": "Toe Front",
+   "axle": "Front",
+   "suffix": "Toe",
+   "order": 6040,
+   "unit": "m",
+   "kind": "float",
+   "min": -0.001,
+   "max": 0.001,
+   "step": 0.0001
+  },
+  {
+   "id": "Wheels.Rear.TyrePressure",
+   "corners": [
+    "Wheels.RearLeft.TyrePressure",
+    "Wheels.RearRight.TyrePressure"
+   ],
+   "section": "Wheels",
+   "label": "Pressure Rear",
+   "axle": "Rear",
+   "suffix": "TyrePressure",
+   "order": 6050,
+   "unit": "psi",
+   "kind": "float",
+   "min": 10.0,
+   "max": 40.0,
+   "step": 1.0
+  },
+  {
+   "id": "Wheels.Rear.Camber",
+   "corners": [
+    "Wheels.RearLeft.Camber",
+    "Wheels.RearRight.Camber"
+   ],
+   "section": "Wheels",
+   "label": "Camber Rear",
+   "axle": "Rear",
+   "suffix": "Camber",
+   "order": 6060,
+   "unit": "°",
+   "kind": "float",
+   "min": -6.5,
+   "max": 0.0,
+   "step": 0.1
+  },
+  {
+   "id": "Brakes.Front.Disc",
+   "corners": [
+    "Brakes.FrontLeft.Disc",
+    "Brakes.FrontRight.Disc"
+   ],
+   "section": "Brakes",
+   "label": "Brake Discs Front",
+   "axle": "Front",
+   "suffix": "Disc",
+   "order": 7010,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Discs",
+   "options": [
+    {
+     "id": "Peugeot_904207038B_285x26_Baffled_4x108_PeugeotDisc01",
+     "label": "285/175x26 B Type1"
+    },
+    {
+     "id": "Peugeot_904921028B_330x30_Baffled_4x108_PeugeotDisc00",
+     "label": "330/185x30 B Type1"
+    }
+   ]
+  },
+  {
+   "id": "Brakes.Front.Caliper",
+   "corners": [
+    "Brakes.FrontLeft.Caliper",
+    "Brakes.FrontRight.Caliper"
+   ],
+   "section": "Brakes",
+   "label": "Brake Calipers Front",
+   "axle": "Front",
+   "suffix": "Caliper",
+   "order": 7020,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Calipers",
+   "dependsOn": "Brakes.Front.Disc",
+   "optionsBy": {
+    "Peugeot_904207038B_285x26_Baffled_4x108_PeugeotDisc01": [
+     {
+      "id": "TMPerformance_904667368C_4x36/41_TMPerformanceCaliper00",
+      "label": "4x36/41 Type1"
+     }
+    ],
+    "Peugeot_904921028B_330x30_Baffled_4x108_PeugeotDisc00": [
+     {
+      "id": "TMPerformance_904667368C_4x36/41_TMPerformanceCaliper00",
+      "label": "4x36/41 Type1"
+     }
+    ]
+   }
+  },
+  {
+   "id": "Brakes.Front.PadCompound",
+   "corners": [
+    "Brakes.FrontLeft.PadCompound",
+    "Brakes.FrontRight.PadCompound"
+   ],
+   "section": "Brakes",
+   "label": "Brake Pads Front",
+   "axle": "Front",
+   "suffix": "PadCompound",
+   "order": 7030,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Pads",
+   "dependsOn": "Brakes.Front.Caliper",
+   "optionsBy": {
+    "TMPerformance_904667368C_4x36/41_TMPerformanceCaliper00": [
+     {
+      "id": "Type20_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type20_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type20_Hard",
+      "label": "Hard"
+     }
+    ]
+   }
+  },
+  {
+   "id": "Brakes.BrakesMain.ProportioningPreload",
+   "corners": [
+    "Brakes.BrakesMain.ProportioningPreload"
+   ],
+   "section": "Brakes",
+   "label": "Proportioning Preload",
+   "axle": "",
+   "suffix": "ProportioningPreload",
+   "order": 7045,
+   "unit": "MPa",
+   "kind": "float",
+   "min": 1.0,
+   "max": 8.5,
+   "step": 0.5
+  },
+  {
+   "id": "Brakes.BrakesMain.HandbrakeForce",
+   "corners": [
+    "Brakes.BrakesMain.HandbrakeForce"
+   ],
+   "section": "Brakes",
+   "label": "Handbrake Force",
+   "axle": "",
+   "suffix": "HandbrakeForce",
+   "order": 7070,
+   "unit": "",
+   "kind": "float",
+   "min": 0.5,
+   "max": 1.5,
+   "step": 0.01
+  },
+  {
+   "id": "Brakes.Rear.Disc",
+   "corners": [
+    "Brakes.RearLeft.Disc",
+    "Brakes.RearRight.Disc"
+   ],
+   "section": "Brakes",
+   "label": "Brake Discs Rear",
+   "axle": "Rear",
+   "suffix": "Disc",
+   "order": 7080,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Discs",
+   "options": [
+    {
+     "id": "Peugeot_904644488B_290x8_Planar_4x108_PeugeotDisc02",
+     "label": "290/205x8 P Type1"
+    }
+   ]
+  },
+  {
+   "id": "Brakes.Rear.Caliper",
+   "corners": [
+    "Brakes.RearLeft.Caliper",
+    "Brakes.RearRight.Caliper"
+   ],
+   "section": "Brakes",
+   "label": "Brake Calipers Rear",
+   "axle": "Rear",
+   "suffix": "Caliper",
+   "order": 7090,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Calipers",
+   "dependsOn": "Brakes.Rear.Disc",
+   "optionsBy": {
+    "Peugeot_904644488B_290x8_Planar_4x108_PeugeotDisc02": [
+     {
+      "id": "TMPerformance_904653278A_2x28.6_TMPerformanceCaliper01",
+      "label": "2x28.6 Type1"
+     }
+    ]
+   }
+  },
+  {
+   "id": "Brakes.Rear.PadCompound",
+   "corners": [
+    "Brakes.RearLeft.PadCompound",
+    "Brakes.RearRight.PadCompound"
+   ],
+   "section": "Brakes",
+   "label": "Brake Pads Rear",
+   "axle": "Rear",
+   "suffix": "PadCompound",
+   "order": 7100,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Pads",
+   "dependsOn": "Brakes.Rear.Caliper",
+   "optionsBy": {
+    "TMPerformance_904653278A_2x28.6_TMPerformanceCaliper01": [
+     {
+      "id": "Type21_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type21_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type21_Hard",
+      "label": "Hard"
+     }
+    ]
+   }
+  }
+ ],
+ "setups": [
+  {
+   "name": "Tarmac · Balanced",
+   "surface": "Tarmac",
+   "preset": "Balanced",
+   "values": {
+    "Suspensions.Front.AdjusterRing": 0.066,
+    "Suspensions.Front.SpringStiffness": 46300,
+    "Suspensions.Rear.AdjusterRing": 0.062,
+    "Suspensions.Rear.SpringStiffness": 42400,
+    "Dampers.Front.SlowBump": 3555,
+    "Dampers.Front.SlowRebound": 5847,
+    "Dampers.Front.FastBump": 2348,
+    "Dampers.Front.FastRebound": 5847,
+    "Dampers.Rear.SlowBump": 3525,
+    "Dampers.Rear.SlowRebound": 3670,
+    "Dampers.Rear.FastBump": 2522,
+    "Dampers.Rear.FastRebound": 3670,
+    "Axles.Front.ARBStiffness": 8932,
+    "Axles.Rear.ARBStiffness": 15200,
+    "Differentials.Front.LSDRamps": "27_57",
+    "Differentials.Front.LSDPreload": 130,
+    "Differentials.Front.LSDFrictionPlates": 6,
+    "Wheels.Front.TyrePressure": 25,
+    "Wheels.Front.Camber": -3,
+    "Wheels.Front.Toe": 0,
+    "Wheels.Rear.TyrePressure": 27,
+    "Wheels.Rear.Camber": -2.5,
+    "Brakes.Front.Disc": "Peugeot_904921028B_330x30_Baffled_4x108_PeugeotDisc00",
+    "Brakes.Front.Caliper": "TMPerformance_904667368C_4x36/41_TMPerformanceCaliper00",
+    "Brakes.Front.PadCompound": "Type20_Medium",
+    "Brakes.BrakesMain.ProportioningPreload": 4.5,
+    "Brakes.BrakesMain.HandbrakeForce": 1,
+    "Brakes.Rear.Disc": "Peugeot_904644488B_290x8_Planar_4x108_PeugeotDisc02",
+    "Brakes.Rear.Caliper": "TMPerformance_904653278A_2x28.6_TMPerformanceCaliper01",
+    "Brakes.Rear.PadCompound": "Type21_Medium"
+   },
+   "unedited": {
+    "Other.Electronic.EngineMap": "0",
+    "Other.Electronic.ThrottleMap": "0"
+   }
+  },
+  {
+   "name": "Tarmac · Aggressive",
+   "surface": "Tarmac",
+   "preset": "Aggressive",
+   "values": {
+    "Suspensions.Front.AdjusterRing": 0.066,
+    "Suspensions.Front.SpringStiffness": 46300,
+    "Suspensions.Rear.AdjusterRing": 0.062,
+    "Suspensions.Rear.SpringStiffness": 42400,
+    "Dampers.Front.SlowBump": 3555,
+    "Dampers.Front.SlowRebound": 5847,
+    "Dampers.Front.FastBump": 2348,
+    "Dampers.Front.FastRebound": 5847,
+    "Dampers.Rear.SlowBump": 3525,
+    "Dampers.Rear.SlowRebound": 3670,
+    "Dampers.Rear.FastBump": 2522,
+    "Dampers.Rear.FastRebound": 3670,
+    "Axles.Front.ARBStiffness": 8932,
+    "Axles.Rear.ARBStiffness": 18350,
+    "Differentials.Front.LSDRamps": "27_57",
+    "Differentials.Front.LSDPreload": 130,
+    "Differentials.Front.LSDFrictionPlates": 6,
+    "Wheels.Front.TyrePressure": 25,
+    "Wheels.Front.Camber": -3.5,
+    "Wheels.Front.Toe": 0,
+    "Wheels.Rear.TyrePressure": 27,
+    "Wheels.Rear.Camber": -2.5,
+    "Brakes.Front.Disc": "Peugeot_904921028B_330x30_Baffled_4x108_PeugeotDisc00",
+    "Brakes.Front.Caliper": "TMPerformance_904667368C_4x36/41_TMPerformanceCaliper00",
+    "Brakes.Front.PadCompound": "Type20_Medium",
+    "Brakes.BrakesMain.ProportioningPreload": 4.5,
+    "Brakes.BrakesMain.HandbrakeForce": 1,
+    "Brakes.Rear.Disc": "Peugeot_904644488B_290x8_Planar_4x108_PeugeotDisc02",
+    "Brakes.Rear.Caliper": "TMPerformance_904653278A_2x28.6_TMPerformanceCaliper01",
+    "Brakes.Rear.PadCompound": "Type21_Medium"
+   },
+   "unedited": {
+    "Other.Electronic.EngineMap": "0",
+    "Other.Electronic.ThrottleMap": "0"
+   }
+  },
+  {
+   "name": "Gravel · Balanced",
+   "surface": "Gravel",
+   "preset": "Balanced",
+   "values": {
+    "Suspensions.Front.AdjusterRing": 0.144,
+    "Suspensions.Front.SpringStiffness": 36100,
+    "Suspensions.Rear.AdjusterRing": 0.131,
+    "Suspensions.Rear.SpringStiffness": 32800,
+    "Dampers.Front.SlowBump": 2715,
+    "Dampers.Front.SlowRebound": 3600,
+    "Dampers.Front.FastBump": 2083,
+    "Dampers.Front.FastRebound": 3600,
+    "Dampers.Rear.SlowBump": 2385,
+    "Dampers.Rear.SlowRebound": 3480,
+    "Dampers.Rear.FastBump": 2099,
+    "Dampers.Rear.FastRebound": 3480,
+    "Axles.Front.ARBStiffness": 3470,
+    "Axles.Rear.ARBStiffness": 12050,
+    "Differentials.Front.LSDRamps": "35_63",
+    "Differentials.Front.LSDPreload": 90,
+    "Differentials.Front.LSDFrictionPlates": 6,
+    "Wheels.Front.TyrePressure": 29,
+    "Wheels.Front.Camber": -3.4,
+    "Wheels.Front.Toe": -0.001,
+    "Wheels.Rear.TyrePressure": 30,
+    "Wheels.Rear.Camber": -4.5,
+    "Brakes.Front.Disc": "Peugeot_904207038B_285x26_Baffled_4x108_PeugeotDisc01",
+    "Brakes.Front.Caliper": "TMPerformance_904667368C_4x36/41_TMPerformanceCaliper00",
+    "Brakes.Front.PadCompound": "Type20_Hard",
+    "Brakes.BrakesMain.ProportioningPreload": 5.5,
+    "Brakes.BrakesMain.HandbrakeForce": 1,
+    "Brakes.Rear.Disc": "Peugeot_904644488B_290x8_Planar_4x108_PeugeotDisc02",
+    "Brakes.Rear.Caliper": "TMPerformance_904653278A_2x28.6_TMPerformanceCaliper01",
+    "Brakes.Rear.PadCompound": "Type21_Soft"
+   },
+   "unedited": {
+    "Other.Electronic.EngineMap": "1",
+    "Other.Electronic.ThrottleMap": "1"
+   }
+  }
+ ]
+}

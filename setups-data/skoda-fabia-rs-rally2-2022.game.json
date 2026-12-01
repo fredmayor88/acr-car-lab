@@ -1,0 +1,905 @@
+{
+ "slug": "skoda-fabia-rs-rally2-2022",
+ "gameVersion": "0.7",
+ "car": {
+  "name": "Skoda Fabia RS Rally2",
+  "mass": 1097.4200439453125,
+  "fuel": {
+   "litres": 0,
+   "density": 0.74
+  },
+  "inertia": [
+   1558,
+   1456,
+   380
+  ],
+  "wheelbase": 2.569000005722046,
+  "frontWeight": 0.5669999718666077,
+  "track": {
+   "front": 1.649999976158142,
+   "rear": 1.649999976158142
+  },
+  "baseY": {
+   "front": -0.15600000321865082,
+   "rear": -0.15299999713897705
+  },
+  "hub": {
+   "front": {
+    "Mass": 47.720001220703125,
+    "AdjusterRing": 0.06300000101327896,
+    "K": 55000,
+    "HelperRange": 0,
+    "StaticCamber": -2.299999952316284,
+    "Damper": {
+     "FastThresholdBump": 0.10000000149011612,
+     "FastThresholdRebound": 0.10000000149011612,
+     "Slow": {
+      "Bump": 3750,
+      "Rebound": 5250
+     },
+     "Fast": {
+      "Bump": 2750,
+      "Rebound": 5250
+     }
+    }
+   },
+   "rear": {
+    "Mass": 48.119998931884766,
+    "AdjusterRing": 0.0560000017285347,
+    "K": 50000,
+    "HelperRange": 0,
+    "StaticCamber": -1.7999999523162842,
+    "Damper": {
+     "FastThresholdBump": 0.10000000149011612,
+     "FastThresholdRebound": 0.10000000149011612,
+     "Slow": {
+      "Bump": 3750,
+      "Rebound": 5750
+     },
+     "Fast": {
+      "Bump": 3250,
+      "Rebound": 5750
+     }
+    }
+   }
+  },
+  "arb": {
+   "front": 11750,
+   "rear": 16750
+  },
+  "suspension": {
+   "front": {
+    "HubInertiaBox": [
+     0.225,
+     0.65,
+     0.65
+    ],
+    "UseHubInertiaCylinder": true,
+    "HubInertiaCylinderRad": 0.32499998807907104,
+    "HubInertiaCylinderLen": 0.22499999403953552,
+    "SpringCarAttachment": [
+     0.285,
+     0.51,
+     -0.0575
+    ],
+    "SpringHubAttachment": [
+     0.175,
+     -0.034,
+     -0.103
+    ],
+    "DamperCarAttachment": [
+     0.285,
+     0.51,
+     -0.0575
+    ],
+    "DamperHubAttachment": [
+     0.175,
+     -0.034,
+     -0.103
+    ],
+    "BpUpType": 2,
+    "BpUpDef": {
+     "Gap": 0.03500000014901161,
+     "Bumpstop": -2,
+     "stop": {
+      "asset": "DA_Bumpstop_12",
+      "Length": 0.054999999701976776,
+      "BaseArea": 0.0020000000949949026,
+      "AreaReduction": 0.699999988079071,
+      "C1Coeff": 1.100000023841858,
+      "C2Coeff": 0.23000000417232513,
+      "DampingBump": 500,
+      "DampingRebound": 3500
+     }
+    },
+    "BpDnType": 2,
+    "BpDnDef": {
+     "Gap": 0.15600000321865082,
+     "Bumpstop": -1,
+     "stop": {
+      "asset": "DA_Bumpstop_08",
+      "Length": 0.009999999776482582,
+      "BaseArea": 0.0020000000949949026,
+      "AreaReduction": 0,
+      "C1Coeff": 0.5699999928474426,
+      "C2Coeff": 0.11999999731779099,
+      "DampingBump": 100,
+      "DampingRebound": 2000
+     }
+    },
+    "SteerRefBottom": [
+     0.07,
+     -0.182,
+     0.021
+    ],
+    "SteerRefUpper": [
+     0.285,
+     0.51,
+     -0.0575
+    ],
+    "EnergyAntiBreaking": true,
+    "JointFixingAntiBreaking": true,
+    "MaxVerticalEnergy": 11000,
+    "MaxHorizontalEnergy": 5000,
+    "SpringCarAttachmentBody": "STRUT",
+    "DamperCarAttachmentBody": "STRUT",
+    "BpUpCarAttachmentBody": "STRUT",
+    "BpDnCarAttachmentBody": "STRUT",
+    "Bodies": [
+     {
+      "Name": "STRUT",
+      "Mass": 0.5,
+      "Position": [
+       0.285,
+       0.51,
+       -0.0575
+      ],
+      "Size": [
+       0.05,
+       0.025,
+       0.05
+      ],
+      "IsSymmetrical": true,
+      "IsAxle": 0,
+      "IsPitman": 0
+     }
+    ],
+    "Joints": [
+     {
+      "Name": "HUB_STRUT",
+      "Body_1": "STRUT",
+      "Body_2": "",
+      "Type": 4,
+      "Attachment_Inside": [
+       0.285,
+       0.51,
+       -0.0575
+      ],
+      "Attachment_Outside": [
+       0.175,
+       -0.034,
+       -0.103
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "CAR_STRUT",
+      "Body_1": "",
+      "Body_2": "STRUT",
+      "Type": 5,
+      "Attachment_Inside": [
+       0.285,
+       0.51,
+       -0.0575
+      ],
+      "Attachment_Outside": [
+       0.285,
+       0.51,
+       -0.0575
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "LCA_Front",
+      "Body_1": "",
+      "Body_2": "",
+      "Type": 1,
+      "Attachment_Inside": [
+       0.4725,
+       -0.193,
+       0.021
+      ],
+      "Attachment_Outside": [
+       0.07,
+       -0.182,
+       0.021
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "LCA_Rear",
+      "Body_1": "",
+      "Body_2": "",
+      "Type": 1,
+      "Attachment_Inside": [
+       0.438,
+       -0.167,
+       -0.27
+      ],
+      "Attachment_Outside": [
+       0.07,
+       -0.182,
+       0.021
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "SteeringRod",
+      "Body_1": "",
+      "Body_2": "",
+      "Type": 1,
+      "Attachment_Inside": [
+       0.53,
+       -0.114,
+       -0.155
+      ],
+      "Attachment_Outside": [
+       0.107,
+       -0.096,
+       -0.115
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": true,
+      "IsSymmetrical": true
+     }
+    ],
+    "asset": "DA_SkodaFabiaRSRally2_Suspension_Front_Tarmac"
+   },
+   "rear": {
+    "HubInertiaBox": [
+     0.225,
+     0.65,
+     0.65
+    ],
+    "UseHubInertiaCylinder": true,
+    "HubInertiaCylinderRad": 0.32499998807907104,
+    "HubInertiaCylinderLen": 0.22499999403953552,
+    "SpringCarAttachment": [
+     0.285,
+     0.53,
+     -0.0725
+    ],
+    "SpringHubAttachment": [
+     0.175,
+     -0.02,
+     -0.105
+    ],
+    "DamperCarAttachment": [
+     0.285,
+     0.53,
+     -0.0725
+    ],
+    "DamperHubAttachment": [
+     0.175,
+     -0.02,
+     -0.105
+    ],
+    "BpUpType": 2,
+    "BpUpDef": {
+     "Gap": 0.04500000178813934,
+     "Bumpstop": -2,
+     "stop": {
+      "asset": "DA_Bumpstop_13",
+      "Length": 0.06499999761581421,
+      "BaseArea": 0.0020000000949949026,
+      "AreaReduction": 0.75,
+      "C1Coeff": 1.100000023841858,
+      "C2Coeff": 0.23000000417232513,
+      "DampingBump": 500,
+      "DampingRebound": 3500
+     }
+    },
+    "BpDnType": 2,
+    "BpDnDef": {
+     "Gap": 0.1420000046491623,
+     "Bumpstop": -1,
+     "stop": {
+      "asset": "DA_Bumpstop_08",
+      "Length": 0.009999999776482582,
+      "BaseArea": 0.0020000000949949026,
+      "AreaReduction": 0,
+      "C1Coeff": 0.5699999928474426,
+      "C2Coeff": 0.11999999731779099,
+      "DampingBump": 100,
+      "DampingRebound": 2000
+     }
+    },
+    "SteerRefBottom": [
+     0.065,
+     -0.177,
+     0.03
+    ],
+    "SteerRefUpper": [
+     0.285,
+     0.53,
+     -0.0725
+    ],
+    "EnergyAntiBreaking": true,
+    "JointFixingAntiBreaking": true,
+    "MaxVerticalEnergy": 11000,
+    "MaxHorizontalEnergy": 5000,
+    "SpringCarAttachmentBody": "STRUT",
+    "DamperCarAttachmentBody": "STRUT",
+    "BpUpCarAttachmentBody": "STRUT",
+    "BpDnCarAttachmentBody": "STRUT",
+    "Bodies": [
+     {
+      "Name": "STRUT",
+      "Mass": 0.5,
+      "Position": [
+       0.285,
+       0.53,
+       -0.0725
+      ],
+      "Size": [
+       0.05,
+       0.025,
+       0.05
+      ],
+      "IsSymmetrical": true,
+      "IsAxle": 0,
+      "IsPitman": 0
+     }
+    ],
+    "Joints": [
+     {
+      "Name": "HUB_STRUT",
+      "Body_1": "STRUT",
+      "Body_2": "",
+      "Type": 4,
+      "Attachment_Inside": [
+       0.285,
+       0.53,
+       -0.0725
+      ],
+      "Attachment_Outside": [
+       0.175,
+       -0.02,
+       -0.105
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "CAR_STRUT",
+      "Body_1": "",
+      "Body_2": "STRUT",
+      "Type": 5,
+      "Attachment_Inside": [
+       0.285,
+       0.53,
+       -0.0725
+      ],
+      "Attachment_Outside": [
+       0.285,
+       0.53,
+       -0.0725
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "LCA_Front",
+      "Body_1": "",
+      "Body_2": "",
+      "Type": 1,
+      "Attachment_Inside": [
+       0.444,
+       -0.146,
+       0.167
+      ],
+      "Attachment_Outside": [
+       0.065,
+       -0.177,
+       0.03
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "LCA_Rear",
+      "Body_1": "",
+      "Body_2": "",
+      "Type": 1,
+      "Attachment_Inside": [
+       0.515,
+       -0.18,
+       -0.135
+      ],
+      "Attachment_Outside": [
+       0.065,
+       -0.177,
+       0.03
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "SteeringRod",
+      "Body_1": "",
+      "Body_2": "",
+      "Type": 1,
+      "Attachment_Inside": [
+       0.56,
+       -0.095,
+       -0.11
+      ],
+      "Attachment_Outside": [
+       0.103,
+       -0.1,
+       -0.11
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": true,
+      "IsSymmetrical": true
+     }
+    ],
+    "asset": "DA_SkodaFabiaRSRally2_Suspension_Rear_Tarmac"
+   }
+  },
+  "compounds": {
+   "TarmacSoft": {
+    "front": {
+     "tyre": {
+      "width": 0.22499999403953552,
+      "radius": 0.32499998807907104,
+      "mass": 11,
+      "stiffnessDeflated": 69500,
+      "stiffnessPerPsi": 5535,
+      "damping": 350,
+      "pressureIdeal": 28,
+      "code": "225/45R18",
+      "model": "Pirelli Pzero RK 235/40R18",
+      "rimDiameter": 0.4572
+     },
+     "disc": "Skoda_355mm_Fabia_RS_Evo_355x32_Baffled_5x120_SkodaDisc01"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.22499999403953552,
+      "radius": 0.32499998807907104,
+      "mass": 11,
+      "stiffnessDeflated": 69500,
+      "stiffnessPerPsi": 5535,
+      "damping": 350,
+      "pressureIdeal": 28,
+      "code": "225/45R18",
+      "model": "Pirelli Pzero RK 235/40R18",
+      "rimDiameter": 0.4572
+     },
+     "disc": "Skoda_300mm_Fabia_RS_Evo_300x32_Baffled_5x120_SkodaDisc00"
+    }
+   },
+   "TarmacMedium": {
+    "front": {
+     "tyre": {
+      "width": 0.22499999403953552,
+      "radius": 0.32499998807907104,
+      "mass": 11,
+      "stiffnessDeflated": 70250,
+      "stiffnessPerPsi": 5720,
+      "damping": 350,
+      "pressureIdeal": 28,
+      "code": "225/45R18",
+      "model": "Pirelli Pzero RK 235/40R18",
+      "rimDiameter": 0.4572
+     },
+     "disc": "Skoda_355mm_Fabia_RS_Evo_355x32_Baffled_5x120_SkodaDisc01"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.22499999403953552,
+      "radius": 0.32499998807907104,
+      "mass": 11,
+      "stiffnessDeflated": 70250,
+      "stiffnessPerPsi": 5720,
+      "damping": 350,
+      "pressureIdeal": 28,
+      "code": "225/45R18",
+      "model": "Pirelli Pzero RK 235/40R18",
+      "rimDiameter": 0.4572
+     },
+     "disc": "Skoda_300mm_Fabia_RS_Evo_300x32_Baffled_5x120_SkodaDisc00"
+    }
+   },
+   "TarmacHard": {
+    "front": {
+     "tyre": {
+      "width": 0.22499999403953552,
+      "radius": 0.32499998807907104,
+      "mass": 11,
+      "stiffnessDeflated": 71000,
+      "stiffnessPerPsi": 5985,
+      "damping": 350,
+      "pressureIdeal": 28,
+      "code": "225/45R18",
+      "model": "Pirelli Pzero RK 235/40R18",
+      "rimDiameter": 0.4572
+     },
+     "disc": "Skoda_355mm_Fabia_RS_Evo_355x32_Baffled_5x120_SkodaDisc01"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.22499999403953552,
+      "radius": 0.32499998807907104,
+      "mass": 11,
+      "stiffnessDeflated": 71000,
+      "stiffnessPerPsi": 5985,
+      "damping": 350,
+      "pressureIdeal": 28,
+      "code": "225/45R18",
+      "model": "Pirelli Pzero RK 235/40R18",
+      "rimDiameter": 0.4572
+     },
+     "disc": "Skoda_300mm_Fabia_RS_Evo_300x32_Baffled_5x120_SkodaDisc00"
+    }
+   },
+   "TarmacWet": {
+    "front": {
+     "tyre": {
+      "width": 0.22499999403953552,
+      "radius": 0.32499998807907104,
+      "mass": 11.100000381469727,
+      "stiffnessDeflated": 69500,
+      "stiffnessPerPsi": 5535,
+      "damping": 350,
+      "pressureIdeal": 28,
+      "code": "225/45R18",
+      "model": "Pirelli Pzero RKW 235/40R18",
+      "rimDiameter": 0.4572
+     },
+     "disc": "Skoda_355mm_Fabia_RS_Evo_355x32_Baffled_5x120_SkodaDisc01"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.22499999403953552,
+      "radius": 0.32499998807907104,
+      "mass": 11.100000381469727,
+      "stiffnessDeflated": 69500,
+      "stiffnessPerPsi": 5535,
+      "damping": 350,
+      "pressureIdeal": 28,
+      "code": "225/45R18",
+      "model": "Pirelli Pzero RKW 235/40R18",
+      "rimDiameter": 0.4572
+     },
+     "disc": "Skoda_300mm_Fabia_RS_Evo_300x32_Baffled_5x120_SkodaDisc00"
+    }
+   },
+   "TarmacWinter": {
+    "front": {
+     "tyre": {
+      "width": 0.2199999988079071,
+      "radius": 0.32499998807907104,
+      "mass": 15.300000190734863,
+      "stiffnessDeflated": 69500,
+      "stiffnessPerPsi": 10530,
+      "damping": 400,
+      "pressureIdeal": 28,
+      "code": "220/45R18",
+      "model": "Pirelli Sottozero Snow 235/40R18",
+      "rimDiameter": 0.4572
+     },
+     "disc": "Skoda_300mm_Fabia_RS_Evo_300x32_Baffled_5x120_SkodaDisc00"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.2199999988079071,
+      "radius": 0.32499998807907104,
+      "mass": 15.300000190734863,
+      "stiffnessDeflated": 69500,
+      "stiffnessPerPsi": 10530,
+      "damping": 400,
+      "pressureIdeal": 28,
+      "code": "220/45R18",
+      "model": "Pirelli Sottozero Snow 235/40R18",
+      "rimDiameter": 0.4572
+     },
+     "disc": "Skoda_300mm_Fabia_RS_Evo_300x32_Baffled_5x120_SkodaDisc00"
+    }
+   },
+   "TarmacSnow": {
+    "front": {
+     "tyre": {
+      "width": 0.2199999988079071,
+      "radius": 0.32499998807907104,
+      "mass": 15.300000190734863,
+      "stiffnessDeflated": 69500,
+      "stiffnessPerPsi": 10530,
+      "damping": 400,
+      "pressureIdeal": 28,
+      "code": "220/45R18",
+      "model": "Pirelli Sottozero Snow 235/40R18",
+      "rimDiameter": 0.4572
+     },
+     "disc": "Skoda_300mm_Fabia_RS_Evo_300x32_Baffled_5x120_SkodaDisc00"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.2199999988079071,
+      "radius": 0.32499998807907104,
+      "mass": 15.300000190734863,
+      "stiffnessDeflated": 69500,
+      "stiffnessPerPsi": 10530,
+      "damping": 400,
+      "pressureIdeal": 28,
+      "code": "220/45R18",
+      "model": "Pirelli Sottozero Snow 235/40R18",
+      "rimDiameter": 0.4572
+     },
+     "disc": "Skoda_300mm_Fabia_RS_Evo_300x32_Baffled_5x120_SkodaDisc00"
+    }
+   },
+   "GravelSoft": {
+    "front": {
+     "tyre": {
+      "width": 0.2199999988079071,
+      "radius": 0.32499998807907104,
+      "mass": 11.800000190734863,
+      "stiffnessDeflated": 66500,
+      "stiffnessPerPsi": 5440,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "220/60R15",
+      "model": "Pirelli Scorpion K 205/65R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "Skoda_300mm_Fabia_RS_Evo_300x32_Baffled_5x120_SkodaDisc00"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.2199999988079071,
+      "radius": 0.32499998807907104,
+      "mass": 11.800000190734863,
+      "stiffnessDeflated": 66500,
+      "stiffnessPerPsi": 5440,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "220/60R15",
+      "model": "Pirelli Scorpion K 205/65R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "Skoda_300mm_Fabia_RS_Evo_300x32_Baffled_5x120_SkodaDisc00"
+    }
+   },
+   "GravelMedium": {
+    "front": {
+     "tyre": {
+      "width": 0.2199999988079071,
+      "radius": 0.32499998807907104,
+      "mass": 11.800000190734863,
+      "stiffnessDeflated": 67250,
+      "stiffnessPerPsi": 5740,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "220/60R15",
+      "model": "Pirelli Scorpion K 205/65R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "Skoda_300mm_Fabia_RS_Evo_300x32_Baffled_5x120_SkodaDisc00"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.2199999988079071,
+      "radius": 0.32499998807907104,
+      "mass": 11.800000190734863,
+      "stiffnessDeflated": 67250,
+      "stiffnessPerPsi": 5740,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "220/60R15",
+      "model": "Pirelli Scorpion K 205/65R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "Skoda_300mm_Fabia_RS_Evo_300x32_Baffled_5x120_SkodaDisc00"
+    }
+   },
+   "GravelHard": {
+    "front": {
+     "tyre": {
+      "width": 0.2199999988079071,
+      "radius": 0.32499998807907104,
+      "mass": 11.800000190734863,
+      "stiffnessDeflated": 68000,
+      "stiffnessPerPsi": 6015,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "220/60R15",
+      "model": "Pirelli Scorpion K 205/65R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "Skoda_300mm_Fabia_RS_Evo_300x32_Baffled_5x120_SkodaDisc00"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.2199999988079071,
+      "radius": 0.32499998807907104,
+      "mass": 11.800000190734863,
+      "stiffnessDeflated": 68000,
+      "stiffnessPerPsi": 6015,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "220/60R15",
+      "model": "Pirelli Scorpion K 205/65R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "Skoda_300mm_Fabia_RS_Evo_300x32_Baffled_5x120_SkodaDisc00"
+    }
+   },
+   "FullSnow": {
+    "front": {
+     "tyre": {
+      "width": 0.20200000703334808,
+      "radius": 0.32499998807907104,
+      "mass": 11.5,
+      "stiffnessDeflated": 66500,
+      "stiffnessPerPsi": 11600,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "200/65R15",
+      "model": "Pirelli Sottozero Ice 1 205/65R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "Skoda_300mm_Fabia_RS_Evo_300x32_Baffled_5x120_SkodaDisc00"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.20200000703334808,
+      "radius": 0.32499998807907104,
+      "mass": 11.5,
+      "stiffnessDeflated": 66500,
+      "stiffnessPerPsi": 11600,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "200/65R15",
+      "model": "Pirelli Sottozero Ice 1 205/65R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "Skoda_300mm_Fabia_RS_Evo_300x32_Baffled_5x120_SkodaDisc00"
+    }
+   }
+  },
+  "discs": {
+   "Skoda_300mm_Fabia_RS_Evo_300x32_Baffled_5x120_SkodaDisc00": {
+    "id": "Skoda_300mm_Fabia_RS_Evo_300x32_Baffled_5x120_SkodaDisc00",
+    "label": "300/193x32 B Type1",
+    "diameter": 0.30000001192092896,
+    "thickness": 0.03200000151991844,
+    "effRadius": 0.12700000405311584
+   },
+   "Skoda_355mm_Fabia_RS_Evo_355x32_Baffled_5x120_SkodaDisc01": {
+    "id": "Skoda_355mm_Fabia_RS_Evo_355x32_Baffled_5x120_SkodaDisc01",
+    "label": "355/249x32 B Type1",
+    "diameter": 0.35499998927116394,
+    "thickness": 0.03200000151991844,
+    "effRadius": 0.15399999916553497
+   }
+  }
+ },
+ "stages": [
+  {
+   "id": "Munster",
+   "name": "Vallée de Munster",
+   "location": "Alsace",
+   "surfaces": [
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "Saverne",
+   "name": "Saverne",
+   "location": "Alsace",
+   "surfaces": [
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "WalesS4HafrenSouth",
+   "name": "Hafren South",
+   "location": "Wales",
+   "surfaces": [
+    "Gravel"
+   ]
+  },
+  {
+   "id": "WalesS3HafrenNorth",
+   "name": "Hafren North",
+   "location": "Wales",
+   "surfaces": [
+    "Gravel"
+   ]
+  },
+  {
+   "id": "LivignoTestTrack01",
+   "name": "Ice Track",
+   "location": "Livigno Circuit",
+   "surfaces": [
+    "Gravel",
+    "Snow"
+   ]
+  },
+  {
+   "id": "MonteCarloS1Bollene",
+   "name": "Col de Turini",
+   "location": "Monte Carlo",
+   "surfaces": [
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "MonteCarloS2Sisteron",
+   "name": "Sisteron",
+   "location": "Monte Carlo",
+   "surfaces": [
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "GreeceS4Loutraki",
+   "name": "Loutraki",
+   "location": "Greece",
+   "surfaces": [
+    "Gravel"
+   ]
+  },
+  {
+   "id": "GreeceS3Elatia",
+   "name": "Elatia",
+   "location": "Greece",
+   "surfaces": [
+    "Gravel",
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "SwedenS1Vargasen",
+   "name": "Vargåsen",
+   "location": "Sweden",
+   "surfaces": [
+    "Gravel",
+    "Snow"
+   ]
+  },
+  {
+   "id": "SwedenS3Fredriksberg",
+   "name": "Fredriksberg",
+   "location": "Sweden",
+   "surfaces": [
+    "Gravel",
+    "Snow"
+   ]
+  }
+ ]
+}

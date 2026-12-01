@@ -1,0 +1,870 @@
+{
+ "slug": "fiat-124-abarth-rally-16v-1974",
+ "saveId": "Fiat124Abarth",
+ "gameVersion": "0.7",
+ "asset": "DA_Fiat124Abarth",
+ "wheelsSet": "FIATAbarth124Rally16V",
+ "compounds": [
+  {
+   "id": "TarmacSoft",
+   "label": "Tarmac Soft"
+  },
+  {
+   "id": "TarmacMedium",
+   "label": "Tarmac Medium"
+  },
+  {
+   "id": "TarmacHard",
+   "label": "Tarmac Hard"
+  },
+  {
+   "id": "TarmacWet",
+   "label": "Tarmac Wet"
+  },
+  {
+   "id": "TarmacWinter",
+   "label": "Tarmac Winter"
+  },
+  {
+   "id": "TarmacSnow",
+   "label": "Tarmac Snow"
+  },
+  {
+   "id": "GravelSoft",
+   "label": "Gravel Soft"
+  },
+  {
+   "id": "GravelMedium",
+   "label": "Gravel Medium"
+  },
+  {
+   "id": "GravelHard",
+   "label": "Gravel Hard"
+  },
+  {
+   "id": "FullSnow",
+   "label": "Snow (Studs)"
+  }
+ ],
+ "defaultCompound": {
+  "Tarmac": "TarmacSoft",
+  "Gravel": "GravelSoft",
+  "Snow": "FullSnow"
+ },
+ "body": {
+  "pickup": null,
+  "floorY": -0.40843,
+  "floorSlope": 0.006109,
+  "boxes": [
+   {
+    "name": "CentralBox",
+    "centre": [
+     0.0,
+     0.3611,
+     -0.44024
+    ],
+    "half": [
+     0.86095,
+     0.76226,
+     0.94011
+    ]
+   },
+   {
+    "name": "HoodBox",
+    "centre": [
+     0.0,
+     -0.02509,
+     1.09363
+    ],
+    "half": [
+     0.85118,
+     0.37973,
+     0.59136
+    ]
+   },
+   {
+    "name": "BootBox",
+    "centre": [
+     0.0,
+     0.01394,
+     -1.81836
+    ],
+    "half": [
+     0.86277,
+     0.36084,
+     0.4401
+    ]
+   }
+  ],
+  "fuelTank": [
+   0.0,
+   0.14405,
+   -1.57195
+  ],
+  "driverEye": [
+   0.28992,
+   0.47206,
+   -0.64678
+  ],
+  "coDriverEye": [
+   -0.28992,
+   0.47206,
+   -0.64678
+  ],
+  "graphicOffsetCm": [
+   0.0,
+   -26.8,
+   -49.8
+  ],
+  "graphicPitchDeg": -0.35
+ },
+ "params": [
+  {
+   "id": "Gearbox.GearboxMain.GearsSet",
+   "corners": [
+    "Gearbox.GearboxMain.GearsSet"
+   ],
+   "section": "Gearbox",
+   "label": "Gear Set",
+   "axle": "",
+   "suffix": "GearsSet",
+   "order": 1010,
+   "unit": "",
+   "kind": "option",
+   "wrap": "GearsSets",
+   "options": [
+    {
+     "id": "Fiat124AbarthSet0",
+     "label": "1"
+    },
+    {
+     "id": "Fiat124AbarthSet1",
+     "label": "2"
+    }
+   ]
+  },
+  {
+   "id": "Suspensions.Front.AdjusterRing",
+   "corners": [
+    "Suspensions.FrontLeft.AdjusterRing",
+    "Suspensions.FrontRight.AdjusterRing"
+   ],
+   "section": "Suspensions",
+   "label": "Adjuster Ring Front",
+   "axle": "Front",
+   "suffix": "AdjusterRing",
+   "order": 2010,
+   "unit": "m",
+   "kind": "float",
+   "min": 0.035,
+   "max": 0.11,
+   "step": 0.075
+  },
+  {
+   "id": "Suspensions.Front.SpringStiffness",
+   "corners": [
+    "Suspensions.FrontLeft.SpringStiffness",
+    "Suspensions.FrontRight.SpringStiffness"
+   ],
+   "section": "Suspensions",
+   "label": "Spring Stiffness Front",
+   "axle": "Front",
+   "suffix": "SpringStiffness",
+   "order": 2020,
+   "unit": "N/m",
+   "kind": "float",
+   "min": 52000.0,
+   "max": 130000.0,
+   "step": 78000.0
+  },
+  {
+   "id": "Suspensions.Rear.AdjusterRing",
+   "corners": [
+    "Suspensions.RearLeft.AdjusterRing",
+    "Suspensions.RearRight.AdjusterRing"
+   ],
+   "section": "Suspensions",
+   "label": "Adjuster Ring Rear",
+   "axle": "Rear",
+   "suffix": "AdjusterRing",
+   "order": 2030,
+   "unit": "m",
+   "kind": "float",
+   "min": 0.045,
+   "max": 0.1,
+   "step": 0.055
+  },
+  {
+   "id": "Suspensions.Rear.SpringStiffness",
+   "corners": [
+    "Suspensions.RearLeft.SpringStiffness",
+    "Suspensions.RearRight.SpringStiffness"
+   ],
+   "section": "Suspensions",
+   "label": "Spring Stiffness Rear",
+   "axle": "Rear",
+   "suffix": "SpringStiffness",
+   "order": 2040,
+   "unit": "N/m",
+   "kind": "float",
+   "min": 32500.0,
+   "max": 50000.0,
+   "step": 17500.0
+  },
+  {
+   "id": "Dampers.Front.SlowBump",
+   "corners": [
+    "Dampers.FrontLeft.SlowBump",
+    "Dampers.FrontRight.SlowBump"
+   ],
+   "section": "Dampers",
+   "label": "Slow Bump Front",
+   "axle": "Front",
+   "suffix": "SlowBump",
+   "order": 3010,
+   "unit": "Ns/m",
+   "kind": "float",
+   "min": 2000.0,
+   "max": 7500.0,
+   "step": 250.0
+  },
+  {
+   "id": "Dampers.Front.SlowRebound",
+   "corners": [
+    "Dampers.FrontLeft.SlowRebound",
+    "Dampers.FrontRight.SlowRebound"
+   ],
+   "section": "Dampers",
+   "label": "Slow Rebound Front",
+   "axle": "Front",
+   "suffix": "SlowRebound",
+   "order": 3020,
+   "unit": "Ns/m",
+   "kind": "float",
+   "min": 3000.0,
+   "max": 9000.0,
+   "step": 250.0
+  },
+  {
+   "id": "Dampers.Front.FastBump",
+   "corners": [
+    "Dampers.FrontLeft.FastBump",
+    "Dampers.FrontRight.FastBump"
+   ],
+   "section": "Dampers",
+   "label": "Fast Bump Front",
+   "axle": "Front",
+   "suffix": "FastBump",
+   "order": 3030,
+   "unit": "Ns/m",
+   "kind": "float",
+   "min": 1500.0,
+   "max": 7000.0,
+   "step": 250.0
+  },
+  {
+   "id": "Dampers.Front.FastRebound",
+   "corners": [
+    "Dampers.FrontLeft.FastRebound",
+    "Dampers.FrontRight.FastRebound"
+   ],
+   "section": "Dampers",
+   "label": "Fast Rebound Front",
+   "axle": "Front",
+   "suffix": "FastRebound",
+   "order": 3040,
+   "unit": "Ns/m",
+   "kind": "float",
+   "min": 3000.0,
+   "max": 9000.0,
+   "step": 250.0
+  },
+  {
+   "id": "Dampers.Rear.SlowBump",
+   "corners": [
+    "Dampers.RearLeft.SlowBump",
+    "Dampers.RearRight.SlowBump"
+   ],
+   "section": "Dampers",
+   "label": "Slow Bump Rear",
+   "axle": "Rear",
+   "suffix": "SlowBump",
+   "order": 3050,
+   "unit": "Ns/m",
+   "kind": "float",
+   "min": 1000.0,
+   "max": 4000.0,
+   "step": 250.0
+  },
+  {
+   "id": "Dampers.Rear.SlowRebound",
+   "corners": [
+    "Dampers.RearLeft.SlowRebound",
+    "Dampers.RearRight.SlowRebound"
+   ],
+   "section": "Dampers",
+   "label": "Slow Rebound Rear",
+   "axle": "Rear",
+   "suffix": "SlowRebound",
+   "order": 3060,
+   "unit": "Ns/m",
+   "kind": "float",
+   "min": 2000.0,
+   "max": 6500.0,
+   "step": 250.0
+  },
+  {
+   "id": "Dampers.Rear.FastBump",
+   "corners": [
+    "Dampers.RearLeft.FastBump",
+    "Dampers.RearRight.FastBump"
+   ],
+   "section": "Dampers",
+   "label": "Fast Bump Rear",
+   "axle": "Rear",
+   "suffix": "FastBump",
+   "order": 3070,
+   "unit": "Ns/m",
+   "kind": "float",
+   "min": 1000.0,
+   "max": 3500.0,
+   "step": 250.0
+  },
+  {
+   "id": "Dampers.Rear.FastRebound",
+   "corners": [
+    "Dampers.RearLeft.FastRebound",
+    "Dampers.RearRight.FastRebound"
+   ],
+   "section": "Dampers",
+   "label": "Fast Rebound Rear",
+   "axle": "Rear",
+   "suffix": "FastRebound",
+   "order": 3080,
+   "unit": "Ns/m",
+   "kind": "float",
+   "min": 2000.0,
+   "max": 6500.0,
+   "step": 250.0
+  },
+  {
+   "id": "Axles.Front.ARBStiffness",
+   "corners": [
+    "Axles.Front.ARBStiffness"
+   ],
+   "section": "Axles",
+   "label": "Anti-roll Bar Stiffness Front",
+   "axle": "Front",
+   "suffix": "ARBStiffness",
+   "order": 4010,
+   "unit": "N/m",
+   "kind": "float",
+   "min": 6500.0,
+   "max": 7800.0,
+   "step": 650.0
+  },
+  {
+   "id": "Axles.Rear.ARBStiffness",
+   "corners": [
+    "Axles.Rear.ARBStiffness"
+   ],
+   "section": "Axles",
+   "label": "Anti-roll Bar Stiffness Rear",
+   "axle": "Rear",
+   "suffix": "ARBStiffness",
+   "order": 4020,
+   "unit": "N/m",
+   "kind": "float",
+   "min": 3830.0,
+   "max": 5000.0,
+   "step": 234.0
+  },
+  {
+   "id": "Differentials.Rear.DifferentialRatio",
+   "corners": [
+    "Differentials.Rear.DifferentialRatio"
+   ],
+   "section": "Differentials",
+   "label": "Differential Ratio Rear",
+   "axle": "Rear",
+   "suffix": "DifferentialRatio",
+   "order": 5035,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Gears",
+   "options": [
+    {
+     "id": "43//7",
+     "label": "43//7"
+    },
+    {
+     "id": "43//8",
+     "label": "43//8"
+    },
+    {
+     "id": "43//10",
+     "label": "43//10"
+    }
+   ]
+  },
+  {
+   "id": "Differentials.Rear.LSDRamps",
+   "corners": [
+    "Differentials.Rear.LSDRamps"
+   ],
+   "section": "Differentials",
+   "label": "LSD Power/Coast Ramp Rear",
+   "axle": "Rear",
+   "suffix": "LSDRamps",
+   "order": 5040,
+   "unit": "",
+   "kind": "option",
+   "wrap": "LSDRampAngles",
+   "options": [
+    {
+     "id": "60_60",
+     "label": "60/60"
+    },
+    {
+     "id": "45_45",
+     "label": "45/45"
+    }
+   ]
+  },
+  {
+   "id": "Differentials.Rear.LSDPreload",
+   "corners": [
+    "Differentials.Rear.LSDPreload"
+   ],
+   "section": "Differentials",
+   "label": "LSD Preload Rear",
+   "axle": "Rear",
+   "suffix": "LSDPreload",
+   "order": 5050,
+   "unit": "Nm",
+   "kind": "float",
+   "min": 0.0,
+   "max": 150.0,
+   "step": 1.0
+  },
+  {
+   "id": "Differentials.Rear.LSDFrictionPlates",
+   "corners": [
+    "Differentials.Rear.LSDFrictionPlates"
+   ],
+   "section": "Differentials",
+   "label": "Plates Number Rear",
+   "axle": "Rear",
+   "suffix": "LSDFrictionPlates",
+   "order": 5060,
+   "unit": "",
+   "kind": "int",
+   "min": 2.0,
+   "max": 4.0,
+   "step": 1
+  },
+  {
+   "id": "Wheels.Front.TyrePressure",
+   "corners": [
+    "Wheels.FrontLeft.TyrePressure",
+    "Wheels.FrontRight.TyrePressure"
+   ],
+   "section": "Wheels",
+   "label": "Pressure Front",
+   "axle": "Front",
+   "suffix": "TyrePressure",
+   "order": 6020,
+   "unit": "psi",
+   "kind": "float",
+   "min": 10.0,
+   "max": 40.0,
+   "step": 1.0
+  },
+  {
+   "id": "Wheels.Front.Toe",
+   "corners": [
+    "Wheels.FrontLeft.Toe",
+    "Wheels.FrontRight.Toe"
+   ],
+   "section": "Wheels",
+   "label": "Toe Front",
+   "axle": "Front",
+   "suffix": "Toe",
+   "order": 6040,
+   "unit": "m",
+   "kind": "float",
+   "min": -0.001,
+   "max": 0.001,
+   "step": 0.0001
+  },
+  {
+   "id": "Wheels.Rear.TyrePressure",
+   "corners": [
+    "Wheels.RearLeft.TyrePressure",
+    "Wheels.RearRight.TyrePressure"
+   ],
+   "section": "Wheels",
+   "label": "Pressure Rear",
+   "axle": "Rear",
+   "suffix": "TyrePressure",
+   "order": 6050,
+   "unit": "psi",
+   "kind": "float",
+   "min": 10.0,
+   "max": 40.0,
+   "step": 1.0
+  },
+  {
+   "id": "Brakes.Front.Disc",
+   "corners": [
+    "Brakes.FrontLeft.Disc",
+    "Brakes.FrontRight.Disc"
+   ],
+   "section": "Brakes",
+   "label": "Brake Discs Front",
+   "axle": "Front",
+   "suffix": "Disc",
+   "order": 7010,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Discs",
+   "options": [
+    {
+     "id": "ATE_24.0111-0130.1_227x10_Planar_4x98_ATEDisc01",
+     "label": "227/135x10 P Type1"
+    },
+    {
+     "id": "Abarth_256mm_Type1_256x12.4_Planar_4x98",
+     "label": "256/145x12.4 P Type1"
+    },
+    {
+     "id": "Abarth_256mm_Type3_256x20_Planar_4x98_AbarthDisc03",
+     "label": "256/145x20 P Type1"
+    }
+   ]
+  },
+  {
+   "id": "Brakes.Front.Caliper",
+   "corners": [
+    "Brakes.FrontLeft.Caliper",
+    "Brakes.FrontRight.Caliper"
+   ],
+   "section": "Brakes",
+   "label": "Brake Calipers Front",
+   "axle": "Front",
+   "suffix": "Caliper",
+   "order": 7020,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Calipers",
+   "dependsOn": "Brakes.Front.Disc",
+   "optionsBy": {
+    "ATE_24.0111-0130.1_227x10_Planar_4x98_ATEDisc01": [
+     {
+      "id": "FIAT_4239316_1x48_FIATCaliper00",
+      "label": "1x48 Type1"
+     }
+    ],
+    "Abarth_256mm_Type1_256x12.4_Planar_4x98": [
+     {
+      "id": "ATE_Alfa_1750/2000_2x48",
+      "label": "2x48 Type5"
+     }
+    ],
+    "Abarth_256mm_Type3_256x20_Planar_4x98_AbarthDisc03": [
+     {
+      "id": "ATE_Porsche_911_S-Type_2x48_ATECaliper00",
+      "label": "2x48 Type2"
+     }
+    ]
+   }
+  },
+  {
+   "id": "Brakes.Front.PadCompound",
+   "corners": [
+    "Brakes.FrontLeft.PadCompound",
+    "Brakes.FrontRight.PadCompound"
+   ],
+   "section": "Brakes",
+   "label": "Brake Pads Front",
+   "axle": "Front",
+   "suffix": "PadCompound",
+   "order": 7030,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Pads",
+   "dependsOn": "Brakes.Front.Caliper",
+   "optionsBy": {
+    "ATE_Alfa_1750/2000_2x48": [
+     {
+      "id": "Type07_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type07_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type07_Hard",
+      "label": "Hard"
+     }
+    ],
+    "ATE_Porsche_911_S-Type_2x48_ATECaliper00": [
+     {
+      "id": "Type07_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type07_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type07_Hard",
+      "label": "Hard"
+     }
+    ],
+    "FIAT_4239316_1x48_FIATCaliper00": [
+     {
+      "id": "Type11_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type11_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type11_Hard",
+      "label": "Hard"
+     }
+    ]
+   }
+  },
+  {
+   "id": "Brakes.BrakesMain.ProportioningRatio",
+   "corners": [
+    "Brakes.BrakesMain.ProportioningRatio"
+   ],
+   "section": "Brakes",
+   "label": "Proportioning Ratio",
+   "axle": "",
+   "suffix": "ProportioningRatio",
+   "order": 7040,
+   "unit": "",
+   "kind": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01
+  },
+  {
+   "id": "Brakes.BrakesMain.ProportioningPreload",
+   "corners": [
+    "Brakes.BrakesMain.ProportioningPreload"
+   ],
+   "section": "Brakes",
+   "label": "Proportioning Preload",
+   "axle": "",
+   "suffix": "ProportioningPreload",
+   "order": 7045,
+   "unit": "MPa",
+   "kind": "float",
+   "min": 0.85,
+   "max": 2.1,
+   "step": 0.25
+  },
+  {
+   "id": "Brakes.BrakesMain.HandbrakeForce",
+   "corners": [
+    "Brakes.BrakesMain.HandbrakeForce"
+   ],
+   "section": "Brakes",
+   "label": "Handbrake Force",
+   "axle": "",
+   "suffix": "HandbrakeForce",
+   "order": 7070,
+   "unit": "",
+   "kind": "float",
+   "min": 0.5,
+   "max": 1.5,
+   "step": 0.01
+  },
+  {
+   "id": "Brakes.Rear.Disc",
+   "corners": [
+    "Brakes.RearLeft.Disc",
+    "Brakes.RearRight.Disc"
+   ],
+   "section": "Brakes",
+   "label": "Brake Discs Rear",
+   "axle": "Rear",
+   "suffix": "Disc",
+   "order": 7080,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Discs",
+   "options": [
+    {
+     "id": "ATE_24.0111-0130.1_227x10_Planar_4x98_ATEDisc01_FIATAbarth124Rally16V_Rear",
+     "label": "227/135x10 P Type1"
+    },
+    {
+     "id": "Abarth_256mm_Type2_256x9.6_Planar_4x98_AbarthDisc04",
+     "label": "256/145x9.6 P Type1"
+    }
+   ]
+  },
+  {
+   "id": "Brakes.Rear.Caliper",
+   "corners": [
+    "Brakes.RearLeft.Caliper",
+    "Brakes.RearRight.Caliper"
+   ],
+   "section": "Brakes",
+   "label": "Brake Calipers Rear",
+   "axle": "Rear",
+   "suffix": "Caliper",
+   "order": 7090,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Calipers",
+   "dependsOn": "Brakes.Rear.Disc",
+   "optionsBy": {
+    "ATE_24.0111-0130.1_227x10_Planar_4x98_ATEDisc01_FIATAbarth124Rally16V_Rear": [
+     {
+      "id": "FIAT_4182767_1x34_FIATCaliper01",
+      "label": "1x34 Type1"
+     }
+    ],
+    "Abarth_256mm_Type2_256x9.6_Planar_4x98_AbarthDisc04": [
+     {
+      "id": "ATE_Alfa_1750/2000_M_Type_2x38_ATECaliper05",
+      "label": "2x38 Type4"
+     }
+    ]
+   }
+  },
+  {
+   "id": "Brakes.Rear.PadCompound",
+   "corners": [
+    "Brakes.RearLeft.PadCompound",
+    "Brakes.RearRight.PadCompound"
+   ],
+   "section": "Brakes",
+   "label": "Brake Pads Rear",
+   "axle": "Rear",
+   "suffix": "PadCompound",
+   "order": 7100,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Pads",
+   "dependsOn": "Brakes.Rear.Caliper",
+   "optionsBy": {
+    "ATE_Alfa_1750/2000_M_Type_2x38_ATECaliper05": [
+     {
+      "id": "Type08_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type08_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type08_Hard",
+      "label": "Hard"
+     }
+    ],
+    "FIAT_4182767_1x34_FIATCaliper01": [
+     {
+      "id": "Type11_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type11_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type11_Hard",
+      "label": "Hard"
+     }
+    ]
+   }
+  }
+ ],
+ "setups": [
+  {
+   "name": "Tarmac · Balanced",
+   "surface": "Tarmac",
+   "preset": "Balanced",
+   "values": {
+    "Gearbox.GearboxMain.GearsSet": "Fiat124AbarthSet0",
+    "Suspensions.Front.AdjusterRing": 0.035,
+    "Suspensions.Front.SpringStiffness": 130000,
+    "Suspensions.Rear.AdjusterRing": 0.045,
+    "Suspensions.Rear.SpringStiffness": 50000,
+    "Dampers.Front.SlowBump": 6250,
+    "Dampers.Front.SlowRebound": 8500,
+    "Dampers.Front.FastBump": 5750,
+    "Dampers.Front.FastRebound": 8500,
+    "Dampers.Rear.SlowBump": 2000,
+    "Dampers.Rear.SlowRebound": 3750,
+    "Dampers.Rear.FastBump": 1750,
+    "Dampers.Rear.FastRebound": 3750,
+    "Axles.Front.ARBStiffness": 7800,
+    "Axles.Rear.ARBStiffness": 3830,
+    "Differentials.Rear.DifferentialRatio": "43//10",
+    "Differentials.Rear.LSDRamps": "45_45",
+    "Differentials.Rear.LSDPreload": 70,
+    "Differentials.Rear.LSDFrictionPlates": 4,
+    "Wheels.Front.TyrePressure": 27,
+    "Wheels.Front.Toe": 0,
+    "Wheels.Rear.TyrePressure": 26,
+    "Brakes.Front.Disc": "Abarth_256mm_Type3_256x20_Planar_4x98_AbarthDisc03",
+    "Brakes.Front.Caliper": "ATE_Porsche_911_S-Type_2x48_ATECaliper00",
+    "Brakes.Front.PadCompound": "Type07_Medium",
+    "Brakes.BrakesMain.ProportioningRatio": 0.35,
+    "Brakes.BrakesMain.ProportioningPreload": 1.85,
+    "Brakes.BrakesMain.HandbrakeForce": 1,
+    "Brakes.Rear.Disc": "Abarth_256mm_Type2_256x9.6_Planar_4x98_AbarthDisc04",
+    "Brakes.Rear.Caliper": "ATE_Alfa_1750/2000_M_Type_2x38_ATECaliper05",
+    "Brakes.Rear.PadCompound": "Type08_Medium"
+   }
+  },
+  {
+   "name": "Gravel · Balanced",
+   "surface": "Gravel",
+   "preset": "Balanced",
+   "values": {
+    "Gearbox.GearboxMain.GearsSet": "Fiat124AbarthSet0",
+    "Suspensions.Front.AdjusterRing": 0.11,
+    "Suspensions.Front.SpringStiffness": 52000,
+    "Suspensions.Rear.AdjusterRing": 0.1,
+    "Suspensions.Rear.SpringStiffness": 32500,
+    "Dampers.Front.SlowBump": 4000,
+    "Dampers.Front.SlowRebound": 6000,
+    "Dampers.Front.FastBump": 3250,
+    "Dampers.Front.FastRebound": 5000,
+    "Dampers.Rear.SlowBump": 1500,
+    "Dampers.Rear.SlowRebound": 2750,
+    "Dampers.Rear.FastBump": 1250,
+    "Dampers.Rear.FastRebound": 2500,
+    "Axles.Front.ARBStiffness": 6500,
+    "Axles.Rear.ARBStiffness": 4532,
+    "Differentials.Rear.DifferentialRatio": "43//8",
+    "Differentials.Rear.LSDRamps": "45_45",
+    "Differentials.Rear.LSDPreload": 120,
+    "Differentials.Rear.LSDFrictionPlates": 4,
+    "Wheels.Front.TyrePressure": 30,
+    "Wheels.Front.Toe": 0,
+    "Wheels.Rear.TyrePressure": 29,
+    "Brakes.Front.Disc": "ATE_24.0111-0130.1_227x10_Planar_4x98_ATEDisc01",
+    "Brakes.Front.Caliper": "FIAT_4239316_1x48_FIATCaliper00",
+    "Brakes.Front.PadCompound": "Type11_Medium",
+    "Brakes.BrakesMain.ProportioningRatio": 0.35,
+    "Brakes.BrakesMain.ProportioningPreload": 1.85,
+    "Brakes.BrakesMain.HandbrakeForce": 1,
+    "Brakes.Rear.Disc": "ATE_24.0111-0130.1_227x10_Planar_4x98_ATEDisc01_FIATAbarth124Rally16V_Rear",
+    "Brakes.Rear.Caliper": "FIAT_4182767_1x34_FIATCaliper01",
+    "Brakes.Rear.PadCompound": "Type11_Medium"
+   }
+  }
+ ]
+}

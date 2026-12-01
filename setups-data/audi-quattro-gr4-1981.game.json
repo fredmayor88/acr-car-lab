@@ -1,0 +1,913 @@
+{
+ "slug": "audi-quattro-gr4-1981",
+ "gameVersion": "0.7",
+ "car": {
+  "name": "Audi Quattro Gr4",
+  "mass": 1065.3470458984375,
+  "fuel": {
+   "litres": 20,
+   "density": 0.74
+  },
+  "inertia": [
+   1762,
+   1672,
+   257
+  ],
+  "wheelbase": 2.5239999294281006,
+  "frontWeight": 0.6069999933242798,
+  "track": {
+   "front": 1.4889999628067017,
+   "rear": 1.5260000228881836
+  },
+  "baseY": {
+   "front": -0.25,
+   "rear": -0.2460000067949295
+  },
+  "hub": {
+   "front": {
+    "Mass": 50.97999954223633,
+    "AdjusterRing": 0.07100000232458115,
+    "K": 50000,
+    "HelperRange": 0,
+    "ToeOut": 0.00009999999747378752,
+    "StaticCamber": -3,
+    "Damper": {
+     "FastThresholdBump": 0.10000000149011612,
+     "FastThresholdRebound": 0.10000000149011612,
+     "Slow": {
+      "Bump": 2500,
+      "Rebound": 6500
+     },
+     "Fast": {
+      "Bump": 2000,
+      "Rebound": 6500
+     }
+    }
+   },
+   "rear": {
+    "Mass": 50.34000015258789,
+    "AdjusterRing": 0.04899999871850014,
+    "K": 50000,
+    "HelperRange": 0,
+    "StaticCamber": -2,
+    "Damper": {
+     "FastThresholdBump": 0.10000000149011612,
+     "FastThresholdRebound": 0.10000000149011612,
+     "Slow": {
+      "Bump": 2500,
+      "Rebound": 4000
+     },
+     "Fast": {
+      "Bump": 2250,
+      "Rebound": 4000
+     }
+    }
+   }
+  },
+  "arb": {
+   "front": 0,
+   "rear": 8500
+  },
+  "suspension": {
+   "front": {
+    "HubInertiaBox": [
+     0.25,
+     0.62,
+     0.62
+    ],
+    "UseHubInertiaCylinder": true,
+    "HubInertiaCylinderRad": 0.3100000023841858,
+    "HubInertiaCylinderLen": 0.25,
+    "SpringCarAttachment": [
+     0.25,
+     0.545,
+     -0.06
+    ],
+    "SpringHubAttachment": [
+     0.2,
+     0.07,
+     -0.01
+    ],
+    "DamperCarAttachment": [
+     0.25,
+     0.545,
+     -0.06
+    ],
+    "DamperHubAttachment": [
+     0.2,
+     0.07,
+     -0.01
+    ],
+    "BpUpType": 2,
+    "BpUpDef": {
+     "Gap": 0.06499999761581421,
+     "Bumpstop": -2,
+     "stop": {
+      "asset": "DA_Bumpstop_10",
+      "Length": 0.05999999865889549,
+      "BaseArea": 0.0012499999720603228,
+      "AreaReduction": 0,
+      "C1Coeff": 0.5699999928474426,
+      "C2Coeff": 0.11999999731779099,
+      "DampingBump": 100,
+      "DampingRebound": 2000
+     }
+    },
+    "BpDnType": 2,
+    "BpDnDef": {
+     "Gap": 0.11999999731779099,
+     "Bumpstop": -1,
+     "stop": {
+      "asset": "DA_Bumpstop_08",
+      "Length": 0.009999999776482582,
+      "BaseArea": 0.0020000000949949026,
+      "AreaReduction": 0,
+      "C1Coeff": 0.5699999928474426,
+      "C2Coeff": 0.11999999731779099,
+      "DampingBump": 100,
+      "DampingRebound": 2000
+     }
+    },
+    "SteerRefBottom": [
+     0.105,
+     -0.135,
+     0.005
+    ],
+    "SteerRefUpper": [
+     0.25,
+     0.545,
+     -0.06
+    ],
+    "EnergyAntiBreaking": true,
+    "JointFixingAntiBreaking": true,
+    "MaxVerticalEnergy": 11000,
+    "MaxHorizontalEnergy": 5000,
+    "SpringCarAttachmentBody": "STRUT",
+    "DamperCarAttachmentBody": "STRUT",
+    "BpUpCarAttachmentBody": "STRUT",
+    "BpDnCarAttachmentBody": "STRUT",
+    "Bodies": [
+     {
+      "Name": "STRUT",
+      "Mass": 0.5,
+      "Position": [
+       0.25,
+       0.545,
+       -0.06
+      ],
+      "Size": [
+       0.05,
+       0.025,
+       0.05
+      ],
+      "IsSymmetrical": true,
+      "IsAxle": 0,
+      "IsPitman": 0
+     }
+    ],
+    "Joints": [
+     {
+      "Name": "HUB_STRUT",
+      "Body_1": "STRUT",
+      "Body_2": "",
+      "Type": 4,
+      "Attachment_Inside": [
+       0.25,
+       0.545,
+       -0.06
+      ],
+      "Attachment_Outside": [
+       0.2,
+       0.07,
+       -0.01
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "CAR_STRUT",
+      "Body_1": "",
+      "Body_2": "STRUT",
+      "Type": 5,
+      "Attachment_Inside": [
+       0.25,
+       0.545,
+       -0.06
+      ],
+      "Attachment_Outside": [
+       0.25,
+       0.545,
+       -0.06
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "LCA_Front",
+      "Body_1": "",
+      "Body_2": "",
+      "Type": 1,
+      "Attachment_Inside": [
+       0.43,
+       -0.115,
+       0.335
+      ],
+      "Attachment_Outside": [
+       0.105,
+       -0.135,
+       0.005
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "LCA_Rear",
+      "Body_1": "",
+      "Body_2": "",
+      "Type": 1,
+      "Attachment_Inside": [
+       0.48,
+       -0.125,
+       -0.17
+      ],
+      "Attachment_Outside": [
+       0.105,
+       -0.135,
+       0.005
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "SteeringRod",
+      "Body_1": "",
+      "Body_2": "",
+      "Type": 1,
+      "Attachment_Inside": [
+       0.52,
+       -0.005,
+       -0.14
+      ],
+      "Attachment_Outside": [
+       0.16,
+       -0.01,
+       -0.13
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": true,
+      "IsSymmetrical": true
+     }
+    ],
+    "asset": "DA_AudiQuattroGr4_Suspension_Front"
+   },
+   "rear": {
+    "HubInertiaBox": [
+     0.25,
+     0.62,
+     0.62
+    ],
+    "UseHubInertiaCylinder": true,
+    "HubInertiaCylinderRad": 0.3100000023841858,
+    "HubInertiaCylinderLen": 0.25,
+    "SpringCarAttachment": [
+     0.29,
+     0.545,
+     0
+    ],
+    "SpringHubAttachment": [
+     0.18,
+     0.08,
+     0
+    ],
+    "DamperCarAttachment": [
+     0.29,
+     0.545,
+     0
+    ],
+    "DamperHubAttachment": [
+     0.18,
+     0.08,
+     0
+    ],
+    "BpUpType": 2,
+    "BpUpDef": {
+     "Gap": 0.06499999761581421,
+     "Bumpstop": -2,
+     "stop": {
+      "asset": "DA_Bumpstop_09",
+      "Length": 0.06499999761581421,
+      "BaseArea": 0.0031999999191612005,
+      "AreaReduction": 0.6000000238418579,
+      "C1Coeff": 0.27000001072883606,
+      "C2Coeff": 0.05000000074505806,
+      "DampingBump": 100,
+      "DampingRebound": 2000
+     }
+    },
+    "BpDnType": 2,
+    "BpDnDef": {
+     "Gap": 0.10000000149011612,
+     "Bumpstop": -1,
+     "stop": {
+      "asset": "DA_Bumpstop_08",
+      "Length": 0.009999999776482582,
+      "BaseArea": 0.0020000000949949026,
+      "AreaReduction": 0,
+      "C1Coeff": 0.5699999928474426,
+      "C2Coeff": 0.11999999731779099,
+      "DampingBump": 100,
+      "DampingRebound": 2000
+     }
+    },
+    "SteerRefBottom": [
+     0.1,
+     -0.095,
+     0.075
+    ],
+    "SteerRefUpper": [
+     0.29,
+     0.545,
+     0
+    ],
+    "EnergyAntiBreaking": true,
+    "JointFixingAntiBreaking": true,
+    "MaxVerticalEnergy": 11000,
+    "MaxHorizontalEnergy": 5000,
+    "SpringCarAttachmentBody": "STRUT",
+    "DamperCarAttachmentBody": "STRUT",
+    "BpUpCarAttachmentBody": "STRUT",
+    "BpDnCarAttachmentBody": "STRUT",
+    "Bodies": [
+     {
+      "Name": "STRUT",
+      "Mass": 0.5,
+      "Position": [
+       0.29,
+       0.545,
+       0
+      ],
+      "Size": [
+       0.05,
+       0.025,
+       0.05
+      ],
+      "IsSymmetrical": true,
+      "IsAxle": 0,
+      "IsPitman": 0
+     }
+    ],
+    "Joints": [
+     {
+      "Name": "HUB_STRUT",
+      "Body_1": "STRUT",
+      "Body_2": "",
+      "Type": 4,
+      "Attachment_Inside": [
+       0.29,
+       0.545,
+       0
+      ],
+      "Attachment_Outside": [
+       0.18,
+       0.08,
+       0
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "CAR_STRUT",
+      "Body_1": "",
+      "Body_2": "STRUT",
+      "Type": 5,
+      "Attachment_Inside": [
+       0.29,
+       0.545,
+       0
+      ],
+      "Attachment_Outside": [
+       0.29,
+       0.545,
+       0
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "LCA_Front",
+      "Body_1": "",
+      "Body_2": "",
+      "Type": 1,
+      "Attachment_Inside": [
+       0.24,
+       -0.16,
+       0.52
+      ],
+      "Attachment_Outside": [
+       0.12,
+       -0.15,
+       -0.07
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "LCA_Rear",
+      "Body_1": "",
+      "Body_2": "",
+      "Type": 1,
+      "Attachment_Inside": [
+       0.66,
+       -0.11,
+       0.075
+      ],
+      "Attachment_Outside": [
+       0.1,
+       -0.095,
+       0.075
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "SteeringRod",
+      "Body_1": "",
+      "Body_2": "",
+      "Type": 1,
+      "Attachment_Inside": [
+       0.66,
+       -0.11,
+       -0.1
+      ],
+      "Attachment_Outside": [
+       0.1,
+       -0.095,
+       -0.1
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": true,
+      "IsSymmetrical": true
+     }
+    ],
+    "asset": "DA_AudiQuattroGr4_Suspension_Rear"
+   }
+  },
+  "compounds": {
+   "TarmacSoft": {
+    "front": {
+     "tyre": {
+      "width": 0.2370000034570694,
+      "radius": 0.29600000381469727,
+      "mass": 12,
+      "stiffnessDeflated": 46500,
+      "stiffnessPerPsi": 6990,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "235/45R15",
+      "model": "Pirelli P7 Corsa Classic D 235/45R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "AudiSport_295mm_Type1_295x28_Baffled_5x112_AudiSportDisc01"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.2370000034570694,
+      "radius": 0.29600000381469727,
+      "mass": 12,
+      "stiffnessDeflated": 46500,
+      "stiffnessPerPsi": 6990,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "235/45R15",
+      "model": "Pirelli P7 Corsa Classic D 235/45R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "AudiSport_280mm_Type1_280x25.4_Baffled_5x112_AudiSportDisc00"
+    }
+   },
+   "TarmacMedium": {
+    "front": {
+     "tyre": {
+      "width": 0.2370000034570694,
+      "radius": 0.29600000381469727,
+      "mass": 12,
+      "stiffnessDeflated": 47000,
+      "stiffnessPerPsi": 7390,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "235/45R15",
+      "model": "Pirelli P7 Corsa Classic D 235/45R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "AudiSport_295mm_Type1_295x28_Baffled_5x112_AudiSportDisc01"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.2370000034570694,
+      "radius": 0.29600000381469727,
+      "mass": 12,
+      "stiffnessDeflated": 47000,
+      "stiffnessPerPsi": 7390,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "235/45R15",
+      "model": "Pirelli P7 Corsa Classic D 235/45R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "AudiSport_280mm_Type1_280x25.4_Baffled_5x112_AudiSportDisc00"
+    }
+   },
+   "TarmacHard": {
+    "front": {
+     "tyre": {
+      "width": 0.2370000034570694,
+      "radius": 0.29600000381469727,
+      "mass": 12,
+      "stiffnessDeflated": 47500,
+      "stiffnessPerPsi": 7950,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "235/45R15",
+      "model": "Pirelli P7 Corsa Classic D 235/45R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "AudiSport_295mm_Type1_295x28_Baffled_5x112_AudiSportDisc01"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.2370000034570694,
+      "radius": 0.29600000381469727,
+      "mass": 12,
+      "stiffnessDeflated": 47500,
+      "stiffnessPerPsi": 7950,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "235/45R15",
+      "model": "Pirelli P7 Corsa Classic D 235/45R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "AudiSport_280mm_Type1_280x25.4_Baffled_5x112_AudiSportDisc00"
+    }
+   },
+   "TarmacWet": {
+    "front": {
+     "tyre": {
+      "width": 0.2370000034570694,
+      "radius": 0.29600000381469727,
+      "mass": 12.100000381469727,
+      "stiffnessDeflated": 46500,
+      "stiffnessPerPsi": 6990,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "235/45R15",
+      "model": "Pirelli P7 Corsa Classic W 235/45R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "AudiSport_295mm_Type1_295x28_Baffled_5x112_AudiSportDisc01"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.2370000034570694,
+      "radius": 0.29600000381469727,
+      "mass": 12.100000381469727,
+      "stiffnessDeflated": 46500,
+      "stiffnessPerPsi": 6990,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "235/45R15",
+      "model": "Pirelli P7 Corsa Classic W 235/45R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "AudiSport_280mm_Type1_280x25.4_Baffled_5x112_AudiSportDisc00"
+    }
+   },
+   "TarmacWinter": {
+    "front": {
+     "tyre": {
+      "width": 0.17499999701976776,
+      "radius": 0.3100000023841858,
+      "mass": 12,
+      "stiffnessDeflated": 49750,
+      "stiffnessPerPsi": 7510,
+      "damping": 400,
+      "pressureIdeal": 28,
+      "code": "175/70R15",
+      "model": "Pirelli Sottozero Snow WM 165/80R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "AudiSport_295mm_Type1_295x28_Baffled_5x112_AudiSportDisc01"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.17499999701976776,
+      "radius": 0.3100000023841858,
+      "mass": 12,
+      "stiffnessDeflated": 49750,
+      "stiffnessPerPsi": 7510,
+      "damping": 400,
+      "pressureIdeal": 28,
+      "code": "175/70R15",
+      "model": "Pirelli Sottozero Snow WM 165/80R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "AudiSport_280mm_Type1_280x25.4_Baffled_5x112_AudiSportDisc00"
+    }
+   },
+   "TarmacSnow": {
+    "front": {
+     "tyre": {
+      "width": 0.17499999701976776,
+      "radius": 0.3100000023841858,
+      "mass": 12,
+      "stiffnessDeflated": 49750,
+      "stiffnessPerPsi": 7510,
+      "damping": 400,
+      "pressureIdeal": 28,
+      "code": "175/70R15",
+      "model": "Pirelli Sottozero Snow WM 165/80R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "AudiSport_295mm_Type1_295x28_Baffled_5x112_AudiSportDisc01"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.17499999701976776,
+      "radius": 0.3100000023841858,
+      "mass": 12,
+      "stiffnessDeflated": 49750,
+      "stiffnessPerPsi": 7510,
+      "damping": 400,
+      "pressureIdeal": 28,
+      "code": "175/70R15",
+      "model": "Pirelli Sottozero Snow WM 165/80R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "AudiSport_280mm_Type1_280x25.4_Baffled_5x112_AudiSportDisc00"
+    }
+   },
+   "GravelSoft": {
+    "front": {
+     "tyre": {
+      "width": 0.2029999941587448,
+      "radius": 0.3199999928474426,
+      "mass": 11,
+      "stiffnessDeflated": 59750,
+      "stiffnessPerPsi": 4875,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "205/65R15",
+      "model": "Pirelli Scorpion GM 185/70R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "AudiSport_295mm_Type1_295x28_Baffled_5x112_AudiSportDisc01"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.2029999941587448,
+      "radius": 0.3199999928474426,
+      "mass": 11,
+      "stiffnessDeflated": 59750,
+      "stiffnessPerPsi": 4875,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "205/65R15",
+      "model": "Pirelli Scorpion GM 185/70R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "AudiSport_280mm_Type1_280x25.4_Baffled_5x112_AudiSportDisc00"
+    }
+   },
+   "GravelMedium": {
+    "front": {
+     "tyre": {
+      "width": 0.2029999941587448,
+      "radius": 0.3199999928474426,
+      "mass": 11,
+      "stiffnessDeflated": 60500,
+      "stiffnessPerPsi": 5100,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "205/65R15",
+      "model": "Pirelli Scorpion GM 185/70R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "AudiSport_295mm_Type1_295x28_Baffled_5x112_AudiSportDisc01"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.2029999941587448,
+      "radius": 0.3199999928474426,
+      "mass": 11,
+      "stiffnessDeflated": 60500,
+      "stiffnessPerPsi": 5100,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "205/65R15",
+      "model": "Pirelli Scorpion GM 185/70R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "AudiSport_280mm_Type1_280x25.4_Baffled_5x112_AudiSportDisc00"
+    }
+   },
+   "GravelHard": {
+    "front": {
+     "tyre": {
+      "width": 0.2029999941587448,
+      "radius": 0.3199999928474426,
+      "mass": 11,
+      "stiffnessDeflated": 61250,
+      "stiffnessPerPsi": 5405,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "205/65R15",
+      "model": "Pirelli Scorpion GM 185/70R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "AudiSport_295mm_Type1_295x28_Baffled_5x112_AudiSportDisc01"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.2029999941587448,
+      "radius": 0.3199999928474426,
+      "mass": 11,
+      "stiffnessDeflated": 61250,
+      "stiffnessPerPsi": 5405,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "205/65R15",
+      "model": "Pirelli Scorpion GM 185/70R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "AudiSport_280mm_Type1_280x25.4_Baffled_5x112_AudiSportDisc00"
+    }
+   },
+   "FullSnow": {
+    "front": {
+     "tyre": {
+      "width": 0.1899999976158142,
+      "radius": 0.3149999976158142,
+      "mass": 10.5,
+      "stiffnessDeflated": 58500,
+      "stiffnessPerPsi": 10160,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "190/65R15",
+      "model": "Pirelli Sottozero Ice WJ 185/65R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "AudiSport_295mm_Type1_295x28_Baffled_5x112_AudiSportDisc01"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.1899999976158142,
+      "radius": 0.3149999976158142,
+      "mass": 10.5,
+      "stiffnessDeflated": 58500,
+      "stiffnessPerPsi": 10160,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "190/65R15",
+      "model": "Pirelli Sottozero Ice WJ 185/65R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "AudiSport_280mm_Type1_280x25.4_Baffled_5x112_AudiSportDisc00"
+    }
+   }
+  },
+  "discs": {
+   "AudiSport_280mm_Type1_280x25.4_Baffled_5x112_AudiSportDisc00": {
+    "id": "AudiSport_280mm_Type1_280x25.4_Baffled_5x112_AudiSportDisc00",
+    "label": "280/175x25.4 B Type1",
+    "diameter": 0.28,
+    "thickness": 0.02539999969303608,
+    "effRadius": 0.11699999868869781
+   },
+   "AudiSport_295mm_Type1_295x28_Baffled_5x112_AudiSportDisc01": {
+    "id": "AudiSport_295mm_Type1_295x28_Baffled_5x112_AudiSportDisc01",
+    "label": "295/175x28 B Type1",
+    "diameter": 0.29499998688697815,
+    "thickness": 0.02800000086426735,
+    "effRadius": 0.12200000137090683
+   },
+   "AudiSport_304mm_Type1_304x28_Drilled_5x112": {
+    "id": "AudiSport_304mm_Type1_304x28_Drilled_5x112",
+    "label": "304/190x28 D Type1",
+    "diameter": 0.30399999022483826,
+    "thickness": 0.02800000086426735,
+    "effRadius": 0.12700000405311584
+   }
+  }
+ },
+ "stages": [
+  {
+   "id": "Munster",
+   "name": "Vallée de Munster",
+   "location": "Alsace",
+   "surfaces": [
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "Saverne",
+   "name": "Saverne",
+   "location": "Alsace",
+   "surfaces": [
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "WalesS4HafrenSouth",
+   "name": "Hafren South",
+   "location": "Wales",
+   "surfaces": [
+    "Gravel"
+   ]
+  },
+  {
+   "id": "WalesS3HafrenNorth",
+   "name": "Hafren North",
+   "location": "Wales",
+   "surfaces": [
+    "Gravel"
+   ]
+  },
+  {
+   "id": "LivignoTestTrack01",
+   "name": "Ice Track",
+   "location": "Livigno Circuit",
+   "surfaces": [
+    "Gravel",
+    "Snow"
+   ]
+  },
+  {
+   "id": "MonteCarloS1Bollene",
+   "name": "Col de Turini",
+   "location": "Monte Carlo",
+   "surfaces": [
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "MonteCarloS2Sisteron",
+   "name": "Sisteron",
+   "location": "Monte Carlo",
+   "surfaces": [
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "GreeceS4Loutraki",
+   "name": "Loutraki",
+   "location": "Greece",
+   "surfaces": [
+    "Gravel"
+   ]
+  },
+  {
+   "id": "GreeceS3Elatia",
+   "name": "Elatia",
+   "location": "Greece",
+   "surfaces": [
+    "Gravel",
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "SwedenS1Vargasen",
+   "name": "Vargåsen",
+   "location": "Sweden",
+   "surfaces": [
+    "Gravel",
+    "Snow"
+   ]
+  },
+  {
+   "id": "SwedenS3Fredriksberg",
+   "name": "Fredriksberg",
+   "location": "Sweden",
+   "surfaces": [
+    "Gravel",
+    "Snow"
+   ]
+  }
+ ]
+}

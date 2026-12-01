@@ -1,0 +1,1217 @@
+{
+ "slug": "lancia-037-evoluzione-2-1984",
+ "saveId": "LanciaRally037Evo2",
+ "gameVersion": "0.7",
+ "asset": "DA_LanciaRally037Evo2",
+ "wheelsSet": "LanciaRally037Evoluzione2",
+ "compounds": [
+  {
+   "id": "TarmacSoft",
+   "label": "Tarmac Soft"
+  },
+  {
+   "id": "TarmacMedium",
+   "label": "Tarmac Medium"
+  },
+  {
+   "id": "TarmacHard",
+   "label": "Tarmac Hard"
+  },
+  {
+   "id": "TarmacWet",
+   "label": "Tarmac Wet"
+  },
+  {
+   "id": "TarmacWinter",
+   "label": "Tarmac Winter"
+  },
+  {
+   "id": "TarmacSnow",
+   "label": "Tarmac Snow"
+  },
+  {
+   "id": "GravelSoft",
+   "label": "Gravel Soft"
+  },
+  {
+   "id": "GravelMedium",
+   "label": "Gravel Medium"
+  },
+  {
+   "id": "GravelHard",
+   "label": "Gravel Hard"
+  },
+  {
+   "id": "FullSnow",
+   "label": "Snow (Studs)"
+  }
+ ],
+ "defaultCompound": {
+  "Tarmac": "TarmacSoft",
+  "Gravel": "GravelSoft",
+  "Snow": "FullSnow"
+ },
+ "body": {
+  "pickup": null,
+  "floorY": -0.35823,
+  "floorSlope": -0.0,
+  "boxes": [
+   {
+    "name": "CentralBox",
+    "centre": [
+     0.0,
+     0.35801,
+     0.26663
+    ],
+    "half": [
+     0.90119,
+     0.70431,
+     0.60258
+    ]
+   },
+   {
+    "name": "HoodBox",
+    "centre": [
+     -0.0,
+     0.00799,
+     1.64289
+    ],
+    "half": [
+     0.87779,
+     0.36622,
+     0.77369
+    ]
+   },
+   {
+    "name": "BootBox",
+    "centre": [
+     -0.0,
+     0.17623,
+     -1.00217
+    ],
+    "half": [
+     0.93088,
+     0.49203,
+     0.66622
+    ]
+   }
+  ],
+  "fuelTank": [
+   0.0,
+   0.1235,
+   -0.567
+  ],
+  "driverEye": [
+   0.32015,
+   0.49473,
+   -0.03067
+  ],
+  "coDriverEye": [
+   -0.32015,
+   0.49473,
+   -0.03067
+  ],
+  "graphicOffsetCm": [
+   0.0,
+   18.3,
+   -47.65
+  ],
+  "graphicPitchDeg": 0.0
+ },
+ "params": [
+  {
+   "id": "Gearbox.GearboxMain.GearsSet",
+   "corners": [
+    "Gearbox.GearboxMain.GearsSet"
+   ],
+   "section": "Gearbox",
+   "label": "Gear Set",
+   "axle": "",
+   "suffix": "GearsSet",
+   "order": 1010,
+   "unit": "",
+   "kind": "option",
+   "wrap": "GearsSets",
+   "options": [
+    {
+     "id": "LanciaRally037Evo2Set0",
+     "label": "1"
+    },
+    {
+     "id": "LanciaRally037Evo2Set1",
+     "label": "2"
+    },
+    {
+     "id": "LanciaRally037Evo2Set2",
+     "label": "3"
+    }
+   ]
+  },
+  {
+   "id": "Suspensions.Front.AdjusterRing",
+   "corners": [
+    "Suspensions.FrontLeft.AdjusterRing",
+    "Suspensions.FrontRight.AdjusterRing"
+   ],
+   "section": "Suspensions",
+   "label": "Adjuster Ring Front",
+   "axle": "Front",
+   "suffix": "AdjusterRing",
+   "order": 2010,
+   "unit": "m",
+   "kind": "float",
+   "min": 0.0,
+   "max": 0.2,
+   "step": 0.001
+  },
+  {
+   "id": "Suspensions.Front.SpringStiffness",
+   "corners": [
+    "Suspensions.FrontLeft.SpringStiffness",
+    "Suspensions.FrontRight.SpringStiffness"
+   ],
+   "section": "Suspensions",
+   "label": "Spring Stiffness Front",
+   "axle": "Front",
+   "suffix": "SpringStiffness",
+   "order": 2020,
+   "unit": "N/m",
+   "kind": "float",
+   "min": 35000.0,
+   "max": 90000.0,
+   "step": 5000.0
+  },
+  {
+   "id": "Suspensions.Rear.AdjusterRing",
+   "corners": [
+    "Suspensions.RearLeft.AdjusterRing",
+    "Suspensions.RearRight.AdjusterRing"
+   ],
+   "section": "Suspensions",
+   "label": "Adjuster Ring Rear",
+   "axle": "Rear",
+   "suffix": "AdjusterRing",
+   "order": 2030,
+   "unit": "m",
+   "kind": "float",
+   "min": 0.0,
+   "max": 0.2,
+   "step": 0.001
+  },
+  {
+   "id": "Suspensions.Rear.SpringStiffness",
+   "corners": [
+    "Suspensions.RearLeft.SpringStiffness",
+    "Suspensions.RearRight.SpringStiffness"
+   ],
+   "section": "Suspensions",
+   "label": "Spring Stiffness Rear",
+   "axle": "Rear",
+   "suffix": "SpringStiffness",
+   "order": 2040,
+   "unit": "N/m",
+   "kind": "float",
+   "min": 25000.0,
+   "max": 65000.0,
+   "step": 5000.0
+  },
+  {
+   "id": "Dampers.Front.SlowBump",
+   "corners": [
+    "Dampers.FrontLeft.SlowBump",
+    "Dampers.FrontRight.SlowBump"
+   ],
+   "section": "Dampers",
+   "label": "Slow Bump Front",
+   "axle": "Front",
+   "suffix": "SlowBump",
+   "order": 3010,
+   "unit": "Ns/m",
+   "kind": "float",
+   "min": 3000.0,
+   "max": 6500.0,
+   "step": 250.0
+  },
+  {
+   "id": "Dampers.Front.SlowRebound",
+   "corners": [
+    "Dampers.FrontLeft.SlowRebound",
+    "Dampers.FrontRight.SlowRebound"
+   ],
+   "section": "Dampers",
+   "label": "Slow Rebound Front",
+   "axle": "Front",
+   "suffix": "SlowRebound",
+   "order": 3020,
+   "unit": "Ns/m",
+   "kind": "float",
+   "min": 3500.0,
+   "max": 9500.0,
+   "step": 250.0
+  },
+  {
+   "id": "Dampers.Front.FastBump",
+   "corners": [
+    "Dampers.FrontLeft.FastBump",
+    "Dampers.FrontRight.FastBump"
+   ],
+   "section": "Dampers",
+   "label": "Fast Bump Front",
+   "axle": "Front",
+   "suffix": "FastBump",
+   "order": 3030,
+   "unit": "Ns/m",
+   "kind": "float",
+   "min": 2000.0,
+   "max": 6000.0,
+   "step": 250.0
+  },
+  {
+   "id": "Dampers.Front.FastRebound",
+   "corners": [
+    "Dampers.FrontLeft.FastRebound",
+    "Dampers.FrontRight.FastRebound"
+   ],
+   "section": "Dampers",
+   "label": "Fast Rebound Front",
+   "axle": "Front",
+   "suffix": "FastRebound",
+   "order": 3040,
+   "unit": "Ns/m",
+   "kind": "float",
+   "min": 3000.0,
+   "max": 9000.0,
+   "step": 250.0
+  },
+  {
+   "id": "Dampers.Rear.SlowBump",
+   "corners": [
+    "Dampers.RearLeft.SlowBump",
+    "Dampers.RearRight.SlowBump"
+   ],
+   "section": "Dampers",
+   "label": "Slow Bump Rear",
+   "axle": "Rear",
+   "suffix": "SlowBump",
+   "order": 3050,
+   "unit": "Ns/m",
+   "kind": "float",
+   "min": 2000.0,
+   "max": 4500.0,
+   "step": 250.0
+  },
+  {
+   "id": "Dampers.Rear.SlowRebound",
+   "corners": [
+    "Dampers.RearLeft.SlowRebound",
+    "Dampers.RearRight.SlowRebound"
+   ],
+   "section": "Dampers",
+   "label": "Slow Rebound Rear",
+   "axle": "Rear",
+   "suffix": "SlowRebound",
+   "order": 3060,
+   "unit": "Ns/m",
+   "kind": "float",
+   "min": 2500.0,
+   "max": 10500.0,
+   "step": 250.0
+  },
+  {
+   "id": "Dampers.Rear.FastBump",
+   "corners": [
+    "Dampers.RearLeft.FastBump",
+    "Dampers.RearRight.FastBump"
+   ],
+   "section": "Dampers",
+   "label": "Fast Bump Rear",
+   "axle": "Rear",
+   "suffix": "FastBump",
+   "order": 3070,
+   "unit": "Ns/m",
+   "kind": "float",
+   "min": 1500.0,
+   "max": 4000.0,
+   "step": 250.0
+  },
+  {
+   "id": "Dampers.Rear.FastRebound",
+   "corners": [
+    "Dampers.RearLeft.FastRebound",
+    "Dampers.RearRight.FastRebound"
+   ],
+   "section": "Dampers",
+   "label": "Fast Rebound Rear",
+   "axle": "Rear",
+   "suffix": "FastRebound",
+   "order": 3080,
+   "unit": "Ns/m",
+   "kind": "float",
+   "min": 2500.0,
+   "max": 10000.0,
+   "step": 250.0
+  },
+  {
+   "id": "Axles.Front.ARBStiffness",
+   "corners": [
+    "Axles.Front.ARBStiffness"
+   ],
+   "section": "Axles",
+   "label": "Anti-roll Bar Stiffness Front",
+   "axle": "Front",
+   "suffix": "ARBStiffness",
+   "order": 4010,
+   "unit": "N/m",
+   "kind": "float",
+   "min": 0.0,
+   "max": 7000.0,
+   "step": 500.0
+  },
+  {
+   "id": "Differentials.Rear.DifferentialRatio",
+   "corners": [
+    "Differentials.Rear.DifferentialRatio"
+   ],
+   "section": "Differentials",
+   "label": "Differential Ratio Rear",
+   "axle": "Rear",
+   "suffix": "DifferentialRatio",
+   "order": 5035,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Gears",
+   "options": [
+    {
+     "id": "45//8",
+     "label": "45//8"
+    },
+    {
+     "id": "50//9",
+     "label": "50//9"
+    },
+    {
+     "id": "42//8",
+     "label": "42//8"
+    },
+    {
+     "id": "47//9",
+     "label": "47//9"
+    },
+    {
+     "id": "46//9",
+     "label": "46//9"
+    },
+    {
+     "id": "44//9",
+     "label": "44//9"
+    },
+    {
+     "id": "39//8",
+     "label": "39//8"
+    },
+    {
+     "id": "43//9",
+     "label": "43//9"
+    },
+    {
+     "id": "38//8",
+     "label": "38//8"
+    },
+    {
+     "id": "37//8",
+     "label": "37//8"
+    },
+    {
+     "id": "46//10",
+     "label": "46//10"
+    },
+    {
+     "id": "36//8",
+     "label": "36//8"
+    },
+    {
+     "id": "35//8",
+     "label": "35//8"
+    },
+    {
+     "id": "33//8",
+     "label": "33//8"
+    }
+   ]
+  },
+  {
+   "id": "Differentials.Rear.LSDRamps",
+   "corners": [
+    "Differentials.Rear.LSDRamps"
+   ],
+   "section": "Differentials",
+   "label": "LSD Power/Coast Ramp Rear",
+   "axle": "Rear",
+   "suffix": "LSDRamps",
+   "order": 5040,
+   "unit": "",
+   "kind": "option",
+   "wrap": "LSDRampAngles",
+   "options": [
+    {
+     "id": "60_70",
+     "label": "60/70"
+    },
+    {
+     "id": "50_65",
+     "label": "50/65"
+    },
+    {
+     "id": "45_55",
+     "label": "45/55"
+    }
+   ]
+  },
+  {
+   "id": "Differentials.Rear.LSDPreload",
+   "corners": [
+    "Differentials.Rear.LSDPreload"
+   ],
+   "section": "Differentials",
+   "label": "LSD Preload Rear",
+   "axle": "Rear",
+   "suffix": "LSDPreload",
+   "order": 5050,
+   "unit": "Nm",
+   "kind": "float",
+   "min": 0.0,
+   "max": 250.0,
+   "step": 1.0
+  },
+  {
+   "id": "Differentials.Rear.LSDFrictionPlates",
+   "corners": [
+    "Differentials.Rear.LSDFrictionPlates"
+   ],
+   "section": "Differentials",
+   "label": "Plates Number Rear",
+   "axle": "Rear",
+   "suffix": "LSDFrictionPlates",
+   "order": 5060,
+   "unit": "",
+   "kind": "int",
+   "min": 2.0,
+   "max": 6.0,
+   "step": 1
+  },
+  {
+   "id": "Wheels.Front.TyrePressure",
+   "corners": [
+    "Wheels.FrontLeft.TyrePressure",
+    "Wheels.FrontRight.TyrePressure"
+   ],
+   "section": "Wheels",
+   "label": "Pressure Front",
+   "axle": "Front",
+   "suffix": "TyrePressure",
+   "order": 6020,
+   "unit": "psi",
+   "kind": "float",
+   "min": 10.0,
+   "max": 40.0,
+   "step": 1.0
+  },
+  {
+   "id": "Wheels.Front.Camber",
+   "corners": [
+    "Wheels.FrontLeft.Camber",
+    "Wheels.FrontRight.Camber"
+   ],
+   "section": "Wheels",
+   "label": "Camber Front",
+   "axle": "Front",
+   "suffix": "Camber",
+   "order": 6030,
+   "unit": "°",
+   "kind": "float",
+   "min": -3.0,
+   "max": 0.0,
+   "step": 0.1
+  },
+  {
+   "id": "Wheels.Front.Toe",
+   "corners": [
+    "Wheels.FrontLeft.Toe",
+    "Wheels.FrontRight.Toe"
+   ],
+   "section": "Wheels",
+   "label": "Toe Front",
+   "axle": "Front",
+   "suffix": "Toe",
+   "order": 6040,
+   "unit": "m",
+   "kind": "float",
+   "min": -0.001,
+   "max": 0.001,
+   "step": 0.0001
+  },
+  {
+   "id": "Wheels.Rear.TyrePressure",
+   "corners": [
+    "Wheels.RearLeft.TyrePressure",
+    "Wheels.RearRight.TyrePressure"
+   ],
+   "section": "Wheels",
+   "label": "Pressure Rear",
+   "axle": "Rear",
+   "suffix": "TyrePressure",
+   "order": 6050,
+   "unit": "psi",
+   "kind": "float",
+   "min": 10.0,
+   "max": 40.0,
+   "step": 1.0
+  },
+  {
+   "id": "Wheels.Rear.Camber",
+   "corners": [
+    "Wheels.RearLeft.Camber",
+    "Wheels.RearRight.Camber"
+   ],
+   "section": "Wheels",
+   "label": "Camber Rear",
+   "axle": "Rear",
+   "suffix": "Camber",
+   "order": 6060,
+   "unit": "°",
+   "kind": "float",
+   "min": -3.5,
+   "max": 0.0,
+   "step": 0.1
+  },
+  {
+   "id": "Wheels.Rear.Toe",
+   "corners": [
+    "Wheels.RearLeft.Toe",
+    "Wheels.RearRight.Toe"
+   ],
+   "section": "Wheels",
+   "label": "Toe Rear",
+   "axle": "Rear",
+   "suffix": "Toe",
+   "order": 6070,
+   "unit": "m",
+   "kind": "float",
+   "min": -0.001,
+   "max": 0.001,
+   "step": 0.0001
+  },
+  {
+   "id": "Brakes.Front.Disc",
+   "corners": [
+    "Brakes.FrontLeft.Disc",
+    "Brakes.FrontRight.Disc"
+   ],
+   "section": "Brakes",
+   "label": "Brake Discs Front",
+   "axle": "Front",
+   "suffix": "Disc",
+   "order": 7010,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Discs",
+   "options": [
+    {
+     "id": "Abarth_300mm_Type6_Front_300x11_Planar_5x108_AbarthDisc06",
+     "label": "300/190x11 P Type1"
+    },
+    {
+     "id": "Lancia_300mm_Type1_300x20_Planar_5x108",
+     "label": "300/190x20 P Type2"
+    },
+    {
+     "id": "Abarth_300mm_Type3_Front_300x20_Baffled_5x108",
+     "label": "300/190x20 B Type1"
+    },
+    {
+     "id": "Abarth_300mm_Type4_Front_300x25.4_Baffled_5x108_AbarthDisc05",
+     "label": "300/190x25.4 B Type1"
+    },
+    {
+     "id": "Abarth_300mm_Type5_Front_300x30_Baffled_5x108",
+     "label": "300/190x30 B Type1"
+    },
+    {
+     "id": "Abarth_300mm_Type7_Front_300x30_Baffled&Drilled_5x108_AbarthDisc09",
+     "label": "300/190x30 B&D Type1"
+    }
+   ]
+  },
+  {
+   "id": "Brakes.Front.Caliper",
+   "corners": [
+    "Brakes.FrontLeft.Caliper",
+    "Brakes.FrontRight.Caliper"
+   ],
+   "section": "Brakes",
+   "label": "Brake Calipers Front",
+   "axle": "Front",
+   "suffix": "Caliper",
+   "order": 7020,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Calipers",
+   "dependsOn": "Brakes.Front.Disc",
+   "optionsBy": {
+    "Abarth_300mm_Type6_Front_300x11_Planar_5x108_AbarthDisc06": [
+     {
+      "id": "Brembo_2Pot_Type4_2x48_BremboCaliper04",
+      "label": "2x48 Type3"
+     },
+     {
+      "id": "Brembo_4Pot_Type6_4x38",
+      "label": "4x38 Type1"
+     },
+     {
+      "id": "Brembo_4Pot_Type6_4x42_BremboCaliper02",
+      "label": "4x42 Type1"
+     }
+    ],
+    "Lancia_300mm_Type1_300x20_Planar_5x108": [
+     {
+      "id": "Brembo_2Pot_Type4_2x48_BremboCaliper04",
+      "label": "2x48 Type3"
+     },
+     {
+      "id": "Brembo_4Pot_Type6_4x38",
+      "label": "4x38 Type1"
+     },
+     {
+      "id": "Brembo_4Pot_Type3_4x36/44_BremboCaliper03",
+      "label": "4x36/44 Type1"
+     },
+     {
+      "id": "Brembo_4Pot_Type3_4x40/42",
+      "label": "4x40/42 Type1"
+     },
+     {
+      "id": "Brembo_4Pot_Type6_4x42_BremboCaliper02",
+      "label": "4x42 Type1"
+     }
+    ],
+    "Abarth_300mm_Type3_Front_300x20_Baffled_5x108": [
+     {
+      "id": "Brembo_2Pot_Type4_2x48_BremboCaliper04",
+      "label": "2x48 Type3"
+     },
+     {
+      "id": "Brembo_4Pot_Type6_4x38",
+      "label": "4x38 Type1"
+     },
+     {
+      "id": "Brembo_4Pot_Type3_4x36/44_BremboCaliper03",
+      "label": "4x36/44 Type1"
+     },
+     {
+      "id": "Brembo_4Pot_Type3_4x40/42",
+      "label": "4x40/42 Type1"
+     },
+     {
+      "id": "Brembo_4Pot_Type6_4x42_BremboCaliper02",
+      "label": "4x42 Type1"
+     }
+    ],
+    "Abarth_300mm_Type4_Front_300x25.4_Baffled_5x108_AbarthDisc05": [
+     {
+      "id": "Brembo_2Pot_Type4_2x48_BremboCaliper04",
+      "label": "2x48 Type3"
+     },
+     {
+      "id": "Brembo_4Pot_Type6_4x38",
+      "label": "4x38 Type1"
+     },
+     {
+      "id": "Brembo_4Pot_Type3_4x36/44_BremboCaliper03",
+      "label": "4x36/44 Type1"
+     },
+     {
+      "id": "Brembo_4Pot_Type3_4x40/42",
+      "label": "4x40/42 Type1"
+     },
+     {
+      "id": "Brembo_4Pot_Type6_4x42_BremboCaliper02",
+      "label": "4x42 Type1"
+     }
+    ],
+    "Abarth_300mm_Type5_Front_300x30_Baffled_5x108": [
+     {
+      "id": "Brembo_4Pot_Type3_4x36/44_BremboCaliper03",
+      "label": "4x36/44 Type1"
+     },
+     {
+      "id": "Brembo_4Pot_Type3_4x40/42",
+      "label": "4x40/42 Type1"
+     }
+    ],
+    "Abarth_300mm_Type7_Front_300x30_Baffled&Drilled_5x108_AbarthDisc09": [
+     {
+      "id": "Brembo_4Pot_Type3_4x36/44_BremboCaliper03",
+      "label": "4x36/44 Type1"
+     },
+     {
+      "id": "Brembo_4Pot_Type3_4x40/42",
+      "label": "4x40/42 Type1"
+     }
+    ]
+   }
+  },
+  {
+   "id": "Brakes.Front.PadCompound",
+   "corners": [
+    "Brakes.FrontLeft.PadCompound",
+    "Brakes.FrontRight.PadCompound"
+   ],
+   "section": "Brakes",
+   "label": "Brake Pads Front",
+   "axle": "Front",
+   "suffix": "PadCompound",
+   "order": 7030,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Pads",
+   "dependsOn": "Brakes.Front.Caliper",
+   "optionsBy": {
+    "Brembo_2Pot_Type4_2x48_BremboCaliper04": [
+     {
+      "id": "Type16_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type16_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type16_Hard",
+      "label": "Hard"
+     }
+    ],
+    "Brembo_4Pot_Type3_4x36/44_BremboCaliper03": [
+     {
+      "id": "Type15_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type15_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type15_Hard",
+      "label": "Hard"
+     }
+    ],
+    "Brembo_4Pot_Type3_4x40/42": [
+     {
+      "id": "Type15_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type15_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type15_Hard",
+      "label": "Hard"
+     }
+    ],
+    "Brembo_4Pot_Type6_4x38": [
+     {
+      "id": "Type14_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type14_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type14_Hard",
+      "label": "Hard"
+     }
+    ],
+    "Brembo_4Pot_Type6_4x42_BremboCaliper02": [
+     {
+      "id": "Type14_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type14_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type14_Hard",
+      "label": "Hard"
+     }
+    ]
+   }
+  },
+  {
+   "id": "Brakes.BrakesMain.FrontBias",
+   "corners": [
+    "Brakes.BrakesMain.FrontBias"
+   ],
+   "section": "Brakes",
+   "label": "Front Bias",
+   "axle": "",
+   "suffix": "FrontBias",
+   "order": 7040,
+   "unit": "",
+   "kind": "float",
+   "min": 0.25,
+   "max": 0.75,
+   "step": 0.01
+  },
+  {
+   "id": "Brakes.BrakesMain.MasterCylinderFront",
+   "corners": [
+    "Brakes.BrakesMain.MasterCylinderFront"
+   ],
+   "section": "Brakes",
+   "label": "Front Cylinder",
+   "axle": "",
+   "suffix": "MasterCylinderFront",
+   "order": 7050,
+   "unit": "mm",
+   "kind": "option",
+   "wrap": "MasterCylinders",
+   "options": [
+    {
+     "id": "15.88",
+     "label": "15.88"
+    },
+    {
+     "id": "17.46",
+     "label": "17.46"
+    },
+    {
+     "id": "17.78",
+     "label": "17.78"
+    },
+    {
+     "id": "19.05",
+     "label": "19.05"
+    },
+    {
+     "id": "22.23",
+     "label": "22.23"
+    }
+   ]
+  },
+  {
+   "id": "Brakes.BrakesMain.MasterCylinderRear",
+   "corners": [
+    "Brakes.BrakesMain.MasterCylinderRear"
+   ],
+   "section": "Brakes",
+   "label": "Rear Cylinder",
+   "axle": "",
+   "suffix": "MasterCylinderRear",
+   "order": 7060,
+   "unit": "mm",
+   "kind": "option",
+   "wrap": "MasterCylinders",
+   "options": [
+    {
+     "id": "15.88",
+     "label": "15.88"
+    },
+    {
+     "id": "17.46",
+     "label": "17.46"
+    },
+    {
+     "id": "17.78",
+     "label": "17.78"
+    },
+    {
+     "id": "19.05",
+     "label": "19.05"
+    },
+    {
+     "id": "22.23",
+     "label": "22.23"
+    }
+   ]
+  },
+  {
+   "id": "Brakes.BrakesMain.HandbrakeForce",
+   "corners": [
+    "Brakes.BrakesMain.HandbrakeForce"
+   ],
+   "section": "Brakes",
+   "label": "Handbrake Force",
+   "axle": "",
+   "suffix": "HandbrakeForce",
+   "order": 7070,
+   "unit": "",
+   "kind": "float",
+   "min": 0.5,
+   "max": 1.5,
+   "step": 0.01
+  },
+  {
+   "id": "Brakes.Rear.Disc",
+   "corners": [
+    "Brakes.RearLeft.Disc",
+    "Brakes.RearRight.Disc"
+   ],
+   "section": "Brakes",
+   "label": "Brake Discs Rear",
+   "axle": "Rear",
+   "suffix": "Disc",
+   "order": 7080,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Discs",
+   "options": [
+    {
+     "id": "Abarth_300mm_Type6_Rear_300x11_Planar_5x108_AbarthDisc08",
+     "label": "300/190x11 P Type2"
+    },
+    {
+     "id": "Abarth_300mm_Type3_Rear_300x20_Baffled_5x108_AbarthDisc07",
+     "label": "300/190x20 B Type2"
+    },
+    {
+     "id": "Lancia_300mm_Type2_300x20_Planar_5x108",
+     "label": "300/190x20 P Type3"
+    },
+    {
+     "id": "Abarth_300mm_Type8_Rear_300x20_Baffled&Drilled_5x108",
+     "label": "300/190x20 B&D Type1"
+    },
+    {
+     "id": "Abarth_300mm_Type9_Rear_300x25.4_Baffled&Drilled_5x108",
+     "label": "300/190x25.4 B&D Type1"
+    }
+   ]
+  },
+  {
+   "id": "Brakes.Rear.Caliper",
+   "corners": [
+    "Brakes.RearLeft.Caliper",
+    "Brakes.RearRight.Caliper"
+   ],
+   "section": "Brakes",
+   "label": "Brake Calipers Rear",
+   "axle": "Rear",
+   "suffix": "Caliper",
+   "order": 7090,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Calipers",
+   "dependsOn": "Brakes.Rear.Disc",
+   "optionsBy": {
+    "Abarth_300mm_Type6_Rear_300x11_Planar_5x108_AbarthDisc08": [
+     {
+      "id": "Brembo_2Pot_Type4_2x48_BremboCaliper04",
+      "label": "2x48 Type3"
+     },
+     {
+      "id": "Brembo_4Pot_Type6_4x42_BremboCaliper02",
+      "label": "4x42 Type1"
+     }
+    ],
+    "Abarth_300mm_Type3_Rear_300x20_Baffled_5x108_AbarthDisc07": [
+     {
+      "id": "ATE_Porsche_911_S-Type_2x48_ATECaliper00",
+      "label": "2x48 Type2"
+     },
+     {
+      "id": "Brembo_2Pot_Type4_2x48_BremboCaliper04",
+      "label": "2x48 Type3"
+     },
+     {
+      "id": "Brembo_4Pot_Type6_4x42_BremboCaliper02",
+      "label": "4x42 Type1"
+     }
+    ],
+    "Lancia_300mm_Type2_300x20_Planar_5x108": [
+     {
+      "id": "ATE_Porsche_911_S-Type_2x48_ATECaliper00",
+      "label": "2x48 Type2"
+     },
+     {
+      "id": "Brembo_2Pot_Type4_2x48_BremboCaliper04",
+      "label": "2x48 Type3"
+     },
+     {
+      "id": "Brembo_4Pot_Type6_4x42_BremboCaliper02",
+      "label": "4x42 Type1"
+     }
+    ],
+    "Abarth_300mm_Type8_Rear_300x20_Baffled&Drilled_5x108": [
+     {
+      "id": "ATE_Porsche_911_S-Type_2x48_ATECaliper00",
+      "label": "2x48 Type2"
+     },
+     {
+      "id": "Brembo_2Pot_Type4_2x48_BremboCaliper04",
+      "label": "2x48 Type3"
+     },
+     {
+      "id": "Brembo_4Pot_Type6_4x42_BremboCaliper02",
+      "label": "4x42 Type1"
+     }
+    ],
+    "Abarth_300mm_Type9_Rear_300x25.4_Baffled&Drilled_5x108": [
+     {
+      "id": "Brembo_2Pot_Type4_2x48_BremboCaliper04",
+      "label": "2x48 Type3"
+     },
+     {
+      "id": "Brembo_4Pot_Type6_4x42_BremboCaliper02",
+      "label": "4x42 Type1"
+     }
+    ]
+   }
+  },
+  {
+   "id": "Brakes.Rear.PadCompound",
+   "corners": [
+    "Brakes.RearLeft.PadCompound",
+    "Brakes.RearRight.PadCompound"
+   ],
+   "section": "Brakes",
+   "label": "Brake Pads Rear",
+   "axle": "Rear",
+   "suffix": "PadCompound",
+   "order": 7100,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Pads",
+   "dependsOn": "Brakes.Rear.Caliper",
+   "optionsBy": {
+    "ATE_Porsche_911_S-Type_2x48_ATECaliper00": [
+     {
+      "id": "Type07_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type07_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type07_Hard",
+      "label": "Hard"
+     }
+    ],
+    "Brembo_2Pot_Type4_2x48_BremboCaliper04": [
+     {
+      "id": "Type16_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type16_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type16_Hard",
+      "label": "Hard"
+     }
+    ],
+    "Brembo_4Pot_Type6_4x42_BremboCaliper02": [
+     {
+      "id": "Type14_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type14_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type14_Hard",
+      "label": "Hard"
+     }
+    ]
+   }
+  }
+ ],
+ "setups": [
+  {
+   "name": "Tarmac · Balanced",
+   "surface": "Tarmac",
+   "preset": "Balanced",
+   "values": {
+    "Gearbox.GearboxMain.GearsSet": "LanciaRally037Evo2Set0",
+    "Suspensions.Front.AdjusterRing": 0.043,
+    "Suspensions.Front.SpringStiffness": 75000,
+    "Suspensions.Rear.AdjusterRing": 0.067,
+    "Suspensions.Rear.SpringStiffness": 45000,
+    "Dampers.Front.SlowBump": 4750,
+    "Dampers.Front.SlowRebound": 6250,
+    "Dampers.Front.FastBump": 4250,
+    "Dampers.Front.FastRebound": 6250,
+    "Dampers.Rear.SlowBump": 2250,
+    "Dampers.Rear.SlowRebound": 6250,
+    "Dampers.Rear.FastBump": 1750,
+    "Dampers.Rear.FastRebound": 6250,
+    "Axles.Front.ARBStiffness": 4000,
+    "Differentials.Rear.DifferentialRatio": "44//9",
+    "Differentials.Rear.LSDRamps": "50_65",
+    "Differentials.Rear.LSDPreload": 90,
+    "Differentials.Rear.LSDFrictionPlates": 6,
+    "Wheels.Front.TyrePressure": 26,
+    "Wheels.Front.Camber": -2.4,
+    "Wheels.Front.Toe": 0,
+    "Wheels.Rear.TyrePressure": 25,
+    "Wheels.Rear.Camber": -2.3,
+    "Wheels.Rear.Toe": 0,
+    "Brakes.Front.Disc": "Abarth_300mm_Type4_Front_300x25.4_Baffled_5x108_AbarthDisc05",
+    "Brakes.Front.Caliper": "Brembo_4Pot_Type6_4x42_BremboCaliper02",
+    "Brakes.Front.PadCompound": "Type14_Medium",
+    "Brakes.BrakesMain.FrontBias": 0.53,
+    "Brakes.BrakesMain.MasterCylinderFront": "19.05",
+    "Brakes.BrakesMain.MasterCylinderRear": "19.05",
+    "Brakes.BrakesMain.HandbrakeForce": 1,
+    "Brakes.Rear.Disc": "Abarth_300mm_Type3_Rear_300x20_Baffled_5x108_AbarthDisc07",
+    "Brakes.Rear.Caliper": "Brembo_4Pot_Type6_4x42_BremboCaliper02",
+    "Brakes.Rear.PadCompound": "Type14_Medium"
+   }
+  },
+  {
+   "name": "Gravel · Balanced",
+   "surface": "Gravel",
+   "preset": "Balanced",
+   "values": {
+    "Gearbox.GearboxMain.GearsSet": "LanciaRally037Evo2Set1",
+    "Suspensions.Front.AdjusterRing": 0.107,
+    "Suspensions.Front.SpringStiffness": 40000,
+    "Suspensions.Rear.AdjusterRing": 0.135,
+    "Suspensions.Rear.SpringStiffness": 30000,
+    "Dampers.Front.SlowBump": 4250,
+    "Dampers.Front.SlowRebound": 4250,
+    "Dampers.Front.FastBump": 3750,
+    "Dampers.Front.FastRebound": 3750,
+    "Dampers.Rear.SlowBump": 2250,
+    "Dampers.Rear.SlowRebound": 3750,
+    "Dampers.Rear.FastBump": 2000,
+    "Dampers.Rear.FastRebound": 3750,
+    "Axles.Front.ARBStiffness": 0,
+    "Differentials.Rear.DifferentialRatio": "46//9",
+    "Differentials.Rear.LSDRamps": "60_70",
+    "Differentials.Rear.LSDPreload": 80,
+    "Differentials.Rear.LSDFrictionPlates": 6,
+    "Wheels.Front.TyrePressure": 30,
+    "Wheels.Front.Camber": -3,
+    "Wheels.Front.Toe": 0.0003,
+    "Wheels.Rear.TyrePressure": 29,
+    "Wheels.Rear.Camber": -2.8,
+    "Wheels.Rear.Toe": 0.0005,
+    "Brakes.Front.Disc": "Abarth_300mm_Type6_Front_300x11_Planar_5x108_AbarthDisc06",
+    "Brakes.Front.Caliper": "Brembo_4Pot_Type6_4x38",
+    "Brakes.Front.PadCompound": "Type14_Medium",
+    "Brakes.BrakesMain.FrontBias": 0.53,
+    "Brakes.BrakesMain.MasterCylinderFront": "19.05",
+    "Brakes.BrakesMain.MasterCylinderRear": "19.05",
+    "Brakes.BrakesMain.HandbrakeForce": 1,
+    "Brakes.Rear.Disc": "Abarth_300mm_Type6_Rear_300x11_Planar_5x108_AbarthDisc08",
+    "Brakes.Rear.Caliper": "Brembo_2Pot_Type4_2x48_BremboCaliper04",
+    "Brakes.Rear.PadCompound": "Type16_Medium"
+   }
+  }
+ ]
+}

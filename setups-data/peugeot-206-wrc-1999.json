@@ -1,0 +1,1720 @@
+{
+ "slug": "peugeot-206-wrc-1999",
+ "saveId": "Peugeot206",
+ "gameVersion": "0.7",
+ "asset": "DA_Peugeot206WRC",
+ "wheelsSet": "Peugeot206WRC",
+ "compounds": [
+  {
+   "id": "TarmacSoft",
+   "label": "Tarmac Soft"
+  },
+  {
+   "id": "TarmacMedium",
+   "label": "Tarmac Medium"
+  },
+  {
+   "id": "TarmacHard",
+   "label": "Tarmac Hard"
+  },
+  {
+   "id": "TarmacWet",
+   "label": "Tarmac Wet"
+  },
+  {
+   "id": "TarmacWinter",
+   "label": "Tarmac Winter"
+  },
+  {
+   "id": "TarmacSnow",
+   "label": "Tarmac Snow"
+  },
+  {
+   "id": "GravelSoft",
+   "label": "Gravel Soft"
+  },
+  {
+   "id": "GravelMedium",
+   "label": "Gravel Medium"
+  },
+  {
+   "id": "GravelHard",
+   "label": "Gravel Hard"
+  },
+  {
+   "id": "FullSnow",
+   "label": "Snow (Studs)"
+  }
+ ],
+ "defaultCompound": {
+  "Tarmac": "TarmacSoft",
+  "Gravel": "GravelSoft",
+  "Snow": "FullSnow"
+ },
+ "body": {
+  "pickup": {
+   "front": [
+    0.0,
+    -0.39722,
+    1.20209
+   ],
+   "rear": [
+    0.0,
+    -0.35978,
+    -1.59788
+   ]
+  },
+  "floorY": -0.40519,
+  "floorSlope": -0.000873,
+  "boxes": [
+   {
+    "name": "CentralBox",
+    "centre": [
+     0.0,
+     0.2529,
+     -0.30946
+    ],
+    "half": [
+     0.96074,
+     0.6518,
+     1.02859
+    ]
+   },
+   {
+    "name": "HoodBox",
+    "centre": [
+     -0.0,
+     0.00718,
+     1.31445
+    ],
+    "half": [
+     0.8847,
+     0.41185,
+     0.59553
+    ]
+   },
+   {
+    "name": "BootBox",
+    "centre": [
+     0.0,
+     0.26323,
+     -1.71885
+    ],
+    "half": [
+     0.88316,
+     0.63026,
+     0.38082
+    ]
+   }
+  ],
+  "fuelTank": [
+   0.0,
+   0.00513,
+   -1.49756
+  ],
+  "driverEye": [
+   0.2984,
+   0.5786,
+   -0.53272
+  ],
+  "coDriverEye": [
+   -0.2984,
+   0.5786,
+   -0.53272
+  ],
+  "graphicOffsetCm": [
+   0.0,
+   -19.8,
+   -49.6
+  ],
+  "graphicPitchDeg": 0.05
+ },
+ "params": [
+  {
+   "id": "Gearbox.GearboxMain.GearsSet",
+   "corners": [
+    "Gearbox.GearboxMain.GearsSet"
+   ],
+   "section": "Gearbox",
+   "label": "Gear Set",
+   "axle": "",
+   "suffix": "GearsSet",
+   "order": 1010,
+   "unit": "",
+   "kind": "option",
+   "wrap": "GearsSets",
+   "options": [
+    {
+     "id": "Peugeot206WRCSet0",
+     "label": "1"
+    },
+    {
+     "id": "Peugeot206WRCSet1",
+     "label": "2"
+    },
+    {
+     "id": "Peugeot206WRCSet2",
+     "label": "3"
+    },
+    {
+     "id": "Peugeot206WRCSet3",
+     "label": "4"
+    }
+   ]
+  },
+  {
+   "id": "Gearbox.GearboxMain.GearPrimary",
+   "corners": [
+    "Gearbox.GearboxMain.GearPrimary"
+   ],
+   "section": "Gearbox",
+   "label": "Primary Gear",
+   "axle": "",
+   "suffix": "GearPrimary",
+   "order": 1020,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Gears",
+   "options": [
+    {
+     "id": "21//24",
+     "label": "21//24"
+    },
+    {
+     "id": "22//24",
+     "label": "22//24"
+    },
+    {
+     "id": "21//25",
+     "label": "21//25"
+    },
+    {
+     "id": "20//25",
+     "label": "20//25"
+    }
+   ]
+  },
+  {
+   "id": "Suspensions.Front.AdjusterRing",
+   "corners": [
+    "Suspensions.FrontLeft.AdjusterRing",
+    "Suspensions.FrontRight.AdjusterRing"
+   ],
+   "section": "Suspensions",
+   "label": "Adjuster Ring Front",
+   "axle": "Front",
+   "suffix": "AdjusterRing",
+   "order": 2010,
+   "unit": "m",
+   "kind": "float",
+   "min": 0.0,
+   "max": 0.25,
+   "step": 0.001
+  },
+  {
+   "id": "Suspensions.Front.SpringStiffness",
+   "corners": [
+    "Suspensions.FrontLeft.SpringStiffness",
+    "Suspensions.FrontRight.SpringStiffness"
+   ],
+   "section": "Suspensions",
+   "label": "Spring Stiffness Front",
+   "axle": "Front",
+   "suffix": "SpringStiffness",
+   "order": 2020,
+   "unit": "N/m",
+   "kind": "float",
+   "min": 40000.0,
+   "max": 70000.0,
+   "step": 5000.0,
+   "bySurface": {
+    "Gravel": {
+     "min": 35000.0,
+     "max": 55000.0,
+     "step": 5000.0
+    }
+   }
+  },
+  {
+   "id": "Suspensions.Rear.AdjusterRing",
+   "corners": [
+    "Suspensions.RearLeft.AdjusterRing",
+    "Suspensions.RearRight.AdjusterRing"
+   ],
+   "section": "Suspensions",
+   "label": "Adjuster Ring Rear",
+   "axle": "Rear",
+   "suffix": "AdjusterRing",
+   "order": 2030,
+   "unit": "m",
+   "kind": "float",
+   "min": 0.0,
+   "max": 0.25,
+   "step": 0.001
+  },
+  {
+   "id": "Suspensions.Rear.SpringStiffness",
+   "corners": [
+    "Suspensions.RearLeft.SpringStiffness",
+    "Suspensions.RearRight.SpringStiffness"
+   ],
+   "section": "Suspensions",
+   "label": "Spring Stiffness Rear",
+   "axle": "Rear",
+   "suffix": "SpringStiffness",
+   "order": 2040,
+   "unit": "N/m",
+   "kind": "float",
+   "min": 30000.0,
+   "max": 60000.0,
+   "step": 5000.0,
+   "bySurface": {
+    "Gravel": {
+     "min": 30000.0,
+     "max": 45000.0,
+     "step": 5000.0
+    }
+   }
+  },
+  {
+   "id": "Dampers.Front.SlowBump",
+   "corners": [
+    "Dampers.FrontLeft.SlowBump",
+    "Dampers.FrontRight.SlowBump"
+   ],
+   "section": "Dampers",
+   "label": "Slow Bump Front",
+   "axle": "Front",
+   "suffix": "SlowBump",
+   "order": 3010,
+   "unit": "Ns/m",
+   "kind": "float",
+   "min": 2500.0,
+   "max": 7000.0,
+   "step": 250.0
+  },
+  {
+   "id": "Dampers.Front.SlowRebound",
+   "corners": [
+    "Dampers.FrontLeft.SlowRebound",
+    "Dampers.FrontRight.SlowRebound"
+   ],
+   "section": "Dampers",
+   "label": "Slow Rebound Front",
+   "axle": "Front",
+   "suffix": "SlowRebound",
+   "order": 3020,
+   "unit": "Ns/m",
+   "kind": "float",
+   "min": 3000.0,
+   "max": 9500.0,
+   "step": 250.0
+  },
+  {
+   "id": "Dampers.Front.FastBump",
+   "corners": [
+    "Dampers.FrontLeft.FastBump",
+    "Dampers.FrontRight.FastBump"
+   ],
+   "section": "Dampers",
+   "label": "Fast Bump Front",
+   "axle": "Front",
+   "suffix": "FastBump",
+   "order": 3030,
+   "unit": "Ns/m",
+   "kind": "float",
+   "min": 2000.0,
+   "max": 6500.0,
+   "step": 250.0
+  },
+  {
+   "id": "Dampers.Front.FastRebound",
+   "corners": [
+    "Dampers.FrontLeft.FastRebound",
+    "Dampers.FrontRight.FastRebound"
+   ],
+   "section": "Dampers",
+   "label": "Fast Rebound Front",
+   "axle": "Front",
+   "suffix": "FastRebound",
+   "order": 3040,
+   "unit": "Ns/m",
+   "kind": "float",
+   "min": 3000.0,
+   "max": 9500.0,
+   "step": 250.0
+  },
+  {
+   "id": "Dampers.Rear.SlowBump",
+   "corners": [
+    "Dampers.RearLeft.SlowBump",
+    "Dampers.RearRight.SlowBump"
+   ],
+   "section": "Dampers",
+   "label": "Slow Bump Rear",
+   "axle": "Rear",
+   "suffix": "SlowBump",
+   "order": 3050,
+   "unit": "Ns/m",
+   "kind": "float",
+   "min": 2000.0,
+   "max": 6500.0,
+   "step": 250.0
+  },
+  {
+   "id": "Dampers.Rear.SlowRebound",
+   "corners": [
+    "Dampers.RearLeft.SlowRebound",
+    "Dampers.RearRight.SlowRebound"
+   ],
+   "section": "Dampers",
+   "label": "Slow Rebound Rear",
+   "axle": "Rear",
+   "suffix": "SlowRebound",
+   "order": 3060,
+   "unit": "Ns/m",
+   "kind": "float",
+   "min": 2500.0,
+   "max": 9000.0,
+   "step": 250.0
+  },
+  {
+   "id": "Dampers.Rear.FastBump",
+   "corners": [
+    "Dampers.RearLeft.FastBump",
+    "Dampers.RearRight.FastBump"
+   ],
+   "section": "Dampers",
+   "label": "Fast Bump Rear",
+   "axle": "Rear",
+   "suffix": "FastBump",
+   "order": 3070,
+   "unit": "Ns/m",
+   "kind": "float",
+   "min": 1500.0,
+   "max": 6000.0,
+   "step": 250.0
+  },
+  {
+   "id": "Dampers.Rear.FastRebound",
+   "corners": [
+    "Dampers.RearLeft.FastRebound",
+    "Dampers.RearRight.FastRebound"
+   ],
+   "section": "Dampers",
+   "label": "Fast Rebound Rear",
+   "axle": "Rear",
+   "suffix": "FastRebound",
+   "order": 3080,
+   "unit": "Ns/m",
+   "kind": "float",
+   "min": 2500.0,
+   "max": 9000.0,
+   "step": 250.0
+  },
+  {
+   "id": "Axles.Front.ARBStiffness",
+   "corners": [
+    "Axles.Front.ARBStiffness"
+   ],
+   "section": "Axles",
+   "label": "Anti-roll Bar Stiffness Front",
+   "axle": "Front",
+   "suffix": "ARBStiffness",
+   "order": 4010,
+   "unit": "N/m",
+   "kind": "float",
+   "min": 0.0,
+   "max": 28500.0,
+   "step": 500.0
+  },
+  {
+   "id": "Axles.Rear.ARBStiffness",
+   "corners": [
+    "Axles.Rear.ARBStiffness"
+   ],
+   "section": "Axles",
+   "label": "Anti-roll Bar Stiffness Rear",
+   "axle": "Rear",
+   "suffix": "ARBStiffness",
+   "order": 4020,
+   "unit": "N/m",
+   "kind": "float",
+   "min": 0.0,
+   "max": 23500.0,
+   "step": 500.0
+  },
+  {
+   "id": "Differentials.Front.DifferentialRatio",
+   "corners": [
+    "Differentials.Front.DifferentialRatio"
+   ],
+   "section": "Differentials",
+   "label": "Differential Ratio Front",
+   "axle": "Front",
+   "suffix": "DifferentialRatio",
+   "order": 5005,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Gears",
+   "options": [
+    {
+     "id": "43//13*21//13",
+     "label": "43//13*21//13"
+    },
+    {
+     "id": "46//14*26//16",
+     "label": "46//14*26//16"
+    },
+    {
+     "id": "40//18*26//16",
+     "label": "40//18*26//16"
+    },
+    {
+     "id": "39//19*26//16",
+     "label": "39//19*26//16"
+    }
+   ]
+  },
+  {
+   "id": "Differentials.Front.LSDRamps",
+   "corners": [
+    "Differentials.Front.LSDRamps"
+   ],
+   "section": "Differentials",
+   "label": "LSD Power/Coast Ramp Front",
+   "axle": "Front",
+   "suffix": "LSDRamps",
+   "order": 5010,
+   "unit": "",
+   "kind": "option",
+   "wrap": "LSDRampAngles",
+   "options": [
+    {
+     "id": "55_85",
+     "label": "55/85"
+    },
+    {
+     "id": "65_80",
+     "label": "65/80"
+    },
+    {
+     "id": "55_75",
+     "label": "55/75"
+    }
+   ]
+  },
+  {
+   "id": "Differentials.Front.LSDPreload",
+   "corners": [
+    "Differentials.Front.LSDPreload"
+   ],
+   "section": "Differentials",
+   "label": "LSD Preload Front",
+   "axle": "Front",
+   "suffix": "LSDPreload",
+   "order": 5020,
+   "unit": "Nm",
+   "kind": "float",
+   "min": 0.0,
+   "max": 200.0,
+   "step": 1.0
+  },
+  {
+   "id": "Differentials.Front.LSDFrictionPlates",
+   "corners": [
+    "Differentials.Front.LSDFrictionPlates"
+   ],
+   "section": "Differentials",
+   "label": "Plates Number Front",
+   "axle": "Front",
+   "suffix": "LSDFrictionPlates",
+   "order": 5030,
+   "unit": "",
+   "kind": "int",
+   "min": 2.0,
+   "max": 6.0,
+   "step": 1
+  },
+  {
+   "id": "Differentials.Centre.CentreDifferentialRatio",
+   "corners": [
+    "Differentials.Centre.CentreDifferentialRatio"
+   ],
+   "section": "Differentials",
+   "label": "Center Differential Ratio",
+   "axle": "Centre",
+   "suffix": "CentreDifferentialRatio",
+   "order": 5032,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Gears",
+   "options": [
+    {
+     "id": "31//21",
+     "label": "31//21"
+    },
+    {
+     "id": "31//22",
+     "label": "31//22"
+    },
+    {
+     "id": "30//22",
+     "label": "30//22"
+    },
+    {
+     "id": "30//23",
+     "label": "30//23"
+    },
+    {
+     "id": "29//23",
+     "label": "29//23"
+    },
+    {
+     "id": "29//24",
+     "label": "29//24"
+    },
+    {
+     "id": "28//24",
+     "label": "28//24"
+    },
+    {
+     "id": "24//24",
+     "label": "24//24"
+    },
+    {
+     "id": "27//28",
+     "label": "27//28"
+    },
+    {
+     "id": "26//27",
+     "label": "26//27"
+    },
+    {
+     "id": "25//26",
+     "label": "25//26"
+    },
+    {
+     "id": "24//25",
+     "label": "24//25"
+    },
+    {
+     "id": "23//24",
+     "label": "23//24"
+    },
+    {
+     "id": "22//23",
+     "label": "22//23"
+    },
+    {
+     "id": "21//22",
+     "label": "21//22"
+    },
+    {
+     "id": "20//21",
+     "label": "20//21"
+    },
+    {
+     "id": "19//20",
+     "label": "19//20"
+    },
+    {
+     "id": "18//19",
+     "label": "18//19"
+    },
+    {
+     "id": "17//18",
+     "label": "17//18"
+    },
+    {
+     "id": "26//28",
+     "label": "26//28"
+    },
+    {
+     "id": "25//27",
+     "label": "25//27"
+    },
+    {
+     "id": "24//26",
+     "label": "24//26"
+    },
+    {
+     "id": "23//25",
+     "label": "23//25"
+    },
+    {
+     "id": "21//23",
+     "label": "21//23"
+    },
+    {
+     "id": "20//22",
+     "label": "20//22"
+    },
+    {
+     "id": "19//21",
+     "label": "19//21"
+    },
+    {
+     "id": "18//20",
+     "label": "18//20"
+    },
+    {
+     "id": "17//19",
+     "label": "17//19"
+    },
+    {
+     "id": "24//27",
+     "label": "24//27"
+    },
+    {
+     "id": "23//26",
+     "label": "23//26"
+    },
+    {
+     "id": "22//25",
+     "label": "22//25"
+    },
+    {
+     "id": "20//23",
+     "label": "20//23"
+    },
+    {
+     "id": "19//22",
+     "label": "19//22"
+    },
+    {
+     "id": "18//21",
+     "label": "18//21"
+    },
+    {
+     "id": "23//27",
+     "label": "23//27"
+    },
+    {
+     "id": "17//20",
+     "label": "17//20"
+    },
+    {
+     "id": "22//26",
+     "label": "22//26"
+    },
+    {
+     "id": "20//24",
+     "label": "20//24"
+    },
+    {
+     "id": "19//23",
+     "label": "19//23"
+    },
+    {
+     "id": "23//28",
+     "label": "23//28"
+    },
+    {
+     "id": "18//22",
+     "label": "18//22"
+    },
+    {
+     "id": "22//27",
+     "label": "22//27"
+    },
+    {
+     "id": "17//21",
+     "label": "17//21"
+    },
+    {
+     "id": "21//26",
+     "label": "21//26"
+    }
+   ]
+  },
+  {
+   "id": "Differentials.Rear.DifferentialRatio",
+   "corners": [
+    "Differentials.Rear.DifferentialRatio"
+   ],
+   "section": "Differentials",
+   "label": "Differential Ratio Rear",
+   "axle": "Rear",
+   "suffix": "DifferentialRatio",
+   "order": 5035,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Gears",
+   "options": [
+    {
+     "id": "46//14*26//16",
+     "label": "46//14*26//16"
+    },
+    {
+     "id": "40//18*26//16",
+     "label": "40//18*26//16"
+    },
+    {
+     "id": "39//19*26//16",
+     "label": "39//19*26//16"
+    }
+   ]
+  },
+  {
+   "id": "Differentials.Centre.LSDRamps",
+   "corners": [
+    "Differentials.Centre.LSDRamps"
+   ],
+   "section": "Differentials",
+   "label": "LSD Power/Coast Ramp Center",
+   "axle": "Centre",
+   "suffix": "LSDRamps",
+   "order": 5036,
+   "unit": "",
+   "kind": "option",
+   "wrap": "LSDRampAngles",
+   "options": [
+    {
+     "id": "50_60",
+     "label": "50/60"
+    },
+    {
+     "id": "40_55",
+     "label": "40/55"
+    },
+    {
+     "id": "35_50",
+     "label": "35/50"
+    }
+   ]
+  },
+  {
+   "id": "Differentials.Centre.LSDPreload",
+   "corners": [
+    "Differentials.Centre.LSDPreload"
+   ],
+   "section": "Differentials",
+   "label": "LSD Preload Center",
+   "axle": "Centre",
+   "suffix": "LSDPreload",
+   "order": 5037,
+   "unit": "Nm",
+   "kind": "float",
+   "min": 0.0,
+   "max": 1000.0,
+   "step": 10.0
+  },
+  {
+   "id": "Differentials.Centre.LSDFrictionPlates",
+   "corners": [
+    "Differentials.Centre.LSDFrictionPlates"
+   ],
+   "section": "Differentials",
+   "label": "Plates Number Center",
+   "axle": "Centre",
+   "suffix": "LSDFrictionPlates",
+   "order": 5038,
+   "unit": "",
+   "kind": "int",
+   "min": 2.0,
+   "max": 6.0,
+   "step": 1
+  },
+  {
+   "id": "Differentials.Rear.LSDRamps",
+   "corners": [
+    "Differentials.Rear.LSDRamps"
+   ],
+   "section": "Differentials",
+   "label": "LSD Power/Coast Ramp Rear",
+   "axle": "Rear",
+   "suffix": "LSDRamps",
+   "order": 5040,
+   "unit": "",
+   "kind": "option",
+   "wrap": "LSDRampAngles",
+   "options": [
+    {
+     "id": "45_85",
+     "label": "45/85"
+    },
+    {
+     "id": "65_85",
+     "label": "65/85"
+    },
+    {
+     "id": "55_75",
+     "label": "55/75"
+    }
+   ]
+  },
+  {
+   "id": "Differentials.Rear.LSDPreload",
+   "corners": [
+    "Differentials.Rear.LSDPreload"
+   ],
+   "section": "Differentials",
+   "label": "LSD Preload Rear",
+   "axle": "Rear",
+   "suffix": "LSDPreload",
+   "order": 5050,
+   "unit": "Nm",
+   "kind": "float",
+   "min": 0.0,
+   "max": 250.0,
+   "step": 1.0
+  },
+  {
+   "id": "Differentials.Rear.LSDFrictionPlates",
+   "corners": [
+    "Differentials.Rear.LSDFrictionPlates"
+   ],
+   "section": "Differentials",
+   "label": "Plates Number Rear",
+   "axle": "Rear",
+   "suffix": "LSDFrictionPlates",
+   "order": 5060,
+   "unit": "",
+   "kind": "int",
+   "min": 2.0,
+   "max": 6.0,
+   "step": 1
+  },
+  {
+   "id": "Wheels.Front.TyrePressure",
+   "corners": [
+    "Wheels.FrontLeft.TyrePressure",
+    "Wheels.FrontRight.TyrePressure"
+   ],
+   "section": "Wheels",
+   "label": "Pressure Front",
+   "axle": "Front",
+   "suffix": "TyrePressure",
+   "order": 6020,
+   "unit": "psi",
+   "kind": "float",
+   "min": 10.0,
+   "max": 40.0,
+   "step": 1.0
+  },
+  {
+   "id": "Wheels.Front.Camber",
+   "corners": [
+    "Wheels.FrontLeft.Camber",
+    "Wheels.FrontRight.Camber"
+   ],
+   "section": "Wheels",
+   "label": "Camber Front",
+   "axle": "Front",
+   "suffix": "Camber",
+   "order": 6030,
+   "unit": "°",
+   "kind": "float",
+   "min": -4.5,
+   "max": 0.0,
+   "step": 0.1
+  },
+  {
+   "id": "Wheels.Front.Toe",
+   "corners": [
+    "Wheels.FrontLeft.Toe",
+    "Wheels.FrontRight.Toe"
+   ],
+   "section": "Wheels",
+   "label": "Toe Front",
+   "axle": "Front",
+   "suffix": "Toe",
+   "order": 6040,
+   "unit": "m",
+   "kind": "float",
+   "min": -0.01,
+   "max": 0.01,
+   "step": 0.0001
+  },
+  {
+   "id": "Wheels.Rear.TyrePressure",
+   "corners": [
+    "Wheels.RearLeft.TyrePressure",
+    "Wheels.RearRight.TyrePressure"
+   ],
+   "section": "Wheels",
+   "label": "Pressure Rear",
+   "axle": "Rear",
+   "suffix": "TyrePressure",
+   "order": 6050,
+   "unit": "psi",
+   "kind": "float",
+   "min": 10.0,
+   "max": 40.0,
+   "step": 1.0
+  },
+  {
+   "id": "Wheels.Rear.Camber",
+   "corners": [
+    "Wheels.RearLeft.Camber",
+    "Wheels.RearRight.Camber"
+   ],
+   "section": "Wheels",
+   "label": "Camber Rear",
+   "axle": "Rear",
+   "suffix": "Camber",
+   "order": 6060,
+   "unit": "°",
+   "kind": "float",
+   "min": -4.5,
+   "max": 0.0,
+   "step": 0.1
+  },
+  {
+   "id": "Wheels.Rear.Toe",
+   "corners": [
+    "Wheels.RearLeft.Toe",
+    "Wheels.RearRight.Toe"
+   ],
+   "section": "Wheels",
+   "label": "Toe Rear",
+   "axle": "Rear",
+   "suffix": "Toe",
+   "order": 6070,
+   "unit": "m",
+   "kind": "float",
+   "min": -0.01,
+   "max": 0.01,
+   "step": 0.0001
+  },
+  {
+   "id": "Brakes.Front.Disc",
+   "corners": [
+    "Brakes.FrontLeft.Disc",
+    "Brakes.FrontRight.Disc"
+   ],
+   "section": "Brakes",
+   "label": "Brake Discs Front",
+   "axle": "Front",
+   "suffix": "Disc",
+   "order": 7010,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Discs",
+   "options": [
+    {
+     "id": "Brembo_09.9021_295/191-28_295x28_Baffled_5x130",
+     "label": "295/191x28 B Type1"
+    },
+    {
+     "id": "Brembo_09.5192.15_305x28_Baffled_5x130_BremboDisc11",
+     "label": "305/202x28 B Type1"
+    },
+    {
+     "id": "Brembo_09.5759_370/266-32_370x32_Baffled_5x130_BremboDisc10",
+     "label": "370/266x32 B Type2"
+    }
+   ]
+  },
+  {
+   "id": "Brakes.Front.Caliper",
+   "corners": [
+    "Brakes.FrontLeft.Caliper",
+    "Brakes.FrontRight.Caliper"
+   ],
+   "section": "Brakes",
+   "label": "Brake Calipers Front",
+   "axle": "Front",
+   "suffix": "Caliper",
+   "order": 7020,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Calipers",
+   "dependsOn": "Brakes.Front.Disc",
+   "optionsBy": {
+    "Brembo_09.9021_295/191-28_295x28_Baffled_5x130": [
+     {
+      "id": "Brembo_XA.080.51_4x30/36",
+      "label": "4x30/36 Type1"
+     },
+     {
+      "id": "Alcon_304_C_4x31.8/34.9_AlconCaliper01",
+      "label": "4x31.8/34.9 Type1"
+     },
+     {
+      "id": "Brembo_XA.080.51_4x36/42",
+      "label": "4x36/42 Type1"
+     },
+     {
+      "id": "Brembo_X9.760.41_4x36/44",
+      "label": "4x36/44 Type3"
+     },
+     {
+      "id": "Alcon_4Pot_Type2_J_4x38.1/44.5_AlconCaliper08",
+      "label": "4x38.1/44.4 Type3"
+     }
+    ],
+    "Brembo_09.5192.15_305x28_Baffled_5x130_BremboDisc11": [
+     {
+      "id": "Brembo_XA.080.51_4x30/36",
+      "label": "4x30/36 Type1"
+     },
+     {
+      "id": "Alcon_304_C_4x31.8/34.9_AlconCaliper01",
+      "label": "4x31.8/34.9 Type1"
+     },
+     {
+      "id": "Brembo_XA.080.51_4x36/42",
+      "label": "4x36/42 Type1"
+     },
+     {
+      "id": "Brembo_X9.760.41_4x36/44",
+      "label": "4x36/44 Type3"
+     },
+     {
+      "id": "Alcon_4Pot_Type2_J_4x38.1/44.5_AlconCaliper08",
+      "label": "4x38.1/44.4 Type3"
+     }
+    ],
+    "Brembo_09.5759_370/266-32_370x32_Baffled_5x130_BremboDisc10": [
+     {
+      "id": "Brembo_4Pot_Type8_4x36/42",
+      "label": "4x36/42 Type2"
+     },
+     {
+      "id": "Brembo_X9.9D0.01_8x26/32_BremboCaliper10",
+      "label": "8x26/32 Type2"
+     },
+     {
+      "id": "Alcon_8841_V_12x22.2/25.4_AlconCaliper04",
+      "label": "12x22.2/25.4 Type1"
+     },
+     {
+      "id": "Alcon_9342_D_6x34.9",
+      "label": "6x34.9 Type3"
+     }
+    ]
+   }
+  },
+  {
+   "id": "Brakes.Front.PadCompound",
+   "corners": [
+    "Brakes.FrontLeft.PadCompound",
+    "Brakes.FrontRight.PadCompound"
+   ],
+   "section": "Brakes",
+   "label": "Brake Pads Front",
+   "axle": "Front",
+   "suffix": "PadCompound",
+   "order": 7030,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Pads",
+   "dependsOn": "Brakes.Front.Caliper",
+   "optionsBy": {
+    "Alcon_304_C_4x31.8/34.9_AlconCaliper01": [
+     {
+      "id": "Type02_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type02_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type02_Hard",
+      "label": "Hard"
+     }
+    ],
+    "Alcon_4Pot_Type2_J_4x38.1/44.5_AlconCaliper08": [
+     {
+      "id": "Type20_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type20_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type20_Hard",
+      "label": "Hard"
+     }
+    ],
+    "Alcon_8841_V_12x22.2/25.4_AlconCaliper04": [
+     {
+      "id": "Type33_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type33_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type33_Hard",
+      "label": "Hard"
+     }
+    ],
+    "Alcon_9342_D_6x34.9": [
+     {
+      "id": "Type01_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type01_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type01_Hard",
+      "label": "Hard"
+     }
+    ],
+    "Brembo_4Pot_Type8_4x36/42": [
+     {
+      "id": "Type43_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type43_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type43_Hard",
+      "label": "Hard"
+     }
+    ],
+    "Brembo_X9.760.41_4x36/44": [
+     {
+      "id": "Type20_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type20_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type20_Hard",
+      "label": "Hard"
+     }
+    ],
+    "Brembo_X9.9D0.01_8x26/32_BremboCaliper10": [
+     {
+      "id": "Type44_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type44_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type44_Hard",
+      "label": "Hard"
+     }
+    ],
+    "Brembo_XA.080.51_4x30/36": [
+     {
+      "id": "Type43_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type43_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type43_Hard",
+      "label": "Hard"
+     }
+    ],
+    "Brembo_XA.080.51_4x36/42": [
+     {
+      "id": "Type43_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type43_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type43_Hard",
+      "label": "Hard"
+     }
+    ]
+   }
+  },
+  {
+   "id": "Brakes.BrakesMain.FrontBias",
+   "corners": [
+    "Brakes.BrakesMain.FrontBias"
+   ],
+   "section": "Brakes",
+   "label": "Front Bias",
+   "axle": "",
+   "suffix": "FrontBias",
+   "order": 7040,
+   "unit": "",
+   "kind": "float",
+   "min": 0.25,
+   "max": 0.75,
+   "step": 0.01
+  },
+  {
+   "id": "Brakes.BrakesMain.MasterCylinderFront",
+   "corners": [
+    "Brakes.BrakesMain.MasterCylinderFront"
+   ],
+   "section": "Brakes",
+   "label": "Front Cylinder",
+   "axle": "",
+   "suffix": "MasterCylinderFront",
+   "order": 7050,
+   "unit": "mm",
+   "kind": "option",
+   "wrap": "MasterCylinders",
+   "options": [
+    {
+     "id": "15.88",
+     "label": "15.88"
+    },
+    {
+     "id": "17.78",
+     "label": "17.78"
+    },
+    {
+     "id": "19.05",
+     "label": "19.05"
+    },
+    {
+     "id": "20.64",
+     "label": "20.64"
+    },
+    {
+     "id": "22.23",
+     "label": "22.23"
+    },
+    {
+     "id": "23.81",
+     "label": "23.81"
+    },
+    {
+     "id": "25.4",
+     "label": "25.4"
+    }
+   ]
+  },
+  {
+   "id": "Brakes.BrakesMain.MasterCylinderRear",
+   "corners": [
+    "Brakes.BrakesMain.MasterCylinderRear"
+   ],
+   "section": "Brakes",
+   "label": "Rear Cylinder",
+   "axle": "",
+   "suffix": "MasterCylinderRear",
+   "order": 7060,
+   "unit": "mm",
+   "kind": "option",
+   "wrap": "MasterCylinders",
+   "options": [
+    {
+     "id": "15.88",
+     "label": "15.88"
+    },
+    {
+     "id": "17.78",
+     "label": "17.78"
+    },
+    {
+     "id": "19.05",
+     "label": "19.05"
+    },
+    {
+     "id": "20.64",
+     "label": "20.64"
+    },
+    {
+     "id": "22.23",
+     "label": "22.23"
+    },
+    {
+     "id": "23.81",
+     "label": "23.81"
+    },
+    {
+     "id": "25.4",
+     "label": "25.4"
+    }
+   ]
+  },
+  {
+   "id": "Brakes.BrakesMain.HandbrakeForce",
+   "corners": [
+    "Brakes.BrakesMain.HandbrakeForce"
+   ],
+   "section": "Brakes",
+   "label": "Handbrake Force",
+   "axle": "",
+   "suffix": "HandbrakeForce",
+   "order": 7070,
+   "unit": "",
+   "kind": "float",
+   "min": 0.5,
+   "max": 1.5,
+   "step": 0.01
+  },
+  {
+   "id": "Brakes.Rear.Disc",
+   "corners": [
+    "Brakes.RearLeft.Disc",
+    "Brakes.RearRight.Disc"
+   ],
+   "section": "Brakes",
+   "label": "Brake Discs Rear",
+   "axle": "Rear",
+   "suffix": "Disc",
+   "order": 7080,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Discs",
+   "options": [
+    {
+     "id": "Brembo_09.9021_295/191-28_295x28_Baffled_5x130",
+     "label": "295/191x28 B Type1"
+    },
+    {
+     "id": "Brembo_09.5192.15_305x28_Baffled_5x130_BremboDisc11",
+     "label": "305/202x28 B Type1"
+    },
+    {
+     "id": "Brembo_09.5759_370/266-32_370x32_Baffled_5x130_BremboDisc10_Peugeot206WRC_Rear",
+     "label": "370/266x32 B Type2"
+    }
+   ]
+  },
+  {
+   "id": "Brakes.Rear.Caliper",
+   "corners": [
+    "Brakes.RearLeft.Caliper",
+    "Brakes.RearRight.Caliper"
+   ],
+   "section": "Brakes",
+   "label": "Brake Calipers Rear",
+   "axle": "Rear",
+   "suffix": "Caliper",
+   "order": 7090,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Calipers",
+   "dependsOn": "Brakes.Rear.Disc",
+   "optionsBy": {
+    "Brembo_09.9021_295/191-28_295x28_Baffled_5x130": [
+     {
+      "id": "Brembo_XA.080.51_4x30/36",
+      "label": "4x30/36 Type1"
+     },
+     {
+      "id": "Alcon_304_C_4x31.8/34.9_AlconCaliper01",
+      "label": "4x31.8/34.9 Type1"
+     },
+     {
+      "id": "Brembo_XA.080.51_4x36/42",
+      "label": "4x36/42 Type1"
+     },
+     {
+      "id": "Brembo_X9.760.41_4x36/44",
+      "label": "4x36/44 Type3"
+     },
+     {
+      "id": "Alcon_4Pot_Type2_J_4x38.1/44.5_AlconCaliper08",
+      "label": "4x38.1/44.4 Type3"
+     }
+    ],
+    "Brembo_09.5192.15_305x28_Baffled_5x130_BremboDisc11": [
+     {
+      "id": "Brembo_XA.080.51_4x30/36",
+      "label": "4x30/36 Type1"
+     },
+     {
+      "id": "Alcon_304_C_4x31.8/34.9_AlconCaliper01",
+      "label": "4x31.8/34.9 Type1"
+     },
+     {
+      "id": "Brembo_XA.080.51_4x36/42",
+      "label": "4x36/42 Type1"
+     },
+     {
+      "id": "Brembo_X9.760.41_4x36/44",
+      "label": "4x36/44 Type3"
+     },
+     {
+      "id": "Alcon_4Pot_Type2_J_4x38.1/44.5_AlconCaliper08",
+      "label": "4x38.1/44.4 Type3"
+     }
+    ],
+    "Brembo_09.5759_370/266-32_370x32_Baffled_5x130_BremboDisc10_Peugeot206WRC_Rear": [
+     {
+      "id": "Brembo_4Pot_Type8_4x30/36",
+      "label": "4x30/36 Type2"
+     },
+     {
+      "id": "Brembo_X9.9D0.01_8x26/32_BremboCaliper10",
+      "label": "8x26/32 Type2"
+     },
+     {
+      "id": "Alcon_8841_V_12x22.2/25.4_AlconCaliper04",
+      "label": "12x22.2/25.4 Type1"
+     },
+     {
+      "id": "Alcon_9342_D_6x34.9",
+      "label": "6x34.9 Type3"
+     }
+    ]
+   }
+  },
+  {
+   "id": "Brakes.Rear.PadCompound",
+   "corners": [
+    "Brakes.RearLeft.PadCompound",
+    "Brakes.RearRight.PadCompound"
+   ],
+   "section": "Brakes",
+   "label": "Brake Pads Rear",
+   "axle": "Rear",
+   "suffix": "PadCompound",
+   "order": 7100,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Pads",
+   "dependsOn": "Brakes.Rear.Caliper",
+   "optionsBy": {
+    "Alcon_304_C_4x31.8/34.9_AlconCaliper01": [
+     {
+      "id": "Type02_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type02_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type02_Hard",
+      "label": "Hard"
+     }
+    ],
+    "Alcon_4Pot_Type2_J_4x38.1/44.5_AlconCaliper08": [
+     {
+      "id": "Type20_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type20_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type20_Hard",
+      "label": "Hard"
+     }
+    ],
+    "Alcon_8841_V_12x22.2/25.4_AlconCaliper04": [
+     {
+      "id": "Type33_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type33_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type33_Hard",
+      "label": "Hard"
+     }
+    ],
+    "Alcon_9342_D_6x34.9": [
+     {
+      "id": "Type01_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type01_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type01_Hard",
+      "label": "Hard"
+     }
+    ],
+    "Brembo_4Pot_Type8_4x30/36": [
+     {
+      "id": "Type43_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type43_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type43_Hard",
+      "label": "Hard"
+     }
+    ],
+    "Brembo_X9.760.41_4x36/44": [
+     {
+      "id": "Type20_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type20_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type20_Hard",
+      "label": "Hard"
+     }
+    ],
+    "Brembo_X9.9D0.01_8x26/32_BremboCaliper10": [
+     {
+      "id": "Type44_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type44_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type44_Hard",
+      "label": "Hard"
+     }
+    ],
+    "Brembo_XA.080.51_4x30/36": [
+     {
+      "id": "Type43_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type43_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type43_Hard",
+      "label": "Hard"
+     }
+    ],
+    "Brembo_XA.080.51_4x36/42": [
+     {
+      "id": "Type43_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type43_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type43_Hard",
+      "label": "Hard"
+     }
+    ]
+   }
+  }
+ ],
+ "setups": [
+  {
+   "name": "Tarmac · Balanced",
+   "surface": "Tarmac",
+   "preset": "Balanced",
+   "values": {
+    "Gearbox.GearboxMain.GearsSet": "Peugeot206WRCSet3",
+    "Gearbox.GearboxMain.GearPrimary": "20//25",
+    "Suspensions.Front.AdjusterRing": 0.061,
+    "Suspensions.Front.SpringStiffness": 60000,
+    "Suspensions.Rear.AdjusterRing": 0.061,
+    "Suspensions.Rear.SpringStiffness": 45000,
+    "Dampers.Front.SlowBump": 4250,
+    "Dampers.Front.SlowRebound": 7250,
+    "Dampers.Front.FastBump": 3750,
+    "Dampers.Front.FastRebound": 7250,
+    "Dampers.Rear.SlowBump": 3500,
+    "Dampers.Rear.SlowRebound": 6750,
+    "Dampers.Rear.FastBump": 3000,
+    "Dampers.Rear.FastRebound": 6750,
+    "Axles.Front.ARBStiffness": 19500,
+    "Axles.Rear.ARBStiffness": 16500,
+    "Differentials.Front.DifferentialRatio": "46//14*26//16",
+    "Differentials.Front.LSDRamps": "55_85",
+    "Differentials.Front.LSDPreload": 60,
+    "Differentials.Front.LSDFrictionPlates": 6,
+    "Differentials.Centre.CentreDifferentialRatio": "24//24",
+    "Differentials.Rear.DifferentialRatio": "46//14*26//16",
+    "Differentials.Centre.LSDRamps": "35_50",
+    "Differentials.Centre.LSDPreload": 700,
+    "Differentials.Centre.LSDFrictionPlates": 4,
+    "Differentials.Rear.LSDRamps": "55_75",
+    "Differentials.Rear.LSDPreload": 80,
+    "Differentials.Rear.LSDFrictionPlates": 6,
+    "Wheels.Front.TyrePressure": 26,
+    "Wheels.Front.Camber": -2.9,
+    "Wheels.Front.Toe": 0.0001,
+    "Wheels.Rear.TyrePressure": 26,
+    "Wheels.Rear.Camber": -2.7,
+    "Wheels.Rear.Toe": 0,
+    "Brakes.Front.Disc": "Brembo_09.5759_370/266-32_370x32_Baffled_5x130_BremboDisc10",
+    "Brakes.Front.Caliper": "Alcon_8841_V_12x22.2/25.4_AlconCaliper04",
+    "Brakes.Front.PadCompound": "Type33_Medium",
+    "Brakes.BrakesMain.FrontBias": 0.57,
+    "Brakes.BrakesMain.MasterCylinderFront": "19.05",
+    "Brakes.BrakesMain.MasterCylinderRear": "19.05",
+    "Brakes.BrakesMain.HandbrakeForce": 1,
+    "Brakes.Rear.Disc": "Brembo_09.5192.15_305x28_Baffled_5x130_BremboDisc11",
+    "Brakes.Rear.Caliper": "Alcon_4Pot_Type2_J_4x38.1/44.5_AlconCaliper08",
+    "Brakes.Rear.PadCompound": "Type20_Medium"
+   },
+   "unedited": {
+    "Other.Electronic.EngineMap": "0",
+    "Other.Electronic.ThrottleMap": "0"
+   }
+  },
+  {
+   "name": "Gravel · Balanced",
+   "surface": "Gravel",
+   "preset": "Balanced",
+   "values": {
+    "Gearbox.GearboxMain.GearsSet": "Peugeot206WRCSet0",
+    "Gearbox.GearboxMain.GearPrimary": "20//25",
+    "Suspensions.Front.AdjusterRing": 0.153,
+    "Suspensions.Front.SpringStiffness": 35000,
+    "Suspensions.Rear.AdjusterRing": 0.14,
+    "Suspensions.Rear.SpringStiffness": 30000,
+    "Dampers.Front.SlowBump": 2750,
+    "Dampers.Front.SlowRebound": 3250,
+    "Dampers.Front.FastBump": 2250,
+    "Dampers.Front.FastRebound": 3250,
+    "Dampers.Rear.SlowBump": 2500,
+    "Dampers.Rear.SlowRebound": 3250,
+    "Dampers.Rear.FastBump": 2250,
+    "Dampers.Rear.FastRebound": 3250,
+    "Axles.Front.ARBStiffness": 0,
+    "Axles.Rear.ARBStiffness": 6500,
+    "Differentials.Front.DifferentialRatio": "46//14*26//16",
+    "Differentials.Front.LSDRamps": "55_85",
+    "Differentials.Front.LSDPreload": 70,
+    "Differentials.Front.LSDFrictionPlates": 6,
+    "Differentials.Centre.CentreDifferentialRatio": "24//24",
+    "Differentials.Rear.DifferentialRatio": "46//14*26//16",
+    "Differentials.Centre.LSDRamps": "35_50",
+    "Differentials.Centre.LSDPreload": 700,
+    "Differentials.Centre.LSDFrictionPlates": 4,
+    "Differentials.Rear.LSDRamps": "55_75",
+    "Differentials.Rear.LSDPreload": 80,
+    "Differentials.Rear.LSDFrictionPlates": 6,
+    "Wheels.Front.TyrePressure": 30,
+    "Wheels.Front.Camber": -3.8,
+    "Wheels.Front.Toe": 0.0001,
+    "Wheels.Rear.TyrePressure": 30,
+    "Wheels.Rear.Camber": -3.1,
+    "Wheels.Rear.Toe": 0,
+    "Brakes.Front.Disc": "Brembo_09.5192.15_305x28_Baffled_5x130_BremboDisc11",
+    "Brakes.Front.Caliper": "Brembo_X9.760.41_4x36/44",
+    "Brakes.Front.PadCompound": "Type20_Medium",
+    "Brakes.BrakesMain.FrontBias": 0.57,
+    "Brakes.BrakesMain.MasterCylinderFront": "19.05",
+    "Brakes.BrakesMain.MasterCylinderRear": "19.05",
+    "Brakes.BrakesMain.HandbrakeForce": 1,
+    "Brakes.Rear.Disc": "Brembo_09.9021_295/191-28_295x28_Baffled_5x130",
+    "Brakes.Rear.Caliper": "Brembo_XA.080.51_4x30/36",
+    "Brakes.Rear.PadCompound": "Type43_Medium"
+   },
+   "unedited": {
+    "Other.Electronic.EngineMap": "1",
+    "Other.Electronic.ThrottleMap": "0"
+   }
+  }
+ ]
+}

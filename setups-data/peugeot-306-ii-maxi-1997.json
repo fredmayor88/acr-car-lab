@@ -1,0 +1,1591 @@
+{
+ "slug": "peugeot-306-ii-maxi-1997",
+ "saveId": "Peugeot306IIMaxiKitCar",
+ "gameVersion": "0.7",
+ "asset": "DA_Peugeot306IIMaxi",
+ "wheelsSet": "Peugeot306IIMaxiKitCar",
+ "compounds": [
+  {
+   "id": "TarmacSoft",
+   "label": "Tarmac Soft"
+  },
+  {
+   "id": "TarmacMedium",
+   "label": "Tarmac Medium"
+  },
+  {
+   "id": "TarmacHard",
+   "label": "Tarmac Hard"
+  },
+  {
+   "id": "TarmacWet",
+   "label": "Tarmac Wet"
+  },
+  {
+   "id": "TarmacWinter",
+   "label": "Tarmac Winter"
+  },
+  {
+   "id": "TarmacSnow",
+   "label": "Tarmac Snow"
+  },
+  {
+   "id": "GravelSoft",
+   "label": "Gravel Soft"
+  },
+  {
+   "id": "GravelMedium",
+   "label": "Gravel Medium"
+  },
+  {
+   "id": "GravelHard",
+   "label": "Gravel Hard"
+  },
+  {
+   "id": "FullSnow",
+   "label": "Snow (Studs)"
+  }
+ ],
+ "defaultCompound": {
+  "Tarmac": "TarmacSoft",
+  "Gravel": "GravelSoft",
+  "Snow": "FullSnow"
+ },
+ "body": {
+  "pickup": {
+   "front": [
+    0.0,
+    -0.297,
+    1.12
+   ],
+   "rear": [
+    0.0,
+    -0.297,
+    -1.28
+   ]
+  },
+  "floorY": -0.42548,
+  "floorSlope": -0.0,
+  "boxes": [
+   {
+    "name": "CentralBox",
+    "centre": [
+     0.0,
+     0.20106,
+     -0.4517
+    ],
+    "half": [
+     0.93892,
+     0.62582,
+     0.99735
+    ]
+   },
+   {
+    "name": "HoodBox",
+    "centre": [
+     0.0,
+     -0.03522,
+     1.13571
+    ],
+    "half": [
+     0.91494,
+     0.39026,
+     0.59007
+    ]
+   },
+   {
+    "name": "BootBox",
+    "centre": [
+     -0.0,
+     0.30451,
+     -1.87542
+    ],
+    "half": [
+     0.89421,
+     0.65668,
+     0.42637
+    ]
+   }
+  ],
+  "fuelTank": [
+   0.0,
+   -0.272,
+   -1.055
+  ],
+  "driverEye": [
+   0.30922,
+   0.52874,
+   -0.48678
+  ],
+  "coDriverEye": [
+   -0.30922,
+   0.52874,
+   -0.48678
+  ],
+  "graphicOffsetCm": [
+   0.0,
+   -28.0,
+   -49.7
+  ],
+  "graphicPitchDeg": 0.0
+ },
+ "params": [
+  {
+   "id": "Gearbox.GearboxMain.GearsSet",
+   "corners": [
+    "Gearbox.GearboxMain.GearsSet"
+   ],
+   "section": "Gearbox",
+   "label": "Gear Set",
+   "axle": "",
+   "suffix": "GearsSet",
+   "order": 1010,
+   "unit": "",
+   "kind": "option",
+   "wrap": "GearsSets",
+   "options": [
+    {
+     "id": "Peugeot306IIMaxiSet0",
+     "label": "1"
+    },
+    {
+     "id": "Peugeot306IIMaxiSet1",
+     "label": "2"
+    },
+    {
+     "id": "Peugeot306IIMaxiSet2",
+     "label": "3"
+    },
+    {
+     "id": "Peugeot306IIMaxiSet3",
+     "label": "4"
+    },
+    {
+     "id": "Peugeot306IIMaxiSet4",
+     "label": "5"
+    },
+    {
+     "id": "Peugeot306IIMaxiSet5",
+     "label": "6"
+    },
+    {
+     "id": "Peugeot306IIMaxiSet6",
+     "label": "7"
+    },
+    {
+     "id": "Peugeot306IIMaxiSet7",
+     "label": "8"
+    },
+    {
+     "id": "Peugeot306IIMaxiSet8",
+     "label": "9"
+    },
+    {
+     "id": "Peugeot306IIMaxiSet9",
+     "label": "10"
+    }
+   ]
+  },
+  {
+   "id": "Suspensions.Front.AdjusterRing",
+   "corners": [
+    "Suspensions.FrontLeft.AdjusterRing",
+    "Suspensions.FrontRight.AdjusterRing"
+   ],
+   "section": "Suspensions",
+   "label": "Adjuster Ring Front",
+   "axle": "Front",
+   "suffix": "AdjusterRing",
+   "order": 2010,
+   "unit": "m",
+   "kind": "float",
+   "min": 0.0,
+   "max": 0.175,
+   "step": 0.0005
+  },
+  {
+   "id": "Suspensions.Front.SpringStiffness",
+   "corners": [
+    "Suspensions.FrontLeft.SpringStiffness",
+    "Suspensions.FrontRight.SpringStiffness"
+   ],
+   "section": "Suspensions",
+   "label": "Spring Stiffness Front",
+   "axle": "Front",
+   "suffix": "SpringStiffness",
+   "order": 2020,
+   "unit": "N/m",
+   "kind": "float",
+   "min": 40000.0,
+   "max": 120000.0,
+   "step": 10000.0,
+   "bySurface": {
+    "Gravel": {
+     "min": 25000.0,
+     "max": 60000.0,
+     "step": 5000.0
+    }
+   }
+  },
+  {
+   "id": "Suspensions.Rear.AdjusterRing",
+   "corners": [
+    "Suspensions.RearLeft.AdjusterRing",
+    "Suspensions.RearRight.AdjusterRing"
+   ],
+   "section": "Suspensions",
+   "label": "Adjuster Ring Rear",
+   "axle": "Rear",
+   "suffix": "AdjusterRing",
+   "order": 2030,
+   "unit": "m",
+   "kind": "float",
+   "min": 0.0,
+   "max": 0.15,
+   "step": 0.0005
+  },
+  {
+   "id": "Suspensions.Rear.SpringStiffness",
+   "corners": [
+    "Suspensions.RearLeft.SpringStiffness",
+    "Suspensions.RearRight.SpringStiffness"
+   ],
+   "section": "Suspensions",
+   "label": "Spring Stiffness Rear",
+   "axle": "Rear",
+   "suffix": "SpringStiffness",
+   "order": 2040,
+   "unit": "N/m",
+   "kind": "float",
+   "min": 40000.0,
+   "max": 120000.0,
+   "step": 10000.0,
+   "bySurface": {
+    "Gravel": {
+     "min": 25000.0,
+     "max": 60000.0,
+     "step": 5000.0
+    }
+   }
+  },
+  {
+   "id": "Dampers.Front.SlowBump",
+   "corners": [
+    "Dampers.FrontLeft.SlowBump",
+    "Dampers.FrontRight.SlowBump"
+   ],
+   "section": "Dampers",
+   "label": "Slow Bump Front",
+   "axle": "Front",
+   "suffix": "SlowBump",
+   "order": 3010,
+   "unit": "Ns/m",
+   "kind": "float",
+   "min": 1500.0,
+   "max": 10000.0,
+   "step": 250.0
+  },
+  {
+   "id": "Dampers.Front.SlowRebound",
+   "corners": [
+    "Dampers.FrontLeft.SlowRebound",
+    "Dampers.FrontRight.SlowRebound"
+   ],
+   "section": "Dampers",
+   "label": "Slow Rebound Front",
+   "axle": "Front",
+   "suffix": "SlowRebound",
+   "order": 3020,
+   "unit": "Ns/m",
+   "kind": "float",
+   "min": 1500.0,
+   "max": 12000.0,
+   "step": 250.0
+  },
+  {
+   "id": "Dampers.Front.FastBump",
+   "corners": [
+    "Dampers.FrontLeft.FastBump",
+    "Dampers.FrontRight.FastBump"
+   ],
+   "section": "Dampers",
+   "label": "Fast Bump Front",
+   "axle": "Front",
+   "suffix": "FastBump",
+   "order": 3030,
+   "unit": "Ns/m",
+   "kind": "float",
+   "min": 1000.0,
+   "max": 8500.0,
+   "step": 250.0
+  },
+  {
+   "id": "Dampers.Front.FastRebound",
+   "corners": [
+    "Dampers.FrontLeft.FastRebound",
+    "Dampers.FrontRight.FastRebound"
+   ],
+   "section": "Dampers",
+   "label": "Fast Rebound Front",
+   "axle": "Front",
+   "suffix": "FastRebound",
+   "order": 3040,
+   "unit": "Ns/m",
+   "kind": "float",
+   "min": 1500.0,
+   "max": 12000.0,
+   "step": 250.0
+  },
+  {
+   "id": "Dampers.Rear.SlowBump",
+   "corners": [
+    "Dampers.RearLeft.SlowBump",
+    "Dampers.RearRight.SlowBump"
+   ],
+   "section": "Dampers",
+   "label": "Slow Bump Rear",
+   "axle": "Rear",
+   "suffix": "SlowBump",
+   "order": 3050,
+   "unit": "Ns/m",
+   "kind": "float",
+   "min": 1000.0,
+   "max": 8000.0,
+   "step": 250.0
+  },
+  {
+   "id": "Dampers.Rear.SlowRebound",
+   "corners": [
+    "Dampers.RearLeft.SlowRebound",
+    "Dampers.RearRight.SlowRebound"
+   ],
+   "section": "Dampers",
+   "label": "Slow Rebound Rear",
+   "axle": "Rear",
+   "suffix": "SlowRebound",
+   "order": 3060,
+   "unit": "Ns/m",
+   "kind": "float",
+   "min": 1000.0,
+   "max": 9000.0,
+   "step": 250.0
+  },
+  {
+   "id": "Dampers.Rear.FastBump",
+   "corners": [
+    "Dampers.RearLeft.FastBump",
+    "Dampers.RearRight.FastBump"
+   ],
+   "section": "Dampers",
+   "label": "Fast Bump Rear",
+   "axle": "Rear",
+   "suffix": "FastBump",
+   "order": 3070,
+   "unit": "Ns/m",
+   "kind": "float",
+   "min": 500.0,
+   "max": 6500.0,
+   "step": 250.0
+  },
+  {
+   "id": "Dampers.Rear.FastRebound",
+   "corners": [
+    "Dampers.RearLeft.FastRebound",
+    "Dampers.RearRight.FastRebound"
+   ],
+   "section": "Dampers",
+   "label": "Fast Rebound Rear",
+   "axle": "Rear",
+   "suffix": "FastRebound",
+   "order": 3080,
+   "unit": "Ns/m",
+   "kind": "float",
+   "min": 1000.0,
+   "max": 9000.0,
+   "step": 250.0
+  },
+  {
+   "id": "Axles.Front.ARBStiffness",
+   "corners": [
+    "Axles.Front.ARBStiffness"
+   ],
+   "section": "Axles",
+   "label": "Anti-roll Bar Stiffness Front",
+   "axle": "Front",
+   "suffix": "ARBStiffness",
+   "order": 4010,
+   "unit": "N/m",
+   "kind": "float",
+   "min": 0.0,
+   "max": 16500.0,
+   "step": 500.0
+  },
+  {
+   "id": "Axles.Rear.ARBStiffness",
+   "corners": [
+    "Axles.Rear.ARBStiffness"
+   ],
+   "section": "Axles",
+   "label": "Anti-roll Bar Stiffness Rear",
+   "axle": "Rear",
+   "suffix": "ARBStiffness",
+   "order": 4020,
+   "unit": "N/m",
+   "kind": "float",
+   "min": 0.0,
+   "max": 22500.0,
+   "step": 500.0
+  },
+  {
+   "id": "Differentials.Front.DifferentialRatio",
+   "corners": [
+    "Differentials.Front.DifferentialRatio"
+   ],
+   "section": "Differentials",
+   "label": "Differential Ratio Front",
+   "axle": "Front",
+   "suffix": "DifferentialRatio",
+   "order": 5005,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Gears",
+   "options": [
+    {
+     "id": "68//12",
+     "label": "68//12"
+    },
+    {
+     "id": "67//12",
+     "label": "67//12"
+    },
+    {
+     "id": "66//12",
+     "label": "66//12"
+    },
+    {
+     "id": "65//12",
+     "label": "65//12"
+    },
+    {
+     "id": "70//13",
+     "label": "70//13"
+    },
+    {
+     "id": "69//13",
+     "label": "69//13"
+    },
+    {
+     "id": "68//13",
+     "label": "68//13"
+    },
+    {
+     "id": "57//11",
+     "label": "57//11"
+    },
+    {
+     "id": "56//11",
+     "label": "56//11"
+    },
+    {
+     "id": "61//12",
+     "label": "61//12"
+    },
+    {
+     "id": "55//11",
+     "label": "55//11"
+    },
+    {
+     "id": "59//12",
+     "label": "59//12"
+    },
+    {
+     "id": "53//11",
+     "label": "53//11"
+    },
+    {
+     "id": "67//14",
+     "label": "67//14"
+    },
+    {
+     "id": "57//12",
+     "label": "57//12"
+    },
+    {
+     "id": "52//11",
+     "label": "52//11"
+    },
+    {
+     "id": "51//11",
+     "label": "51//11"
+    },
+    {
+     "id": "69//15",
+     "label": "69//15"
+    },
+    {
+     "id": "55//12",
+     "label": "55//12"
+    },
+    {
+     "id": "50//11",
+     "label": "50//11"
+    },
+    {
+     "id": "67//15",
+     "label": "67//15"
+    },
+    {
+     "id": "49//11",
+     "label": "49//11"
+    },
+    {
+     "id": "62//14",
+     "label": "62//14"
+    },
+    {
+     "id": "53//12",
+     "label": "53//12"
+    },
+    {
+     "id": "57//13",
+     "label": "57//13"
+    },
+    {
+     "id": "48//11",
+     "label": "48//11"
+    },
+    {
+     "id": "64//15",
+     "label": "64//15"
+    },
+    {
+     "id": "68//16",
+     "label": "68//16"
+    },
+    {
+     "id": "67//16",
+     "label": "67//16"
+    },
+    {
+     "id": "50//12",
+     "label": "50//12"
+    },
+    {
+     "id": "61//15",
+     "label": "61//15"
+    },
+    {
+     "id": "65//16",
+     "label": "65//16"
+    },
+    {
+     "id": "77//19",
+     "label": "77//19"
+    },
+    {
+     "id": "52//13",
+     "label": "52//13"
+    },
+    {
+     "id": "67//17",
+     "label": "67//17"
+    },
+    {
+     "id": "63//16",
+     "label": "63//16"
+    },
+    {
+     "id": "61//16",
+     "label": "61//16"
+    },
+    {
+     "id": "49//13",
+     "label": "49//13"
+    },
+    {
+     "id": "59//16",
+     "label": "59//16"
+    },
+    {
+     "id": "66//18",
+     "label": "66//18"
+    },
+    {
+     "id": "61//17",
+     "label": "61//17"
+    },
+    {
+     "id": "59//17",
+     "label": "59//17"
+    },
+    {
+     "id": "48//14",
+     "label": "48//14"
+    },
+    {
+     "id": "65//19",
+     "label": "65//19"
+    }
+   ]
+  },
+  {
+   "id": "Differentials.Front.LSDRamps",
+   "corners": [
+    "Differentials.Front.LSDRamps"
+   ],
+   "section": "Differentials",
+   "label": "LSD Power/Coast Ramp Front",
+   "axle": "Front",
+   "suffix": "LSDRamps",
+   "order": 5010,
+   "unit": "",
+   "kind": "option",
+   "wrap": "LSDRampAngles",
+   "options": [
+    {
+     "id": "45_45",
+     "label": "45/45"
+    },
+    {
+     "id": "45_90",
+     "label": "45/90"
+    },
+    {
+     "id": "30_45",
+     "label": "30/45"
+    },
+    {
+     "id": "30_90",
+     "label": "30/90"
+    }
+   ]
+  },
+  {
+   "id": "Differentials.Front.LSDPreload",
+   "corners": [
+    "Differentials.Front.LSDPreload"
+   ],
+   "section": "Differentials",
+   "label": "LSD Preload Front",
+   "axle": "Front",
+   "suffix": "LSDPreload",
+   "order": 5020,
+   "unit": "Nm",
+   "kind": "float",
+   "min": 0.0,
+   "max": 200.0,
+   "step": 1.0
+  },
+  {
+   "id": "Differentials.Front.LSDFrictionPlates",
+   "corners": [
+    "Differentials.Front.LSDFrictionPlates"
+   ],
+   "section": "Differentials",
+   "label": "Plates Number Front",
+   "axle": "Front",
+   "suffix": "LSDFrictionPlates",
+   "order": 5030,
+   "unit": "",
+   "kind": "int",
+   "min": 2.0,
+   "max": 6.0,
+   "step": 1
+  },
+  {
+   "id": "Wheels.Front.TyrePressure",
+   "corners": [
+    "Wheels.FrontLeft.TyrePressure",
+    "Wheels.FrontRight.TyrePressure"
+   ],
+   "section": "Wheels",
+   "label": "Pressure Front",
+   "axle": "Front",
+   "suffix": "TyrePressure",
+   "order": 6020,
+   "unit": "psi",
+   "kind": "float",
+   "min": 10.0,
+   "max": 40.0,
+   "step": 1.0
+  },
+  {
+   "id": "Wheels.Front.Camber",
+   "corners": [
+    "Wheels.FrontLeft.Camber",
+    "Wheels.FrontRight.Camber"
+   ],
+   "section": "Wheels",
+   "label": "Camber Front",
+   "axle": "Front",
+   "suffix": "Camber",
+   "order": 6030,
+   "unit": "°",
+   "kind": "float",
+   "min": -6.5,
+   "max": 0.0,
+   "step": 0.1
+  },
+  {
+   "id": "Wheels.Front.Toe",
+   "corners": [
+    "Wheels.FrontLeft.Toe",
+    "Wheels.FrontRight.Toe"
+   ],
+   "section": "Wheels",
+   "label": "Toe Front",
+   "axle": "Front",
+   "suffix": "Toe",
+   "order": 6040,
+   "unit": "m",
+   "kind": "float",
+   "min": -0.001,
+   "max": 0.001,
+   "step": 0.0001
+  },
+  {
+   "id": "Wheels.Rear.TyrePressure",
+   "corners": [
+    "Wheels.RearLeft.TyrePressure",
+    "Wheels.RearRight.TyrePressure"
+   ],
+   "section": "Wheels",
+   "label": "Pressure Rear",
+   "axle": "Rear",
+   "suffix": "TyrePressure",
+   "order": 6050,
+   "unit": "psi",
+   "kind": "float",
+   "min": 10.0,
+   "max": 40.0,
+   "step": 1.0
+  },
+  {
+   "id": "Wheels.Rear.Camber",
+   "corners": [
+    "Wheels.RearLeft.Camber",
+    "Wheels.RearRight.Camber"
+   ],
+   "section": "Wheels",
+   "label": "Camber Rear",
+   "axle": "Rear",
+   "suffix": "Camber",
+   "order": 6060,
+   "unit": "°",
+   "kind": "float",
+   "min": -6.5,
+   "max": 0.0,
+   "step": 0.1
+  },
+  {
+   "id": "Brakes.Front.Disc",
+   "corners": [
+    "Brakes.FrontLeft.Disc",
+    "Brakes.FrontRight.Disc"
+   ],
+   "section": "Brakes",
+   "label": "Brake Discs Front",
+   "axle": "Front",
+   "suffix": "Disc",
+   "order": 7010,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Discs",
+   "options": [
+    {
+     "id": "Alcon_DIV2153X261_290x28_Baffled_4x108_AlconDisc07",
+     "label": "290/200x28 B Type1"
+    },
+    {
+     "id": "Alcon_DIV2153X261_290x28_Drilled_4x108",
+     "label": "290/200x28 D Type1"
+    },
+    {
+     "id": "APLockheed_CP3580-2900/1_330x28_Baffled_4x108",
+     "label": "330/230x28 B Type1"
+    },
+    {
+     "id": "Alcon_DIV2202X684_360x36_Drilled_4x108",
+     "label": "360/248x36 D Type1"
+    },
+    {
+     "id": "Brembo_09.5759_370/266-32_370x32_Baffled_4x108",
+     "label": "370/266x32 B Type1"
+    },
+    {
+     "id": "APLockheed_CP5914-484_380x28_Drilled_4x108",
+     "label": "380/265x28 D Type1"
+    },
+    {
+     "id": "APLockheed_CP3718-1000_376x28_Baffled_4x108_APLockheedDisc02",
+     "label": "376/277.6x28 B Type1"
+    }
+   ]
+  },
+  {
+   "id": "Brakes.Front.Caliper",
+   "corners": [
+    "Brakes.FrontLeft.Caliper",
+    "Brakes.FrontRight.Caliper"
+   ],
+   "section": "Brakes",
+   "label": "Brake Calipers Front",
+   "axle": "Front",
+   "suffix": "Caliper",
+   "order": 7020,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Calipers",
+   "dependsOn": "Brakes.Front.Disc",
+   "optionsBy": {
+    "Alcon_DIV2153X261_290x28_Baffled_4x108_AlconDisc07": [
+     {
+      "id": "Alcon_304_B_4x31.8",
+      "label": "4x31.8 Type3"
+     },
+     {
+      "id": "Alcon_304_C_4x31.8/34.9_AlconCaliper01",
+      "label": "4x31.8/34.9 Type1"
+     },
+     {
+      "id": "Alcon_304_H_4x31.8/41.3",
+      "label": "4x31.8/41.3 Type1"
+     },
+     {
+      "id": "Alcon_304_L_4x41.3/44.5",
+      "label": "4x41.3/44.4 Type2"
+     }
+    ],
+    "Alcon_DIV2153X261_290x28_Drilled_4x108": [
+     {
+      "id": "Alcon_304_B_4x31.8",
+      "label": "4x31.8 Type3"
+     },
+     {
+      "id": "Alcon_304_C_4x31.8/34.9_AlconCaliper01",
+      "label": "4x31.8/34.9 Type1"
+     },
+     {
+      "id": "Alcon_304_H_4x31.8/41.3",
+      "label": "4x31.8/41.3 Type1"
+     },
+     {
+      "id": "Alcon_304_L_4x41.3/44.5",
+      "label": "4x41.3/44.4 Type2"
+     }
+    ],
+    "APLockheed_CP3580-2900/1_330x28_Baffled_4x108": [
+     {
+      "id": "Alcon_304_B_4x31.8",
+      "label": "4x31.8 Type3"
+     },
+     {
+      "id": "Alcon_4Pot_Type1_B_4x31.8",
+      "label": "4x31.8 Type4"
+     },
+     {
+      "id": "Alcon_304_C_4x31.8/34.9_AlconCaliper01",
+      "label": "4x31.8/34.9 Type1"
+     },
+     {
+      "id": "Alcon_4Pot_Type1_D_4x34.9",
+      "label": "4x34.9 Type2"
+     },
+     {
+      "id": "Alcon_304_H_4x31.8/41.3",
+      "label": "4x31.8/41.3 Type1"
+     },
+     {
+      "id": "Alcon_4Pot_Type1_G_4x38.1",
+      "label": "4x38.1 Type4"
+     },
+     {
+      "id": "Alcon_4Pot_Type1_H_4x38.1/41.3",
+      "label": "4x38.1/41.3 Type3"
+     },
+     {
+      "id": "Alcon_4Pot_Type1_K_4x41.3",
+      "label": "4x41.3 Type3"
+     },
+     {
+      "id": "Alcon_304_L_4x41.3/44.5",
+      "label": "4x41.3/44.4 Type2"
+     },
+     {
+      "id": "Alcon_4Pot_Type1_L_4x41.3/44.5",
+      "label": "4x41.3/44.4 Type3"
+     },
+     {
+      "id": "Alcon_4Pot_Type1_P_4x44.5",
+      "label": "4x44.4 Type2"
+     }
+    ],
+    "Alcon_DIV2202X684_360x36_Drilled_4x108": [
+     {
+      "id": "APLockheed_CP3434_4x41.3/44.5",
+      "label": "4x41.3/44.4 Type4"
+     }
+    ],
+    "Brembo_09.5759_370/266-32_370x32_Baffled_4x108": [
+     {
+      "id": "Brembo_X9.341.21_8x26/32_BremboCaliper08",
+      "label": "8x26/32 Type1"
+     },
+     {
+      "id": "Alcon_8841_V_12x22.2/25.4_AlconCaliper04",
+      "label": "12x22.2/25.4 Type1"
+     }
+    ],
+    "APLockheed_CP5914-484_380x28_Drilled_4x108": [
+     {
+      "id": "Brembo_X9.341.21_8x26/32_BremboCaliper08",
+      "label": "8x26/32 Type1"
+     },
+     {
+      "id": "Alcon_8841_V_12x22.2/25.4_AlconCaliper04",
+      "label": "12x22.2/25.4 Type1"
+     }
+    ],
+    "APLockheed_CP3718-1000_376x28_Baffled_4x108_APLockheedDisc02": [
+     {
+      "id": "Brembo_X9.341.21_8x26/32_BremboCaliper08",
+      "label": "8x26/32 Type1"
+     },
+     {
+      "id": "Alcon_8841_V_12x22.2/25.4_AlconCaliper04",
+      "label": "12x22.2/25.4 Type1"
+     }
+    ]
+   }
+  },
+  {
+   "id": "Brakes.Front.PadCompound",
+   "corners": [
+    "Brakes.FrontLeft.PadCompound",
+    "Brakes.FrontRight.PadCompound"
+   ],
+   "section": "Brakes",
+   "label": "Brake Pads Front",
+   "axle": "Front",
+   "suffix": "PadCompound",
+   "order": 7030,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Pads",
+   "dependsOn": "Brakes.Front.Caliper",
+   "optionsBy": {
+    "APLockheed_CP3434_4x41.3/44.5": [
+     {
+      "id": "Type32_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type32_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type32_Hard",
+      "label": "Hard"
+     }
+    ],
+    "Alcon_304_B_4x31.8": [
+     {
+      "id": "Type02_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type02_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type02_Hard",
+      "label": "Hard"
+     }
+    ],
+    "Alcon_304_C_4x31.8/34.9_AlconCaliper01": [
+     {
+      "id": "Type02_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type02_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type02_Hard",
+      "label": "Hard"
+     }
+    ],
+    "Alcon_304_H_4x31.8/41.3": [
+     {
+      "id": "Type02_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type02_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type02_Hard",
+      "label": "Hard"
+     }
+    ],
+    "Alcon_304_L_4x41.3/44.5": [
+     {
+      "id": "Type02_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type02_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type02_Hard",
+      "label": "Hard"
+     }
+    ],
+    "Alcon_4Pot_Type1_B_4x31.8": [
+     {
+      "id": "Type20_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type20_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type20_Hard",
+      "label": "Hard"
+     }
+    ],
+    "Alcon_4Pot_Type1_D_4x34.9": [
+     {
+      "id": "Type20_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type20_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type20_Hard",
+      "label": "Hard"
+     }
+    ],
+    "Alcon_4Pot_Type1_G_4x38.1": [
+     {
+      "id": "Type20_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type20_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type20_Hard",
+      "label": "Hard"
+     }
+    ],
+    "Alcon_4Pot_Type1_H_4x38.1/41.3": [
+     {
+      "id": "Type20_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type20_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type20_Hard",
+      "label": "Hard"
+     }
+    ],
+    "Alcon_4Pot_Type1_K_4x41.3": [
+     {
+      "id": "Type20_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type20_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type20_Hard",
+      "label": "Hard"
+     }
+    ],
+    "Alcon_4Pot_Type1_L_4x41.3/44.5": [
+     {
+      "id": "Type20_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type20_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type20_Hard",
+      "label": "Hard"
+     }
+    ],
+    "Alcon_4Pot_Type1_P_4x44.5": [
+     {
+      "id": "Type20_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type20_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type20_Hard",
+      "label": "Hard"
+     }
+    ],
+    "Alcon_8841_V_12x22.2/25.4_AlconCaliper04": [
+     {
+      "id": "Type33_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type33_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type33_Hard",
+      "label": "Hard"
+     }
+    ],
+    "Brembo_X9.341.21_8x26/32_BremboCaliper08": [
+     {
+      "id": "Type34_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type34_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type34_Hard",
+      "label": "Hard"
+     }
+    ]
+   }
+  },
+  {
+   "id": "Brakes.BrakesMain.FrontBias",
+   "corners": [
+    "Brakes.BrakesMain.FrontBias"
+   ],
+   "section": "Brakes",
+   "label": "Front Bias",
+   "axle": "",
+   "suffix": "FrontBias",
+   "order": 7040,
+   "unit": "",
+   "kind": "float",
+   "min": 0.25,
+   "max": 0.75,
+   "step": 0.01
+  },
+  {
+   "id": "Brakes.BrakesMain.ProportioningPreload",
+   "corners": [
+    "Brakes.BrakesMain.ProportioningPreload"
+   ],
+   "section": "Brakes",
+   "label": "Proportioning Preload",
+   "axle": "",
+   "suffix": "ProportioningPreload",
+   "order": 7045,
+   "unit": "MPa",
+   "kind": "float",
+   "min": 0.9,
+   "max": 6.3,
+   "step": 0.9
+  },
+  {
+   "id": "Brakes.BrakesMain.MasterCylinderFront",
+   "corners": [
+    "Brakes.BrakesMain.MasterCylinderFront"
+   ],
+   "section": "Brakes",
+   "label": "Front Cylinder",
+   "axle": "",
+   "suffix": "MasterCylinderFront",
+   "order": 7050,
+   "unit": "mm",
+   "kind": "option",
+   "wrap": "MasterCylinders",
+   "options": [
+    {
+     "id": "15.88",
+     "label": "15.88"
+    },
+    {
+     "id": "17.78",
+     "label": "17.78"
+    },
+    {
+     "id": "19.05",
+     "label": "19.05"
+    },
+    {
+     "id": "20.64",
+     "label": "20.64"
+    },
+    {
+     "id": "22.23",
+     "label": "22.23"
+    },
+    {
+     "id": "25.4",
+     "label": "25.4"
+    },
+    {
+     "id": "28.58",
+     "label": "28.58"
+    }
+   ]
+  },
+  {
+   "id": "Brakes.BrakesMain.MasterCylinderRear",
+   "corners": [
+    "Brakes.BrakesMain.MasterCylinderRear"
+   ],
+   "section": "Brakes",
+   "label": "Rear Cylinder",
+   "axle": "",
+   "suffix": "MasterCylinderRear",
+   "order": 7060,
+   "unit": "mm",
+   "kind": "option",
+   "wrap": "MasterCylinders",
+   "options": [
+    {
+     "id": "15.88",
+     "label": "15.88"
+    },
+    {
+     "id": "17.78",
+     "label": "17.78"
+    },
+    {
+     "id": "19.05",
+     "label": "19.05"
+    },
+    {
+     "id": "20.64",
+     "label": "20.64"
+    },
+    {
+     "id": "22.23",
+     "label": "22.23"
+    },
+    {
+     "id": "25.4",
+     "label": "25.4"
+    },
+    {
+     "id": "28.58",
+     "label": "28.58"
+    }
+   ]
+  },
+  {
+   "id": "Brakes.BrakesMain.HandbrakeForce",
+   "corners": [
+    "Brakes.BrakesMain.HandbrakeForce"
+   ],
+   "section": "Brakes",
+   "label": "Handbrake Force",
+   "axle": "",
+   "suffix": "HandbrakeForce",
+   "order": 7070,
+   "unit": "",
+   "kind": "float",
+   "min": 0.5,
+   "max": 1.5,
+   "step": 0.01
+  },
+  {
+   "id": "Brakes.Rear.Disc",
+   "corners": [
+    "Brakes.RearLeft.Disc",
+    "Brakes.RearRight.Disc"
+   ],
+   "section": "Brakes",
+   "label": "Brake Discs Rear",
+   "axle": "Rear",
+   "suffix": "Disc",
+   "order": 7080,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Discs",
+   "options": [
+    {
+     "id": "ATE_24.0110-0183.1_266x10_Planar_4x108_ATEDisc04",
+     "label": "266/170x10 P Type1"
+    },
+    {
+     "id": "APLockheed_CP2866-194_280x9.6_Baffled_4x108",
+     "label": "280/192x9.6 B Type1"
+    }
+   ]
+  },
+  {
+   "id": "Brakes.Rear.Caliper",
+   "corners": [
+    "Brakes.RearLeft.Caliper",
+    "Brakes.RearRight.Caliper"
+   ],
+   "section": "Brakes",
+   "label": "Brake Calipers Rear",
+   "axle": "Rear",
+   "suffix": "Caliper",
+   "order": 7090,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Calipers",
+   "dependsOn": "Brakes.Rear.Disc",
+   "optionsBy": {
+    "ATE_24.0110-0183.1_266x10_Planar_4x108_ATEDisc04": [
+     {
+      "id": "Alcon_280-11_B_2x31.8_AlconCaliper05",
+      "label": "2x31.8 Type2"
+     },
+     {
+      "id": "Alcon_280-11_D_2x34.9",
+      "label": "2x34.9 Type2"
+     },
+     {
+      "id": "Alcon_280-11_G_2x38.1",
+      "label": "2x38.1 Type3"
+     },
+     {
+      "id": "Alcon_280-11_K_2x41.3",
+      "label": "2x41.3 Type2"
+     },
+     {
+      "id": "Alcon_280-11_P_2x44.5",
+      "label": "2x44.4 Type3"
+     }
+    ],
+    "APLockheed_CP2866-194_280x9.6_Baffled_4x108": [
+     {
+      "id": "Alcon_280-11_B_2x31.8_AlconCaliper05",
+      "label": "2x31.8 Type2"
+     },
+     {
+      "id": "Alcon_280-11_D_2x34.9",
+      "label": "2x34.9 Type2"
+     },
+     {
+      "id": "Alcon_280-11_G_2x38.1",
+      "label": "2x38.1 Type3"
+     },
+     {
+      "id": "Alcon_280-11_K_2x41.3",
+      "label": "2x41.3 Type2"
+     },
+     {
+      "id": "Alcon_280-11_P_2x44.5",
+      "label": "2x44.4 Type3"
+     },
+     {
+      "id": "APLockheed_CP3228_4x38.1",
+      "label": "4x38.1 Type5"
+     }
+    ]
+   }
+  },
+  {
+   "id": "Brakes.Rear.PadCompound",
+   "corners": [
+    "Brakes.RearLeft.PadCompound",
+    "Brakes.RearRight.PadCompound"
+   ],
+   "section": "Brakes",
+   "label": "Brake Pads Rear",
+   "axle": "Rear",
+   "suffix": "PadCompound",
+   "order": 7100,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Pads",
+   "dependsOn": "Brakes.Rear.Caliper",
+   "optionsBy": {
+    "APLockheed_CP3228_4x38.1": [
+     {
+      "id": "Type35_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type35_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type35_Hard",
+      "label": "Hard"
+     }
+    ],
+    "Alcon_280-11_B_2x31.8_AlconCaliper05": [
+     {
+      "id": "Type30_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type30_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type30_Hard",
+      "label": "Hard"
+     }
+    ],
+    "Alcon_280-11_D_2x34.9": [
+     {
+      "id": "Type30_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type30_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type30_Hard",
+      "label": "Hard"
+     }
+    ],
+    "Alcon_280-11_G_2x38.1": [
+     {
+      "id": "Type30_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type30_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type30_Hard",
+      "label": "Hard"
+     }
+    ],
+    "Alcon_280-11_K_2x41.3": [
+     {
+      "id": "Type30_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type30_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type30_Hard",
+      "label": "Hard"
+     }
+    ],
+    "Alcon_280-11_P_2x44.5": [
+     {
+      "id": "Type30_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type30_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type30_Hard",
+      "label": "Hard"
+     }
+    ]
+   }
+  }
+ ],
+ "setups": [
+  {
+   "name": "Tarmac · Balanced",
+   "surface": "Tarmac",
+   "preset": "Balanced",
+   "values": {
+    "Gearbox.GearboxMain.GearsSet": "Peugeot306IIMaxiSet1",
+    "Suspensions.Front.AdjusterRing": 0.0425,
+    "Suspensions.Front.SpringStiffness": 70000,
+    "Suspensions.Rear.AdjusterRing": 0.0445,
+    "Suspensions.Rear.SpringStiffness": 40000,
+    "Dampers.Front.SlowBump": 3250,
+    "Dampers.Front.SlowRebound": 7250,
+    "Dampers.Front.FastBump": 2750,
+    "Dampers.Front.FastRebound": 7250,
+    "Dampers.Rear.SlowBump": 2250,
+    "Dampers.Rear.SlowRebound": 3250,
+    "Dampers.Rear.FastBump": 2000,
+    "Dampers.Rear.FastRebound": 3250,
+    "Axles.Front.ARBStiffness": 7500,
+    "Axles.Rear.ARBStiffness": 8500,
+    "Differentials.Front.DifferentialRatio": "69//15",
+    "Differentials.Front.LSDRamps": "30_45",
+    "Differentials.Front.LSDPreload": 90,
+    "Differentials.Front.LSDFrictionPlates": 6,
+    "Wheels.Front.TyrePressure": 25,
+    "Wheels.Front.Camber": -2.3,
+    "Wheels.Front.Toe": 0,
+    "Wheels.Rear.TyrePressure": 27,
+    "Wheels.Rear.Camber": -3.7,
+    "Brakes.Front.Disc": "APLockheed_CP5914-484_380x28_Drilled_4x108",
+    "Brakes.Front.Caliper": "Alcon_8841_V_12x22.2/25.4_AlconCaliper04",
+    "Brakes.Front.PadCompound": "Type33_Medium",
+    "Brakes.BrakesMain.FrontBias": 0.5,
+    "Brakes.BrakesMain.ProportioningPreload": 0.9,
+    "Brakes.BrakesMain.MasterCylinderFront": "19.05",
+    "Brakes.BrakesMain.MasterCylinderRear": "19.05",
+    "Brakes.BrakesMain.HandbrakeForce": 1,
+    "Brakes.Rear.Disc": "APLockheed_CP2866-194_280x9.6_Baffled_4x108",
+    "Brakes.Rear.Caliper": "APLockheed_CP3228_4x38.1",
+    "Brakes.Rear.PadCompound": "Type35_Medium"
+   }
+  },
+  {
+   "name": "Gravel · Balanced",
+   "surface": "Gravel",
+   "preset": "Balanced",
+   "values": {
+    "Gearbox.GearboxMain.GearsSet": "Peugeot306IIMaxiSet5",
+    "Suspensions.Front.AdjusterRing": 0.16,
+    "Suspensions.Front.SpringStiffness": 25000,
+    "Suspensions.Rear.AdjusterRing": 0.103,
+    "Suspensions.Rear.SpringStiffness": 30000,
+    "Dampers.Front.SlowBump": 2250,
+    "Dampers.Front.SlowRebound": 2750,
+    "Dampers.Front.FastBump": 1750,
+    "Dampers.Front.FastRebound": 2750,
+    "Dampers.Rear.SlowBump": 1750,
+    "Dampers.Rear.SlowRebound": 2250,
+    "Dampers.Rear.FastBump": 1250,
+    "Dampers.Rear.FastRebound": 2250,
+    "Axles.Front.ARBStiffness": 0,
+    "Axles.Rear.ARBStiffness": 5500,
+    "Differentials.Front.DifferentialRatio": "52//13",
+    "Differentials.Front.LSDRamps": "45_45",
+    "Differentials.Front.LSDPreload": 120,
+    "Differentials.Front.LSDFrictionPlates": 6,
+    "Wheels.Front.TyrePressure": 28,
+    "Wheels.Front.Camber": -2.9,
+    "Wheels.Front.Toe": 0,
+    "Wheels.Rear.TyrePressure": 31,
+    "Wheels.Rear.Camber": -4.2,
+    "Brakes.Front.Disc": "Alcon_DIV2153X261_290x28_Drilled_4x108",
+    "Brakes.Front.Caliper": "Alcon_304_H_4x31.8/41.3",
+    "Brakes.Front.PadCompound": "Type02_Medium",
+    "Brakes.BrakesMain.FrontBias": 0.5,
+    "Brakes.BrakesMain.ProportioningPreload": 4.5,
+    "Brakes.BrakesMain.MasterCylinderFront": "15.88",
+    "Brakes.BrakesMain.MasterCylinderRear": "15.88",
+    "Brakes.BrakesMain.HandbrakeForce": 1,
+    "Brakes.Rear.Disc": "APLockheed_CP2866-194_280x9.6_Baffled_4x108",
+    "Brakes.Rear.Caliper": "Alcon_280-11_K_2x41.3",
+    "Brakes.Rear.PadCompound": "Type30_Medium"
+   }
+  }
+ ]
+}

@@ -1,0 +1,926 @@
+{
+ "slug": "lancia-delta-s4-evo2-italtecnica-2021",
+ "gameVersion": "0.7",
+ "car": {
+  "name": "Lancia Delta S4",
+  "mass": 870.0999755859375,
+  "fuel": {
+   "litres": 46,
+   "density": 0.74
+  },
+  "inertia": [
+   1000,
+   954,
+   198
+  ],
+  "wheelbase": 2.440000057220459,
+  "frontWeight": 0.4300000071525574,
+  "track": {
+   "front": 1.590000033378601,
+   "rear": 1.5160000324249268
+  },
+  "baseY": {
+   "front": -0.17100000381469727,
+   "rear": -0.17100000381469727
+  },
+  "hub": {
+   "front": {
+    "Mass": 50,
+    "AdjusterRing": 0.04500000178813934,
+    "K": 75000,
+    "HelperK": 200000,
+    "HelperRange": 0,
+    "StaticCamber": -2.700000047683716,
+    "Damper": {
+     "FastThresholdBump": 0.10000000149011612,
+     "FastThresholdRebound": 0.10000000149011612,
+     "Slow": {
+      "Bump": 4500,
+      "Rebound": 5750
+     },
+     "Fast": {
+      "Bump": 3750,
+      "Rebound": 5750
+     }
+    }
+   },
+   "rear": {
+    "Mass": 50,
+    "AdjusterRing": 0.05700000002980232,
+    "K": 50000,
+    "HelperK": 20000,
+    "HelperRange": 0,
+    "StaticCamber": -2.700000047683716,
+    "Damper": {
+     "FastThresholdBump": 0.10000000149011612,
+     "FastThresholdRebound": 0.10000000149011612,
+     "Slow": {
+      "Bump": 3750,
+      "Rebound": 5750
+     },
+     "Fast": {
+      "Bump": 2750,
+      "Rebound": 5750
+     }
+    }
+   }
+  },
+  "arb": {
+   "front": 4500,
+   "rear": 2500
+  },
+  "suspension": {
+   "front": {
+    "HubInertiaBox": [
+     0.237,
+     0.592,
+     0.592
+    ],
+    "UseHubInertiaCylinder": true,
+    "HubInertiaCylinderRad": 0.29600000381469727,
+    "HubInertiaCylinderLen": 0.2370000034570694,
+    "SpringCarAttachment": [
+     0.3275,
+     0.45,
+     0.0055
+    ],
+    "SpringHubAttachment": [
+     0.2325,
+     -0.102,
+     0.0085
+    ],
+    "DamperCarAttachment": [
+     0.3275,
+     0.45,
+     0.0055
+    ],
+    "DamperHubAttachment": [
+     0.2325,
+     -0.102,
+     0.0085
+    ],
+    "BpUpType": 2,
+    "BpUpDef": {
+     "Gap": 0.05999999865889549,
+     "Bumpstop": -1,
+     "stop": {
+      "asset": "DA_Bumpstop_14",
+      "Length": 0.029999999329447746,
+      "BaseArea": 0.0020000000949949026,
+      "AreaReduction": 0.5,
+      "C1Coeff": 1.100000023841858,
+      "C2Coeff": 0.23000000417232513,
+      "DampingBump": 100,
+      "DampingRebound": 2000
+     }
+    },
+    "BpDnType": 2,
+    "BpDnDef": {
+     "Gap": 0.05999999865889549,
+     "Bumpstop": -2,
+     "stop": {
+      "asset": "DA_Bumpstop_15",
+      "Length": 0.014999999664723873,
+      "BaseArea": 0.0005,
+      "AreaReduction": 0,
+      "C1Coeff": 0.75,
+      "C2Coeff": 0.1599999964237213,
+      "DampingBump": 100,
+      "DampingRebound": 2000
+     }
+    },
+    "SteerRefBottom": [
+     0.09,
+     -0.1,
+     0.01
+    ],
+    "SteerRefUpper": [
+     0.15,
+     0.14,
+     -0.0135
+    ],
+    "EnergyAntiBreaking": true,
+    "JointFixingAntiBreaking": true,
+    "MaxVerticalEnergy": 11000,
+    "MaxHorizontalEnergy": 5000,
+    "SpringHubAttachmentBody": "LCA",
+    "DamperHubAttachmentBody": "LCA",
+    "BpUpHubAttachmentBody": "LCA",
+    "BpDnHubAttachmentBody": "LCA",
+    "Bodies": [
+     {
+      "Name": "LCA",
+      "Mass": 5,
+      "Position": [
+       0.325,
+       -0.0925,
+       0.114375
+      ],
+      "Size": [
+       0.47,
+       0.01,
+       0.20875
+      ],
+      "IsSymmetrical": true,
+      "IsAxle": 0,
+      "IsPitman": 0
+     }
+    ],
+    "Joints": [
+     {
+      "Name": "SteeringRod",
+      "Body_1": "",
+      "Body_2": "",
+      "Type": 1,
+      "Attachment_Inside": [
+       0.445,
+       0.0325,
+       0.127
+      ],
+      "Attachment_Outside": [
+       0.0875,
+       0.0585,
+       0.096
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": true,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "UCA_Front",
+      "Body_1": "",
+      "Body_2": "",
+      "Type": 1,
+      "Attachment_Inside": [
+       0.445,
+       0.1,
+       0.2
+      ],
+      "Attachment_Outside": [
+       0.15,
+       0.14,
+       -0.0135
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "UCA_Rear",
+      "Body_1": "",
+      "Body_2": "",
+      "Type": 1,
+      "Attachment_Inside": [
+       0.4,
+       0.11,
+       -0.075
+      ],
+      "Attachment_Outside": [
+       0.15,
+       0.14,
+       -0.0135
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "LCA_CAR",
+      "Body_1": "",
+      "Body_2": "LCA",
+      "Type": 2,
+      "Attachment_Inside": [
+       0.565,
+       -0.085,
+       0.43
+      ],
+      "Attachment_Outside": [
+       0.555,
+       -0.085,
+       0.0075
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "LCA_HUB",
+      "Body_1": "LCA",
+      "Body_2": "",
+      "Type": 5,
+      "Attachment_Inside": [
+       0.09,
+       -0.1,
+       0.01
+      ],
+      "Attachment_Outside": [
+       0.09,
+       -0.1,
+       0.01
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     }
+    ],
+    "asset": "DA_LanciaDeltaS4GroupB_Suspension_Front"
+   },
+   "rear": {
+    "HubInertiaBox": [
+     0.31,
+     0.66,
+     0.66
+    ],
+    "UseHubInertiaCylinder": true,
+    "HubInertiaCylinderRad": 0.33000001311302185,
+    "HubInertiaCylinderLen": 0.3100000023841858,
+    "SpringCarAttachment": [
+     0.3125,
+     0.45,
+     0
+    ],
+    "SpringHubAttachment": [
+     0.1585,
+     -0.0675,
+     0
+    ],
+    "DamperCarAttachment": [
+     0.3125,
+     0.45,
+     0
+    ],
+    "DamperHubAttachment": [
+     0.1585,
+     -0.0675,
+     0
+    ],
+    "BpUpType": 2,
+    "BpUpDef": {
+     "Gap": 0.09000000357627869,
+     "Bumpstop": -2,
+     "stop": {
+      "asset": "DA_Bumpstop_16",
+      "Length": 0.05,
+      "BaseArea": 0.0020000000949949026,
+      "AreaReduction": 0.25,
+      "C1Coeff": 0.8500000238418579,
+      "C2Coeff": 0.17000000178813934,
+      "DampingBump": 100,
+      "DampingRebound": 2000
+     }
+    },
+    "BpDnType": 2,
+    "BpDnDef": {
+     "Gap": 0.10000000149011612,
+     "Bumpstop": -1,
+     "stop": {
+      "asset": "DA_Bumpstop_15",
+      "Length": 0.014999999664723873,
+      "BaseArea": 0.0005,
+      "AreaReduction": 0,
+      "C1Coeff": 0.75,
+      "C2Coeff": 0.1599999964237213,
+      "DampingBump": 100,
+      "DampingRebound": 2000
+     }
+    },
+    "SteerRefBottom": [
+     0.116,
+     -0.1125,
+     0
+    ],
+    "SteerRefUpper": [
+     0.115,
+     0.1425,
+     0
+    ],
+    "EnergyAntiBreaking": true,
+    "JointFixingAntiBreaking": true,
+    "MaxVerticalEnergy": 11000,
+    "MaxHorizontalEnergy": 5000,
+    "Joints": [
+     {
+      "Name": "SteeringRod",
+      "Body_1": "",
+      "Body_2": "",
+      "Type": 1,
+      "Attachment_Inside": [
+       0.565,
+       -0.115,
+       -0.275
+      ],
+      "Attachment_Outside": [
+       0.116,
+       -0.113,
+       -0.095
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": true,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "UCA_Front",
+      "Body_1": "",
+      "Body_2": "",
+      "Type": 1,
+      "Attachment_Inside": [
+       0.42,
+       0.095,
+       0.13
+      ],
+      "Attachment_Outside": [
+       0.115,
+       0.1425,
+       0
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "UCA_Rear",
+      "Body_1": "",
+      "Body_2": "",
+      "Type": 1,
+      "Attachment_Inside": [
+       0.42,
+       0.095,
+       -0.12
+      ],
+      "Attachment_Outside": [
+       0.115,
+       0.1425,
+       0
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "LCA_Front",
+      "Body_1": "",
+      "Body_2": "",
+      "Type": 1,
+      "Attachment_Inside": [
+       0.565,
+       -0.115,
+       0.275
+      ],
+      "Attachment_Outside": [
+       0.116,
+       -0.113,
+       0.095
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "LCA_Rear",
+      "Body_1": "",
+      "Body_2": "",
+      "Type": 1,
+      "Attachment_Inside": [
+       0.565,
+       -0.115,
+       -0.275
+      ],
+      "Attachment_Outside": [
+       0.116,
+       -0.113,
+       0.095
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     }
+    ],
+    "asset": "DA_LanciaDeltaS4GroupB_Suspension_Rear"
+   }
+  },
+  "compounds": {
+   "TarmacSoft": {
+    "front": {
+     "tyre": {
+      "width": 0.25600001215934753,
+      "radius": 0.3294999897480011,
+      "mass": 14.699999809265137,
+      "stiffnessDeflated": 50000,
+      "stiffnessPerPsi": 7570,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "255/50R16",
+      "model": "Pirelli P7 Corsa Classic D 255/50R16",
+      "rimDiameter": 0.4064
+     },
+     "disc": "Abarth_300mm_Type7_Front_300x30_Baffled&Drilled_5x108_AbarthDisc09"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.3100000023841858,
+      "radius": 0.3294999897480011,
+      "mass": 16.600000381469727,
+      "stiffnessDeflated": 51750,
+      "stiffnessPerPsi": 7825,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "310/40R16",
+      "model": "Pirelli P7 Corsa Classic D 315/40R16",
+      "rimDiameter": 0.4064
+     },
+     "disc": "Abarth_300mm_Type9_Front_300x25.4_Baffled&Drilled_5x108_AbarthDisc10"
+    }
+   },
+   "TarmacMedium": {
+    "front": {
+     "tyre": {
+      "width": 0.25600001215934753,
+      "radius": 0.3294999897480011,
+      "mass": 14.699999809265137,
+      "stiffnessDeflated": 50500,
+      "stiffnessPerPsi": 8005,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "255/50R16",
+      "model": "Pirelli P7 Corsa Classic D 255/50R16",
+      "rimDiameter": 0.4064
+     },
+     "disc": "Abarth_300mm_Type7_Front_300x30_Baffled&Drilled_5x108_AbarthDisc09"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.3100000023841858,
+      "radius": 0.3294999897480011,
+      "mass": 16.600000381469727,
+      "stiffnessDeflated": 52250,
+      "stiffnessPerPsi": 8275,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "310/40R16",
+      "model": "Pirelli P7 Corsa Classic D 315/40R16",
+      "rimDiameter": 0.4064
+     },
+     "disc": "Abarth_300mm_Type9_Front_300x25.4_Baffled&Drilled_5x108_AbarthDisc10"
+    }
+   },
+   "TarmacHard": {
+    "front": {
+     "tyre": {
+      "width": 0.25600001215934753,
+      "radius": 0.3294999897480011,
+      "mass": 14.699999809265137,
+      "stiffnessDeflated": 51250,
+      "stiffnessPerPsi": 8540,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "255/50R16",
+      "model": "Pirelli P7 Corsa Classic D 255/50R16",
+      "rimDiameter": 0.4064
+     },
+     "disc": "Abarth_300mm_Type7_Front_300x30_Baffled&Drilled_5x108_AbarthDisc09"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.3100000023841858,
+      "radius": 0.3294999897480011,
+      "mass": 16.600000381469727,
+      "stiffnessDeflated": 53000,
+      "stiffnessPerPsi": 8850,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "310/40R16",
+      "model": "Pirelli P7 Corsa Classic D 315/40R16",
+      "rimDiameter": 0.4064
+     },
+     "disc": "Abarth_300mm_Type9_Front_300x25.4_Baffled&Drilled_5x108_AbarthDisc10"
+    }
+   },
+   "TarmacWet": {
+    "front": {
+     "tyre": {
+      "width": 0.25600001215934753,
+      "radius": 0.3294999897480011,
+      "mass": 14.800000190734863,
+      "stiffnessDeflated": 50000,
+      "stiffnessPerPsi": 7570,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "255/50R16",
+      "model": "Pirelli P7 Corsa Classic W 255/50R16",
+      "rimDiameter": 0.4064
+     },
+     "disc": "Abarth_300mm_Type7_Front_300x30_Baffled&Drilled_5x108_AbarthDisc09"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.3100000023841858,
+      "radius": 0.3294999897480011,
+      "mass": 16.799999237060547,
+      "stiffnessDeflated": 51750,
+      "stiffnessPerPsi": 7825,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "310/40R16",
+      "model": "Pirelli P7 Corsa Classic W 315/40R16",
+      "rimDiameter": 0.4064
+     },
+     "disc": "Abarth_300mm_Type9_Front_300x25.4_Baffled&Drilled_5x108_AbarthDisc10"
+    }
+   },
+   "TarmacWinter": {
+    "front": {
+     "tyre": {
+      "width": 0.17499999701976776,
+      "radius": 0.3100000023841858,
+      "mass": 12,
+      "stiffnessDeflated": 49750,
+      "stiffnessPerPsi": 7510,
+      "damping": 400,
+      "pressureIdeal": 28,
+      "code": "175/70R15",
+      "model": "Pirelli Sottozero Snow WM 165/80R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "Abarth_300mm_Type7_Front_300x30_Baffled&Drilled_5x108_AbarthDisc09"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.17499999701976776,
+      "radius": 0.3100000023841858,
+      "mass": 12,
+      "stiffnessDeflated": 49750,
+      "stiffnessPerPsi": 7510,
+      "damping": 400,
+      "pressureIdeal": 28,
+      "code": "175/70R15",
+      "model": "Pirelli Sottozero Snow WM 165/80R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "Abarth_300mm_Type9_Front_300x25.4_Baffled&Drilled_5x108_AbarthDisc10"
+    }
+   },
+   "TarmacSnow": {
+    "front": {
+     "tyre": {
+      "width": 0.17499999701976776,
+      "radius": 0.3100000023841858,
+      "mass": 12,
+      "stiffnessDeflated": 49750,
+      "stiffnessPerPsi": 7510,
+      "damping": 400,
+      "pressureIdeal": 28,
+      "code": "175/70R15",
+      "model": "Pirelli Sottozero Snow WM 165/80R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "Abarth_300mm_Type7_Front_300x30_Baffled&Drilled_5x108_AbarthDisc09"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.17499999701976776,
+      "radius": 0.3100000023841858,
+      "mass": 12,
+      "stiffnessDeflated": 49750,
+      "stiffnessPerPsi": 7510,
+      "damping": 400,
+      "pressureIdeal": 28,
+      "code": "175/70R15",
+      "model": "Pirelli Sottozero Snow WM 165/80R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "Abarth_300mm_Type9_Front_300x25.4_Baffled&Drilled_5x108_AbarthDisc10"
+    }
+   },
+   "GravelSoft": {
+    "front": {
+     "tyre": {
+      "width": 0.17100000381469727,
+      "radius": 0.3050000071525574,
+      "mass": 9.100000381469727,
+      "stiffnessDeflated": 55000,
+      "stiffnessPerPsi": 4480,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "170/65R15",
+      "model": "Pirelli Scorpion K 165/70R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "Abarth_300mm_Type7_Front_300x30_Baffled&Drilled_5x108_AbarthDisc09"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.2199999988079071,
+      "radius": 0.32499998807907104,
+      "mass": 11.800000190734863,
+      "stiffnessDeflated": 66500,
+      "stiffnessPerPsi": 5440,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "220/60R15",
+      "model": "Pirelli Scorpion K 205/65R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "Abarth_300mm_Type9_Front_300x25.4_Baffled&Drilled_5x108_AbarthDisc10"
+    }
+   },
+   "GravelMedium": {
+    "front": {
+     "tyre": {
+      "width": 0.17100000381469727,
+      "radius": 0.3050000071525574,
+      "mass": 9.100000381469727,
+      "stiffnessDeflated": 55500,
+      "stiffnessPerPsi": 4750,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "170/65R15",
+      "model": "Pirelli Scorpion K 165/70R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "Abarth_300mm_Type7_Front_300x30_Baffled&Drilled_5x108_AbarthDisc09"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.2199999988079071,
+      "radius": 0.32499998807907104,
+      "mass": 11.800000190734863,
+      "stiffnessDeflated": 67250,
+      "stiffnessPerPsi": 5740,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "220/60R15",
+      "model": "Pirelli Scorpion K 205/65R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "Abarth_300mm_Type9_Front_300x25.4_Baffled&Drilled_5x108_AbarthDisc10"
+    }
+   },
+   "GravelHard": {
+    "front": {
+     "tyre": {
+      "width": 0.17100000381469727,
+      "radius": 0.3050000071525574,
+      "mass": 9.100000381469727,
+      "stiffnessDeflated": 56250,
+      "stiffnessPerPsi": 4955,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "170/65R15",
+      "model": "Pirelli Scorpion K 165/70R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "Abarth_300mm_Type7_Front_300x30_Baffled&Drilled_5x108_AbarthDisc09"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.2199999988079071,
+      "radius": 0.32499998807907104,
+      "mass": 11.800000190734863,
+      "stiffnessDeflated": 68000,
+      "stiffnessPerPsi": 6015,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "220/60R15",
+      "model": "Pirelli Scorpion K 205/65R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "Abarth_300mm_Type9_Front_300x25.4_Baffled&Drilled_5x108_AbarthDisc10"
+    }
+   },
+   "FullSnow": {
+    "front": {
+     "tyre": {
+      "width": 0.1469999998807907,
+      "radius": 0.3240000009536743,
+      "mass": 9.399999618530273,
+      "stiffnessDeflated": 58750,
+      "stiffnessPerPsi": 10270,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "145/80R16",
+      "model": "Pirelli Sottozero Ice WR 145/85R16",
+      "rimDiameter": 0.4064
+     },
+     "disc": "Abarth_300mm_Type7_Front_300x30_Baffled&Drilled_5x108_AbarthDisc09"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.1469999998807907,
+      "radius": 0.3240000009536743,
+      "mass": 9.399999618530273,
+      "stiffnessDeflated": 58750,
+      "stiffnessPerPsi": 10270,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "145/80R16",
+      "model": "Pirelli Sottozero Ice WR 145/85R16",
+      "rimDiameter": 0.4064
+     },
+     "disc": "Abarth_300mm_Type9_Front_300x25.4_Baffled&Drilled_5x108_AbarthDisc10"
+    }
+   }
+  },
+  "discs": {
+   "Lancia_300mm_Type1_300x20_Planar_5x108_LanciaDeltaS4Evo2Italtecnica_Front": {
+    "id": "Lancia_300mm_Type1_300x20_Planar_5x108_LanciaDeltaS4Evo2Italtecnica_Front",
+    "label": "300/190x20 P Type2",
+    "diameter": 0.30000001192092896,
+    "thickness": 0.02,
+    "effRadius": 0.12600000202655792
+   },
+   "Abarth_300mm_Type5_Front_300x30_Baffled_5x108": {
+    "id": "Abarth_300mm_Type5_Front_300x30_Baffled_5x108",
+    "label": "300/190x30 B Type1",
+    "diameter": 0.30000001192092896,
+    "thickness": 0.029999999329447746,
+    "effRadius": 0.12600000202655792
+   },
+   "Abarth_300mm_Type7_Front_300x30_Baffled&Drilled_5x108_AbarthDisc09": {
+    "id": "Abarth_300mm_Type7_Front_300x30_Baffled&Drilled_5x108_AbarthDisc09",
+    "label": "300/190x30 B&D Type1",
+    "diameter": 0.30000001192092896,
+    "thickness": 0.029999999329447746,
+    "effRadius": 0.12600000202655792
+   },
+   "Lancia_300mm_Type1_300x20_Planar_5x108_LanciaDeltaS4Evo2Italtecnica_Rear": {
+    "id": "Lancia_300mm_Type1_300x20_Planar_5x108_LanciaDeltaS4Evo2Italtecnica_Rear",
+    "label": "300/190x20 P Type2",
+    "diameter": 0.30000001192092896,
+    "thickness": 0.02,
+    "effRadius": 0.12600000202655792
+   },
+   "Abarth_300mm_Type3_Front_300x20_Baffled_5x108_LanciaDeltaS4Evo2Italtecnica_Rear": {
+    "id": "Abarth_300mm_Type3_Front_300x20_Baffled_5x108_LanciaDeltaS4Evo2Italtecnica_Rear",
+    "label": "300/190x20 B Type1",
+    "diameter": 0.30000001192092896,
+    "thickness": 0.02,
+    "effRadius": 0.12600000202655792
+   },
+   "Abarth_300mm_Type8_Front_300x20_Baffled&Drilled_5x108": {
+    "id": "Abarth_300mm_Type8_Front_300x20_Baffled&Drilled_5x108",
+    "label": "300/190x20 B&D Type2",
+    "diameter": 0.30000001192092896,
+    "thickness": 0.02,
+    "effRadius": 0.12600000202655792
+   },
+   "Abarth_300mm_Type4_Front_300x25.4_Baffled_5x108_AbarthDisc05_LanciaDeltaS4Evo2Italtecnica_Rear": {
+    "id": "Abarth_300mm_Type4_Front_300x25.4_Baffled_5x108_AbarthDisc05_LanciaDeltaS4Evo2Italtecnica_Rear",
+    "label": "300/190x25.4 B Type1",
+    "diameter": 0.30000001192092896,
+    "thickness": 0.02539999969303608,
+    "effRadius": 0.12600000202655792
+   },
+   "Abarth_300mm_Type9_Front_300x25.4_Baffled&Drilled_5x108_AbarthDisc10": {
+    "id": "Abarth_300mm_Type9_Front_300x25.4_Baffled&Drilled_5x108_AbarthDisc10",
+    "label": "300/190x25.4 B&D Type2",
+    "diameter": 0.30000001192092896,
+    "thickness": 0.02539999969303608,
+    "effRadius": 0.12600000202655792
+   }
+  }
+ },
+ "stages": [
+  {
+   "id": "Munster",
+   "name": "Vallée de Munster",
+   "location": "Alsace",
+   "surfaces": [
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "Saverne",
+   "name": "Saverne",
+   "location": "Alsace",
+   "surfaces": [
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "WalesS4HafrenSouth",
+   "name": "Hafren South",
+   "location": "Wales",
+   "surfaces": [
+    "Gravel"
+   ]
+  },
+  {
+   "id": "WalesS3HafrenNorth",
+   "name": "Hafren North",
+   "location": "Wales",
+   "surfaces": [
+    "Gravel"
+   ]
+  },
+  {
+   "id": "LivignoTestTrack01",
+   "name": "Ice Track",
+   "location": "Livigno Circuit",
+   "surfaces": [
+    "Gravel",
+    "Snow"
+   ]
+  },
+  {
+   "id": "MonteCarloS1Bollene",
+   "name": "Col de Turini",
+   "location": "Monte Carlo",
+   "surfaces": [
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "MonteCarloS2Sisteron",
+   "name": "Sisteron",
+   "location": "Monte Carlo",
+   "surfaces": [
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "GreeceS4Loutraki",
+   "name": "Loutraki",
+   "location": "Greece",
+   "surfaces": [
+    "Gravel"
+   ]
+  },
+  {
+   "id": "GreeceS3Elatia",
+   "name": "Elatia",
+   "location": "Greece",
+   "surfaces": [
+    "Gravel",
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "SwedenS1Vargasen",
+   "name": "Vargåsen",
+   "location": "Sweden",
+   "surfaces": [
+    "Gravel",
+    "Snow"
+   ]
+  },
+  {
+   "id": "SwedenS3Fredriksberg",
+   "name": "Fredriksberg",
+   "location": "Sweden",
+   "surfaces": [
+    "Gravel",
+    "Snow"
+   ]
+  }
+ ]
+}

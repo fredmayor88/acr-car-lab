@@ -1,0 +1,948 @@
+{
+ "slug": "lancia-fulvia-coupe-hf-1970",
+ "gameVersion": "0.7",
+ "car": {
+  "name": "Lancia Fulvia Coupé HF 1.6",
+  "mass": 771.5999755859375,
+  "fuel": {
+   "litres": 20,
+   "density": 0.74
+  },
+  "inertia": [
+   862,
+   843,
+   212
+  ],
+  "wheelbase": 2.3299999237060547,
+  "frontWeight": 0.6539999842643738,
+  "track": {
+   "front": 1.3899999856948853,
+   "rear": 1.3799999952316284
+  },
+  "baseY": {
+   "front": -0.2849999964237213,
+   "rear": -0.2800000011920929
+  },
+  "hub": {
+   "front": {
+    "Mass": 32.349998474121094,
+    "AdjusterRing": 0.061000000685453415,
+    "K": 46718,
+    "HelperK": 0,
+    "HelperRange": 0,
+    "StaticCamber": -2.200000047683716,
+    "Damper": {
+     "FastThresholdBump": 0.07500000298023224,
+     "FastThresholdRebound": 0.07500000298023224,
+     "Slow": {
+      "Bump": 6500,
+      "Rebound": 9000
+     },
+     "Fast": {
+      "Bump": 5750,
+      "Rebound": 8500
+     }
+    }
+   },
+   "rear": {
+    "Mass": 29.350000381469727,
+    "AdjusterRing": 0.052000001072883606,
+    "K": 19816,
+    "HelperK": 0,
+    "HelperRange": 0,
+    "Damper": {
+     "FastThresholdBump": 0.05000000074505806,
+     "FastThresholdRebound": 0.05000000074505806,
+     "Slow": {
+      "Bump": 8000,
+      "Rebound": 15000
+     },
+     "Fast": {
+      "Bump": 7000,
+      "Rebound": 14000
+     }
+    }
+   }
+  },
+  "arb": {
+   "front": 4945,
+   "rear": 6530
+  },
+  "suspension": {
+   "front": {
+    "HubInertiaBox": [
+     0.195,
+     0.53,
+     0.53
+    ],
+    "UseHubInertiaCylinder": true,
+    "HubInertiaCylinderRad": 0.26499998569488525,
+    "HubInertiaCylinderLen": 0.19499999284744263,
+    "SpringCarAttachment": [
+     0.21,
+     0.345,
+     0.035
+    ],
+    "SpringHubAttachment": [
+     0.21,
+     0.145,
+     0.035
+    ],
+    "DamperCarAttachment": [
+     0.345,
+     0.17,
+     -0.04
+    ],
+    "DamperHubAttachment": [
+     0.245,
+     -0.08,
+     -0.04
+    ],
+    "BpUpCarAttachment": [
+     0.1555,
+     0.255,
+     -0.0155
+    ],
+    "BpUpHubAttachment": [
+     0.1555,
+     0.135,
+     -0.0155
+    ],
+    "BpUpDef": {
+     "Gap": 0.06499999761581421,
+     "Bumpstop": -2,
+     "stop": {
+      "asset": "DA_Bumpstop_24",
+      "Length": 0.08500000089406967,
+      "BaseArea": 0.0027000000700354576,
+      "AreaReduction": 0.44999998807907104,
+      "C1Coeff": 0.5699999928474426,
+      "C2Coeff": 0.11999999731779099,
+      "DampingBump": 100,
+      "DampingRebound": 2000
+     }
+    },
+    "BpDnType": 2,
+    "BpDnCarAttachment": [
+     0.225,
+     0.07,
+     0
+    ],
+    "BpDnHubAttachment": [
+     0.215,
+     0.12,
+     0
+    ],
+    "BpDnDef": {
+     "Gap": 0.0560000017285347,
+     "Bumpstop": -1,
+     "stop": {
+      "asset": "DA_Bumpstop_06",
+      "Length": 0.009999999776482582,
+      "BaseArea": 0.00039999998989515007,
+      "AreaReduction": 0,
+      "C1Coeff": 3,
+      "C2Coeff": 0,
+      "DampingBump": 100,
+      "DampingRebound": 2000
+     }
+    },
+    "SteerRefBottom": [
+     0.11,
+     -0.115,
+     0
+    ],
+    "SteerRefUpper": [
+     0.1455,
+     0.135,
+     -0.0155
+    ],
+    "PitmanAxisLower": [
+     0.477,
+     0.055,
+     -0.14
+    ],
+    "PitmanAxisUpper": [
+     0.477,
+     0.15,
+     -0.11
+    ],
+    "PitmanArm": [
+     0.4545,
+     0.09,
+     -0.255
+    ],
+    "EnergyAntiBreaking": true,
+    "JointFixingAntiBreaking": true,
+    "MaxVerticalEnergy": 11000,
+    "MaxHorizontalEnergy": 5000,
+    "SpringHubAttachmentBody": "UCA",
+    "DamperHubAttachmentBody": "LCA",
+    "BpUpHubAttachmentBody": "UCA",
+    "BpDnHubAttachmentBody": "LCA",
+    "Bodies": [
+     {
+      "Name": "LCA",
+      "Mass": 4.5,
+      "Position": [
+       0.2925,
+       -0.11,
+       0.005
+      ],
+      "Size": [
+       0.365,
+       0.01,
+       0.05
+      ],
+      "IsSymmetrical": true,
+      "IsAxle": 0,
+      "IsPitman": 0
+     },
+     {
+      "Name": "UCA",
+      "Mass": 3,
+      "Position": [
+       0.2558,
+       0.14,
+       0.006
+      ],
+      "Size": [
+       0.2205,
+       0.01,
+       0.05
+      ],
+      "IsSymmetrical": true,
+      "IsAxle": 0,
+      "IsPitman": 0
+     }
+    ],
+    "Joints": [
+     {
+      "Name": "SteeringRod",
+      "Body_1": "",
+      "Body_2": "",
+      "Type": 1,
+      "Attachment_Inside": [
+       0.4545,
+       0.09,
+       -0.255
+      ],
+      "Attachment_Outside": [
+       0.15,
+       0.065,
+       -0.16
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": true,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "UCA_Hub",
+      "Body_1": "UCA",
+      "Body_2": "",
+      "Type": 5,
+      "Attachment_Inside": [
+       0.1455,
+       0.135,
+       -0.0155
+      ],
+      "Attachment_Outside": [
+       0.1455,
+       0.135,
+       -0.0155
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "UCA_Car",
+      "Body_1": "",
+      "Body_2": "UCA",
+      "Type": 2,
+      "Attachment_Inside": [
+       0.366,
+       0.135,
+       0.165
+      ],
+      "Attachment_Outside": [
+       0.366,
+       0.155,
+       -0.11
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "LCA_Car",
+      "Body_1": "",
+      "Body_2": "LCA",
+      "Type": 2,
+      "Attachment_Inside": [
+       0.475,
+       -0.11,
+       0.16
+      ],
+      "Attachment_Outside": [
+       0.475,
+       -0.1,
+       -0.14
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "LCA_Hub",
+      "Body_1": "LCA",
+      "Body_2": "",
+      "Type": 5,
+      "Attachment_Inside": [
+       0.11,
+       -0.115,
+       0
+      ],
+      "Attachment_Outside": [
+       0.11,
+       -0.115,
+       0
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     }
+    ],
+    "asset": "DA_LanciaFulviaCoupeHF_Suspension_Front"
+   },
+   "rear": {
+    "HubInertiaBox": [
+     0.195,
+     0.53,
+     0.53
+    ],
+    "UseHubInertiaCylinder": true,
+    "HubInertiaCylinderRad": 0.26499998569488525,
+    "HubInertiaCylinderLen": 0.19499999284744263,
+    "SpringCarAttachment": [
+     0.185,
+     0.255,
+     -0.012
+    ],
+    "SpringHubAttachment": [
+     0.185,
+     0.055,
+     0
+    ],
+    "DamperCarAttachment": [
+     0.265,
+     0.195,
+     0.27
+    ],
+    "DamperHubAttachment": [
+     0.265,
+     -0.145,
+     0.02
+    ],
+    "BpUpCarAttachment": [
+     0.185,
+     0.175,
+     0
+    ],
+    "BpUpHubAttachment": [
+     0.185,
+     0.02,
+     0
+    ],
+    "BpUpDef": {
+     "Gap": 0.10999999940395355,
+     "Bumpstop": -2,
+     "stop": {
+      "asset": "DA_Bumpstop_25",
+      "Length": 0.0949999988079071,
+      "BaseArea": 0.005200000014156103,
+      "AreaReduction": 0.4000000059604645,
+      "C1Coeff": 0.75,
+      "C2Coeff": 0.1599999964237213,
+      "DampingBump": 100,
+      "DampingRebound": 1000
+     }
+    },
+    "BpDnRetainer": true,
+    "BpDnCarAttachment": [
+     0.265,
+     0.195,
+     0.27
+    ],
+    "BpDnHubAttachment": [
+     0.265,
+     -0.145,
+     0.02
+    ],
+    "BpDnDef": {
+     "Gap": 0.45500001311302185,
+     "Bumpstop": -1,
+     "stop": {
+      "asset": "DA_Bumpstop_06",
+      "Length": 0.009999999776482582,
+      "BaseArea": 0.00039999998989515007,
+      "AreaReduction": 0,
+      "C1Coeff": 3,
+      "C2Coeff": 0,
+      "DampingBump": 100,
+      "DampingRebound": 2000
+     }
+    },
+    "SteerRefBottom": [
+     0,
+     -0.1,
+     0
+    ],
+    "SteerRefUpper": [
+     0,
+     0.1,
+     0
+    ],
+    "EnergyAntiBreaking": true,
+    "JointFixingAntiBreaking": true,
+    "MaxVerticalEnergy": 11000,
+    "MaxHorizontalEnergy": 5000,
+    "SpringHubAttachmentBody": "AXLE",
+    "DamperHubAttachmentBody": "AXLE",
+    "BpUpHubAttachmentBody": "AXLE",
+    "BpDnHubAttachmentBody": "AXLE",
+    "Bodies": [
+     {
+      "Name": "AXLE",
+      "Mass": 30,
+      "Position": [
+       0.69,
+       0,
+       0
+      ],
+      "Size": [
+       1.38,
+       0.035,
+       0.035
+      ],
+      "IsSymmetrical": 0,
+      "IsAxle": true,
+      "IsPitman": 0
+     }
+    ],
+    "Joints": [
+     {
+      "Name": "HUB_AXLE",
+      "Body_1": "AXLE",
+      "Body_2": "",
+      "Type": 3,
+      "Attachment_Inside": 0,
+      "Attachment_Outside": 0,
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "CAR_AXLE_Bottom",
+      "Body_1": "",
+      "Body_2": "AXLE",
+      "Type": 1,
+      "Attachment_Inside": [
+       0.185,
+       0.0775,
+       0.362
+      ],
+      "Attachment_Outside": [
+       0.185,
+       0.055,
+       0
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "Panhard",
+      "Body_1": "",
+      "Body_2": "AXLE",
+      "Type": 1,
+      "Attachment_Inside": [
+       1.055,
+       0.03,
+       0.06
+      ],
+      "Attachment_Outside": [
+       0.41,
+       0.02,
+       0.06
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": 0
+     },
+     {
+      "Name": "CAR_AXLE_Top",
+      "Body_1": "",
+      "Body_2": "AXLE",
+      "Type": 1,
+      "Attachment_Inside": [
+       0.41,
+       0.0775,
+       0.362
+      ],
+      "Attachment_Outside": [
+       0.41,
+       0.02,
+       0.06
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": 0
+     }
+    ],
+    "asset": "DA_LanciaFulviaCoupeHF_Suspension_Rear"
+   }
+  },
+  "compounds": {
+   "TarmacSoft": {
+    "front": {
+     "tyre": {
+      "width": 0.19499999284744263,
+      "radius": 0.265500009059906,
+      "mass": 8.899999618530273,
+      "stiffnessDeflated": 38500,
+      "stiffnessPerPsi": 5780,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "195/50R13",
+      "model": "Michelin Classic TB5+ 16/53-13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "Lancia_82212445_257x9_Planar_4x130_LanciaDisc00"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.19499999284744263,
+      "radius": 0.265500009059906,
+      "mass": 8.899999618530273,
+      "stiffnessDeflated": 38500,
+      "stiffnessPerPsi": 5780,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "195/50R13",
+      "model": "Michelin Classic TB5+ 16/53-13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "Lancia_82212446_257x9_Planar_4x130_LanciaDisc01"
+    }
+   },
+   "TarmacMedium": {
+    "front": {
+     "tyre": {
+      "width": 0.19499999284744263,
+      "radius": 0.265500009059906,
+      "mass": 8.899999618530273,
+      "stiffnessDeflated": 39000,
+      "stiffnessPerPsi": 6120,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "195/50R13",
+      "model": "Michelin Classic TB5+ 16/53-13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "Lancia_82212445_257x9_Planar_4x130_LanciaDisc00"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.19499999284744263,
+      "radius": 0.265500009059906,
+      "mass": 8.899999618530273,
+      "stiffnessDeflated": 39000,
+      "stiffnessPerPsi": 6120,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "195/50R13",
+      "model": "Michelin Classic TB5+ 16/53-13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "Lancia_82212446_257x9_Planar_4x130_LanciaDisc01"
+    }
+   },
+   "TarmacHard": {
+    "front": {
+     "tyre": {
+      "width": 0.19499999284744263,
+      "radius": 0.265500009059906,
+      "mass": 8.899999618530273,
+      "stiffnessDeflated": 39500,
+      "stiffnessPerPsi": 6500,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "195/50R13",
+      "model": "Michelin Classic TB5+ 16/53-13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "Lancia_82212445_257x9_Planar_4x130_LanciaDisc00"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.19499999284744263,
+      "radius": 0.265500009059906,
+      "mass": 8.899999618530273,
+      "stiffnessDeflated": 39500,
+      "stiffnessPerPsi": 6500,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "195/50R13",
+      "model": "Michelin Classic TB5+ 16/53-13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "Lancia_82212446_257x9_Planar_4x130_LanciaDisc01"
+    }
+   },
+   "TarmacWet": {
+    "front": {
+     "tyre": {
+      "width": 0.1889999955892563,
+      "radius": 0.2709999978542328,
+      "mass": 9.100000381469727,
+      "stiffnessDeflated": 36500,
+      "stiffnessPerPsi": 5545,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "190/55R13",
+      "model": "Michelin Classic TB15+ 16/53-13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "Lancia_82212445_257x9_Planar_4x130_LanciaDisc00"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.1889999955892563,
+      "radius": 0.2709999978542328,
+      "mass": 9.100000381469727,
+      "stiffnessDeflated": 36500,
+      "stiffnessPerPsi": 5545,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "190/55R13",
+      "model": "Michelin Classic TB15+ 16/53-13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "Lancia_82212446_257x9_Planar_4x130_LanciaDisc01"
+    }
+   },
+   "TarmacWinter": {
+    "front": {
+     "tyre": {
+      "width": 0.17000000178813934,
+      "radius": 0.2915000021457672,
+      "mass": 10.600000381469727,
+      "stiffnessDeflated": 41000,
+      "stiffnessPerPsi": 6185,
+      "damping": 400,
+      "pressureIdeal": 28,
+      "code": "170/75R13",
+      "model": "MaxSport Alaska 2 175/70R13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "Lancia_82212445_257x9_Planar_4x130_LanciaDisc00"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.17000000178813934,
+      "radius": 0.2915000021457672,
+      "mass": 10.600000381469727,
+      "stiffnessDeflated": 41000,
+      "stiffnessPerPsi": 6185,
+      "damping": 400,
+      "pressureIdeal": 28,
+      "code": "170/75R13",
+      "model": "MaxSport Alaska 2 175/70R13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "Lancia_82212446_257x9_Planar_4x130_LanciaDisc01"
+    }
+   },
+   "TarmacSnow": {
+    "front": {
+     "tyre": {
+      "width": 0.17000000178813934,
+      "radius": 0.2915000021457672,
+      "mass": 10.600000381469727,
+      "stiffnessDeflated": 41000,
+      "stiffnessPerPsi": 6185,
+      "damping": 400,
+      "pressureIdeal": 28,
+      "code": "170/75R13",
+      "model": "MaxSport Alaska 2 175/70R13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "Lancia_82212445_257x9_Planar_4x130_LanciaDisc00"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.17000000178813934,
+      "radius": 0.2915000021457672,
+      "mass": 10.600000381469727,
+      "stiffnessDeflated": 41000,
+      "stiffnessPerPsi": 6185,
+      "damping": 400,
+      "pressureIdeal": 28,
+      "code": "170/75R13",
+      "model": "MaxSport Alaska 2 175/70R13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "Lancia_82212446_257x9_Planar_4x130_LanciaDisc01"
+    }
+   },
+   "GravelSoft": {
+    "front": {
+     "tyre": {
+      "width": 0.16300000250339508,
+      "radius": 0.30535,
+      "mass": 8.600000381469727,
+      "stiffnessDeflated": 46750,
+      "stiffnessPerPsi": 3785,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "165/85R13",
+      "model": "Pirelli Scorpion GM 165/80R13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "Lancia_82212445_257x9_Planar_4x130_LanciaDisc00"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.16300000250339508,
+      "radius": 0.30535,
+      "mass": 8.600000381469727,
+      "stiffnessDeflated": 46750,
+      "stiffnessPerPsi": 3785,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "165/85R13",
+      "model": "Pirelli Scorpion GM 165/80R13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "Lancia_82212446_257x9_Planar_4x130_LanciaDisc01"
+    }
+   },
+   "GravelMedium": {
+    "front": {
+     "tyre": {
+      "width": 0.16300000250339508,
+      "radius": 0.30535,
+      "mass": 8.600000381469727,
+      "stiffnessDeflated": 47250,
+      "stiffnessPerPsi": 4000,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "165/85R13",
+      "model": "Pirelli Scorpion GM 165/80R13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "Lancia_82212445_257x9_Planar_4x130_LanciaDisc00"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.16300000250339508,
+      "radius": 0.30535,
+      "mass": 8.600000381469727,
+      "stiffnessDeflated": 47250,
+      "stiffnessPerPsi": 4000,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "165/85R13",
+      "model": "Pirelli Scorpion GM 165/80R13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "Lancia_82212446_257x9_Planar_4x130_LanciaDisc01"
+    }
+   },
+   "GravelHard": {
+    "front": {
+     "tyre": {
+      "width": 0.16300000250339508,
+      "radius": 0.30535,
+      "mass": 8.600000381469727,
+      "stiffnessDeflated": 47750,
+      "stiffnessPerPsi": 4235,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "165/85R13",
+      "model": "Pirelli Scorpion GM 165/80R13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "Lancia_82212445_257x9_Planar_4x130_LanciaDisc00"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.16300000250339508,
+      "radius": 0.30535,
+      "mass": 8.600000381469727,
+      "stiffnessDeflated": 47750,
+      "stiffnessPerPsi": 4235,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "165/85R13",
+      "model": "Pirelli Scorpion GM 165/80R13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "Lancia_82212446_257x9_Planar_4x130_LanciaDisc01"
+    }
+   },
+   "FullSnow": {
+    "front": {
+     "tyre": {
+      "width": 0.14800000190734863,
+      "radius": 0.2915000021457672,
+      "mass": 7.900000095367432,
+      "stiffnessDeflated": 53750,
+      "stiffnessPerPsi": 9380,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "150/75R14",
+      "model": "Michelin Pilot Alpin NA - Sweden 9/58-14",
+      "rimDiameter": 0.35559999999999997
+     },
+     "disc": "Lancia_82212445_257x9_Planar_4x130_LanciaDisc00"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.14800000190734863,
+      "radius": 0.2915000021457672,
+      "mass": 7.900000095367432,
+      "stiffnessDeflated": 53750,
+      "stiffnessPerPsi": 9380,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "150/75R14",
+      "model": "Michelin Pilot Alpin NA - Sweden 9/58-14",
+      "rimDiameter": 0.35559999999999997
+     },
+     "disc": "Lancia_82212446_257x9_Planar_4x130_LanciaDisc01"
+    }
+   }
+  },
+  "discs": {
+   "Lancia_82212445_257x9_Planar_4x130_LanciaDisc00": {
+    "id": "Lancia_82212445_257x9_Planar_4x130_LanciaDisc00",
+    "label": "257/140x9 P Type1",
+    "diameter": 0.25699999928474426,
+    "thickness": 0.008999999612569809,
+    "effRadius": 0.10400000214576721
+   },
+   "Lancia_82212446_257x9_Planar_4x130_LanciaDisc01": {
+    "id": "Lancia_82212446_257x9_Planar_4x130_LanciaDisc01",
+    "label": "257/150x9 P Type1",
+    "diameter": 0.25699999928474426,
+    "thickness": 0.008999999612569809,
+    "effRadius": 0.10599999874830246
+   }
+  }
+ },
+ "stages": [
+  {
+   "id": "Munster",
+   "name": "Vallée de Munster",
+   "location": "Alsace",
+   "surfaces": [
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "Saverne",
+   "name": "Saverne",
+   "location": "Alsace",
+   "surfaces": [
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "WalesS4HafrenSouth",
+   "name": "Hafren South",
+   "location": "Wales",
+   "surfaces": [
+    "Gravel"
+   ]
+  },
+  {
+   "id": "WalesS3HafrenNorth",
+   "name": "Hafren North",
+   "location": "Wales",
+   "surfaces": [
+    "Gravel"
+   ]
+  },
+  {
+   "id": "LivignoTestTrack01",
+   "name": "Ice Track",
+   "location": "Livigno Circuit",
+   "surfaces": [
+    "Gravel",
+    "Snow"
+   ]
+  },
+  {
+   "id": "MonteCarloS1Bollene",
+   "name": "Col de Turini",
+   "location": "Monte Carlo",
+   "surfaces": [
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "MonteCarloS2Sisteron",
+   "name": "Sisteron",
+   "location": "Monte Carlo",
+   "surfaces": [
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "GreeceS4Loutraki",
+   "name": "Loutraki",
+   "location": "Greece",
+   "surfaces": [
+    "Gravel"
+   ]
+  },
+  {
+   "id": "GreeceS3Elatia",
+   "name": "Elatia",
+   "location": "Greece",
+   "surfaces": [
+    "Gravel",
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "SwedenS1Vargasen",
+   "name": "Vargåsen",
+   "location": "Sweden",
+   "surfaces": [
+    "Gravel",
+    "Snow"
+   ]
+  },
+  {
+   "id": "SwedenS3Fredriksberg",
+   "name": "Fredriksberg",
+   "location": "Sweden",
+   "surfaces": [
+    "Gravel",
+    "Snow"
+   ]
+  }
+ ]
+}

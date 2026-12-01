@@ -1,0 +1,931 @@
+{
+ "slug": "alpine-a110-1-8-1973",
+ "saveId": "AlpineA110",
+ "gameVersion": "0.7",
+ "asset": "DA_AlpineA110",
+ "wheelsSet": "AlpineA1101800",
+ "compounds": [
+  {
+   "id": "TarmacSoft",
+   "label": "Tarmac Soft"
+  },
+  {
+   "id": "TarmacMedium",
+   "label": "Tarmac Medium"
+  },
+  {
+   "id": "TarmacHard",
+   "label": "Tarmac Hard"
+  },
+  {
+   "id": "TarmacWet",
+   "label": "Tarmac Wet"
+  },
+  {
+   "id": "TarmacWinter",
+   "label": "Tarmac Winter"
+  },
+  {
+   "id": "TarmacSnow",
+   "label": "Tarmac Snow"
+  },
+  {
+   "id": "GravelSoft",
+   "label": "Gravel Soft"
+  },
+  {
+   "id": "GravelMedium",
+   "label": "Gravel Medium"
+  },
+  {
+   "id": "GravelHard",
+   "label": "Gravel Hard"
+  },
+  {
+   "id": "FullSnow",
+   "label": "Snow (Studs)"
+  }
+ ],
+ "defaultCompound": {
+  "Tarmac": "TarmacSoft",
+  "Gravel": "GravelSoft",
+  "Snow": "FullSnow"
+ },
+ "body": {
+  "pickup": {
+   "front": [
+    -0.0,
+    -0.38668,
+    0.973
+   ],
+   "rear": [
+    0.0,
+    -0.35731,
+    -1.32864
+   ]
+  },
+  "floorY": -0.36398,
+  "floorSlope": 0.002618,
+  "boxes": [
+   {
+    "name": "CentralBox",
+    "centre": [
+     0.0,
+     0.21934,
+     -0.14376
+    ],
+    "half": [
+     0.83728,
+     0.58034,
+     1.1368
+    ]
+   },
+   {
+    "name": "HoodBox",
+    "centre": [
+     0.0,
+     0.03588,
+     1.5555
+    ],
+    "half": [
+     0.84604,
+     0.39186,
+     0.56197
+    ]
+   },
+   {
+    "name": "BootBox",
+    "centre": [
+     0.0,
+     0.07386,
+     -1.56029
+    ],
+    "half": [
+     0.79529,
+     0.31525,
+     0.28011
+    ]
+   }
+  ],
+  "fuelTank": [
+   0.0,
+   0.07735,
+   1.16756
+  ],
+  "driverEye": [
+   0.24383,
+   0.42698,
+   -0.12493
+  ],
+  "coDriverEye": [
+   -0.24383,
+   0.42698,
+   -0.12493
+  ],
+  "graphicOffsetCm": [
+   0.0,
+   26.9,
+   -47.5
+  ],
+  "graphicPitchDeg": -0.15
+ },
+ "params": [
+  {
+   "id": "Gearbox.GearboxMain.GearsSet",
+   "corners": [
+    "Gearbox.GearboxMain.GearsSet"
+   ],
+   "section": "Gearbox",
+   "label": "Gear Set",
+   "axle": "",
+   "suffix": "GearsSet",
+   "order": 1010,
+   "unit": "",
+   "kind": "option",
+   "wrap": "GearsSets",
+   "options": [
+    {
+     "id": "AlpineA1101800Set0",
+     "label": "1"
+    },
+    {
+     "id": "AlpineA1101800Set1",
+     "label": "2"
+    },
+    {
+     "id": "AlpineA1101800Set2",
+     "label": "3"
+    },
+    {
+     "id": "AlpineA1101800Set3",
+     "label": "4"
+    }
+   ]
+  },
+  {
+   "id": "Suspensions.Front.AdjusterRing",
+   "corners": [
+    "Suspensions.FrontLeft.AdjusterRing",
+    "Suspensions.FrontRight.AdjusterRing"
+   ],
+   "section": "Suspensions",
+   "label": "Adjuster Ring Front",
+   "axle": "Front",
+   "suffix": "AdjusterRing",
+   "order": 2010,
+   "unit": "m",
+   "kind": "float",
+   "min": 0.0,
+   "max": 0.06,
+   "step": 0.001
+  },
+  {
+   "id": "Suspensions.Front.SpringStiffness",
+   "corners": [
+    "Suspensions.FrontLeft.SpringStiffness",
+    "Suspensions.FrontRight.SpringStiffness"
+   ],
+   "section": "Suspensions",
+   "label": "Spring Stiffness Front",
+   "axle": "Front",
+   "suffix": "SpringStiffness",
+   "order": 2020,
+   "unit": "N/m",
+   "kind": "float",
+   "min": 90000.0,
+   "max": 300000.0,
+   "step": 30000.0
+  },
+  {
+   "id": "Suspensions.Rear.AdjusterRing",
+   "corners": [
+    "Suspensions.RearLeft.AdjusterRing",
+    "Suspensions.RearRight.AdjusterRing"
+   ],
+   "section": "Suspensions",
+   "label": "Adjuster Ring Rear",
+   "axle": "Rear",
+   "suffix": "AdjusterRing",
+   "order": 2030,
+   "unit": "m",
+   "kind": "float",
+   "min": 0.0,
+   "max": 0.06,
+   "step": 0.001
+  },
+  {
+   "id": "Suspensions.Rear.SpringStiffness",
+   "corners": [
+    "Suspensions.RearLeft.SpringStiffness",
+    "Suspensions.RearRight.SpringStiffness"
+   ],
+   "section": "Suspensions",
+   "label": "Spring Stiffness Rear",
+   "axle": "Rear",
+   "suffix": "SpringStiffness",
+   "order": 2040,
+   "unit": "N/m",
+   "kind": "float",
+   "min": 63750.0,
+   "max": 195000.0,
+   "step": 18750.0
+  },
+  {
+   "id": "Dampers.Front.SlowBump",
+   "corners": [
+    "Dampers.FrontLeft.SlowBump",
+    "Dampers.FrontRight.SlowBump"
+   ],
+   "section": "Dampers",
+   "label": "Slow Bump Front",
+   "axle": "Front",
+   "suffix": "SlowBump",
+   "order": 3010,
+   "unit": "Ns/m",
+   "kind": "float",
+   "min": 3000.0,
+   "max": 15000.0,
+   "step": 250.0
+  },
+  {
+   "id": "Dampers.Front.SlowRebound",
+   "corners": [
+    "Dampers.FrontLeft.SlowRebound",
+    "Dampers.FrontRight.SlowRebound"
+   ],
+   "section": "Dampers",
+   "label": "Slow Rebound Front",
+   "axle": "Front",
+   "suffix": "SlowRebound",
+   "order": 3020,
+   "unit": "Ns/m",
+   "kind": "float",
+   "min": 4000.0,
+   "max": 20000.0,
+   "step": 250.0
+  },
+  {
+   "id": "Dampers.Front.FastBump",
+   "corners": [
+    "Dampers.FrontLeft.FastBump",
+    "Dampers.FrontRight.FastBump"
+   ],
+   "section": "Dampers",
+   "label": "Fast Bump Front",
+   "axle": "Front",
+   "suffix": "FastBump",
+   "order": 3030,
+   "unit": "Ns/m",
+   "kind": "float",
+   "min": 2000.0,
+   "max": 12000.0,
+   "step": 250.0
+  },
+  {
+   "id": "Dampers.Front.FastRebound",
+   "corners": [
+    "Dampers.FrontLeft.FastRebound",
+    "Dampers.FrontRight.FastRebound"
+   ],
+   "section": "Dampers",
+   "label": "Fast Rebound Front",
+   "axle": "Front",
+   "suffix": "FastRebound",
+   "order": 3040,
+   "unit": "Ns/m",
+   "kind": "float",
+   "min": 4000.0,
+   "max": 20000.0,
+   "step": 250.0
+  },
+  {
+   "id": "Dampers.Rear.SlowBump",
+   "corners": [
+    "Dampers.RearLeft.SlowBump",
+    "Dampers.RearRight.SlowBump"
+   ],
+   "section": "Dampers",
+   "label": "Slow Bump Rear",
+   "axle": "Rear",
+   "suffix": "SlowBump",
+   "order": 3050,
+   "unit": "Ns/m",
+   "kind": "float",
+   "min": 2000.0,
+   "max": 6000.0,
+   "step": 250.0
+  },
+  {
+   "id": "Dampers.Rear.SlowRebound",
+   "corners": [
+    "Dampers.RearLeft.SlowRebound",
+    "Dampers.RearRight.SlowRebound"
+   ],
+   "section": "Dampers",
+   "label": "Slow Rebound Rear",
+   "axle": "Rear",
+   "suffix": "SlowRebound",
+   "order": 3060,
+   "unit": "Ns/m",
+   "kind": "float",
+   "min": 3000.0,
+   "max": 12000.0,
+   "step": 250.0
+  },
+  {
+   "id": "Dampers.Rear.FastBump",
+   "corners": [
+    "Dampers.RearLeft.FastBump",
+    "Dampers.RearRight.FastBump"
+   ],
+   "section": "Dampers",
+   "label": "Fast Bump Rear",
+   "axle": "Rear",
+   "suffix": "FastBump",
+   "order": 3070,
+   "unit": "Ns/m",
+   "kind": "float",
+   "min": 1500.0,
+   "max": 5500.0,
+   "step": 250.0
+  },
+  {
+   "id": "Dampers.Rear.FastRebound",
+   "corners": [
+    "Dampers.RearLeft.FastRebound",
+    "Dampers.RearRight.FastRebound"
+   ],
+   "section": "Dampers",
+   "label": "Fast Rebound Rear",
+   "axle": "Rear",
+   "suffix": "FastRebound",
+   "order": 3080,
+   "unit": "Ns/m",
+   "kind": "float",
+   "min": 3000.0,
+   "max": 12000.0,
+   "step": 250.0
+  },
+  {
+   "id": "Axles.Front.ARBStiffness",
+   "corners": [
+    "Axles.Front.ARBStiffness"
+   ],
+   "section": "Axles",
+   "label": "Anti-roll Bar Stiffness Front",
+   "axle": "Front",
+   "suffix": "ARBStiffness",
+   "order": 4010,
+   "unit": "N/m",
+   "kind": "float",
+   "min": 6250.0,
+   "max": 27250.0,
+   "step": 1000.0
+  },
+  {
+   "id": "Differentials.Rear.DifferentialRatio",
+   "corners": [
+    "Differentials.Rear.DifferentialRatio"
+   ],
+   "section": "Differentials",
+   "label": "Differential Ratio Rear",
+   "axle": "Rear",
+   "suffix": "DifferentialRatio",
+   "order": 5035,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Gears",
+   "options": [
+    {
+     "id": "33//8",
+     "label": "33//8"
+    },
+    {
+     "id": "31//8",
+     "label": "31//8"
+    },
+    {
+     "id": "34//9",
+     "label": "34//9"
+    },
+    {
+     "id": "32//9",
+     "label": "32//9"
+    },
+    {
+     "id": "27//8",
+     "label": "27//8"
+    },
+    {
+     "id": "34//11",
+     "label": "34//11"
+    }
+   ]
+  },
+  {
+   "id": "Differentials.Rear.LSDRamps",
+   "corners": [
+    "Differentials.Rear.LSDRamps"
+   ],
+   "section": "Differentials",
+   "label": "LSD Power/Coast Ramp Rear",
+   "axle": "Rear",
+   "suffix": "LSDRamps",
+   "order": 5040,
+   "unit": "",
+   "kind": "option",
+   "wrap": "LSDRampAngles",
+   "options": [
+    {
+     "id": "45_45",
+     "label": "45/45"
+    },
+    {
+     "id": "45_30",
+     "label": "45/30"
+    },
+    {
+     "id": "30_45",
+     "label": "30/45"
+    },
+    {
+     "id": "30_30",
+     "label": "30/30"
+    }
+   ]
+  },
+  {
+   "id": "Differentials.Rear.LSDPreload",
+   "corners": [
+    "Differentials.Rear.LSDPreload"
+   ],
+   "section": "Differentials",
+   "label": "LSD Preload Rear",
+   "axle": "Rear",
+   "suffix": "LSDPreload",
+   "order": 5050,
+   "unit": "Nm",
+   "kind": "float",
+   "min": 0.0,
+   "max": 150.0,
+   "step": 1.0
+  },
+  {
+   "id": "Differentials.Rear.LSDFrictionPlates",
+   "corners": [
+    "Differentials.Rear.LSDFrictionPlates"
+   ],
+   "section": "Differentials",
+   "label": "Plates Number Rear",
+   "axle": "Rear",
+   "suffix": "LSDFrictionPlates",
+   "order": 5060,
+   "unit": "",
+   "kind": "int",
+   "min": 2.0,
+   "max": 4.0,
+   "step": 1
+  },
+  {
+   "id": "Wheels.Front.TyrePressure",
+   "corners": [
+    "Wheels.FrontLeft.TyrePressure",
+    "Wheels.FrontRight.TyrePressure"
+   ],
+   "section": "Wheels",
+   "label": "Pressure Front",
+   "axle": "Front",
+   "suffix": "TyrePressure",
+   "order": 6020,
+   "unit": "psi",
+   "kind": "float",
+   "min": 10.0,
+   "max": 40.0,
+   "step": 1.0
+  },
+  {
+   "id": "Wheels.Front.Toe",
+   "corners": [
+    "Wheels.FrontLeft.Toe",
+    "Wheels.FrontRight.Toe"
+   ],
+   "section": "Wheels",
+   "label": "Toe Front",
+   "axle": "Front",
+   "suffix": "Toe",
+   "order": 6040,
+   "unit": "m",
+   "kind": "float",
+   "min": -0.001,
+   "max": 0.001,
+   "step": 0.0001
+  },
+  {
+   "id": "Wheels.Rear.TyrePressure",
+   "corners": [
+    "Wheels.RearLeft.TyrePressure",
+    "Wheels.RearRight.TyrePressure"
+   ],
+   "section": "Wheels",
+   "label": "Pressure Rear",
+   "axle": "Rear",
+   "suffix": "TyrePressure",
+   "order": 6050,
+   "unit": "psi",
+   "kind": "float",
+   "min": 10.0,
+   "max": 40.0,
+   "step": 1.0
+  },
+  {
+   "id": "Brakes.Front.Disc",
+   "corners": [
+    "Brakes.FrontLeft.Disc",
+    "Brakes.FrontRight.Disc"
+   ],
+   "section": "Brakes",
+   "label": "Brake Discs Front",
+   "axle": "Front",
+   "suffix": "Disc",
+   "order": 7010,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Discs",
+   "options": [
+    {
+     "id": "Brembo_08.2284.10_254x12_Planar_3x150_BremboDisc03",
+     "label": "254/160x12 P Type1"
+    },
+    {
+     "id": "Renault_260mm_Type1_260x8_Planar_3x150",
+     "label": "260/170x8 P Type1"
+    }
+   ]
+  },
+  {
+   "id": "Brakes.Front.Caliper",
+   "corners": [
+    "Brakes.FrontLeft.Caliper",
+    "Brakes.FrontRight.Caliper"
+   ],
+   "section": "Brakes",
+   "label": "Brake Calipers Front",
+   "axle": "Front",
+   "suffix": "Caliper",
+   "order": 7020,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Calipers",
+   "dependsOn": "Brakes.Front.Disc",
+   "optionsBy": {
+    "Brembo_08.2284.10_254x12_Planar_3x150_BremboDisc03": [
+     {
+      "id": "Brembo_F.68.016-7_1x48_BremboCaliper05",
+      "label": "1x48 Type3"
+     }
+    ],
+    "Renault_260mm_Type1_260x8_Planar_3x150": [
+     {
+      "id": "Brembo_F.68.006-7_1x38",
+      "label": "1x38 Type2"
+     }
+    ]
+   }
+  },
+  {
+   "id": "Brakes.Front.PadCompound",
+   "corners": [
+    "Brakes.FrontLeft.PadCompound",
+    "Brakes.FrontRight.PadCompound"
+   ],
+   "section": "Brakes",
+   "label": "Brake Pads Front",
+   "axle": "Front",
+   "suffix": "PadCompound",
+   "order": 7030,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Pads",
+   "dependsOn": "Brakes.Front.Caliper",
+   "optionsBy": {
+    "Brembo_F.68.006-7_1x38": [
+     {
+      "id": "Type17_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type17_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type17_Hard",
+      "label": "Hard"
+     }
+    ],
+    "Brembo_F.68.016-7_1x48_BremboCaliper05": [
+     {
+      "id": "Type19_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type19_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type19_Hard",
+      "label": "Hard"
+     }
+    ]
+   }
+  },
+  {
+   "id": "Brakes.BrakesMain.ProportioningRatio",
+   "corners": [
+    "Brakes.BrakesMain.ProportioningRatio"
+   ],
+   "section": "Brakes",
+   "label": "Proportioning Ratio",
+   "axle": "",
+   "suffix": "ProportioningRatio",
+   "order": 7040,
+   "unit": "",
+   "kind": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01
+  },
+  {
+   "id": "Brakes.BrakesMain.ProportioningPreload",
+   "corners": [
+    "Brakes.BrakesMain.ProportioningPreload"
+   ],
+   "section": "Brakes",
+   "label": "Proportioning Preload",
+   "axle": "",
+   "suffix": "ProportioningPreload",
+   "order": 7045,
+   "unit": "MPa",
+   "kind": "float",
+   "min": 1.75,
+   "max": 5.25,
+   "step": 0.05
+  },
+  {
+   "id": "Brakes.BrakesMain.MasterCylinder",
+   "corners": [
+    "Brakes.BrakesMain.MasterCylinder"
+   ],
+   "section": "Brakes",
+   "label": "Master Cylinder",
+   "axle": "",
+   "suffix": "MasterCylinder",
+   "order": 7050,
+   "unit": "",
+   "kind": "option",
+   "wrap": "MasterCylindersSets",
+   "options": [
+    {
+     "id": "AlpineA1101800_Set0",
+     "label": "19.05_19.05"
+    },
+    {
+     "id": "AlpineA1101800_Set1",
+     "label": "22.23_22.23"
+    }
+   ]
+  },
+  {
+   "id": "Brakes.BrakesMain.HandbrakeForce",
+   "corners": [
+    "Brakes.BrakesMain.HandbrakeForce"
+   ],
+   "section": "Brakes",
+   "label": "Handbrake Force",
+   "axle": "",
+   "suffix": "HandbrakeForce",
+   "order": 7070,
+   "unit": "",
+   "kind": "float",
+   "min": 0.5,
+   "max": 1.5,
+   "step": 0.01
+  },
+  {
+   "id": "Brakes.Rear.Disc",
+   "corners": [
+    "Brakes.RearLeft.Disc",
+    "Brakes.RearRight.Disc"
+   ],
+   "section": "Brakes",
+   "label": "Brake Discs Rear",
+   "axle": "Rear",
+   "suffix": "Disc",
+   "order": 7080,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Discs",
+   "options": [
+    {
+     "id": "Renault_250mm_Type1_250x10_Planar_3x150_RenaultDisc00",
+     "label": "250/160x10 P Type1"
+    },
+    {
+     "id": "Renault_260mm_Type1_260x8_Planar_3x150_AlpineA1101800_Rear",
+     "label": "260/170x8 P Type1"
+    }
+   ]
+  },
+  {
+   "id": "Brakes.Rear.Caliper",
+   "corners": [
+    "Brakes.RearLeft.Caliper",
+    "Brakes.RearRight.Caliper"
+   ],
+   "section": "Brakes",
+   "label": "Brake Calipers Rear",
+   "axle": "Rear",
+   "suffix": "Caliper",
+   "order": 7090,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Calipers",
+   "dependsOn": "Brakes.Rear.Disc",
+   "optionsBy": {
+    "Renault_250mm_Type1_250x10_Planar_3x150_RenaultDisc00": [
+     {
+      "id": "Alpine_1Pot_Type1_1x45_AlpineCaliper00",
+      "label": "1x45 Type1"
+     }
+    ],
+    "Renault_260mm_Type1_260x8_Planar_3x150_AlpineA1101800_Rear": [
+     {
+      "id": "Brembo_F.68.008-9_1x32",
+      "label": "1x32 Type1"
+     }
+    ]
+   }
+  },
+  {
+   "id": "Brakes.Rear.PadCompound",
+   "corners": [
+    "Brakes.RearLeft.PadCompound",
+    "Brakes.RearRight.PadCompound"
+   ],
+   "section": "Brakes",
+   "label": "Brake Pads Rear",
+   "axle": "Rear",
+   "suffix": "PadCompound",
+   "order": 7100,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Pads",
+   "dependsOn": "Brakes.Rear.Caliper",
+   "optionsBy": {
+    "Alpine_1Pot_Type1_1x45_AlpineCaliper00": [
+     {
+      "id": "Type19_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type19_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type19_Hard",
+      "label": "Hard"
+     }
+    ],
+    "Brembo_F.68.008-9_1x32": [
+     {
+      "id": "Type18_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type18_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type18_Hard",
+      "label": "Hard"
+     }
+    ]
+   }
+  }
+ ],
+ "setups": [
+  {
+   "name": "Tarmac · Balanced",
+   "surface": "Tarmac",
+   "preset": "Balanced",
+   "values": {
+    "Gearbox.GearboxMain.GearsSet": "AlpineA1101800Set1",
+    "Suspensions.Front.AdjusterRing": 0.019,
+    "Suspensions.Front.SpringStiffness": 210000,
+    "Suspensions.Rear.AdjusterRing": 0.025,
+    "Suspensions.Rear.SpringStiffness": 101250,
+    "Dampers.Front.SlowBump": 7500,
+    "Dampers.Front.SlowRebound": 16500,
+    "Dampers.Front.FastBump": 7000,
+    "Dampers.Front.FastRebound": 16500,
+    "Dampers.Rear.SlowBump": 4000,
+    "Dampers.Rear.SlowRebound": 12000,
+    "Dampers.Rear.FastBump": 3750,
+    "Dampers.Rear.FastRebound": 12000,
+    "Axles.Front.ARBStiffness": 23250,
+    "Differentials.Rear.DifferentialRatio": "27//8",
+    "Differentials.Rear.LSDRamps": "45_30",
+    "Differentials.Rear.LSDPreload": 30,
+    "Differentials.Rear.LSDFrictionPlates": 4,
+    "Wheels.Front.TyrePressure": 24,
+    "Wheels.Front.Toe": 0.0007,
+    "Wheels.Rear.TyrePressure": 26,
+    "Brakes.Front.Disc": "Brembo_08.2284.10_254x12_Planar_3x150_BremboDisc03",
+    "Brakes.Front.Caliper": "Brembo_F.68.016-7_1x48_BremboCaliper05",
+    "Brakes.Front.PadCompound": "Type19_Medium",
+    "Brakes.BrakesMain.ProportioningRatio": 0.4,
+    "Brakes.BrakesMain.ProportioningPreload": 2.25,
+    "Brakes.BrakesMain.MasterCylinder": "AlpineA1101800_Set1",
+    "Brakes.BrakesMain.HandbrakeForce": 1,
+    "Brakes.Rear.Disc": "Renault_250mm_Type1_250x10_Planar_3x150_RenaultDisc00",
+    "Brakes.Rear.Caliper": "Alpine_1Pot_Type1_1x45_AlpineCaliper00",
+    "Brakes.Rear.PadCompound": "Type19_Medium"
+   }
+  },
+  {
+   "name": "Gravel · Balanced",
+   "surface": "Gravel",
+   "preset": "Balanced",
+   "values": {
+    "Gearbox.GearboxMain.GearsSet": "AlpineA1101800Set0",
+    "Suspensions.Front.AdjusterRing": 0.057,
+    "Suspensions.Front.SpringStiffness": 90000,
+    "Suspensions.Rear.AdjusterRing": 0.035,
+    "Suspensions.Rear.SpringStiffness": 101250,
+    "Dampers.Front.SlowBump": 9000,
+    "Dampers.Front.SlowRebound": 12000,
+    "Dampers.Front.FastBump": 6500,
+    "Dampers.Front.FastRebound": 12000,
+    "Dampers.Rear.SlowBump": 3750,
+    "Dampers.Rear.SlowRebound": 7250,
+    "Dampers.Rear.FastBump": 3250,
+    "Dampers.Rear.FastRebound": 7250,
+    "Axles.Front.ARBStiffness": 6250,
+    "Differentials.Rear.DifferentialRatio": "27//8",
+    "Differentials.Rear.LSDRamps": "45_45",
+    "Differentials.Rear.LSDPreload": 80,
+    "Differentials.Rear.LSDFrictionPlates": 4,
+    "Wheels.Front.TyrePressure": 30,
+    "Wheels.Front.Toe": 0,
+    "Wheels.Rear.TyrePressure": 29,
+    "Brakes.Front.Disc": "Renault_260mm_Type1_260x8_Planar_3x150",
+    "Brakes.Front.Caliper": "Brembo_F.68.006-7_1x38",
+    "Brakes.Front.PadCompound": "Type17_Medium",
+    "Brakes.BrakesMain.ProportioningRatio": 0.4,
+    "Brakes.BrakesMain.ProportioningPreload": 2.25,
+    "Brakes.BrakesMain.MasterCylinder": "AlpineA1101800_Set0",
+    "Brakes.BrakesMain.HandbrakeForce": 1,
+    "Brakes.Rear.Disc": "Renault_260mm_Type1_260x8_Planar_3x150_AlpineA1101800_Rear",
+    "Brakes.Rear.Caliper": "Brembo_F.68.008-9_1x32",
+    "Brakes.Rear.PadCompound": "Type18_Medium"
+   }
+  },
+  {
+   "name": "Snow · Balanced",
+   "surface": "Snow",
+   "preset": "Balanced",
+   "values": {
+    "Gearbox.GearboxMain.GearsSet": "AlpineA1101800Set0",
+    "Suspensions.Front.AdjusterRing": 0.057,
+    "Suspensions.Front.SpringStiffness": 90000,
+    "Suspensions.Rear.AdjusterRing": 0.035,
+    "Suspensions.Rear.SpringStiffness": 101250,
+    "Dampers.Front.SlowBump": 9000,
+    "Dampers.Front.SlowRebound": 12000,
+    "Dampers.Front.FastBump": 6500,
+    "Dampers.Front.FastRebound": 12000,
+    "Dampers.Rear.SlowBump": 3750,
+    "Dampers.Rear.SlowRebound": 7250,
+    "Dampers.Rear.FastBump": 3250,
+    "Dampers.Rear.FastRebound": 7250,
+    "Axles.Front.ARBStiffness": 6250,
+    "Differentials.Rear.DifferentialRatio": "27//8",
+    "Differentials.Rear.LSDRamps": "45_45",
+    "Differentials.Rear.LSDPreload": 80,
+    "Differentials.Rear.LSDFrictionPlates": 4,
+    "Wheels.Front.TyrePressure": 28,
+    "Wheels.Front.Toe": 0,
+    "Wheels.Rear.TyrePressure": 28,
+    "Brakes.Front.Disc": "Brembo_08.2284.10_254x12_Planar_3x150_BremboDisc03",
+    "Brakes.Front.Caliper": "Brembo_F.68.016-7_1x48_BremboCaliper05",
+    "Brakes.Front.PadCompound": "Type19_Medium",
+    "Brakes.BrakesMain.ProportioningRatio": 0.4,
+    "Brakes.BrakesMain.ProportioningPreload": 2.25,
+    "Brakes.BrakesMain.MasterCylinder": "AlpineA1101800_Set0",
+    "Brakes.BrakesMain.HandbrakeForce": 1,
+    "Brakes.Rear.Disc": "Renault_250mm_Type1_250x10_Planar_3x150_RenaultDisc00",
+    "Brakes.Rear.Caliper": "Alpine_1Pot_Type1_1x45_AlpineCaliper00",
+    "Brakes.Rear.PadCompound": "Type19_Medium"
+   }
+  }
+ ]
+}

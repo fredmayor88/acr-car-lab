@@ -1,0 +1,464 @@
+#!/usr/bin/env python3
+"""Write setups-data/<slug>.json: every setup parameter of a car, its legal range or options,
+and the game's default setups. Read by the Setups tab (js/setups/).
+
+    python tools/build_setups_data.py [--car lancia-stratos ...] [--paks DIR]
+
+With no --car, every car.
+
+Needs a local Assetto Corsa Rally install and an acr-setup-engineer checkout next to this repo.
+It only *imports* acr-setup-engineer's readers; nothing there is written or changed.
+
+Geometry, tyre sizes and disc sizes are not in this file: the page reads them from the
+player's own install (js/game/). The one exception is `body`: where the game measures ride
+height and where the floor is, from the car's Blueprint (see body_from_blueprint).
+
+Values use the game's own setting ids and raw values, the ones the save file holds:
+`Suspensions.FrontLeft.AdjusterRing` = 0.05, `Brakes.FrontLeft.Disc` = an id from DT_Discs.
+The page edits one value per axle and writes it to both corners.
+"""
+import argparse, json, math, os, struct, sys, tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(HERE)
+ASE = os.path.abspath(os.path.join(REPO, '..', 'acr-setup-engineer', 'tools', 'car-catalog'))
+sys.path.insert(0, ASE)
+sys.path.insert(0, os.path.join(REPO, 'research', 'game-files'))
+
+import extract_car_catalog as ECC            # noqa: E402
+import decode_setups as D                    # noqa: E402
+import extract_default_setups as EDS         # noqa: E402
+import mapping as M                          # noqa: E402
+from acrpkg import Package                   # noqa: E402
+from datatable import rows as dt_rows        # noqa: E402
+
+import car_identity as CI                    # noqa: E402
+sys.path.insert(0, os.path.abspath(os.path.join(ASE, '..', 'gearing-charts')))
+import make_gearing_chart as GC              # noqa: E402
+
+# slug -> the car's id in the save file (its DT_Cars row)
+SAVE_IDS = {slug: key for key, slug in CI.SLUGS.items()}
+# slug -> the car's physics asset, DA_<name> (it names its two suspension assets itself)
+CAR_ASSET = {slug: 'DA_' + names[2] for slug, names in GC.CARS.items()}
+# slug -> the car's Blueprint (its ride-height pickup points and collision boxes): BC_<name>,
+# spelled differently from the physics asset on one car
+CAR_BLUEPRINTS = {slug: 'BC_' + names[2] for slug, names in GC.CARS.items()}
+CAR_BLUEPRINTS['hyundai-i20-rally2-2021'] = 'BC_HyundaiI20NRally2'
+DB_TABLES = ['DT_WheelsSets', 'DT_Wheels', 'DT_Discs', 'DT_Calipers', 'DT_CalipersLists', 'DT_Pads',
+             'DT_PadsLists', 'DT_TireCompounds', 'DT_MasterCylinders', 'DT_MasterCylindersLists',
+             'DT_MasterCylindersSets', 'DT_MasterCylindersSetsLists']
+# The save's value wrapper per DB table: `(Discs:<row>)`.
+WRAP = {'Discs': 'Discs', 'Calipers': 'Calipers', 'Pads': 'Pads', 'Gears': 'Gears',
+        'LSDRampAngles': 'LSDRampAngles', 'GearsSets': 'GearsSets',
+        'MasterCylinders': 'MasterCylinders', 'MasterCylindersSets': 'MasterCylindersSets'}
+# The presets asset leaves camber's step unset; the setup screen moves it in 0.1° steps
+# (every saved setup holds a multiple of 0.1).
+STEP_FALLBACK = {'Camber': 0.1}
+PADS = {'SETUP_PADS_SOFT': 'Soft', 'SETUP_PADS_MEDIUM': 'Medium', 'SETUP_PADS_HARD': 'Hard'}
+COMPOUND_LABELS = {
+    'TarmacSoft': 'Tarmac Soft', 'TarmacMedium': 'Tarmac Medium', 'TarmacHard': 'Tarmac Hard',
+    'TarmacWet': 'Tarmac Wet', 'TarmacWinter': 'Tarmac Winter', 'TarmacSnow': 'Tarmac Snow',
+    'GravelSoft': 'Gravel Soft', 'GravelMedium': 'Gravel Medium', 'GravelHard': 'Gravel Hard',
+    'FullSnow': 'Snow (Studs)'}
+SECTION_ORDER = ['Gearbox', 'Suspensions', 'Dampers', 'Axles', 'Differentials', 'Wheels',
+                 'Brakes', 'Electronics']
+
+
+def snap(v):
+    return float(f'{v:.7g}')
+
+
+def label_of(group, suffix, axle):
+    for table in (M.SUSPENSION, M.DAMPERS, M.AXLES, M.WHEELS):
+        if group in ('Suspensions', 'Dampers', 'Axles', 'Wheels') and suffix in table:
+            stem, fo, ro, unit = table[suffix]
+            return stem, (fo if axle == 'Front' else ro), unit
+    if group == 'Differentials' and suffix in M.DIFFS:
+        stem, unit, orders = M.DIFFS[suffix]
+        return stem, orders.get(axle, 5000), unit
+    if group == 'Gearbox' and suffix in M.GEARBOX:
+        name, order, unit = M.GEARBOX[suffix]
+        return name, order, unit
+    if group == 'Brakes' and suffix in M.BRAKE_PARTS:
+        stem, fo, ro, unit = M.BRAKE_PARTS[suffix]
+        return stem, (fo if axle == 'Front' else ro), unit
+    if group == 'Brakes' and suffix in M.BRAKES_MAIN:
+        name, order, unit = M.BRAKES_MAIN[suffix]
+        return name, order, unit
+    if group == 'Other' and suffix in M.ELECTRONICS:
+        name, order, unit = M.ELECTRONICS[suffix]
+        return name, order, unit
+    return None
+
+
+def _fragments(b):
+    """The unversioned-property header: [(first index, count)] of the values present, and where the
+    values start. Raises on a zero mask (not handled; none of the exports read here use one)."""
+    o, idx, out = 0, 0, []
+    while True:
+        f = struct.unpack_from('<H', b, o)[0]
+        o += 2
+        idx += f & 0x7f
+        if (f >> 7) & 1:
+            raise ValueError('zero mask in an unversioned header')
+        out.append((idx, f >> 9))
+        idx += f >> 9
+        if (f >> 8) & 1:
+            return out, o
+
+
+def _vec(b, o):
+    return struct.unpack_from('<3d', b, o)
+
+
+def body_from_blueprint(pkg):
+    """Where the game measures ride height, and where the floor is, in the physics body's frame
+    (metres; x left/right, y up, z forward; origin at the body's centre of gravity, the hubs at
+    y = BaseY below it, as acr.exe places them).
+
+    The Blueprint holds, in centimetres with Y forward and Z up, relative to its own root:
+    - RidePickupPointF/R: scene components; one value, RelativeLocation (property 5). Half the cars
+      have none: the game then measures at the body's origin (acr.exe, 0x144fbdeaf: a missing
+      component gives a zero vector), and `pickup` is None here.
+    - CentralBox, HoodBox, BootBox: box colliders; BoxExtent first (property 0), RelativeLocation
+      last (property 125), no rotation.
+    - the class defaults' graphic_offset and graphic_pitch_rotation: where the root sits relative
+      to the physics body. The car class's own properties start with five object pointers;
+      graphic_offset is the 8th (base + 7), graphic_pitch_rotation the 9th, p_car_data the 10th,
+      and everything stored before graphic_offset is a 4-byte value. Asserted, so a car laid out
+      differently stops the build.
+
+    A component at p in the Blueprint is, in the physics body (acr.exe, 0x144fb9730):
+    rotate p about the Blueprint's X axis (left/right) by graphic_pitch_rotation degrees, the way
+    Unreal rolls (a positive angle lowers what is ahead), then add graphic_offset.
+    """
+    by = {e[2]: i for i, e in enumerate(pkg.exports)}
+    blob = lambda name: bytes(pkg.export_bytes(by[name])[1])
+
+    cdo = blob(next(n for n in by if n.startswith('Default__') and n.endswith('_C')))
+    frs, o = _fragments(cdo)
+    present = sorted(i for start, n in frs for i in range(start, start + n))
+    bases = [b for b in present if all(b + k in present for k in (0, 1, 2, 3, 4, 7, 9))]
+    assert len(bases) == 1, f'graphic_offset: {bases}'
+    base = bases[0]
+    before = [i for i in present if i < base + 7]
+    assert all(-3 <= i - base <= 6 for i in before), before
+    at_go = o + 4 * len(before)
+    go = _vec(cdo, at_go)
+    assert abs(go[0]) < 1 and all(abs(v) < 300 for v in go), go
+    pitch = struct.unpack_from('<f', cdo, at_go + 24)[0] if base + 8 in present else 0.0
+    assert abs(pitch) < 3, pitch
+    cr, sr = math.cos(math.radians(pitch)), math.sin(math.radians(pitch))
+
+    def at(cm):  # Blueprint cm (x, y fwd, z up) -> body frame m (x, y up, z fwd)
+        y, z = cm[1] * cr + cm[2] * sr, -cm[1] * sr + cm[2] * cr
+        return [round((cm[0] + go[0]) / 100, 5), round((z + go[2]) / 100, 5),
+                round((y + go[1]) / 100, 5)]
+
+    def scene(name):
+        """A scene component's RelativeLocation, or None when the Blueprint has no such component."""
+        if name not in by:
+            return None
+        b = blob(name)
+        frs, o = _fragments(b)
+        assert frs[0][0] == 5, (name, frs)
+        return at(_vec(b, o))
+
+    pickup = {'front': scene('RidePickupPointF_GEN_VARIABLE'), 'rear': scene('RidePickupPointR_GEN_VARIABLE')}
+    assert (pickup['front'] is None) == (pickup['rear'] is None), pickup
+    if pickup['front'] is None:
+        pickup = None
+    boxes = []
+    for name in ('CentralBox_GEN_VARIABLE', 'HoodBox_GEN_VARIABLE', 'BootBox_GEN_VARIABLE'):
+        b = blob(name)
+        frs, o = _fragments(b)
+        assert frs[0] == (0, 1) and frs[-1] == (125, 1) and len(b) - 32 > o + 24, (name, frs)
+        ext = _vec(b, o)
+        loc = _vec(b, len(b) - 32)      # the last value, before the export's 8-byte trailer
+        assert all(0 < v < 400 for v in ext) and all(abs(v) < 400 for v in loc), (name, ext, loc)
+        c = at(loc)
+        boxes.append({'name': name.split('_GEN_')[0], 'centre': c,
+                      'half': [round(ext[0] / 100, 5), round(ext[2] / 100, 5), round(ext[1] / 100, 5)]})
+    # the lowest point of the boxes' bottoms (a pitched box's bottom is lower at one end)
+    slope = -math.tan(math.radians(pitch))          # the floor's height gained per metre forward
+    floor = min(b['centre'][1] - b['half'][1] - abs(slope) * b['half'][2] for b in boxes)
+    # the fuel tank's position (a scene component, like the pickups); the driver's eyes: the
+    # first-person camera (camera component: RelativeLocation is property 36, after zero to two
+    # 4-byte settings). The co-driver has no position of their own in the Blueprint: the driver's,
+    # mirrored.
+    fuel_tank = scene('FuelTank_GEN_VARIABLE')
+    assert fuel_tank, 'FuelTank'
+    b = blob('FirstPerson_GEN_VARIABLE')
+    frs, o = _fragments(b)
+    early = [i for start, n in frs for i in range(start, start + n) if i < 36]
+    assert all(i in (4, 5) for i in early) and any(start == 36 for start, _ in frs), ('FirstPerson', frs)
+    eye = at(_vec(b, o + 4 * len(early)))
+    assert 0.1 < abs(eye[0]) < 0.6 and 0 < eye[1] < 1 and abs(eye[2]) < 1.5, eye
+    return {'pickup': pickup, 'floorY': round(floor, 5), 'floorSlope': round(slope, 6), 'boxes': boxes,
+            'fuelTank': fuel_tank, 'driverEye': eye, 'coDriverEye': [round(-eye[0], 5), eye[1], eye[2]],
+            'graphicOffsetCm': [round(v, 4) for v in go], 'graphicPitchDeg': round(pitch, 4)}
+
+
+# What a default setup's surface puts on the car when the game picks the tyres itself.
+DEFAULT_COMPOUND = {'Tarmac': 'TarmacSoft', 'Gravel': 'GravelSoft', 'Snow': 'FullSnow'}
+# Settings the game writes into a setup that the page does not edit; every car has these
+# (js/setups/savefile.js UNEDITED). A car with more of them (engine and throttle maps) gets its
+# own under `unedited`, per default setup.
+COMMON_UNEDITED = {'Other.Electronic.ABS', 'Other.Electronic.TCS', 'Other.Lights.AdditionalLights'}
+
+
+# The brake data's class defaults (a value equal to its default is not stored in the asset), read
+# out of the car data's constructor in acr.exe (0x144f910c0, ACR 0.7).
+BRAKES_DEFAULTS = {'PropValvePressure': 2.75, 'PropValvePressureMin': 0.0, 'PropValvePressureMax': 5.0,
+                   'CockpitPropValvePressureAdjustStep': 0.5}
+
+
+def car_data(path):
+    """The car's physics asset (DA_<Car>), decoded with the schemas read out of acr.exe."""
+    from udecode import Dec, R
+    R.setdefault('car', dict(kind='class', name='CarData',
+                             props=R['0x149e4c150']['props'] + R['0x1497b1340']['props']))
+    d = open(path, 'rb').read()
+    pkg = Package(d)
+    a, blob = pkg.export_bytes(0)
+    car, o = Dec(d, pkg.names).struct('car', a)
+    assert 0 < o - a <= len(blob), (o - a, len(blob))
+    return car
+
+
+def build(slug, paths, tables, db):
+    body = body_from_blueprint(Package(open(paths[CAR_BLUEPRINTS[slug]], 'rb').read()))
+    pkg = Package(open(paths[ECC.CAR_MAP[slug]], 'rb').read())
+    car = car_data(paths[CAR_ASSET[slug]])
+    brakes = {**BRAKES_DEFAULTS, **car['BrakesData']}
+
+    decoded = D.decode_car(pkg, tables)
+    keys = D.car_keys_from(pkg)
+    ranges = ECC.collapse(pkg.overrides(pkg.main_export()), pkg)
+    presets = D.surfaces_and_presets(decoded)
+    composed = {(s, p): D.compose(decoded, s, p) for s, p in presets}
+    # one corner of a preset that the game file has a typo in (the setup engineer's list, with its
+    # evidence): the page edits one value per axle, so it takes the value meant for both sides
+    for (tslug, surface, preset, key), (in_file, meant) in EDS.KNOWN_SIDE_TYPOS.items():
+        if tslug == slug:
+            assert composed[(surface, preset)][key] == in_file, (key, composed[(surface, preset)][key])
+            composed[(surface, preset)][key] = meant
+    for (surface, preset), values in composed.items():
+        for k, v in values.items():
+            other = k.replace('Left.', 'Right.')
+            assert other == k or values.get(other, v) == v, f'{slug} {surface}: {k} {v} != {values[other]}'
+    wheels = db['DT_WheelsSets'][keys['wheels']]['Wheels']
+    wheel_rows = {c['Row']: w for c, w in wheels}
+
+    def matching(values, group, axle, suffix):
+        return sorted(k for k in values
+                      if k.split('.')[0] == group and k.split('.')[2] == suffix
+                      and k.split('.')[1].replace('Left', '').replace('Right', '') == axle)
+
+    def car_default(group, axle, suffix, surface):
+        """A setting the default setup leaves alone: (save keys, what the car's own data gives it)."""
+        if group == 'Brakes' and suffix in ('Disc', 'Caliper', 'PadCompound'):
+            # the brakes that come with the wheels the game fits for this surface
+            w = db['DT_Wheels'][wheel_rows[DEFAULT_COMPOUND[surface]][axle]['Row']]
+            field, table = {'Disc': ('Disc', 'Discs'), 'Caliper': ('Caliper', 'Calipers'),
+                            'PadCompound': ('Pad', 'Pads')}[suffix]
+            return ([f'Brakes.{axle}Left.{suffix}', f'Brakes.{axle}Right.{suffix}'],
+                    ('db', table, w[field]['Row']))
+        if (group, axle, suffix) == ('Brakes', 'BrakesMain', 'MasterCylinder'):
+            ref = car['DefaultMasterCylindersSet']
+            return ['Brakes.BrakesMain.MasterCylinder'], ('db', ref['Table'], ref['Row'])
+        if (group, axle, suffix) == ('Brakes', 'BrakesMain', 'ProportioningPreload'):
+            return ['Brakes.BrakesMain.ProportioningPreload'], snap(brakes['PropValvePressure'])
+        raise KeyError(f'{slug}: no default for {group}.{axle}.{suffix}')
+
+    # every setting the car has (it has a range) gets a value in every default setup
+    for (group, axle, suffix) in sorted(ranges):
+        if group == 'Other' or f'{group}.{axle}.{suffix}' in M.IGNORED or not label_of(group, suffix, axle):
+            continue
+        for (surface, _), values in composed.items():
+            if not matching(values, group, axle, suffix):
+                save_keys, v = car_default(group, axle, suffix, surface)
+                for k in save_keys:
+                    values[k] = v
+    any_setup = composed[presets[0]]
+
+    def calipers_for(disc):
+        row = db['DT_Discs'][disc]['SupportedCalipers']['Row']
+        return [r['Row'] for r in db['DT_CalipersLists'][row]['Values']]
+
+    def pads_for(caliper):
+        row = db['DT_Calipers'][caliper]['SupportedPads']['Row']
+        return [r['Row'] for r in db['DT_PadsLists'][row]['Values']]
+
+    # a surface can have its own range for a setting (gravel springs softer than the tarmac ones)
+    by_surface = {}
+    for surface, vi in pkg.surface_variants(pkg.main_export()).items():
+        vr = pkg.variant_ranges(vi)
+        for key, val in (ECC.collapse(vr, pkg).items() if vr else []):
+            if val != ranges.get(key):
+                assert val[0] in ('float', 'int') and key in ranges, (slug, surface, key, val)
+                by_surface.setdefault(key, {})[surface] = val
+
+    params = []
+    for (group, axle, suffix), (kind, a, b, c) in sorted(ranges.items()):
+        if f'{group}.{axle}.{suffix}' in M.IGNORED or group == 'Other':
+            continue
+        named = label_of(group, suffix, axle)
+        if not named:
+            continue
+        stem, order, unit = named
+        corners = matching(any_setup, group, axle, suffix)
+        assert corners, f'{slug}: {group}.{axle}.{suffix} has a range and no value'
+        section = M.SECTIONS.get(group, group)
+        # the game's setup screen spells the middle differential "Center"; a name that already
+        # says so ("Center Differential Ratio") gets no second one
+        side = {'Front': 'Front', 'Rear': 'Rear', 'Centre': 'Center'}.get(axle, '')
+        if side == 'Center' and 'Center' in stem:
+            side = ''
+        label = f'{stem} {side}'.strip() if group not in ('Gearbox', 'Other') and \
+            not (group == 'Brakes' and suffix in M.BRAKES_MAIN) else stem
+        p = {'id': f'{group}.{axle}.{suffix}', 'corners': corners, 'section': section,
+             'label': label, 'axle': axle if axle in ('Front', 'Rear', 'Centre') else '',
+             'suffix': suffix, 'order': order, 'unit': unit}
+        if kind == 'db':
+            v = any_setup[corners[0]]
+            table = v[1]
+            p['kind'] = 'option'
+            p['wrap'] = WRAP[table]
+            if suffix == 'Disc':
+                opts = D.db_options(corners[0], v, tables, keys) or [v[2]]
+                p['options'] = [{'id': o, 'label': db['DT_Discs'][o]['Name']} for o in opts]
+            elif suffix == 'Caliper':
+                p['dependsOn'] = f'Brakes.{axle}.Disc'
+                p['optionsBy'] = {}
+                disc_key = corners[0].replace('Caliper', 'Disc')
+                for d in D.db_options(disc_key, any_setup[disc_key], tables, keys) or [any_setup[disc_key][2]]:
+                    p['optionsBy'][d] = [{'id': o, 'label': db['DT_Calipers'][o]['Name']}
+                                         for o in calipers_for(d)]
+            elif suffix == 'PadCompound':
+                p['dependsOn'] = f'Brakes.{axle}.Caliper'
+                p['optionsBy'] = {}
+                for cal in sorted({c for p2 in params if p2['id'] == f'Brakes.{axle}.Caliper'
+                                   for lst in p2['optionsBy'].values() for c in (o['id'] for o in lst)}):
+                    p['optionsBy'][cal] = [{'id': o, 'label': PADS.get(
+                        db['DT_Pads'][o]['Name'].get('key'), o)} for o in pads_for(cal)]
+            elif suffix == 'GearsSet':
+                opts = D.db_options(corners[0], v, tables, keys)
+                p['options'] = [{'id': o, 'label': str(i + 1)} for i, o in enumerate(opts)]
+            elif suffix == 'LSDRamps':
+                opts = D.db_options(corners[0], v, tables, keys)
+                p['options'] = [{'id': o, 'label': o.replace('_', '/')} for o in opts]
+            elif table == 'MasterCylinders':
+                # a bore per axle, from the car's own list; a car with no list has the one it has
+                rows = [r['Row'] for r in db['DT_MasterCylindersLists'].get(keys['wheels'], {}).get('Values', [])]
+                p['options'] = [{'id': o, 'label': db['DT_MasterCylinders'][o]['Name']} for o in rows or [v[2]]]
+            elif table == 'MasterCylindersSets':
+                # front and rear bores as one choice, named as the game names the pair: 19.05_19.05
+                rows = [r['Row'] for r in db['DT_MasterCylindersSetsLists'].get(keys['wheels'] + '_Sets', {}).get('Values', [])]
+                p['options'] = [{'id': o, 'label': db['DT_MasterCylindersSets'][o]['Name']} for o in rows or [v[2]]]
+            else:
+                opts = D.db_options(corners[0], v, tables, keys)
+                assert opts, f'{p["id"]}: no options for {v}'
+                p['options'] = [{'id': o, 'label': o} for o in opts]
+        elif kind == 'bool':
+            p.update(kind='bool')
+        else:
+            mn, mx, step = a, b, c
+            if kind == 'inherit' and suffix == 'ProportioningPreload':
+                # the car's own valve: its lowest and highest pressure and the step between them.
+                # The top of the range is the first step at or past the highest pressure (the
+                # Fiat 124's 0.85 + 5 x 0.25 = 2.10, with 2.05 in the data).
+                mn = brakes['PropValvePressureMin']
+                step = brakes['CockpitPropValvePressureAdjustStep']
+                mx = mn + math.ceil((brakes['PropValvePressureMax'] - mn) / step - 1e-4) * step
+            elif kind == 'inherit':
+                mn, mx = M.DEFINITION_RANGES[stem]
+                step = 0.01
+            if not step:
+                step = STEP_FALLBACK.get(suffix, 0)
+            p.update(kind='int' if kind == 'int' else 'float', min=snap(mn), max=snap(mx),
+                     step=snap(step) if step else (1 if kind == 'int' else 0))
+            if (group, axle, suffix) in by_surface:
+                p['bySurface'] = {sf: {'min': snap(v[1]), 'max': snap(v[2]), 'step': snap(v[3])}
+                                  for sf, v in by_surface[(group, axle, suffix)].items()}
+        params.append(p)
+    # caliper before pads is needed for optionsBy above; the page sorts by section and order
+    params.sort(key=lambda p: (SECTION_ORDER.index(p['section']), p['order']))
+
+    def raw(v):
+        return v[2] if isinstance(v, tuple) and v and v[0] == 'db' else v
+
+    # settings the game writes that the page does not edit, beyond the ones every car has
+    extra = sorted(f'{g}.{ax}.{sx}' for (g, ax, sx) in ranges
+                   if g == 'Other' and f'{g}.{ax}.{sx}' not in COMMON_UNEDITED)
+    by_label = {p['label']: p for p in params}
+    gearing = json.load(open(os.path.join(REPO, 'data', slug + '.json'), encoding='utf-8'))
+    setups = []
+    for (surface, preset), values in composed.items():
+        vals = {p['id']: raw(values[p['corners'][0]]) for p in params}
+        # a default the file stores differently from what the setup screen shows (the setup
+        # engineer's list, with its evidence): the page shows what the screen shows
+        for (tslug, tsurface, tpreset, label), (in_file, on_screen) in EDS.KNOWN_SCREEN_VALUES.items():
+            if (tslug, tsurface, tpreset) == (slug, surface, preset):
+                assert vals[by_label[label]['id']] == in_file, (label, vals[by_label[label]['id']])
+                vals[by_label[label]['id']] = on_screen
+        # a primary gear that is not one of the car's (the drivetrain struct's 25//25 filler, on
+        # the Peugeot 206 WRC): the one its gear set comes with, as the gearing calculator has it
+        prim = next((p for p in params if p['suffix'] == 'GearPrimary'), None)
+        if prim and vals[prim['id']] not in [o['id'] for o in prim['options']]:
+            sets = next(p for p in params if p['suffix'] == 'GearsSet')
+            at = [o['id'] for o in sets['options']].index(vals[sets['id']])
+            vals[prim['id']] = gearing['gear_sets'][at]['primary']['name']
+            assert vals[prim['id']] in [o['id'] for o in prim['options']], (slug, vals[prim['id']])
+        one = {'name': f'{surface} · {preset}', 'surface': surface, 'preset': preset, 'values': vals}
+        if extra:
+            one['unedited'] = {k: str(int(raw(values.get(k, 0)))) for k in extra}
+        setups.append(one)
+
+    compounds = [{'id': c['Row'], 'label': COMPOUND_LABELS.get(c['Row'], c['Row'])}
+                 for c, _ in wheels]
+    assert all(DEFAULT_COMPOUND[s['surface']] in wheel_rows for s in setups), slug
+
+    out = {'slug': slug, 'saveId': SAVE_IDS[slug], 'gameVersion': ECC.GAME_VERSION,
+           'asset': CAR_ASSET[slug], 'wheelsSet': keys['wheels'], 'compounds': compounds,
+           'defaultCompound': DEFAULT_COMPOUND,
+           'body': body, 'params': params, 'setups': setups}
+    path = os.path.join(REPO, 'setups-data', slug + '.json')
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, 'w', encoding='utf-8', newline='\n') as fh:
+        json.dump(out, fh, indent=1, ensure_ascii=False)
+        fh.write('\n')
+    print(f'{slug}: {len(params)} parameters, {len(setups)} default setups')
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--car', action='append', help='a car slug (repeatable); default: every car')
+    ap.add_argument('--paks', default=ECC.DEFAULT_PAKS)
+    args = ap.parse_args()
+    slugs = args.car or sorted(CAR_ASSET)
+    import dt as DT                                    # research/game-files, exe schemas
+
+    names = list(ECC.WANTED_TABLES) + EDS.SETUP_TABLES
+    wanted = set(names) | set(DB_TABLES)
+    for slug in slugs:
+        wanted |= {ECC.CAR_MAP[slug], CAR_BLUEPRINTS[slug], CAR_ASSET[slug]}
+    with tempfile.TemporaryDirectory() as tmp:
+        paths = ECC.extract(args.paks, wanted, tmp)
+        tables = {n: dt_rows(Package(open(paths[n], 'rb').read())) for n in names if n in paths}
+        db = {}
+        for n, s in (('DT_WheelsSets', 'DBWheelsSet'), ('DT_Wheels', 'DBWheel'), ('DT_Discs', 'DBDisc'),
+                     ('DT_Calipers', 'DBCaliper'), ('DT_CalipersLists', 'DBReferencesList'),
+                     ('DT_Pads', 'DBPad'), ('DT_PadsLists', 'DBReferencesList'),
+                     ('DT_MasterCylinders', 'DBMasterCylinder'),
+                     ('DT_MasterCylindersLists', 'DBReferencesList'),
+                     ('DT_MasterCylindersSets', 'DBMasterCylindersSet'),
+                     ('DT_MasterCylindersSetsLists', 'DBReferencesList')):
+            db[n], used = DT.rows(paths[n], s)
+            assert used[0] == used[1], f'{n}: decoded {used[0]} of {used[1]} bytes'
+        for slug in slugs:
+            build(slug, paths, tables, db)
+
+
+if __name__ == '__main__':
+    main()

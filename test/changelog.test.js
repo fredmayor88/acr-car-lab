@@ -50,7 +50,7 @@ test('the sitemap leaves the changelog pages out', () => {
   assert.ok(!read('sitemap.xml').includes('/changelog/'));
 });
 
-test('the site changelog: one hand-written page, linked from the picker and every gears footer', () => {
+test('the site changelog: one hand-written page, linked from the footer of every page', () => {
   const page = read('changelog/index.html');
   assert.ok(page.includes('<h1>Changelog</h1>'));
   assert.ok(page.includes('<meta name="robots" content="noindex">'));
@@ -60,9 +60,10 @@ test('the site changelog: one hand-written page, linked from the picker and ever
     assert.ok(car, slug);
     assert.equal(esc(car.name), name);
   }
-  assert.ok(read('index.html').includes('<a href="changelog/">Changelog</a>'));
-  assert.equal(SITE_CHANGELOG.href, '../../changelog/');
-  assert.match(read('js/app.js'), /track\('click-site-changelog'\) \},\s*SITE_CHANGELOG\.link\)\)\);/);
+  // every page's <site-footer> links it, found from sitefooter.js's own URL (js/ -> ../changelog/)
+  assert.ok(read('index.html').includes('<site-footer></site-footer>'));
+  assert.match(read('js/sitefooter.js'), /new URL\('\.\.\/changelog\/', import\.meta\.url\)/);
+  assert.equal(SITE_CHANGELOG.link, 'Changelog');
 });
 
 test('the Delta S4 renamed from 1985 to 1986: the old pages forward to the new, hash kept', () => {

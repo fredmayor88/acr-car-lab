@@ -1,0 +1,921 @@
+{
+ "slug": "lancia-stratos",
+ "gameVersion": "0.7",
+ "car": {
+  "name": "Lancia Stratos HF",
+  "mass": 822.0999755859375,
+  "fuel": {
+   "litres": 46,
+   "density": 0.74
+  },
+  "inertia": [
+   869,
+   855,
+   164
+  ],
+  "wheelbase": 2.180000066757202,
+  "frontWeight": 0.41200000047683716,
+  "track": {
+   "front": 1.4229999780654907,
+   "rear": 1.4470000267028809
+  },
+  "baseY": {
+   "front": -0.18299999833106995,
+   "rear": -0.18400000035762787
+  },
+  "hub": {
+   "front": {
+    "Mass": 33.79999923706055,
+    "AdjusterRing": 0.05000000074505806,
+    "K": 65000,
+    "HelperK": 200000,
+    "HelperRange": 0,
+    "StaticCamber": -2.0999999046325684,
+    "Damper": {
+     "FastThresholdBump": 0.10000000149011612,
+     "FastThresholdRebound": 0.10000000149011612,
+     "Slow": {
+      "Bump": 4250,
+      "Rebound": 6750
+     },
+     "Fast": {
+      "Bump": 3750,
+      "Rebound": 6750
+     }
+    }
+   },
+   "rear": {
+    "Mass": 48.599998474121094,
+    "AdjusterRing": 0.06499999761581421,
+    "K": 42500,
+    "HelperK": 20000,
+    "HelperRange": 0,
+    "StaticCamber": -1.899999976158142,
+    "Damper": {
+     "FastThresholdBump": 0.15000000596046448,
+     "FastThresholdRebound": 0.15000000596046448,
+     "Slow": {
+      "Bump": 2250,
+      "Rebound": 5250
+     },
+     "Fast": {
+      "Bump": 2000,
+      "Rebound": 5250
+     }
+    }
+   }
+  },
+  "arb": {
+   "front": 3250,
+   "rear": 2500
+  },
+  "suspension": {
+   "front": {
+    "HubInertiaBox": [
+     0.237,
+     0.592,
+     0.592
+    ],
+    "UseHubInertiaCylinder": true,
+    "HubInertiaCylinderRad": 0.29600000381469727,
+    "HubInertiaCylinderLen": 0.2370000034570694,
+    "SpringCarAttachment": [
+     0.365,
+     0.125,
+     0
+    ],
+    "SpringHubAttachment": [
+     0.185,
+     -0.0975,
+     0
+    ],
+    "DamperCarAttachment": [
+     0.365,
+     0.125,
+     0
+    ],
+    "DamperHubAttachment": [
+     0.185,
+     -0.0975,
+     0
+    ],
+    "BpUpType": 2,
+    "BpUpDef": {
+     "Gap": 0.014999999664723873,
+     "Bumpstop": -2,
+     "stop": {
+      "asset": "DA_Bumpstop_17",
+      "Length": 0.029999999329447746,
+      "BaseArea": 0.0020000000949949026,
+      "AreaReduction": 0.3499999940395355,
+      "C1Coeff": 0.75,
+      "C2Coeff": 0.1599999964237213,
+      "DampingBump": 100,
+      "DampingRebound": 2000
+     }
+    },
+    "BpDnType": 2,
+    "BpDnDef": {
+     "Gap": 0.05000000074505806,
+     "Bumpstop": -1,
+     "stop": {
+      "asset": "DA_Bumpstop_08",
+      "Length": 0.009999999776482582,
+      "BaseArea": 0.0020000000949949026,
+      "AreaReduction": 0,
+      "C1Coeff": 0.5699999928474426,
+      "C2Coeff": 0.11999999731779099,
+      "DampingBump": 100,
+      "DampingRebound": 2000
+     }
+    },
+    "SteerRefBottom": [
+     0.095,
+     -0.105,
+     0.0085
+    ],
+    "SteerRefUpper": [
+     0.145,
+     0.17,
+     -0.011
+    ],
+    "EnergyAntiBreaking": true,
+    "JointFixingAntiBreaking": true,
+    "MaxVerticalEnergy": 11000,
+    "MaxHorizontalEnergy": 5000,
+    "SpringHubAttachmentBody": "LCA",
+    "DamperHubAttachmentBody": "LCA",
+    "BpUpHubAttachmentBody": "LCA",
+    "BpDnHubAttachmentBody": "LCA",
+    "Bodies": [
+     {
+      "Name": "LCA",
+      "Mass": 2,
+      "Position": [
+       0.2743,
+       -0.106,
+       0.0753
+      ],
+      "Size": [
+       0.3585,
+       0.01,
+       0.1335
+      ],
+      "IsSymmetrical": true,
+      "IsAxle": 0,
+      "IsPitman": 0
+     }
+    ],
+    "Joints": [
+     {
+      "Name": "SteeringRod",
+      "Body_1": "",
+      "Body_2": "",
+      "Type": 1,
+      "Attachment_Inside": [
+       0.32,
+       0.011,
+       0.0925
+      ],
+      "Attachment_Outside": [
+       0.12,
+       0.025,
+       0.115
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": true,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "UCA_Front",
+      "Body_1": "",
+      "Body_2": "",
+      "Type": 1,
+      "Attachment_Inside": [
+       0.365,
+       0.13,
+       0.124
+      ],
+      "Attachment_Outside": [
+       0.145,
+       0.17,
+       -0.011
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "UCA_Rear",
+      "Body_1": "",
+      "Body_2": "",
+      "Type": 1,
+      "Attachment_Inside": [
+       0.365,
+       0.12,
+       -0.056
+      ],
+      "Attachment_Outside": [
+       0.145,
+       0.17,
+       -0.011
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "LCA_CAR",
+      "Body_1": "",
+      "Body_2": "LCA",
+      "Type": 2,
+      "Attachment_Inside": [
+       0.4535,
+       -0.0985,
+       0.317
+      ],
+      "Attachment_Outside": [
+       0.4535,
+       -0.1155,
+       -0.033
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "LCA_HUB",
+      "Body_1": "LCA",
+      "Body_2": "",
+      "Type": 5,
+      "Attachment_Inside": [
+       0.095,
+       -0.105,
+       0.0085
+      ],
+      "Attachment_Outside": [
+       0.095,
+       -0.105,
+       0.0085
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     }
+    ],
+    "asset": "DA_LanciaStratosHF_Suspension_Front"
+   },
+   "rear": {
+    "HubInertiaBox": [
+     0.315,
+     0.592,
+     0.592
+    ],
+    "UseHubInertiaCylinder": true,
+    "HubInertiaCylinderRad": 0.29600000381469727,
+    "HubInertiaCylinderLen": 0.3149999976158142,
+    "SpringCarAttachment": [
+     0.2145,
+     0.532,
+     0
+    ],
+    "SpringHubAttachment": [
+     0.155,
+     0.0575,
+     0
+    ],
+    "DamperCarAttachment": [
+     0.2145,
+     0.532,
+     0
+    ],
+    "DamperHubAttachment": [
+     0.155,
+     0.0575,
+     0
+    ],
+    "BpUpType": 2,
+    "BpUpDef": {
+     "Gap": 0.054999999701976776,
+     "Bumpstop": -2,
+     "stop": {
+      "asset": "DA_Bumpstop_18",
+      "Length": 0.07000000029802322,
+      "BaseArea": 0.0020000000949949026,
+      "AreaReduction": 0.10000000149011612,
+      "C1Coeff": 0.75,
+      "C2Coeff": 0.1599999964237213,
+      "DampingBump": 100,
+      "DampingRebound": 2000
+     }
+    },
+    "BpDnType": 2,
+    "BpDnDef": {
+     "Gap": 0.07999999821186066,
+     "Bumpstop": -1,
+     "stop": {
+      "asset": "DA_Bumpstop_08",
+      "Length": 0.009999999776482582,
+      "BaseArea": 0.0020000000949949026,
+      "AreaReduction": 0,
+      "C1Coeff": 0.5699999928474426,
+      "C2Coeff": 0.11999999731779099,
+      "DampingBump": 100,
+      "DampingRebound": 2000
+     }
+    },
+    "SteerRefBottom": [
+     0.135,
+     -0.14,
+     0.135
+    ],
+    "SteerRefUpper": [
+     0.2145,
+     0.532,
+     0
+    ],
+    "EnergyAntiBreaking": true,
+    "JointFixingAntiBreaking": true,
+    "MaxVerticalEnergy": 11000,
+    "MaxHorizontalEnergy": 5000,
+    "SpringCarAttachmentBody": "STRUT",
+    "DamperCarAttachmentBody": "STRUT",
+    "BpUpCarAttachmentBody": "STRUT",
+    "BpDnCarAttachmentBody": "STRUT",
+    "Bodies": [
+     {
+      "Name": "STRUT",
+      "Mass": 0.5,
+      "Position": [
+       0.2145,
+       0.532,
+       0
+      ],
+      "Size": [
+       0.05,
+       0.025,
+       0.05
+      ],
+      "IsSymmetrical": true,
+      "IsAxle": 0,
+      "IsPitman": 0
+     }
+    ],
+    "Joints": [
+     {
+      "Name": "HUB_STRUT",
+      "Body_1": "STRUT",
+      "Body_2": "",
+      "Type": 4,
+      "Attachment_Inside": [
+       0.2145,
+       0.532,
+       0
+      ],
+      "Attachment_Outside": [
+       0.155,
+       0.0575,
+       0
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "CAR_STRUT",
+      "Body_1": "",
+      "Body_2": "STRUT",
+      "Type": 5,
+      "Attachment_Inside": [
+       0.2145,
+       0.532,
+       0
+      ],
+      "Attachment_Outside": [
+       0.2145,
+       0.532,
+       0
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "LCA_Front",
+      "Body_1": "",
+      "Body_2": "",
+      "Type": 1,
+      "Attachment_Inside": [
+       0.3875,
+       -0.13,
+       0.546
+      ],
+      "Attachment_Outside": [
+       0.135,
+       -0.14,
+       0.135
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "LCA_Rear",
+      "Body_1": "",
+      "Body_2": "",
+      "Type": 1,
+      "Attachment_Inside": [
+       0.436,
+       -0.13,
+       0
+      ],
+      "Attachment_Outside": [
+       0.135,
+       -0.14,
+       0.135
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "SteeringRod",
+      "Body_1": "",
+      "Body_2": "",
+      "Type": 1,
+      "Attachment_Inside": [
+       0.436,
+       -0.13,
+       0
+      ],
+      "Attachment_Outside": [
+       0.135,
+       -0.14,
+       -0.135
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": true,
+      "IsSymmetrical": true
+     }
+    ],
+    "asset": "DA_LanciaStratosHF_Suspension_Rear"
+   }
+  },
+  "compounds": {
+   "TarmacSoft": {
+    "front": {
+     "tyre": {
+      "width": 0.2370000034570694,
+      "radius": 0.29600000381469727,
+      "mass": 12,
+      "stiffnessDeflated": 46500,
+      "stiffnessPerPsi": 6990,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "235/45R15",
+      "model": "Pirelli P7 Corsa Classic D 235/45R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "APLockheed_CP4448-81_267x28_Baffled_5x108_APLockheedDisc00"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.3149999976158142,
+      "radius": 0.29600000381469727,
+      "mass": 14.699999809265137,
+      "stiffnessDeflated": 56250,
+      "stiffnessPerPsi": 8470,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "315/35R15",
+      "model": "Pirelli P7 Corsa Classic D 305/35R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "APLockheed_CP4448-81_267x28_Baffled_5x108_APLockheedDisc00"
+    }
+   },
+   "TarmacMedium": {
+    "front": {
+     "tyre": {
+      "width": 0.2370000034570694,
+      "radius": 0.29600000381469727,
+      "mass": 12,
+      "stiffnessDeflated": 47000,
+      "stiffnessPerPsi": 7390,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "235/45R15",
+      "model": "Pirelli P7 Corsa Classic D 235/45R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "APLockheed_CP4448-81_267x28_Baffled_5x108_APLockheedDisc00"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.3149999976158142,
+      "radius": 0.29600000381469727,
+      "mass": 14.699999809265137,
+      "stiffnessDeflated": 57000,
+      "stiffnessPerPsi": 8930,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "315/35R15",
+      "model": "Pirelli P7 Corsa Classic D 305/35R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "APLockheed_CP4448-81_267x28_Baffled_5x108_APLockheedDisc00"
+    }
+   },
+   "TarmacHard": {
+    "front": {
+     "tyre": {
+      "width": 0.2370000034570694,
+      "radius": 0.29600000381469727,
+      "mass": 12,
+      "stiffnessDeflated": 47500,
+      "stiffnessPerPsi": 7950,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "235/45R15",
+      "model": "Pirelli P7 Corsa Classic D 235/45R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "APLockheed_CP4448-81_267x28_Baffled_5x108_APLockheedDisc00"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.3149999976158142,
+      "radius": 0.29600000381469727,
+      "mass": 14.699999809265137,
+      "stiffnessDeflated": 57500,
+      "stiffnessPerPsi": 9635,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "315/35R15",
+      "model": "Pirelli P7 Corsa Classic D 305/35R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "APLockheed_CP4448-81_267x28_Baffled_5x108_APLockheedDisc00"
+    }
+   },
+   "TarmacWet": {
+    "front": {
+     "tyre": {
+      "width": 0.2370000034570694,
+      "radius": 0.29600000381469727,
+      "mass": 12.100000381469727,
+      "stiffnessDeflated": 46500,
+      "stiffnessPerPsi": 6990,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "235/45R15",
+      "model": "Pirelli P7 Corsa Classic W 235/45R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "APLockheed_CP4448-81_267x28_Baffled_5x108_APLockheedDisc00"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.3149999976158142,
+      "radius": 0.29600000381469727,
+      "mass": 14.800000190734863,
+      "stiffnessDeflated": 56250,
+      "stiffnessPerPsi": 8470,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "315/35R15",
+      "model": "Pirelli P7 Corsa Classic W 305/35R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "APLockheed_CP4448-81_267x28_Baffled_5x108_APLockheedDisc00"
+    }
+   },
+   "TarmacWinter": {
+    "front": {
+     "tyre": {
+      "width": 0.1459999978542328,
+      "radius": 0.31349998712539673,
+      "mass": 10.899999618530273,
+      "stiffnessDeflated": 35500,
+      "stiffnessPerPsi": 5320,
+      "damping": 400,
+      "pressureIdeal": 28,
+      "code": "145/85R15",
+      "model": "Pirelli Sottozero Snow SA 135/85R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "Girling_271mm_Type1_271x22_Planar_5x108_GirlingDisc00"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.1459999978542328,
+      "radius": 0.31349998712539673,
+      "mass": 10.899999618530273,
+      "stiffnessDeflated": 35500,
+      "stiffnessPerPsi": 5320,
+      "damping": 400,
+      "pressureIdeal": 28,
+      "code": "145/85R15",
+      "model": "Pirelli Sottozero Snow SA 135/85R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "Girling_271mm_Type2_271x20_Planar_5x108_GirlingDisc01"
+    }
+   },
+   "TarmacSnow": {
+    "front": {
+     "tyre": {
+      "width": 0.1459999978542328,
+      "radius": 0.31349998712539673,
+      "mass": 10.899999618530273,
+      "stiffnessDeflated": 35500,
+      "stiffnessPerPsi": 5320,
+      "damping": 400,
+      "pressureIdeal": 28,
+      "code": "145/85R15",
+      "model": "Pirelli Sottozero Snow SA 135/85R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "Girling_271mm_Type1_271x22_Planar_5x108_GirlingDisc00"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.1459999978542328,
+      "radius": 0.31349998712539673,
+      "mass": 10.899999618530273,
+      "stiffnessDeflated": 35500,
+      "stiffnessPerPsi": 5320,
+      "damping": 400,
+      "pressureIdeal": 28,
+      "code": "145/85R15",
+      "model": "Pirelli Sottozero Snow SA 135/85R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "Girling_271mm_Type2_271x20_Planar_5x108_GirlingDisc01"
+    }
+   },
+   "GravelSoft": {
+    "front": {
+     "tyre": {
+      "width": 0.17499999701976776,
+      "radius": 0.29750001430511475,
+      "mass": 8.899999618530273,
+      "stiffnessDeflated": 54000,
+      "stiffnessPerPsi": 4430,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "175/70R14",
+      "model": "Dmack DMG+22 175/70R14",
+      "rimDiameter": 0.35559999999999997
+     },
+     "disc": "Girling_271mm_Type1_271x22_Planar_5x108_GirlingDisc00"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.19499999284744263,
+      "radius": 0.29899999499320984,
+      "mass": 9.600000381469727,
+      "stiffnessDeflated": 57250,
+      "stiffnessPerPsi": 4660,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "195/60R14",
+      "model": "Dmack DMG+22 185/65R14",
+      "rimDiameter": 0.35559999999999997
+     },
+     "disc": "Girling_271mm_Type2_271x20_Planar_5x108_GirlingDisc01"
+    }
+   },
+   "GravelMedium": {
+    "front": {
+     "tyre": {
+      "width": 0.17499999701976776,
+      "radius": 0.29750001430511475,
+      "mass": 8.899999618530273,
+      "stiffnessDeflated": 54750,
+      "stiffnessPerPsi": 4645,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "175/70R14",
+      "model": "Dmack DMG+22 175/70R14",
+      "rimDiameter": 0.35559999999999997
+     },
+     "disc": "Girling_271mm_Type1_271x22_Planar_5x108_GirlingDisc00"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.19499999284744263,
+      "radius": 0.29899999499320984,
+      "mass": 9.600000381469727,
+      "stiffnessDeflated": 57750,
+      "stiffnessPerPsi": 4925,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "195/60R14",
+      "model": "Dmack DMG+22 185/65R14",
+      "rimDiameter": 0.35559999999999997
+     },
+     "disc": "Girling_271mm_Type2_271x20_Planar_5x108_GirlingDisc01"
+    }
+   },
+   "GravelHard": {
+    "front": {
+     "tyre": {
+      "width": 0.17499999701976776,
+      "radius": 0.29750001430511475,
+      "mass": 8.899999618530273,
+      "stiffnessDeflated": 55250,
+      "stiffnessPerPsi": 4915,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "175/70R14",
+      "model": "Dmack DMG+22 175/70R14",
+      "rimDiameter": 0.35559999999999997
+     },
+     "disc": "Girling_271mm_Type1_271x22_Planar_5x108_GirlingDisc00"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.19499999284744263,
+      "radius": 0.29899999499320984,
+      "mass": 9.600000381469727,
+      "stiffnessDeflated": 58500,
+      "stiffnessPerPsi": 5180,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "195/60R14",
+      "model": "Dmack DMG+22 185/65R14",
+      "rimDiameter": 0.35559999999999997
+     },
+     "disc": "Girling_271mm_Type2_271x20_Planar_5x108_GirlingDisc01"
+    }
+   },
+   "FullSnow": {
+    "front": {
+     "tyre": {
+      "width": 0.1459999978542328,
+      "radius": 0.3100000023841858,
+      "mass": 8.699999809265137,
+      "stiffnessDeflated": 43500,
+      "stiffnessPerPsi": 7620,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "145/80R15",
+      "model": "Pirelli Sottozero Ice WR 135/85R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "Girling_271mm_Type1_271x22_Planar_5x108_GirlingDisc00"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.1459999978542328,
+      "radius": 0.3100000023841858,
+      "mass": 8.699999809265137,
+      "stiffnessDeflated": 43500,
+      "stiffnessPerPsi": 7620,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "145/80R15",
+      "model": "Pirelli Sottozero Ice WR 135/85R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "Girling_271mm_Type2_271x20_Planar_5x108_GirlingDisc01"
+    }
+   }
+  },
+  "discs": {
+   "APLockheed_CP4448-81_267x28_Baffled_5x108_APLockheedDisc00": {
+    "id": "APLockheed_CP4448-81_267x28_Baffled_5x108_APLockheedDisc00",
+    "label": "267/156x28 B Type1",
+    "diameter": 0.2669999897480011,
+    "thickness": 0.02800000086426735,
+    "effRadius": 0.10999999940395355
+   },
+   "Girling_271mm_Type1_271x22_Planar_5x108_GirlingDisc00": {
+    "id": "Girling_271mm_Type1_271x22_Planar_5x108_GirlingDisc00",
+    "label": "271/160x22 P Type1",
+    "diameter": 0.2709999978542328,
+    "thickness": 0.02199999988079071,
+    "effRadius": 0.1120000034570694
+   },
+   "APLockheed_CP4448-81_267x28_Baffled_5x108_APLockheedDisc00_LanciaStratosHF_Rear": {
+    "id": "APLockheed_CP4448-81_267x28_Baffled_5x108_APLockheedDisc00_LanciaStratosHF_Rear",
+    "label": "267/156x28 B Type1",
+    "diameter": 0.2669999897480011,
+    "thickness": 0.02800000086426735,
+    "effRadius": 0.10999999940395355
+   },
+   "Girling_271mm_Type2_271x20_Planar_5x108_GirlingDisc01": {
+    "id": "Girling_271mm_Type2_271x20_Planar_5x108_GirlingDisc01",
+    "label": "271/180x20 P Type1",
+    "diameter": 0.2709999978542328,
+    "thickness": 0.02,
+    "effRadius": 0.11599999666213989
+   }
+  }
+ },
+ "stages": [
+  {
+   "id": "Munster",
+   "name": "Vallée de Munster",
+   "location": "Alsace",
+   "surfaces": [
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "Saverne",
+   "name": "Saverne",
+   "location": "Alsace",
+   "surfaces": [
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "WalesS4HafrenSouth",
+   "name": "Hafren South",
+   "location": "Wales",
+   "surfaces": [
+    "Gravel"
+   ]
+  },
+  {
+   "id": "WalesS3HafrenNorth",
+   "name": "Hafren North",
+   "location": "Wales",
+   "surfaces": [
+    "Gravel"
+   ]
+  },
+  {
+   "id": "LivignoTestTrack01",
+   "name": "Ice Track",
+   "location": "Livigno Circuit",
+   "surfaces": [
+    "Gravel",
+    "Snow"
+   ]
+  },
+  {
+   "id": "MonteCarloS1Bollene",
+   "name": "Col de Turini",
+   "location": "Monte Carlo",
+   "surfaces": [
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "MonteCarloS2Sisteron",
+   "name": "Sisteron",
+   "location": "Monte Carlo",
+   "surfaces": [
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "GreeceS4Loutraki",
+   "name": "Loutraki",
+   "location": "Greece",
+   "surfaces": [
+    "Gravel"
+   ]
+  },
+  {
+   "id": "GreeceS3Elatia",
+   "name": "Elatia",
+   "location": "Greece",
+   "surfaces": [
+    "Gravel",
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "SwedenS1Vargasen",
+   "name": "Vargåsen",
+   "location": "Sweden",
+   "surfaces": [
+    "Gravel",
+    "Snow"
+   ]
+  },
+  {
+   "id": "SwedenS3Fredriksberg",
+   "name": "Fredriksberg",
+   "location": "Sweden",
+   "surfaces": [
+    "Gravel",
+    "Snow"
+   ]
+  }
+ ]
+}

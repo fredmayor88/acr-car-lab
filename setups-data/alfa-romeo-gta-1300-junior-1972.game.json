@@ -1,0 +1,952 @@
+{
+ "slug": "alfa-romeo-gta-1300-junior-1972",
+ "gameVersion": "0.7",
+ "car": {
+  "name": "Alfa_Romeo_GTA",
+  "mass": 676.5,
+  "fuel": {
+   "litres": 20,
+   "density": 0.74
+  },
+  "inertia": [
+   909,
+   874,
+   153
+  ],
+  "wheelbase": 2.3299999237060547,
+  "frontWeight": 0.5019999742507935,
+  "track": {
+   "front": 1.3839999437332153,
+   "rear": 1.3539999723434448
+  },
+  "baseY": {
+   "front": -0.26899999380111694,
+   "rear": -0.26899999380111694
+  },
+  "hub": {
+   "front": {
+    "Mass": 31.200000762939453,
+    "AdjusterRing": 0.02329999953508377,
+    "K": 200000,
+    "HelperK": 200000,
+    "HelperRange": 0,
+    "ToeOut": 0.0005000000237487257,
+    "StaticCamber": -0.5,
+    "Damper": {
+     "FastThresholdBump": 0.2,
+     "FastThresholdRebound": 0.2,
+     "Slow": {
+      "Bump": 3000,
+      "Rebound": 5500
+     },
+     "Fast": {
+      "Bump": 2000,
+      "Rebound": 4000
+     }
+    }
+   },
+   "rear": {
+    "Mass": 31.549999237060547,
+    "AdjusterRing": 0.07109999656677246,
+    "K": 26000,
+    "HelperK": 20000,
+    "HelperRange": 0,
+    "Damper": {
+     "FastThresholdBump": 0.30000001192092896,
+     "FastThresholdRebound": 0.30000001192092896,
+     "Slow": {
+      "Bump": 750,
+      "Rebound": 2500
+     },
+     "Fast": {
+      "Bump": 500,
+      "Rebound": 1500
+     }
+    }
+   }
+  },
+  "arb": {
+   "front": 4500,
+   "rear": 0
+  },
+  "suspension": {
+   "front": {
+    "HubInertiaBox": [
+     0.248,
+     0.53,
+     0.53
+    ],
+    "UseHubInertiaCylinder": true,
+    "HubInertiaCylinderRad": 0.26499998569488525,
+    "HubInertiaCylinderLen": 0.24799999594688416,
+    "SpringCarAttachment": [
+     0.315,
+     0.09,
+     0
+    ],
+    "SpringHubAttachment": [
+     0.315,
+     -0.1,
+     0
+    ],
+    "DamperCarAttachment": [
+     0.26,
+     0.265,
+     -0.07
+    ],
+    "DamperHubAttachment": [
+     0.19,
+     -0.1,
+     -0.07
+    ],
+    "BpUpCarAttachment": [
+     0.21,
+     0.02,
+     0
+    ],
+    "BpUpHubAttachment": [
+     0.17,
+     -0.09,
+     0
+    ],
+    "BpUpDef": {
+     "Bumpstop": -1,
+     "stop": {
+      "asset": "DA_Bumpstop_03",
+      "Length": 0.05,
+      "BaseArea": 0.0020000000949949026,
+      "AreaReduction": 0.75,
+      "C1Coeff": 0.27000001072883606,
+      "C2Coeff": 0.05000000074505806,
+      "DampingBump": 100,
+      "DampingRebound": 2000
+     }
+    },
+    "BpDnCarAttachment": [
+     0.225,
+     0.07,
+     0
+    ],
+    "BpDnHubAttachment": [
+     0.215,
+     0.12,
+     0
+    ],
+    "BpDnDef": {
+     "Bumpstop": -2,
+     "stop": {
+      "asset": "DA_Bumpstop_04",
+      "Length": 0.02500000037252903,
+      "BaseArea": 0.0024999999441206455,
+      "AreaReduction": 0.25,
+      "C1Coeff": 0.27000001072883606,
+      "C2Coeff": 0.05000000074505806,
+      "DampingBump": 100,
+      "DampingRebound": 2000
+     }
+    },
+    "SteerRefBottom": [
+     0.105,
+     -0.1,
+     0.01
+    ],
+    "SteerRefUpper": [
+     0.15,
+     0.135,
+     -0.005
+    ],
+    "PitmanAxisLower": [
+     0.445,
+     -0.05,
+     -0.265
+    ],
+    "PitmanAxisUpper": [
+     0.445,
+     0.05,
+     -0.265
+    ],
+    "PitmanArm": [
+     0.405,
+     -0.05,
+     -0.125
+    ],
+    "EnergyAntiBreaking": true,
+    "JointFixingAntiBreaking": true,
+    "MaxVerticalEnergy": 11000,
+    "MaxHorizontalEnergy": 5000,
+    "SpringHubAttachmentBody": "LCA",
+    "DamperHubAttachmentBody": "LCA",
+    "BpUpHubAttachmentBody": "LCA",
+    "BpDnHubAttachmentBody": "UCA",
+    "Bodies": [
+     {
+      "Name": "LCA",
+      "Mass": 7.5,
+      "Position": [
+       0.26875,
+       -0.1,
+       0.0025
+      ],
+      "Size": [
+       0.3275,
+       0.01,
+       0.05
+      ],
+      "IsSymmetrical": true,
+      "IsAxle": 0,
+      "IsPitman": 0
+     },
+     {
+      "Name": "UCA",
+      "Mass": 3.5,
+      "Position": [
+       0.255,
+       0.135,
+       0.08625
+      ],
+      "Size": [
+       0.21,
+       0.01,
+       0.1825
+      ],
+      "IsSymmetrical": true,
+      "IsAxle": 0,
+      "IsPitman": 0
+     }
+    ],
+    "Joints": [
+     {
+      "Name": "SteeringRod",
+      "Body_1": "",
+      "Body_2": "",
+      "Type": 1,
+      "Attachment_Inside": [
+       0.405,
+       -0.05,
+       -0.125
+      ],
+      "Attachment_Outside": [
+       0.13,
+       -0.05,
+       -0.15
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": true,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "UCA_Hub",
+      "Body_1": "UCA",
+      "Body_2": "",
+      "Type": 5,
+      "Attachment_Inside": [
+       0.15,
+       0.135,
+       -0.005
+      ],
+      "Attachment_Outside": [
+       0.15,
+       0.135,
+       -0.005
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "UCA_Car",
+      "Body_1": "",
+      "Body_2": "UCA",
+      "Type": 2,
+      "Attachment_Inside": [
+       0.36,
+       0.13,
+       0.36
+      ],
+      "Attachment_Outside": [
+       0.36,
+       0.14,
+       -0.005
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "LCA_Car",
+      "Body_1": "",
+      "Body_2": "LCA",
+      "Type": 2,
+      "Attachment_Inside": [
+       0.4325,
+       -0.1,
+       0.14
+      ],
+      "Attachment_Outside": [
+       0.4325,
+       -0.1,
+       -0.13
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "LCA_Hub",
+      "Body_1": "LCA",
+      "Body_2": "",
+      "Type": 5,
+      "Attachment_Inside": [
+       0.105,
+       -0.1,
+       0.01
+      ],
+      "Attachment_Outside": [
+       0.105,
+       -0.1,
+       0.01
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     }
+    ],
+    "asset": "DA_AlfaRomeoGiuliaGTAJunior1300_Suspension_Front_Road"
+   },
+   "rear": {
+    "HubInertiaBox": [
+     0.248,
+     0.53,
+     0.53
+    ],
+    "UseHubInertiaCylinder": true,
+    "HubInertiaCylinderRad": 0.26499998569488525,
+    "HubInertiaCylinderLen": 0.24799999594688416,
+    "SpringCarAttachment": [
+     0.245,
+     0.3,
+     0.115
+    ],
+    "SpringHubAttachment": [
+     0.245,
+     -0.13,
+     0.115
+    ],
+    "DamperCarAttachment": [
+     0.245,
+     0.3,
+     0.115
+    ],
+    "DamperHubAttachment": [
+     0.245,
+     -0.13,
+     0.115
+    ],
+    "BpUpCarAttachment": [
+     0.1775,
+     0.15,
+     0
+    ],
+    "BpUpHubAttachment": [
+     0.1775,
+     0,
+     0
+    ],
+    "BpUpDef": {
+     "Bumpstop": -1,
+     "stop": {
+      "asset": "DA_Bumpstop_05",
+      "Length": 0.07000000029802322,
+      "BaseArea": 0.0017999999690800905,
+      "AreaReduction": 0.949999988079071,
+      "C1Coeff": 0.27000001072883606,
+      "C2Coeff": 0.05000000074505806,
+      "DampingBump": 100,
+      "DampingRebound": 2000
+     }
+    },
+    "BpDnRetainer": true,
+    "BpDnCarAttachment": [
+     0.1775,
+     0.1,
+     0
+    ],
+    "BpDnHubAttachment": [
+     0.1775,
+     0,
+     0
+    ],
+    "BpDnDef": {
+     "Gap": 0.15000000596046448,
+     "Bumpstop": -2,
+     "stop": {
+      "asset": "DA_Bumpstop_06",
+      "Length": 0.009999999776482582,
+      "BaseArea": 0.00039999998989515007,
+      "AreaReduction": 0,
+      "C1Coeff": 3,
+      "C2Coeff": 0,
+      "DampingBump": 100,
+      "DampingRebound": 2000
+     }
+    },
+    "SteerRefBottom": [
+     0,
+     -0.1,
+     0
+    ],
+    "SteerRefUpper": [
+     0,
+     0.1,
+     0
+    ],
+    "EnergyAntiBreaking": true,
+    "JointFixingAntiBreaking": true,
+    "MaxVerticalEnergy": 11000,
+    "MaxHorizontalEnergy": 5000,
+    "SpringHubAttachmentBody": "AXLE",
+    "DamperHubAttachmentBody": "AXLE",
+    "BpUpHubAttachmentBody": "AXLE",
+    "BpDnHubAttachmentBody": "AXLE",
+    "Bodies": [
+     {
+      "Name": "AXLE",
+      "Mass": 50,
+      "Position": [
+       0.677,
+       0,
+       0
+      ],
+      "Size": [
+       1.354,
+       0.035,
+       0.035
+      ],
+      "IsSymmetrical": 0,
+      "IsAxle": true,
+      "IsPitman": 0
+     }
+    ],
+    "Joints": [
+     {
+      "Name": "HUB_AXLE",
+      "Body_1": "AXLE",
+      "Body_2": "",
+      "Type": 3,
+      "Attachment_Inside": 0,
+      "Attachment_Outside": 0,
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "CAR_AXLE_Bottom",
+      "Body_1": "",
+      "Body_2": "AXLE",
+      "Type": 1,
+      "Attachment_Inside": [
+       0.245,
+       -0.06,
+       0.6
+      ],
+      "Attachment_Outside": [
+       0.245,
+       -0.13,
+       0
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "CAR_AXLE_Up_Right",
+      "Body_1": "",
+      "Body_2": "AXLE",
+      "Type": 1,
+      "Attachment_Inside": [
+       0.587,
+       0.13,
+       0.23
+      ],
+      "Attachment_Outside": [
+       0.587,
+       0.1,
+       -0.05
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": 0
+     },
+     {
+      "Name": "CAR_AXLE_Up_Left",
+      "Body_1": "",
+      "Body_2": "AXLE",
+      "Type": 1,
+      "Attachment_Inside": [
+       0.387,
+       0.13,
+       0.23
+      ],
+      "Attachment_Outside": [
+       0.587,
+       0.1,
+       -0.05
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": 0
+     }
+    ],
+    "asset": "DA_AlfaRomeoGiuliaGTAJunior1300_Suspension_Rear_Road"
+   }
+  },
+  "compounds": {
+   "TarmacSoft": {
+    "front": {
+     "tyre": {
+      "width": 0.24799999594688416,
+      "radius": 0.265500009059906,
+      "mass": 10.5,
+      "stiffnessDeflated": 44750,
+      "stiffnessPerPsi": 6700,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "250/40R13",
+      "model": "Michelin Classic TB5+ 20/53-13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "AlfaRomeo_250mm_Type1_250x22_Planar_4x108_AlfaRomeoDisc00"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.24799999594688416,
+      "radius": 0.265500009059906,
+      "mass": 10.5,
+      "stiffnessDeflated": 44750,
+      "stiffnessPerPsi": 6700,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "250/40R13",
+      "model": "Michelin Classic TB5+ 20/53-13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "ATE_24.0109-0101.1_267x9.5_Planar_4x108_ATEDisc00"
+    }
+   },
+   "TarmacMedium": {
+    "front": {
+     "tyre": {
+      "width": 0.24799999594688416,
+      "radius": 0.265500009059906,
+      "mass": 10.5,
+      "stiffnessDeflated": 45250,
+      "stiffnessPerPsi": 7100,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "250/40R13",
+      "model": "Michelin Classic TB5+ 20/53-13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "AlfaRomeo_250mm_Type1_250x22_Planar_4x108_AlfaRomeoDisc00"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.24799999594688416,
+      "radius": 0.265500009059906,
+      "mass": 10.5,
+      "stiffnessDeflated": 45250,
+      "stiffnessPerPsi": 7100,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "250/40R13",
+      "model": "Michelin Classic TB5+ 20/53-13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "ATE_24.0109-0101.1_267x9.5_Planar_4x108_ATEDisc00"
+    }
+   },
+   "TarmacHard": {
+    "front": {
+     "tyre": {
+      "width": 0.24799999594688416,
+      "radius": 0.265500009059906,
+      "mass": 10.5,
+      "stiffnessDeflated": 45750,
+      "stiffnessPerPsi": 7560,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "250/40R13",
+      "model": "Michelin Classic TB5+ 20/53-13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "AlfaRomeo_250mm_Type1_250x22_Planar_4x108_AlfaRomeoDisc00"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.24799999594688416,
+      "radius": 0.265500009059906,
+      "mass": 10.5,
+      "stiffnessDeflated": 45750,
+      "stiffnessPerPsi": 7560,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "250/40R13",
+      "model": "Michelin Classic TB5+ 20/53-13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "ATE_24.0109-0101.1_267x9.5_Planar_4x108_ATEDisc00"
+    }
+   },
+   "TarmacWet": {
+    "front": {
+     "tyre": {
+      "width": 0.23899999260902405,
+      "radius": 0.26899999380111694,
+      "mass": 10.5,
+      "stiffnessDeflated": 43250,
+      "stiffnessPerPsi": 6530,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "240/45R13",
+      "model": "Michelin Classic TB15+ 20/53-13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "AlfaRomeo_250mm_Type1_250x22_Planar_4x108_AlfaRomeoDisc00"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.23899999260902405,
+      "radius": 0.26899999380111694,
+      "mass": 10.5,
+      "stiffnessDeflated": 43250,
+      "stiffnessPerPsi": 6530,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "240/45R13",
+      "model": "Michelin Classic TB15+ 20/53-13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "ATE_24.0109-0101.1_267x9.5_Planar_4x108_ATEDisc00"
+    }
+   },
+   "TarmacWinter": {
+    "front": {
+     "tyre": {
+      "width": 0.1459999978542328,
+      "radius": 0.31349998712539673,
+      "mass": 10.899999618530273,
+      "stiffnessDeflated": 35500,
+      "stiffnessPerPsi": 5320,
+      "damping": 400,
+      "pressureIdeal": 28,
+      "code": "145/85R15",
+      "model": "Pirelli Sottozero Snow SA 135/85R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "Brembo_08.2567.30_267x11_Planar_4x108_BremboDisc02"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.1459999978542328,
+      "radius": 0.31349998712539673,
+      "mass": 10.899999618530273,
+      "stiffnessDeflated": 35500,
+      "stiffnessPerPsi": 5320,
+      "damping": 400,
+      "pressureIdeal": 28,
+      "code": "145/85R15",
+      "model": "Pirelli Sottozero Snow SA 135/85R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "ATE_24.0109-0101.1_267x9.5_Planar_4x108_ATEDisc00"
+    }
+   },
+   "TarmacSnow": {
+    "front": {
+     "tyre": {
+      "width": 0.1459999978542328,
+      "radius": 0.31349998712539673,
+      "mass": 10.899999618530273,
+      "stiffnessDeflated": 35500,
+      "stiffnessPerPsi": 5320,
+      "damping": 400,
+      "pressureIdeal": 28,
+      "code": "145/85R15",
+      "model": "Pirelli Sottozero Snow SA 135/85R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "Brembo_08.2567.30_267x11_Planar_4x108_BremboDisc02"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.1459999978542328,
+      "radius": 0.31349998712539673,
+      "mass": 10.899999618530273,
+      "stiffnessDeflated": 35500,
+      "stiffnessPerPsi": 5320,
+      "damping": 400,
+      "pressureIdeal": 28,
+      "code": "145/85R15",
+      "model": "Pirelli Sottozero Snow SA 135/85R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "ATE_24.0109-0101.1_267x9.5_Planar_4x108_ATEDisc00"
+    }
+   },
+   "GravelSoft": {
+    "front": {
+     "tyre": {
+      "width": 0.2029999941587448,
+      "radius": 0.3199999928474426,
+      "mass": 11,
+      "stiffnessDeflated": 59750,
+      "stiffnessPerPsi": 4875,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "205/65R15",
+      "model": "Pirelli Scorpion GM 185/70R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "Brembo_08.2567.30_267x11_Planar_4x108_BremboDisc02"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.2029999941587448,
+      "radius": 0.3199999928474426,
+      "mass": 11,
+      "stiffnessDeflated": 59750,
+      "stiffnessPerPsi": 4875,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "205/65R15",
+      "model": "Pirelli Scorpion GM 185/70R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "ATE_24.0109-0101.1_267x9.5_Planar_4x108_ATEDisc00"
+    }
+   },
+   "GravelMedium": {
+    "front": {
+     "tyre": {
+      "width": 0.2029999941587448,
+      "radius": 0.3199999928474426,
+      "mass": 11,
+      "stiffnessDeflated": 60500,
+      "stiffnessPerPsi": 5100,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "205/65R15",
+      "model": "Pirelli Scorpion GM 185/70R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "Brembo_08.2567.30_267x11_Planar_4x108_BremboDisc02"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.2029999941587448,
+      "radius": 0.3199999928474426,
+      "mass": 11,
+      "stiffnessDeflated": 60500,
+      "stiffnessPerPsi": 5100,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "205/65R15",
+      "model": "Pirelli Scorpion GM 185/70R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "ATE_24.0109-0101.1_267x9.5_Planar_4x108_ATEDisc00"
+    }
+   },
+   "GravelHard": {
+    "front": {
+     "tyre": {
+      "width": 0.2029999941587448,
+      "radius": 0.3199999928474426,
+      "mass": 11,
+      "stiffnessDeflated": 61250,
+      "stiffnessPerPsi": 5405,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "205/65R15",
+      "model": "Pirelli Scorpion GM 185/70R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "Brembo_08.2567.30_267x11_Planar_4x108_BremboDisc02"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.2029999941587448,
+      "radius": 0.3199999928474426,
+      "mass": 11,
+      "stiffnessDeflated": 61250,
+      "stiffnessPerPsi": 5405,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "205/65R15",
+      "model": "Pirelli Scorpion GM 185/70R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "ATE_24.0109-0101.1_267x9.5_Planar_4x108_ATEDisc00"
+    }
+   },
+   "FullSnow": {
+    "front": {
+     "tyre": {
+      "width": 0.1459999978542328,
+      "radius": 0.3100000023841858,
+      "mass": 8.699999809265137,
+      "stiffnessDeflated": 43500,
+      "stiffnessPerPsi": 7620,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "145/80R15",
+      "model": "Pirelli Sottozero Ice WR 135/85R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "Brembo_08.2567.30_267x11_Planar_4x108_BremboDisc02"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.1459999978542328,
+      "radius": 0.3100000023841858,
+      "mass": 8.699999809265137,
+      "stiffnessDeflated": 43500,
+      "stiffnessPerPsi": 7620,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "145/80R15",
+      "model": "Pirelli Sottozero Ice WR 135/85R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "ATE_24.0109-0101.1_267x9.5_Planar_4x108_ATEDisc00"
+    }
+   }
+  },
+  "discs": {
+   "AlfaRomeo_250mm_Type1_250x22_Planar_4x108_AlfaRomeoDisc00": {
+    "id": "AlfaRomeo_250mm_Type1_250x22_Planar_4x108_AlfaRomeoDisc00",
+    "label": "250/140x22 P Type1",
+    "diameter": 0.25,
+    "thickness": 0.02199999988079071,
+    "effRadius": 0.10199999809265137
+   },
+   "Brembo_08.2567.30_267x11_Planar_4x108_BremboDisc02": {
+    "id": "Brembo_08.2567.30_267x11_Planar_4x108_BremboDisc02",
+    "label": "267/175x11 P Type1",
+    "diameter": 0.2669999897480011,
+    "thickness": 0.010999999940395355,
+    "effRadius": 0.11299999803304672
+   },
+   "ATE_24.0109-0101.1_267x9.5_Planar_4x108_ATEDisc00": {
+    "id": "ATE_24.0109-0101.1_267x9.5_Planar_4x108_ATEDisc00",
+    "label": "267/185x9.5 P Type1",
+    "diameter": 0.2669999897480011,
+    "thickness": 0.009499999694526196,
+    "effRadius": 0.11500000208616257
+   }
+  }
+ },
+ "stages": [
+  {
+   "id": "Munster",
+   "name": "Vallée de Munster",
+   "location": "Alsace",
+   "surfaces": [
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "Saverne",
+   "name": "Saverne",
+   "location": "Alsace",
+   "surfaces": [
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "WalesS4HafrenSouth",
+   "name": "Hafren South",
+   "location": "Wales",
+   "surfaces": [
+    "Gravel"
+   ]
+  },
+  {
+   "id": "WalesS3HafrenNorth",
+   "name": "Hafren North",
+   "location": "Wales",
+   "surfaces": [
+    "Gravel"
+   ]
+  },
+  {
+   "id": "LivignoTestTrack01",
+   "name": "Ice Track",
+   "location": "Livigno Circuit",
+   "surfaces": [
+    "Gravel",
+    "Snow"
+   ]
+  },
+  {
+   "id": "MonteCarloS1Bollene",
+   "name": "Col de Turini",
+   "location": "Monte Carlo",
+   "surfaces": [
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "MonteCarloS2Sisteron",
+   "name": "Sisteron",
+   "location": "Monte Carlo",
+   "surfaces": [
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "GreeceS4Loutraki",
+   "name": "Loutraki",
+   "location": "Greece",
+   "surfaces": [
+    "Gravel"
+   ]
+  },
+  {
+   "id": "GreeceS3Elatia",
+   "name": "Elatia",
+   "location": "Greece",
+   "surfaces": [
+    "Gravel",
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "SwedenS1Vargasen",
+   "name": "Vargåsen",
+   "location": "Sweden",
+   "surfaces": [
+    "Gravel",
+    "Snow"
+   ]
+  },
+  {
+   "id": "SwedenS3Fredriksberg",
+   "name": "Fredriksberg",
+   "location": "Sweden",
+   "surfaces": [
+    "Gravel",
+    "Snow"
+   ]
+  }
+ ]
+}

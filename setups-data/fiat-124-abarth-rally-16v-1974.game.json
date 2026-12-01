@@ -1,0 +1,969 @@
+{
+ "slug": "fiat-124-abarth-rally-16v-1974",
+ "gameVersion": "0.7",
+ "car": {
+  "name": "FIAT Abarth 124 Rally",
+  "mass": 860.5999755859375,
+  "fuel": {
+   "litres": 20,
+   "density": 0.74
+  },
+  "inertia": [
+   919,
+   929,
+   235
+  ],
+  "wheelbase": 2.2799999713897705,
+  "frontWeight": 0.5860000252723694,
+  "track": {
+   "front": 1.4789999723434448,
+   "rear": 1.4739999771118164
+  },
+  "baseY": {
+   "front": -0.22699999809265137,
+   "rear": -0.22499999403953552
+  },
+  "hub": {
+   "front": {
+    "Mass": 34.099998474121094,
+    "AdjusterRing": 0.03500000014901161,
+    "K": 130000,
+    "HelperK": 0,
+    "HelperRange": 0,
+    "StaticCamber": -1.399999976158142,
+    "Damper": {
+     "FastThresholdBump": 0.05000000074505806,
+     "FastThresholdRebound": 0.05000000074505806,
+     "Slow": {
+      "Bump": 6250,
+      "Rebound": 8500
+     },
+     "Fast": {
+      "Bump": 5750,
+      "Rebound": 8500
+     }
+    }
+   },
+   "rear": {
+    "Mass": 34.599998474121094,
+    "AdjusterRing": 0.04500000178813934,
+    "K": 50000,
+    "HelperK": 0,
+    "HelperRange": 0,
+    "StaticCamber": -2.700000047683716,
+    "Damper": {
+     "FastThresholdBump": 0.10000000149011612,
+     "FastThresholdRebound": 0.10000000149011612,
+     "Slow": {
+      "Bump": 2000,
+      "Rebound": 3750
+     },
+     "Fast": {
+      "Bump": 1750,
+      "Rebound": 3750
+     }
+    }
+   }
+  },
+  "arb": {
+   "front": 7800,
+   "rear": 3830
+  },
+  "suspension": {
+   "front": {
+    "HubInertiaBox": [
+     0.225,
+     0.53,
+     0.53
+    ],
+    "UseHubInertiaCylinder": true,
+    "HubInertiaCylinderRad": 0.2639999985694885,
+    "HubInertiaCylinderLen": 0.22499999403953552,
+    "SpringCarAttachment": [
+     0.3475,
+     0.155,
+     0.005
+    ],
+    "SpringHubAttachment": [
+     0.2175,
+     -0.12,
+     0.025
+    ],
+    "DamperCarAttachment": [
+     0.3475,
+     0.155,
+     0.005
+    ],
+    "DamperHubAttachment": [
+     0.2175,
+     -0.12,
+     0.025
+    ],
+    "BpUpCarAttachment": [
+     0.2275,
+     0.215,
+     -0.02
+    ],
+    "BpUpHubAttachment": [
+     0.2125,
+     0.135,
+     -0.02
+    ],
+    "BpUpDef": {
+     "Gap": 0.041999999433755875,
+     "Bumpstop": -2,
+     "stop": {
+      "asset": "DA_Bumpstop_19",
+      "Length": 0.05999999865889549,
+      "BaseArea": 0.0020000000949949026,
+      "AreaReduction": 0.44999998807907104,
+      "C1Coeff": 0.3799999952316284,
+      "C2Coeff": 0.07999999821186066,
+      "DampingBump": 100,
+      "DampingRebound": 2000
+     }
+    },
+    "BpDnType": 2,
+    "BpDnDef": {
+     "Gap": 0.027000000700354576,
+     "Bumpstop": -1,
+     "stop": {
+      "asset": "DA_Bumpstop_08",
+      "Length": 0.009999999776482582,
+      "BaseArea": 0.0020000000949949026,
+      "AreaReduction": 0,
+      "C1Coeff": 0.5699999928474426,
+      "C2Coeff": 0.11999999731779099,
+      "DampingBump": 100,
+      "DampingRebound": 2000
+     }
+    },
+    "SteerRefBottom": [
+     0.135,
+     -0.105,
+     0.01
+    ],
+    "SteerRefUpper": [
+     0.1625,
+     0.115,
+     -0.01
+    ],
+    "PitmanAxisLower": [
+     0.4925,
+     -0.015,
+     -0.25275
+    ],
+    "PitmanAxisUpper": [
+     0.4925,
+     0.085,
+     -0.195
+    ],
+    "PitmanArm": [
+     0.4925,
+     -0.09,
+     -0.125
+    ],
+    "EnergyAntiBreaking": true,
+    "JointFixingAntiBreaking": true,
+    "MaxVerticalEnergy": 11000,
+    "MaxHorizontalEnergy": 5000,
+    "SpringHubAttachmentBody": "LCA",
+    "DamperHubAttachmentBody": "LCA",
+    "BpUpHubAttachmentBody": "LCA",
+    "BpDnHubAttachmentBody": "LCA",
+    "Bodies": [
+     {
+      "Name": "LCA",
+      "Mass": 3,
+      "Position": [
+       0.2875,
+       -0.104,
+       -0.073
+      ],
+      "Size": [
+       0.305,
+       0.01,
+       0.05
+      ],
+      "IsSymmetrical": true,
+      "IsAxle": 0,
+      "IsPitman": 0
+     }
+    ],
+    "Joints": [
+     {
+      "Name": "SteeringRod",
+      "Body_1": "",
+      "Body_2": "",
+      "Type": 1,
+      "Attachment_Inside": [
+       0.4925,
+       -0.09,
+       -0.125
+      ],
+      "Attachment_Outside": [
+       0.1875,
+       -0.08,
+       -0.135
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": true,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "UCA_Front",
+      "Body_1": "",
+      "Body_2": "",
+      "Type": 1,
+      "Attachment_Inside": [
+       0.3725,
+       0.115,
+       0.12
+      ],
+      "Attachment_Outside": [
+       0.1625,
+       0.115,
+       -0.01
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "UCA_Rear",
+      "Body_1": "",
+      "Body_2": "",
+      "Type": 1,
+      "Attachment_Inside": [
+       0.3725,
+       0.105,
+       -0.08
+      ],
+      "Attachment_Outside": [
+       0.1625,
+       0.115,
+       -0.01
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "LCA_Car",
+      "Body_1": "",
+      "Body_2": "LCA",
+      "Type": 2,
+      "Attachment_Inside": [
+       0.39,
+       -0.105,
+       0.04
+      ],
+      "Attachment_Outside": [
+       0.49,
+       -0.1,
+       -0.35
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "LCA_Hub",
+      "Body_1": "LCA",
+      "Body_2": "",
+      "Type": 5,
+      "Attachment_Inside": [
+       0.135,
+       -0.105,
+       0.01
+      ],
+      "Attachment_Outside": [
+       0.135,
+       -0.105,
+       0.01
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     }
+    ],
+    "asset": "DA_Fiat124Abarth_Suspension_Front_Abarth"
+   },
+   "rear": {
+    "HubInertiaBox": [
+     0.225,
+     0.53,
+     0.53
+    ],
+    "UseHubInertiaCylinder": true,
+    "HubInertiaCylinderRad": 0.2639999985694885,
+    "HubInertiaCylinderLen": 0.22499999403953552,
+    "SpringCarAttachment": [
+     0.27,
+     0.45,
+     0
+    ],
+    "SpringHubAttachment": [
+     0.13,
+     0.055,
+     0
+    ],
+    "DamperCarAttachment": [
+     0.27,
+     0.45,
+     0
+    ],
+    "DamperHubAttachment": [
+     0.13,
+     0.055,
+     0
+    ],
+    "BpUpType": 2,
+    "BpUpDef": {
+     "Gap": 0.03999999910593033,
+     "Bumpstop": -2,
+     "stop": {
+      "asset": "DA_Bumpstop_20",
+      "Length": 0.054999999701976776,
+      "BaseArea": 0.0020000000949949026,
+      "AreaReduction": 0,
+      "C1Coeff": 0.27000001072883606,
+      "C2Coeff": 0.05000000074505806,
+      "DampingBump": 100,
+      "DampingRebound": 2000
+     }
+    },
+    "BpDnType": 2,
+    "BpDnDef": {
+     "Gap": 0.054999999701976776,
+     "Bumpstop": -1,
+     "stop": {
+      "asset": "DA_Bumpstop_08",
+      "Length": 0.009999999776482582,
+      "BaseArea": 0.0020000000949949026,
+      "AreaReduction": 0,
+      "C1Coeff": 0.5699999928474426,
+      "C2Coeff": 0.11999999731779099,
+      "DampingBump": 100,
+      "DampingRebound": 2000
+     }
+    },
+    "SteerRefBottom": [
+     0.105,
+     -0.0825,
+     0.115
+    ],
+    "SteerRefUpper": [
+     0.27,
+     0.45,
+     0
+    ],
+    "EnergyAntiBreaking": true,
+    "JointFixingAntiBreaking": true,
+    "MaxVerticalEnergy": 11000,
+    "MaxHorizontalEnergy": 5000,
+    "SpringCarAttachmentBody": "STRUT",
+    "DamperCarAttachmentBody": "STRUT",
+    "BpUpCarAttachmentBody": "STRUT",
+    "BpDnCarAttachmentBody": "STRUT",
+    "Bodies": [
+     {
+      "Name": "STRUT",
+      "Mass": 0.5,
+      "Position": [
+       0.27,
+       0.45,
+       0
+      ],
+      "Size": [
+       0.05,
+       0.025,
+       0.05
+      ],
+      "IsSymmetrical": true,
+      "IsAxle": 0,
+      "IsPitman": 0
+     },
+     {
+      "Name": "LCA",
+      "Mass": 2.5,
+      "Position": [
+       0.3775,
+       -0.066,
+       -0.064
+      ],
+      "Size": [
+       0.545,
+       0.01,
+       0.05
+      ],
+      "IsSymmetrical": true,
+      "IsAxle": 0,
+      "IsPitman": 0
+     }
+    ],
+    "Joints": [
+     {
+      "Name": "HUB_STRUT",
+      "Body_1": "STRUT",
+      "Body_2": "",
+      "Type": 4,
+      "Attachment_Inside": [
+       0.27,
+       0.45,
+       0
+      ],
+      "Attachment_Outside": [
+       0.13,
+       0.055,
+       0
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "CAR_STRUT",
+      "Body_1": "",
+      "Body_2": "STRUT",
+      "Type": 5,
+      "Attachment_Inside": [
+       0.27,
+       0.45,
+       0
+      ],
+      "Attachment_Outside": [
+       0.27,
+       0.45,
+       0
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "LCA_Car",
+      "Body_1": "",
+      "Body_2": "LCA",
+      "Type": 5,
+      "Attachment_Inside": [
+       0.65,
+       -0.05,
+       -0.128
+      ],
+      "Attachment_Outside": [
+       0.65,
+       -0.05,
+       -0.128
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "LCA_Hub",
+      "Body_1": "LCA",
+      "Body_2": "",
+      "Type": 2,
+      "Attachment_Inside": [
+       0.105,
+       -0.0825,
+       0.115
+      ],
+      "Attachment_Outside": [
+       0.105,
+       -0.0825,
+       -0.115
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "ReactionRod",
+      "Body_1": "",
+      "Body_2": "LCA",
+      "Type": 1,
+      "Attachment_Inside": [
+       0.22,
+       -0.0825,
+       0.635
+      ],
+      "Attachment_Outside": [
+       0.22,
+       -0.07,
+       0.13
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     }
+    ],
+    "asset": "DA_Fiat124Abarth_Suspension_Rear_Abarth"
+   }
+  },
+  "compounds": {
+   "TarmacSoft": {
+    "front": {
+     "tyre": {
+      "width": 0.22499999403953552,
+      "radius": 0.2639999985694885,
+      "mass": 9.699999809265137,
+      "stiffnessDeflated": 45500,
+      "stiffnessPerPsi": 6845,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "225/45R13",
+      "model": "Pirelli P7 Corsa Classic D 225/45R13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "Abarth_256mm_Type3_256x20_Planar_4x98_AbarthDisc03"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.22499999403953552,
+      "radius": 0.2639999985694885,
+      "mass": 9.699999809265137,
+      "stiffnessDeflated": 45500,
+      "stiffnessPerPsi": 6845,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "225/45R13",
+      "model": "Pirelli P7 Corsa Classic D 225/45R13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "Abarth_256mm_Type2_256x9.6_Planar_4x98_AbarthDisc04"
+    }
+   },
+   "TarmacMedium": {
+    "front": {
+     "tyre": {
+      "width": 0.22499999403953552,
+      "radius": 0.2639999985694885,
+      "mass": 9.699999809265137,
+      "stiffnessDeflated": 46000,
+      "stiffnessPerPsi": 7280,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "225/45R13",
+      "model": "Pirelli P7 Corsa Classic D 225/45R13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "Abarth_256mm_Type3_256x20_Planar_4x98_AbarthDisc03"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.22499999403953552,
+      "radius": 0.2639999985694885,
+      "mass": 9.699999809265137,
+      "stiffnessDeflated": 46000,
+      "stiffnessPerPsi": 7280,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "225/45R13",
+      "model": "Pirelli P7 Corsa Classic D 225/45R13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "Abarth_256mm_Type2_256x9.6_Planar_4x98_AbarthDisc04"
+    }
+   },
+   "TarmacHard": {
+    "front": {
+     "tyre": {
+      "width": 0.22499999403953552,
+      "radius": 0.2639999985694885,
+      "mass": 9.699999809265137,
+      "stiffnessDeflated": 46500,
+      "stiffnessPerPsi": 7740,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "225/45R13",
+      "model": "Pirelli P7 Corsa Classic D 225/45R13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "Abarth_256mm_Type3_256x20_Planar_4x98_AbarthDisc03"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.22499999403953552,
+      "radius": 0.2639999985694885,
+      "mass": 9.699999809265137,
+      "stiffnessDeflated": 46500,
+      "stiffnessPerPsi": 7740,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "225/45R13",
+      "model": "Pirelli P7 Corsa Classic D 225/45R13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "Abarth_256mm_Type2_256x9.6_Planar_4x98_AbarthDisc04"
+    }
+   },
+   "TarmacWet": {
+    "front": {
+     "tyre": {
+      "width": 0.22499999403953552,
+      "radius": 0.2639999985694885,
+      "mass": 9.800000190734863,
+      "stiffnessDeflated": 45500,
+      "stiffnessPerPsi": 6845,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "225/45R13",
+      "model": "Pirelli P7 Corsa Classic W 225/45R13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "Abarth_256mm_Type3_256x20_Planar_4x98_AbarthDisc03"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.22499999403953552,
+      "radius": 0.2639999985694885,
+      "mass": 9.800000190734863,
+      "stiffnessDeflated": 45500,
+      "stiffnessPerPsi": 6845,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "225/45R13",
+      "model": "Pirelli P7 Corsa Classic W 225/45R13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "Abarth_256mm_Type2_256x9.6_Planar_4x98_AbarthDisc04"
+    }
+   },
+   "TarmacWinter": {
+    "front": {
+     "tyre": {
+      "width": 0.17000000178813934,
+      "radius": 0.2915000021457672,
+      "mass": 10.600000381469727,
+      "stiffnessDeflated": 41000,
+      "stiffnessPerPsi": 6185,
+      "damping": 400,
+      "pressureIdeal": 28,
+      "code": "170/75R13",
+      "model": "MaxSport Alaska 2 175/70R13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "ATE_24.0111-0130.1_227x10_Planar_4x98_ATEDisc01"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.17000000178813934,
+      "radius": 0.2915000021457672,
+      "mass": 10.600000381469727,
+      "stiffnessDeflated": 41000,
+      "stiffnessPerPsi": 6185,
+      "damping": 400,
+      "pressureIdeal": 28,
+      "code": "170/75R13",
+      "model": "MaxSport Alaska 2 175/70R13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "ATE_24.0111-0130.1_227x10_Planar_4x98_ATEDisc01"
+    }
+   },
+   "TarmacSnow": {
+    "front": {
+     "tyre": {
+      "width": 0.17000000178813934,
+      "radius": 0.2915000021457672,
+      "mass": 10.600000381469727,
+      "stiffnessDeflated": 41000,
+      "stiffnessPerPsi": 6185,
+      "damping": 400,
+      "pressureIdeal": 28,
+      "code": "170/75R13",
+      "model": "MaxSport Alaska 2 175/70R13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "ATE_24.0111-0130.1_227x10_Planar_4x98_ATEDisc01"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.17000000178813934,
+      "radius": 0.2915000021457672,
+      "mass": 10.600000381469727,
+      "stiffnessDeflated": 41000,
+      "stiffnessPerPsi": 6185,
+      "damping": 400,
+      "pressureIdeal": 28,
+      "code": "170/75R13",
+      "model": "MaxSport Alaska 2 175/70R13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "ATE_24.0111-0130.1_227x10_Planar_4x98_ATEDisc01"
+    }
+   },
+   "GravelSoft": {
+    "front": {
+     "tyre": {
+      "width": 0.16300000250339508,
+      "radius": 0.30535,
+      "mass": 8.600000381469727,
+      "stiffnessDeflated": 46750,
+      "stiffnessPerPsi": 3785,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "165/85R13",
+      "model": "Pirelli Scorpion GM 165/80R13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "ATE_24.0111-0130.1_227x10_Planar_4x98_ATEDisc01"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.16300000250339508,
+      "radius": 0.30535,
+      "mass": 8.600000381469727,
+      "stiffnessDeflated": 46750,
+      "stiffnessPerPsi": 3785,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "165/85R13",
+      "model": "Pirelli Scorpion GM 165/80R13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "ATE_24.0111-0130.1_227x10_Planar_4x98_ATEDisc01"
+    }
+   },
+   "GravelMedium": {
+    "front": {
+     "tyre": {
+      "width": 0.16300000250339508,
+      "radius": 0.30535,
+      "mass": 8.600000381469727,
+      "stiffnessDeflated": 47250,
+      "stiffnessPerPsi": 4000,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "165/85R13",
+      "model": "Pirelli Scorpion GM 165/80R13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "ATE_24.0111-0130.1_227x10_Planar_4x98_ATEDisc01"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.16300000250339508,
+      "radius": 0.30535,
+      "mass": 8.600000381469727,
+      "stiffnessDeflated": 47250,
+      "stiffnessPerPsi": 4000,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "165/85R13",
+      "model": "Pirelli Scorpion GM 165/80R13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "ATE_24.0111-0130.1_227x10_Planar_4x98_ATEDisc01"
+    }
+   },
+   "GravelHard": {
+    "front": {
+     "tyre": {
+      "width": 0.16300000250339508,
+      "radius": 0.30535,
+      "mass": 8.600000381469727,
+      "stiffnessDeflated": 47750,
+      "stiffnessPerPsi": 4235,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "165/85R13",
+      "model": "Pirelli Scorpion GM 165/80R13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "ATE_24.0111-0130.1_227x10_Planar_4x98_ATEDisc01"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.16300000250339508,
+      "radius": 0.30535,
+      "mass": 8.600000381469727,
+      "stiffnessDeflated": 47750,
+      "stiffnessPerPsi": 4235,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "165/85R13",
+      "model": "Pirelli Scorpion GM 165/80R13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "ATE_24.0111-0130.1_227x10_Planar_4x98_ATEDisc01"
+    }
+   },
+   "FullSnow": {
+    "front": {
+     "tyre": {
+      "width": 0.15399999916553497,
+      "radius": 0.29100000858306885,
+      "mass": 8.100000381469727,
+      "stiffnessDeflated": 56500,
+      "stiffnessPerPsi": 9785,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "155/80R13",
+      "model": "Michelin Pilot Alpin NA - Sweden 9/58-13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "ATE_24.0111-0130.1_227x10_Planar_4x98_ATEDisc01"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.15399999916553497,
+      "radius": 0.29100000858306885,
+      "mass": 8.100000381469727,
+      "stiffnessDeflated": 56500,
+      "stiffnessPerPsi": 9785,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "155/80R13",
+      "model": "Michelin Pilot Alpin NA - Sweden 9/58-13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "ATE_24.0111-0130.1_227x10_Planar_4x98_ATEDisc01"
+    }
+   }
+  },
+  "discs": {
+   "ATE_24.0111-0130.1_227x10_Planar_4x98_ATEDisc01": {
+    "id": "ATE_24.0111-0130.1_227x10_Planar_4x98_ATEDisc01",
+    "label": "227/135x10 P Type1",
+    "diameter": 0.22699999809265137,
+    "thickness": 0.009999999776482582,
+    "effRadius": 0.09399999678134918
+   },
+   "Abarth_256mm_Type1_256x12.4_Planar_4x98": {
+    "id": "Abarth_256mm_Type1_256x12.4_Planar_4x98",
+    "label": "256/145x12.4 P Type1",
+    "diameter": 0.25600001215934753,
+    "thickness": 0.012400000356137753,
+    "effRadius": 0.10499999672174454
+   },
+   "Abarth_256mm_Type3_256x20_Planar_4x98_AbarthDisc03": {
+    "id": "Abarth_256mm_Type3_256x20_Planar_4x98_AbarthDisc03",
+    "label": "256/145x20 P Type1",
+    "diameter": 0.25600001215934753,
+    "thickness": 0.02,
+    "effRadius": 0.10499999672174454
+   },
+   "ATE_24.0111-0130.1_227x10_Planar_4x98_ATEDisc01_FIATAbarth124Rally16V_Rear": {
+    "id": "ATE_24.0111-0130.1_227x10_Planar_4x98_ATEDisc01_FIATAbarth124Rally16V_Rear",
+    "label": "227/135x10 P Type1",
+    "diameter": 0.22699999809265137,
+    "thickness": 0.009999999776482582,
+    "effRadius": 0.09399999678134918
+   },
+   "Abarth_256mm_Type2_256x9.6_Planar_4x98_AbarthDisc04": {
+    "id": "Abarth_256mm_Type2_256x9.6_Planar_4x98_AbarthDisc04",
+    "label": "256/145x9.6 P Type1",
+    "diameter": 0.25600001215934753,
+    "thickness": 0.009600000455975533,
+    "effRadius": 0.10499999672174454
+   }
+  }
+ },
+ "stages": [
+  {
+   "id": "Munster",
+   "name": "Vallée de Munster",
+   "location": "Alsace",
+   "surfaces": [
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "Saverne",
+   "name": "Saverne",
+   "location": "Alsace",
+   "surfaces": [
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "WalesS4HafrenSouth",
+   "name": "Hafren South",
+   "location": "Wales",
+   "surfaces": [
+    "Gravel"
+   ]
+  },
+  {
+   "id": "WalesS3HafrenNorth",
+   "name": "Hafren North",
+   "location": "Wales",
+   "surfaces": [
+    "Gravel"
+   ]
+  },
+  {
+   "id": "LivignoTestTrack01",
+   "name": "Ice Track",
+   "location": "Livigno Circuit",
+   "surfaces": [
+    "Gravel",
+    "Snow"
+   ]
+  },
+  {
+   "id": "MonteCarloS1Bollene",
+   "name": "Col de Turini",
+   "location": "Monte Carlo",
+   "surfaces": [
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "MonteCarloS2Sisteron",
+   "name": "Sisteron",
+   "location": "Monte Carlo",
+   "surfaces": [
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "GreeceS4Loutraki",
+   "name": "Loutraki",
+   "location": "Greece",
+   "surfaces": [
+    "Gravel"
+   ]
+  },
+  {
+   "id": "GreeceS3Elatia",
+   "name": "Elatia",
+   "location": "Greece",
+   "surfaces": [
+    "Gravel",
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "SwedenS1Vargasen",
+   "name": "Vargåsen",
+   "location": "Sweden",
+   "surfaces": [
+    "Gravel",
+    "Snow"
+   ]
+  },
+  {
+   "id": "SwedenS3Fredriksberg",
+   "name": "Fredriksberg",
+   "location": "Sweden",
+   "surfaces": [
+    "Gravel",
+    "Snow"
+   ]
+  }
+ ]
+}

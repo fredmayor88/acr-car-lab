@@ -43,11 +43,12 @@ export function factorNote(index) {
     + 'Edit it and every chart redraws.';
 }
 
+/** Opens the footer line on every page. The channel by its id, which survives a handle rename. */
 export const PROMO = Object.freeze({
-  before: 'Want a setup, not just the numbers? ',
-  link: 'ACR Setup Engineer',
-  after: ' — a free Claude skill that tunes a car to how you drive and saves it to your Notion.',
-  href: 'https://github.com/fredmayor88/acr-setup-engineer',
+  before: 'If this tool helps you, ',
+  link: 'subscribing to my YouTube channel',
+  after: ' helps me a lot.',
+  href: 'https://www.youtube.com/channel/UCW7Z1cTgb_oHxie7mMS-EnQ',
 });
 
 /** The car's own changelog, on a line of its own above the footer: what changed in this car's
@@ -58,12 +59,11 @@ export const CHANGELOG = Object.freeze({
   href: '../changelog/',
 });
 
-/** Ends the promo line, which is about the whole site: the site's own changelog, at /changelog/.
- *  Relative to the gears page, <slug>/gears/. Each car's own changes are CHANGELOG above. */
+/** Ends the promo line, which is about the whole site: the site's own changelog, at /changelog/
+ *  (sitefooter.js finds it from its own URL). Each car's own changes are CHANGELOG above. */
 export const SITE_CHANGELOG = Object.freeze({
   before: ' · ',
   link: 'Changelog',
-  href: '../../changelog/',
 });
 
 /** Closes the promo line: where to report a wrong number or ask for something. */

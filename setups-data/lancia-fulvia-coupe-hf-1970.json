@@ -1,0 +1,608 @@
+{
+ "slug": "lancia-fulvia-coupe-hf-1970",
+ "saveId": "LanciaFulviaHF",
+ "gameVersion": "0.7",
+ "asset": "DA_LanciaFulviaCoupeHF",
+ "wheelsSet": "LanciaFulviaCoupeRallye1.6HF",
+ "compounds": [
+  {
+   "id": "TarmacSoft",
+   "label": "Tarmac Soft"
+  },
+  {
+   "id": "TarmacMedium",
+   "label": "Tarmac Medium"
+  },
+  {
+   "id": "TarmacHard",
+   "label": "Tarmac Hard"
+  },
+  {
+   "id": "TarmacWet",
+   "label": "Tarmac Wet"
+  },
+  {
+   "id": "TarmacWinter",
+   "label": "Tarmac Winter"
+  },
+  {
+   "id": "TarmacSnow",
+   "label": "Tarmac Snow"
+  },
+  {
+   "id": "GravelSoft",
+   "label": "Gravel Soft"
+  },
+  {
+   "id": "GravelMedium",
+   "label": "Gravel Medium"
+  },
+  {
+   "id": "GravelHard",
+   "label": "Gravel Hard"
+  },
+  {
+   "id": "FullSnow",
+   "label": "Snow (Studs)"
+  }
+ ],
+ "defaultCompound": {
+  "Tarmac": "TarmacSoft",
+  "Gravel": "GravelSoft",
+  "Snow": "FullSnow"
+ },
+ "body": {
+  "pickup": null,
+  "floorY": -0.47928,
+  "floorSlope": 0.004363,
+  "boxes": [
+   {
+    "name": "CentralBox",
+    "centre": [
+     0.0,
+     0.2919,
+     -0.54574
+    ],
+    "half": [
+     0.86095,
+     0.76226,
+     0.94011
+    ]
+   },
+   {
+    "name": "HoodBox",
+    "centre": [
+     0.0,
+     -0.09697,
+     0.98745
+    ],
+    "half": [
+     0.85118,
+     0.37973,
+     0.59136
+    ]
+   },
+   {
+    "name": "BootBox",
+    "centre": [
+     0.0,
+     -0.05285,
+     -1.92446
+    ],
+    "half": [
+     0.86277,
+     0.36084,
+     0.4401
+    ]
+   }
+  ],
+  "fuelTank": [
+   0.0,
+   -0.02274,
+   -1.57739
+  ],
+  "driverEye": [
+   0.29655,
+   0.54466,
+   -0.80776
+  ],
+  "coDriverEye": [
+   -0.29655,
+   0.54466,
+   -0.80776
+  ],
+  "graphicOffsetCm": [
+   0.0,
+   -37.5,
+   -56.75
+  ],
+  "graphicPitchDeg": -0.25
+ },
+ "params": [
+  {
+   "id": "Gearbox.GearboxMain.GearsSet",
+   "corners": [
+    "Gearbox.GearboxMain.GearsSet"
+   ],
+   "section": "Gearbox",
+   "label": "Gear Set",
+   "axle": "",
+   "suffix": "GearsSet",
+   "order": 1010,
+   "unit": "",
+   "kind": "option",
+   "wrap": "GearsSets",
+   "options": [
+    {
+     "id": "LanciaFulviaCoupeRallye1.6HFSet0",
+     "label": "1"
+    },
+    {
+     "id": "LanciaFulviaCoupeRallye1.6HFSet1",
+     "label": "2"
+    },
+    {
+     "id": "LanciaFulviaCoupeRallye1.6HFSet2",
+     "label": "3"
+    }
+   ]
+  },
+  {
+   "id": "Suspensions.Front.AdjusterRing",
+   "corners": [
+    "Suspensions.FrontLeft.AdjusterRing",
+    "Suspensions.FrontRight.AdjusterRing"
+   ],
+   "section": "Suspensions",
+   "label": "Adjuster Ring Front",
+   "axle": "Front",
+   "suffix": "AdjusterRing",
+   "order": 2010,
+   "unit": "m",
+   "kind": "float",
+   "min": 0.061,
+   "max": 0.078,
+   "step": 0.017
+  },
+  {
+   "id": "Suspensions.Rear.AdjusterRing",
+   "corners": [
+    "Suspensions.RearLeft.AdjusterRing",
+    "Suspensions.RearRight.AdjusterRing"
+   ],
+   "section": "Suspensions",
+   "label": "Adjuster Ring Rear",
+   "axle": "Rear",
+   "suffix": "AdjusterRing",
+   "order": 2030,
+   "unit": "m",
+   "kind": "float",
+   "min": 0.052,
+   "max": 0.075,
+   "step": 0.023
+  },
+  {
+   "id": "Differentials.Front.DifferentialRatio",
+   "corners": [
+    "Differentials.Front.DifferentialRatio"
+   ],
+   "section": "Differentials",
+   "label": "Differential Ratio Front",
+   "axle": "Front",
+   "suffix": "DifferentialRatio",
+   "order": 5005,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Gears",
+   "options": [
+    {
+     "id": "41//7",
+     "label": "41//7"
+    },
+    {
+     "id": "41//8",
+     "label": "41//8"
+    },
+    {
+     "id": "43//9",
+     "label": "43//9"
+    },
+    {
+     "id": "43//10",
+     "label": "43//10"
+    },
+    {
+     "id": "41//10",
+     "label": "41//10"
+    },
+    {
+     "id": "43//11",
+     "label": "43//11"
+    },
+    {
+     "id": "37//10",
+     "label": "37//10"
+    },
+    {
+     "id": "39//11",
+     "label": "39//11"
+    },
+    {
+     "id": "37//11",
+     "label": "37//11"
+    }
+   ]
+  },
+  {
+   "id": "Differentials.Front.LSDRamps",
+   "corners": [
+    "Differentials.Front.LSDRamps"
+   ],
+   "section": "Differentials",
+   "label": "LSD Power/Coast Ramp Front",
+   "axle": "Front",
+   "suffix": "LSDRamps",
+   "order": 5010,
+   "unit": "",
+   "kind": "option",
+   "wrap": "LSDRampAngles",
+   "options": [
+    {
+     "id": "85_85",
+     "label": "85/85"
+    },
+    {
+     "id": "80_85",
+     "label": "80/85"
+    },
+    {
+     "id": "75_85",
+     "label": "75/85"
+    },
+    {
+     "id": "70_80",
+     "label": "70/80"
+    }
+   ]
+  },
+  {
+   "id": "Differentials.Front.LSDPreload",
+   "corners": [
+    "Differentials.Front.LSDPreload"
+   ],
+   "section": "Differentials",
+   "label": "LSD Preload Front",
+   "axle": "Front",
+   "suffix": "LSDPreload",
+   "order": 5020,
+   "unit": "Nm",
+   "kind": "float",
+   "min": 0.0,
+   "max": 200.0,
+   "step": 1.0
+  },
+  {
+   "id": "Differentials.Front.LSDFrictionPlates",
+   "corners": [
+    "Differentials.Front.LSDFrictionPlates"
+   ],
+   "section": "Differentials",
+   "label": "Plates Number Front",
+   "axle": "Front",
+   "suffix": "LSDFrictionPlates",
+   "order": 5030,
+   "unit": "",
+   "kind": "int",
+   "min": 2.0,
+   "max": 4.0,
+   "step": 1
+  },
+  {
+   "id": "Wheels.Front.TyrePressure",
+   "corners": [
+    "Wheels.FrontLeft.TyrePressure",
+    "Wheels.FrontRight.TyrePressure"
+   ],
+   "section": "Wheels",
+   "label": "Pressure Front",
+   "axle": "Front",
+   "suffix": "TyrePressure",
+   "order": 6020,
+   "unit": "psi",
+   "kind": "float",
+   "min": 10.0,
+   "max": 40.0,
+   "step": 1.0
+  },
+  {
+   "id": "Wheels.Front.Toe",
+   "corners": [
+    "Wheels.FrontLeft.Toe",
+    "Wheels.FrontRight.Toe"
+   ],
+   "section": "Wheels",
+   "label": "Toe Front",
+   "axle": "Front",
+   "suffix": "Toe",
+   "order": 6040,
+   "unit": "m",
+   "kind": "float",
+   "min": -0.001,
+   "max": 0.001,
+   "step": 0.0001
+  },
+  {
+   "id": "Wheels.Rear.TyrePressure",
+   "corners": [
+    "Wheels.RearLeft.TyrePressure",
+    "Wheels.RearRight.TyrePressure"
+   ],
+   "section": "Wheels",
+   "label": "Pressure Rear",
+   "axle": "Rear",
+   "suffix": "TyrePressure",
+   "order": 6050,
+   "unit": "psi",
+   "kind": "float",
+   "min": 10.0,
+   "max": 40.0,
+   "step": 1.0
+  },
+  {
+   "id": "Brakes.Front.Disc",
+   "corners": [
+    "Brakes.FrontLeft.Disc",
+    "Brakes.FrontRight.Disc"
+   ],
+   "section": "Brakes",
+   "label": "Brake Discs Front",
+   "axle": "Front",
+   "suffix": "Disc",
+   "order": 7010,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Discs",
+   "options": [
+    {
+     "id": "Lancia_82212445_257x9_Planar_4x130_LanciaDisc00",
+     "label": "257/140x9 P Type1"
+    }
+   ]
+  },
+  {
+   "id": "Brakes.Front.Caliper",
+   "corners": [
+    "Brakes.FrontLeft.Caliper",
+    "Brakes.FrontRight.Caliper"
+   ],
+   "section": "Brakes",
+   "label": "Brake Calipers Front",
+   "axle": "Front",
+   "suffix": "Caliper",
+   "order": 7020,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Calipers",
+   "dependsOn": "Brakes.Front.Disc",
+   "optionsBy": {
+    "Lancia_82212445_257x9_Planar_4x130_LanciaDisc00": [
+     {
+      "id": "Dunlop_VBO5505_2x54_DunlopCaliper00",
+      "label": "2x54 Type2"
+     }
+    ]
+   }
+  },
+  {
+   "id": "Brakes.Front.PadCompound",
+   "corners": [
+    "Brakes.FrontLeft.PadCompound",
+    "Brakes.FrontRight.PadCompound"
+   ],
+   "section": "Brakes",
+   "label": "Brake Pads Front",
+   "axle": "Front",
+   "suffix": "PadCompound",
+   "order": 7030,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Pads",
+   "dependsOn": "Brakes.Front.Caliper",
+   "optionsBy": {
+    "Dunlop_VBO5505_2x54_DunlopCaliper00": [
+     {
+      "id": "Type28_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type28_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type28_Hard",
+      "label": "Hard"
+     }
+    ]
+   }
+  },
+  {
+   "id": "Brakes.BrakesMain.ProportioningRatio",
+   "corners": [
+    "Brakes.BrakesMain.ProportioningRatio"
+   ],
+   "section": "Brakes",
+   "label": "Proportioning Ratio",
+   "axle": "",
+   "suffix": "ProportioningRatio",
+   "order": 7040,
+   "unit": "",
+   "kind": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01
+  },
+  {
+   "id": "Brakes.BrakesMain.ProportioningPreload",
+   "corners": [
+    "Brakes.BrakesMain.ProportioningPreload"
+   ],
+   "section": "Brakes",
+   "label": "Proportioning Preload",
+   "axle": "",
+   "suffix": "ProportioningPreload",
+   "order": 7045,
+   "unit": "MPa",
+   "kind": "float",
+   "min": 0.75,
+   "max": 2.25,
+   "step": 0.25
+  },
+  {
+   "id": "Brakes.BrakesMain.HandbrakeForce",
+   "corners": [
+    "Brakes.BrakesMain.HandbrakeForce"
+   ],
+   "section": "Brakes",
+   "label": "Handbrake Force",
+   "axle": "",
+   "suffix": "HandbrakeForce",
+   "order": 7070,
+   "unit": "",
+   "kind": "float",
+   "min": 0.5,
+   "max": 1.5,
+   "step": 0.01
+  },
+  {
+   "id": "Brakes.Rear.Disc",
+   "corners": [
+    "Brakes.RearLeft.Disc",
+    "Brakes.RearRight.Disc"
+   ],
+   "section": "Brakes",
+   "label": "Brake Discs Rear",
+   "axle": "Rear",
+   "suffix": "Disc",
+   "order": 7080,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Discs",
+   "options": [
+    {
+     "id": "Lancia_82212446_257x9_Planar_4x130_LanciaDisc01",
+     "label": "257/150x9 P Type1"
+    }
+   ]
+  },
+  {
+   "id": "Brakes.Rear.Caliper",
+   "corners": [
+    "Brakes.RearLeft.Caliper",
+    "Brakes.RearRight.Caliper"
+   ],
+   "section": "Brakes",
+   "label": "Brake Calipers Rear",
+   "axle": "Rear",
+   "suffix": "Caliper",
+   "order": 7090,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Calipers",
+   "dependsOn": "Brakes.Rear.Disc",
+   "optionsBy": {
+    "Lancia_82212446_257x9_Planar_4x130_LanciaDisc01": [
+     {
+      "id": "Dunlop_VB50048_2x33.3_DunlopCaliper01",
+      "label": "2x33.3 Type1"
+     }
+    ]
+   }
+  },
+  {
+   "id": "Brakes.Rear.PadCompound",
+   "corners": [
+    "Brakes.RearLeft.PadCompound",
+    "Brakes.RearRight.PadCompound"
+   ],
+   "section": "Brakes",
+   "label": "Brake Pads Rear",
+   "axle": "Rear",
+   "suffix": "PadCompound",
+   "order": 7100,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Pads",
+   "dependsOn": "Brakes.Rear.Caliper",
+   "optionsBy": {
+    "Dunlop_VB50048_2x33.3_DunlopCaliper01": [
+     {
+      "id": "Type28_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type28_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type28_Hard",
+      "label": "Hard"
+     }
+    ]
+   }
+  }
+ ],
+ "setups": [
+  {
+   "name": "Tarmac · Balanced",
+   "surface": "Tarmac",
+   "preset": "Balanced",
+   "values": {
+    "Gearbox.GearboxMain.GearsSet": "LanciaFulviaCoupeRallye1.6HFSet1",
+    "Suspensions.Front.AdjusterRing": 0.061,
+    "Suspensions.Rear.AdjusterRing": 0.052,
+    "Differentials.Front.DifferentialRatio": "43//11",
+    "Differentials.Front.LSDRamps": "70_80",
+    "Differentials.Front.LSDPreload": 85,
+    "Differentials.Front.LSDFrictionPlates": 4,
+    "Wheels.Front.TyrePressure": 26,
+    "Wheels.Front.Toe": 0,
+    "Wheels.Rear.TyrePressure": 27,
+    "Brakes.Front.Disc": "Lancia_82212445_257x9_Planar_4x130_LanciaDisc00",
+    "Brakes.Front.Caliper": "Dunlop_VBO5505_2x54_DunlopCaliper00",
+    "Brakes.Front.PadCompound": "Type28_Medium",
+    "Brakes.BrakesMain.ProportioningRatio": 0.5,
+    "Brakes.BrakesMain.ProportioningPreload": 2.25,
+    "Brakes.BrakesMain.HandbrakeForce": 1,
+    "Brakes.Rear.Disc": "Lancia_82212446_257x9_Planar_4x130_LanciaDisc01",
+    "Brakes.Rear.Caliper": "Dunlop_VB50048_2x33.3_DunlopCaliper01",
+    "Brakes.Rear.PadCompound": "Type28_Medium"
+   }
+  },
+  {
+   "name": "Gravel · Balanced",
+   "surface": "Gravel",
+   "preset": "Balanced",
+   "values": {
+    "Gearbox.GearboxMain.GearsSet": "LanciaFulviaCoupeRallye1.6HFSet2",
+    "Suspensions.Front.AdjusterRing": 0.078,
+    "Suspensions.Rear.AdjusterRing": 0.075,
+    "Differentials.Front.DifferentialRatio": "43//10",
+    "Differentials.Front.LSDRamps": "70_80",
+    "Differentials.Front.LSDPreload": 80,
+    "Differentials.Front.LSDFrictionPlates": 4,
+    "Wheels.Front.TyrePressure": 30,
+    "Wheels.Front.Toe": 0,
+    "Wheels.Rear.TyrePressure": 31,
+    "Brakes.Front.Disc": "Lancia_82212445_257x9_Planar_4x130_LanciaDisc00",
+    "Brakes.Front.Caliper": "Dunlop_VBO5505_2x54_DunlopCaliper00",
+    "Brakes.Front.PadCompound": "Type28_Medium",
+    "Brakes.BrakesMain.ProportioningRatio": 0.5,
+    "Brakes.BrakesMain.ProportioningPreload": 2.25,
+    "Brakes.BrakesMain.HandbrakeForce": 1,
+    "Brakes.Rear.Disc": "Lancia_82212446_257x9_Planar_4x130_LanciaDisc01",
+    "Brakes.Rear.Caliper": "Dunlop_VB50048_2x33.3_DunlopCaliper01",
+    "Brakes.Rear.PadCompound": "Type28_Medium"
+   }
+  }
+ ]
+}

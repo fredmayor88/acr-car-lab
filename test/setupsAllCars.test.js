@@ -1,0 +1,178 @@
+// Every car has a Setups tab, and the model that draws it holds for every one of them: the
+// suspensions the game builds in ways the Stratos does not have (live axles, stops with mounting
+// points of their own, droop straps, a rising-rate spring), each car's own loaded weight, the
+// ranges that differ by surface.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { Axle, CREW_KG, rubberForce, sprungLoads, springForce } from '../js/setups/derived.js';
+import { AxleSim, BodySim } from '../js/setups/dynamics.js';
+import { check } from '../js/setups/model.js';
+
+const json = p => JSON.parse(readFileSync(p, 'utf8'));
+const cars = json('data/index.json').cars.map(c => c.slug);
+const load = slug => {
+  const data = json(`setups-data/${slug}.json`), game = json(`setups-data/${slug}.game.json`).car;
+  game.rideRef = data.body.pickup
+    ? { front: data.body.pickup.front[1] - game.baseY.front, rear: data.body.pickup.rear[1] - game.baseY.rear } : null;
+  return { data, game, axles: { front: new Axle(game, 'front'), rear: new Axle(game, 'rear') } };
+};
+const cap = w => w[0].toUpperCase() + w.slice(1);
+const given = (v, w) => ({ ring: v[`Suspensions.${cap(w)}.AdjusterRing`], k: v[`Suspensions.${cap(w)}.SpringStiffness`],
+  camber: v[`Wheels.${cap(w)}.Camber`], toe: v[`Wheels.${cap(w)}.Toe`] });
+
+test('every car on the site has its setups data, its game data and its Setups page', () => {
+  assert.equal(cars.length, 20);
+  for (const slug of cars) {
+    for (const f of [`setups-data/${slug}.json`, `setups-data/${slug}.game.json`, `${slug}/setups/index.html`]) {
+      assert.ok(existsSync(f), f);
+    }
+    assert.match(readFileSync(`${slug}/gears/index.html`, 'utf8'), /<a href="\.\.\/setups\/">Setups<\/a>/, slug);
+  }
+});
+
+test('every default setup of every car is legal on its own surface, but for the one the game ships outside its range', () => {
+  const offRange = [];
+  for (const slug of cars) {
+    const { params, setups } = json(`setups-data/${slug}.json`);
+    for (const s of setups) {
+      for (const p of params) {
+        const v = s.values[p.id];
+        assert.ok(v !== undefined, `${slug} ${s.name}: ${p.label} has no value`);
+        if (p.kind === 'option') {
+          const opts = p.options ?? p.optionsBy[s.values[p.dependsOn]] ?? [];
+          assert.ok(opts.some(o => o.id === v), `${slug} ${s.name}: ${p.label} = ${v}`);
+        } else if (p.kind !== 'bool') {
+          const r = check({ ...p, ...p.bySurface?.[s.surface] }, v);
+          if (!r.ok || Math.abs(r.value - v) > 1e-9) offRange.push(`${slug} ${s.surface} ${p.label} ${v}`);
+        }
+      }
+    }
+  }
+  // the Polo's tarmac front anti-roll bar: the game's own preset, 2000 N/m past the range it gives
+  assert.deepEqual(offRange, ['volkswagen-polo-gti-r5-2018 Tarmac Anti-roll Bar Stiffness Front 19500']);
+});
+
+test('a surface can have its own range: the i20 gravel springs', () => {
+  const p = json('setups-data/hyundai-i20-rally2-2021.json').params.find(q => q.id === 'Suspensions.Front.SpringStiffness');
+  assert.deepEqual([p.min, p.max, p.step], [38000, 56000, 6000]);
+  assert.deepEqual(p.bySurface, { Gravel: { min: 21000, max: 27000, step: 2000 } });
+});
+
+test('settings the default setups leave alone come from the car: brake parts, master cylinders, the proportioning valve', () => {
+  const alfa = json('setups-data/alfa-romeo-gta-1300-junior-1972.json');
+  const by = Object.fromEntries(alfa.params.map(p => [p.id, p]));
+  assert.deepEqual([by['Brakes.BrakesMain.ProportioningPreload'].min, by['Brakes.BrakesMain.ProportioningPreload'].max], [1.75, 4]);
+  assert.equal(alfa.setups[0].values['Brakes.BrakesMain.MasterCylinder'], 'AlfaRomeoGiuliaGTA1300Junior_Set0');
+  assert.deepEqual(by['Brakes.Rear.Disc'].corners, ['Brakes.RearLeft.Disc', 'Brakes.RearRight.Disc']);
+  // the Fiat 124's valve tops out one step past the 2.05 in its data, as on its setup screen
+  const f124 = json('setups-data/fiat-124-abarth-rally-16v-1974.json').params.find(p => p.suffix === 'ProportioningPreload');
+  assert.deepEqual([f124.min, f124.max, f124.step], [0.85, 2.1, 0.25]);
+  // the Xsara's engine and throttle maps are written with a new setup, though the page does not edit them
+  const xsara = json('setups-data/citroen-xsara-wrc-2003.json');
+  assert.deepEqual(Object.keys(xsara.setups[0].unedited), ['Other.Electronic.EngineMap', 'Other.Electronic.ThrottleMap']);
+});
+
+test('every car: both axles solve, every default setup rests between its stops with sane numbers', () => {
+  for (const slug of cars) {
+    const { data, game, axles } = load(slug);
+    for (const s of data.setups) {
+      for (const w of ['front', 'rear']) {
+        const m = axles[w].measure(given(s.values, w), 0.3);
+        for (const k of ['travel', 'wheelRate', 'springRate', 'frequency', 'camber', 'toeOut', 'motionRatio']) {
+          assert.ok(Number.isFinite(m[k]), `${slug} ${s.name} ${w}: ${k}`);
+        }
+        assert.ok(Math.abs(m.travel) < 0.11, `${slug} ${s.name} ${w}: travel ${m.travel}`);
+        assert.ok(m.frequency > 1 && m.frequency < 3.5, `${slug} ${s.name} ${w}: ${m.frequency} Hz`);
+        assert.ok(m.motionRatio > 0.15 && m.motionRatio < 1.05, `${slug} ${w}: motion ratio ${m.motionRatio}`);
+        assert.ok(m.bump && m.droop, `${slug} ${w}: both stops`);
+      }
+    }
+    assert.ok(game.mass > 500 && game.fuel.density === 0.74, slug);
+  }
+});
+
+test('the loaded weight: on the Stratos it is what its springs hold at the design position, as measured', () => {
+  const { game, axles } = load('lancia-stratos');
+  const total = game.mass + game.fuel.litres * game.fuel.density + CREW_KG;
+  assert.ok(Math.abs(total - (1036.9 + 49.9)) < 0.2, String(total));
+  for (const w of ['front', 'rear']) {
+    assert.ok(Math.abs(axles[w].load / axles[w].designLoad - 1) < 0.006, `${w}: ${axles[w].load} against ${axles[w].designLoad}`);
+    assert.equal(sprungLoads(game)[w], axles[w].load);
+  }
+});
+
+test('the loaded weight: on 18 cars it is within 90 kg of what their own springs hold at the design position, two carry far more', () => {
+  const lower = [];
+  for (const slug of cars) {
+    const { axles } = load(slug);
+    const kg = 2 * (axles.front.load + axles.rear.load - axles.front.designLoad - axles.rear.designLoad) / 9.81;
+    if (kg > 90) lower.push(slug); else assert.ok(Math.abs(kg) < 90, `${slug}: ${kg} kg`);
+  }
+  assert.deepEqual(lower, ['lancia-fulvia-coupe-hf-1970', 'mini-cooper-s-1964']);
+});
+
+test('the stops, as the game mounts them: on the damper, on points of their own, or a strap', () => {
+  const stratos = load('lancia-stratos').axles;
+  assert.deepEqual([stratos.front.stops.up.mount, stratos.front.stops.down.mount], ['damper', 'damper']);
+  // on the damper: the gap, then the rubber. The Stratos front touches 15 mm of damper travel in.
+  const t = stratos.front.stopTravels();
+  assert.ok(Math.abs(t.bump - 0.0256) < 0.0005 && t.bumpEnd > t.bump && t.droop < -0.08, JSON.stringify(t));
+  const alfa = load('alfa-romeo-gta-1300-junior-1972').axles;
+  assert.equal(alfa.front.stops.up.mount, 'own');
+  // a rubber the asset stores no length for has the class default, 50 mm
+  assert.equal(alfa.front.stops.up.Length, 0.05);
+  // the rear droop stop is a strap, 100 mm long at the design position and taut at 150
+  const strap = alfa.rear.stops.down;
+  assert.ok(strap.retainer && Math.abs(strap.workDist - 0.15) < 1e-6 && Math.abs(strap.dist0 - 0.1) < 1e-6);
+  assert.ok(Math.abs(alfa.rear.stopTravels().droop + 0.05) < 0.001);
+  assert.ok(Math.abs(alfa.rear.compressionOf(strap, alfa.rear.design) + 0.05) < 1e-6);
+});
+
+test('a live axle: both wheels up together keeps it level, one wheel up tilts it', () => {
+  for (const slug of ['alfa-romeo-gta-1300-junior-1972', 'lancia-fulvia-coupe-hf-1970']) {
+    const { axles, game } = load(slug);
+    const c = axles.rear.corner;
+    assert.ok(c.axle && Math.abs(c.axle.width - game.track.rear) < 1e-6, slug);
+    const heave = c.solve(0.04, 0);
+    assert.ok(Math.abs(heave.camber - axles.rear.design.camber) < 2e-4, `${slug}: camber in heave`);
+    const roll = c.solve(0.04, 0, -0.04);
+    const tilt = Math.atan2(0.08, c.axle.width);
+    assert.ok(Math.abs(Math.abs(roll.camber - axles.rear.design.camber) - tilt) < 0.01, `${slug}: camber in roll ${roll.camber}`);
+    c.solve(0, 0);
+    assert.equal(load('lancia-stratos').axles.rear.corner.axle, null);
+  }
+});
+
+test('the spring: the Mini alone rises in rate, the others are straight', () => {
+  const mini = load('mini-cooper-s-1964').game.hub.front;
+  assert.equal(mini.ProgressiveK, 15e6);
+  assert.equal(springForce(mini, mini.K, 0.012), 550000 * 0.012 + 0.5 * 15e6 * 0.012 ** 2);
+  assert.equal(springForce({}, 65000, 0.05), 3250);
+  assert.equal(springForce({}, 65000, -0.01), 0);
+  assert.equal(rubberForce({ Length: 0.05, BaseArea: 0.0005 }, 0.01), 0, 'no rubber constants, no force');
+});
+
+test('press and lift: every car settles where the static measurement puts it, and a live axle rolls softer than it heaves', () => {
+  for (const slug of ['alfa-romeo-gta-1300-junior-1972', 'mini-cooper-s-1964', 'subaru-impreza-555-s3-1993', 'alpine-a110-1-8-1973']) {
+    const { data, game, axles } = load(slug);
+    const v = data.setups[0].values, sims = {}, rest = {};
+    for (const w of ['front', 'rear']) {
+      const A = cap(w), g = given(v, w);
+      rest[w] = axles[w].measure(g, 0.3).travel;
+      sims[w] = new AxleSim(axles[w], { ...g, slowBump: v[`Dampers.${A}.SlowBump`], slowRebound: v[`Dampers.${A}.SlowRebound`],
+        fastBump: v[`Dampers.${A}.FastBump`], fastRebound: v[`Dampers.${A}.FastRebound`], arb: v[`Axles.${A}.ARBStiffness`] }, rest[w]);
+      assert.ok(Math.abs(sims[w].force(rest[w], 0) - axles[w].load) < 0.02 * axles[w].load, `${slug} ${w}: the table at rest`);
+    }
+    const wb = game.wheelbase;
+    const sim = new BodySim(game, sims, { zf: wb * (1 - game.frontWeight), zr: -wb * game.frontWeight });
+    for (const c of sim.snapshot()) assert.ok(Math.abs(c.travel - rest[c.w]) < 0.002, `${slug} ${c.w}: ${c.travel} against ${rest[c.w]}`);
+  }
+  const { axles, data } = load('alfa-romeo-gta-1300-junior-1972');
+  const rear = new AxleSim(axles.rear, given(data.setups[0].values, 'rear'), 0);
+  assert.ok(rear.live && rear.lever.spring > 0.1 && rear.lever.spring < 0.3);
+  const heave = rear.forceSplit(0.01, 0, 0.01, 0, false), roll = rear.forceSplit(0.01, 0, -0.01, 0, false);
+  const still = rear.forceSplit(0, 0, 0, 0, false);
+  assert.ok(Math.abs(heave.self + heave.other - rear.force(0.01, 0, false)) < 1e-6);
+  assert.ok(roll.self - still.self < 0.8 * (heave.self - still.self), 'softer in roll: the springs sit inboard of the wheels');
+});

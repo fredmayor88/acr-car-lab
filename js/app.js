@@ -10,8 +10,8 @@ import { REV_LIMIT_MAX, REV_LIMIT_MIN, applyRevLimit, floorFocusAfterStep, parse
   setPrimary, setRatio, stepCeil, stepFloor, toHash } from './state.js';
 import { settingsText } from './settingsText.js';
 import { barSummaryParts, setLabel } from './barSummary.js';
-import { CHANGELOG, ISSUES, PROMO, SITE_CHANGELOG, dataLine, factorNote, revLimitNote }
-  from './footer.js';
+import { CHANGELOG, dataLine, factorNote, revLimitNote } from './footer.js';
+import './sitefooter.js';
 import { currentTheme, onThemeChange } from './theme.js';
 import { track } from './tracking.js';
 import { coarseClick, isTap, leaveRedraws, movesHover, slopInViewBox, touchStep } from './hover.js';
@@ -532,13 +532,7 @@ function buildFooter() {
     h('div', {},
       h('h3', {}, 'Data'),
       h('p', { class: 'limits' }, dataLine(index))),
-    h('p', { class: 'promo' }, PROMO.before,
-      h('a', { href: PROMO.href, onclick: () => track('click-setup-engineer') }, PROMO.link),
-      PROMO.after, ISSUES.before,
-      h('a', { href: ISSUES.href, onclick: () => track('click-issues') }, ISSUES.link),
-      SITE_CHANGELOG.before,
-      h('a', { href: SITE_CHANGELOG.href, onclick: () => track('click-site-changelog') },
-        SITE_CHANGELOG.link)));
+    h('site-footer'));
   return { foot, factor, revLimit };
 }
 

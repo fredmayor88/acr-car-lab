@@ -11,6 +11,158 @@ where each gear tops out, shift points, and speed against revs.
 Every gearing number, and every rev limit, is read from the game's own files. Only the rolling
 factor is fitted, not read — see below.
 
+## Setups tab (in development, every car)
+
+**`<slug>/setups/`**, reached by the **Gearing · Setups** tabs under the car's name. All 20 cars
+have one. The Lancia Stratos is the car it was built on and the only one checked against the
+running game; what differs on the other cars is listed under "What differs from car to car".
+
+- **Left:** a collapsible list: the game's default setups, and the player's own from the save
+  file, flagged when a value is no longer legal in this game version.
+- **3D:** the running gear as a wireframe that moves with the setup: suspension links, springs,
+  bump stops above the damper body and droop stops inside it (the game's rubber sizes),
+  uprights, tyres at their real width and radius, rims, discs at their real size. Drag to turn,
+  right-drag to move the view, scroll or pinch to zoom, double-click to reset; **Angles ×10**
+  makes toe and camber visible.
+- **Press and lift:** always on. Grab a dot over a wheel, or
+  anywhere on a dashed line (the centre line between the axles, or across an axle from wheel to
+  wheel), and drag: down presses, up lifts (on a dashed line, left and right slides the hand along
+  it). Each dashed line has a centre-of-mass point (the circle with two filled quarters), which
+  snaps from a few pixels away: on the centre line it sits over the whole car's centre of mass, so
+  lifting there brings all four wheels up together; on an axle line it is the middle. The
+  grabbed point follows the hand on a stiff spring, and an arrow shows the force. Let go and the
+  car settles on the setup's springs, bump stops, dampers (slow, fast and the game's knee speeds)
+  and anti-roll bars, with the game's sprung mass and pitch and roll inertia. **Wheels welded**
+  (off at first) keeps the wheels on the ground; unticked, each wheel is its hub's mass on its tyre (the game's
+  vertical stiffness, deflated carcass plus a gain per psi of the setup's pressure, and its
+  damping), so the car can be lifted clear and dropped. The tyres squash in both modes (drawn
+  flat where they meet the ground); the anti-roll bars are the bold white U across each axle,
+  drawn schematically (the game gives their stiffness, not their shape). Not modelled: tyre
+  grip, body flex, large angles. The numbers in the top left (each corner's travel from rest, the
+  force through spring and stops, the tyre's load and squash, what a bump or droop stop carries, a bar per wheel showing where it is between its droop and bump
+  stops (the rubber zones shaded),
+  at the wheel, the anti-roll bars; in kg, or in kN with **kN** ticked) are always
+  there; the ride heights sit outboard of the tyres on the side facing the camera; the help is
+  behind the **?** in the bottom left. **Tyres** (on at first) shows or hides the tyres, leaving
+  the rims and discs. The driver, co-driver (heads at the game's first-person camera, mirrored for the co-driver) and
+  the fuel tank (at its position, sized to its 80 litres) are drawn schematically. **Collision boxes** (off at first) shows the boxes the game uses for the body
+  hitting things (from the car's Blueprint); their flat bottom is the floor, which stops the body
+  when it reaches the ground. **Dampers off** leaves the suspension dampers out (the
+  tyres keep their own damping), to see the springs alone. **Float on top** (on at first) pins the 3D view to
+  the top of the window (and to the visible part when zoomed) while the editor scrolls under it,
+  at the same size unless it would not fit. The bar under the view drags it taller (never shorter
+  than the default); double-click the bar for the default size.
+  Warnings sit in the bottom right: an axle resting on its bump or droop stop, and values that are
+  not legal.
+- **Number fields:** a bar under each number shows where it sits in the allowed range, with a tick
+  at the setup's own value. Drag left or right on the number to scrub the whole range (Shift for
+  fine), or click or drag on the bar; a plain click selects the number for typing.
+- **Measurements:** (**Pin** beside the heading, on at first, keeps them in a column next to the setup values,
+  below the floating 3D view when it floats) weight on each axle, ride height, rake (the floor's height at the rear axle minus at the front, so the body's own pitch: the
+  game's two ride-height points sit at different heights on the body), motion ratio,
+  wheel rate, ride frequency, camber and toe at ride height, tyre and disc sizes. A **?** beside
+  bump stop, droop stop, wheel rate, motion ratio and ride frequency explains them on hover.
+- **Editor:** every setup value, by − / + (Shift: ten steps), arrow keys, or typing. Values are
+  checked against the car's legal range and step; options that depend on another choice (disc,
+  then calipers, then pads) follow it.
+- **Save setup…:** a button on the right of the save-file line, once the save file is open. It
+  opens a dialog for the setup's name, the stage it is for and its surface. The stages are the
+  game's own (`DT_Tracks`, named from `ST_Track`, shipped in `setups-data/<slug>.game.json`),
+  grouped by rally; the dialog starts at the edited setup's stage (for a game default, the most
+  recent setup's) and lists the stage's own surfaces first (from its variants), then the others,
+  which the game also accepts. It adds the setup to `CarSetupsDataSaveSlot.sav` as a new entry;
+  nothing already in the file changes. The page downloads the updated file, for the player to
+  swap in with the game closed, keeping the old one as the backup.
+
+The tab needs no game files from the player: the car (geometry, tyres, discs) ships with the
+site as `setups-data/<slug>.game.json`. Only the save file comes from the player's PC, through an
+ordinary file picker for `CarSetupsDataSaveSlot.sav`; saving downloads the updated file. Any
+browser. The page keeps the opened file in the browser (IndexedDB, `js/setups/store.js`) until
+another is opened or **Close** is pressed, so it is still there after a visit to another page or a
+reload; after a save it keeps the downloaded version, the one that goes into the game. (Writing straight into the game is not possible from a web page: Chrome refuses
+`%LOCALAPPDATA%` to the folder picker, and refuses a directory junction to it as containing
+system files.)
+
+How the numbers are made:
+
+- **Geometry** is the game's: `DA_<Car>_Suspension_Front/_Rear` hold every pivot and mount
+  point; `DA_<Car>` the mass, weight split, wheelbase, track and hub data. They hold no
+  property names: the layouts were read out of `acr.exe`'s own reflection tables
+  (`research/game-files/`). `js/game/` decodes them, Oodle included (`vendor/ooz-wasm`,
+  GPL-3.0), at build time: `tools/build_setups_game.mjs` runs it on the local install and writes
+  `setups-data/<slug>.game.json`.
+- **Toe** is the steering rod's length change, as the game's code sets it: design length + the
+  Toe setting x -sign(where the rod meets the hub, ahead of or behind the wheel). That makes a
+  positive value toe-in wherever the rod sits (checked in game on the Stratos, ACR 0.7); the
+  kinematics turn it into degrees.
+- **Weight.** Each car carries its data mass, the fuel its data starts it with, and the crew:
+  230.7 kg, measured on the Stratos in the running game (its total, less its data mass and its
+  fuel, plus what its springs hold beyond that at rest) and taken to be the same on every car.
+  Less the four hubs, split front to rear by the car's centre of gravity, that is what the
+  springs hold (`sprungLoads` in `js/setups/derived.js`).
+- **Ride height** follows the game's code (`research/game-files/FINDINGS.md`): the spring's free
+  length is its design length, the adjuster ring is the spring seat (it moves neither the damper
+  nor the stops), and the car rests where springs and stops hold its weight. Ride height is the
+  height of the game's own ride-height pickup point (from the car's Blueprint, `body` in
+  `setups-data/`) at each axle. The wheel centre sits at the tyre's radius less its squash under
+  the corner's weight (the tyre's vertical stiffness from the game at the setup's pressure), so
+  pressure moves the ride height a little too.
+- **Bump stops** are the game's, set up and worked as its code does (ACR 0.7): each suspension
+  names a rubber stop (`DA_Bumpstop_NN`: length, base area, taper, two rubber constants) for bump
+  and for droop, resolved through the package's imports, and how it is mounted. On the damper or
+  the spring it touches once that line has shortened (bump) or lengthened (droop) by the gap.
+  With mounting points of its own it touches once the two points are the rubber's length apart.
+  A droop strap goes taut once its two points are the gap apart. The force is the game's formula
+  (`rubberForce`): it stops rising at 70 % of the rubber's length, and at 85 % the game puts a
+  rigid contact in. The page shows how much a touching stop carries and the wheel rate with it.
+
+### What differs from car to car
+
+- **Rest position.** On 18 cars the loaded weight is within 90 kg of what the car's own spring
+  and ring (its physics data) hold at the design position, so those rest within a few
+  millimetres of it on the matching default setup. The Lancia Fulvia and the Mini carry far more
+  than that (their data springs hold about the dry car), and the page puts them lower, their
+  front ends on the bump rubbers. Only the Stratos's rest was measured in the running game.
+- **No ride-height points.** Ten cars' Blueprints have none (Audi Quattro, Fiat 124, Hyundai
+  i20, Lancia 037, Delta Integrale, both Delta S4s, Fulvia, Mini, Subaru Impreza); the game then
+  measures at the body's origin. Their collision boxes cannot stand in (their bottoms sit from
+  20 mm above the ground to below it), so the page shows these cars' ride height against the
+  Tarmac default setup.
+- **Live rear axles** (Alfa GTA, Fulvia): the hub is fixed to an axle that reaches the other
+  wheel. The kinematics solve both ends of it; press and lift lets its springs, dampers and
+  stops work where they sit along it, so it rolls softer than it heaves.
+- **Stops with their own mounting points, and droop straps**: Alfa GTA, Alpine A110, Fiat 124
+  (front bump), Fulvia, Mini.
+- **A rising-rate spring**: the Mini's rubber cones (`ProgressiveK`).
+- **No such setting.** A car with no Spring Stiffness (Fulvia, Mini, Alfa GTA), Adjuster Ring
+  (Alfa GTA), Camber or Toe setting runs its physics data's own value.
+- **Borrowed suspensions**: the Delta S4 Evo2 uses the Delta S4's, the Peugeot 206 WRC the
+  Xsara WRC's, the VW Polo R5 the Subaru Impreza's (each car's physics asset names them).
+- **A range per surface**: the i20, 206, 306, Fabia, Impreza and Polo have a Spring Stiffness
+  range on gravel that is not the tarmac one (`bySurface` in `setups-data/<slug>.json`). The page checks a setup against the range of
+  the surface it is for.
+- **Settings the default setups leave alone** get the car's own value: brake discs, calipers and
+  pads from the wheels fitted for the surface, the master cylinder set, the proportioning valve.
+- **Known oddities in the game's data**, kept as they are or as its setup screen shows them: the
+  Polo's Tarmac front anti-roll bar (19500, past its 17500 maximum, so the page flags it), the
+  Delta S4s' front diff plates (0 in the file, 2 on the screen), the Peugeot 206's primary gear
+  (a filler in the file: the one its gear set comes with), the Alpine's Tarmac rear fast bump (a
+  typo on one side).
+
+Both data files are built on a machine with the game installed, in this order:
+
+1. `python tools/build_setups_data.py`: `setups-data/<slug>.json` for every car (ranges, steps,
+   options, the game's defaults, the body from the Blueprint); `--car <slug>` for one. Needs an
+   acr-setup-engineer checkout next to this one (only imported, never changed).
+2. `node tools/build_setups_game.mjs`: `setups-data/<slug>.game.json` (the car itself), with the
+   same reader the tests check against the Python decode. `test/setupsGame.test.js` fails when
+   the install no longer matches the shipped file.
+3. `python tools/car-lab/export_car_data.py --pages`: each car's `<slug>/setups/index.html` and
+   the Setups tab on its gearing page.
+
+To try the tab with your own setups and without the file picker: `node tools/devserver.mjs`, then
+`http://localhost:8123/lancia-stratos/setups/?dev` (reads the local save over HTTP; never writes).
+
 ## Using a gearing page
 
 **Under the car's name**, two lines: gears per set, the number of gear sets and the rev limit;
@@ -175,8 +327,11 @@ gearing is its own.
 The site holds no numbers in its code, so a patch only changes `data/` and the generated
 pages.
 
-1. Check out `acr-setup-engineer` **as a sibling of this repo** — the exporter writes to
-   `../acr-car-lab` by default:
+Everything the site publishes is built by `tools/car-lab/` in this repo. How a car is read from
+the game files stays in acr-setup-engineer: the build imports those readers (`skill_path.py` puts
+them on the path) and never writes there.
+
+1. Check out `acr-setup-engineer` **as a sibling of this repo**:
 
    ```
    parent/
@@ -184,25 +339,29 @@ pages.
      acr-car-lab/
    ```
 
-2. From `acr-setup-engineer`, with the game installed:
+2. From this repo, with the game installed:
 
    ```bash
-   make car-lab
+   python tools/car-lab/export_car_data.py --all
    ```
 
-   This writes `data/`, `index.html`, and each car's `gears/`, `drivetrain/`, `changelog/` and
-   forwarding page. The game version the footer names comes from the install: `ProjectVersion` in
+   This writes `data/`, `index.html`, `sitemap.xml`, and each car's `gears/`, `drivetrain/`,
+   `changelog/` and forwarding page. The game version the footer names comes from the install: `ProjectVersion` in
    `acr/Config/DefaultGame.ini` inside the paks (`0.6.0.100866` is shown as `0.6`). It is
    written to `data/index.json` as `game_version`, next to `generated`. If it cannot be read,
    the export fails before writing anything.
 
-   What the exporter reads besides the game files, all in `acr-setup-engineer/tools/gearing-charts/`:
-   - `calibration.json`: per car, the game's rev limiter (`game_rpm`, which the fit uses) and
+   A change to how the pages look (a template in `tools/car-lab/`, the prose in
+   `drivetrain_notes.json`) needs no game: `python tools/car-lab/export_car_data.py --pages`
+   rebuilds every page from the data already here.
+
+   What the exporter reads besides the game files:
+   - `calibration.json`, in `acr-setup-engineer/tools/gearing-charts/`: per car, the game's rev limiter (`game_rpm`, which the fit uses) and
      the telemetry reading kept as a cross-check (with its date, game version and the
      shift-light value it was measured against), the speed runs and the fit. The runs and cars
      of the fit are also written to `data/index.json` as `fit`, which the gearing page's rolling
      factor note names.
-   - `drivetrain_notes.json`: the drivetrain pages' prose. Every number in it is a placeholder
+   - `tools/car-lab/drivetrain_notes.json`: the drivetrain pages' prose. Every number in it is a placeholder
      computed at export, so a data change updates the text. A note that no longer resolves
      fails that car: it is left out of the export, the rest of the export completes, and the
      run ends non-zero naming it. A car left out is also pruned: its `data/<slug>.json` and its
@@ -243,10 +402,10 @@ pages.
      drive, dry tarmac should read 214 km/h. If it has drifted, the rolling factor needs
      refitting rather than the code changing: add the new runs to `calibration.json`, run
      `python tools/gearing-charts/calibration.py` to refit, set `LOADED_RADIUS_FACTOR` in
-     `tools/gearing-charts/gearing.py` to the printed value (the acr-setup-engineer tests fail
-     until the two agree), and set `DEFAULT_FACTOR` in this repo's `js/gearing.js` to the same
+     `tools/gearing-charts/gearing.py` to the printed value (the acr-setup-engineer tests and
+     `tools/car-lab/tests` here fail until the two agree), and set `DEFAULT_FACTOR` in this repo's `js/gearing.js` to the same
      value (`node --test` fails until it matches).
-   - `node --test` here: the tests read the generated pages too.
+   - `node --test` and `npm run test:build` here: the tests read the generated pages too.
 
    - Read `car-changelogs.json`. On the first export of a new game version every car gets an entry:
      what changed since the documents the last export wrote, `Added to the site.`, or nothing
@@ -275,22 +434,13 @@ at `<slug>/` and the drivetrain pages are left out: one canonicals to `gears/` a
 is noindex. `test/sitemap.test.js` holds all of that in place.
 
 **The site has its own domain, `acr-car-lab.fredmayor.me`** (a CNAME in the fredmayor.me
-Route 53 zone to `fredmayor88.github.io`, and the `CNAME` file GitHub keeps in this repo). GitHub
-redirects every old `fredmayor88.github.io/acr-car-lab/...` URL to the same path here. With
-the domain, `robots.txt` is read from the host root and names the sitemap itself.
+Route 53 zone to `fredmayor88.github.io`, and the `CNAME` file GitHub keeps in the live repo).
+GitHub redirects every old `fredmayor88.github.io/acr-car-lab/...` URL to the same path here.
+With the domain, `robots.txt` is read from the host root and names the sitemap itself.
 
-Search Console, for a new property:
-
-1. Open [Google Search Console](https://search.google.com/search-console) and sign in with the
-   Google account you want to own the data.
-2. Add a property, **URL prefix**: `https://acr-car-lab.fredmayor.me/`.
-3. Verify with the **HTML file** method: `google8024ca1d43961260.html` is already in the root,
-   and a test keeps it there. If Google offers a different file name, commit that one too.
-4. In the left sidebar open **Sitemaps**. The field is relative to the property, so enter
-   `sitemap.xml` and press Submit. It should read *Success* within a few minutes, and
-   *21 discovered pages* within a day or so.
-5. Optional, and the same idea: [Bing Webmaster Tools](https://www.bing.com/webmasters) can
-   import the property straight from Search Console once step 4 is done.
+Search Console has a URL-prefix property for `https://acr-car-lab.fredmayor.me/`, verified with
+the HTML file `google8024ca1d43961260.html` in the root (a test keeps it there: removing it
+un-verifies the property), and the sitemap submitted there as `sitemap.xml`.
 
 Nothing needs doing after a re-export. The sitemap is rewritten with the pages, and Google
 re-reads it on its own; there is no resubmitting.
@@ -311,7 +461,31 @@ copy rules (formulas written out, no personal names).
 
 ```bash
 node --test
+npm run test:build    # the build in tools/car-lab (needs the acr-setup-engineer checkout)
 ```
+
+## Development preview
+
+Larger work is tried on a branch and published to a second repo,
+[`fredmayor88/acr-car-lab-preview`](https://github.com/fredmayor88/acr-car-lab-preview), served
+by its own GitHub Pages at <https://fredmayor88.github.io/acr-car-lab-preview/>. Its `main`
+holds whatever branch was pushed last; it is unstable and temporary. Every link in the site is
+relative, so the same files work there unchanged.
+
+```bash
+git remote add preview https://github.com/fredmayor88/acr-car-lab-preview.git   # once
+git push -f preview <branch>:main
+```
+
+Pages redeploys within a minute or two. The live site changes only when the branch is merged here.
+
+The preview must not count visits into the live site's GoatCounter, nor be indexed as a copy of
+the live site. So no page has a static GoatCounter tag: each counted page has one inline script
+in its head that checks the path. Under `/acr-car-lab-preview/` it adds a robots `noindex` meta
+and loads nothing; anywhere else it loads GoatCounter. It names the preview rather than the live
+site, so a move to a domain of its own can never stop the counting. The exporter writes it
+(`ANALYTICS` in `tools/car-lab/layout.py`); the hand-written page (`changelog/index.html`)
+carries it itself. `test/preview.test.js` runs it for both paths.
 
 ## Layout
 
@@ -323,6 +497,7 @@ node --test
 | `js/barSummary.js` | The collapsed bar's one-line summary. Pure. |
 | `js/settingsText.js` | The Copy settings text. Pure. |
 | `js/footer.js` | The footer's notes and links. Pure. |
+| `js/sitefooter.js` | `<site-footer>`: the line that closes every page, from `footer.js`. Every page holds only the tag. |
 | `js/theme.js` | Light and dark theme toggle, shared by every page. |
 | `js/svg.js` | SVG helpers. |
 | `js/charts/*.js` | One file per chart: a pure `layout()` and a `render()`. |
@@ -332,14 +507,17 @@ node --test
 | `app.css` | Shared styles. |
 | `favicon.svg`, `favicon-32.png`, `apple-touch-icon.png` | The site icon: a rev dial in the site's colours. The PNGs are rendered from the SVG (32 and 180 px) for browsers and home screens that don't take SVG. |
 | `test/` | Unit tests, one file per module, plus the generated pages and the copy rules. |
-| `package.json` | `npm test` runs `node --test`. |
+| `package.json` | `npm test` runs `node --test`; `npm run test:build` runs the build's Python tests. |
+| `tools/car-lab/` | The site build: `export_car_data.py` (data and every generated page), `drivetrain_page.py`, `changelog.py`, `layout.py` (the head pieces every generated page shares), `drivetrain_notes.json`, and its tests. |
+| `tools/build_setups_data.py` | The Setups tab's data, `setups-data/<slug>.json`. |
 | `data/` | Generated. Never edit by hand. |
 | `index.html` | The car picker. Generated. Never edit by hand. |
 | `sitemap.xml` | The picker and every car's gearing page, absolute. Generated. Never edit by hand. |
-| `robots.txt` | Hand-written, and inert while the site is a project page — see Search. |
+| `robots.txt` | Hand-written: allow everything, and where the sitemap is. |
 | `google8024ca1d43961260.html` | Search Console's verification token. Deleting it un-verifies the property. |
 | `<slug>/gears/index.html` | A car's gearing page. Generated. Never edit by hand. |
-| `<slug>/drivetrain/index.html` | A car's drivetrain page. Static, generated with its prose from `drivetrain_notes.json` in acr-setup-engineer and kept current, but not linked from the site yet and marked noindex: set `PUBLISH_DRIVETRAIN_LINKS = True` in `export_car_data.py` to link them from the picker and each gearing page. Never edit by hand. |
+| `<slug>/drivetrain/index.html` | A car's drivetrain page. Static, generated with its prose from `tools/car-lab/drivetrain_notes.json` and kept current, but not linked from the site yet and marked noindex: set `PUBLISH_DRIVETRAIN_LINKS = True` in `export_car_data.py` to link them from the picker and each gearing page. Never edit by hand. |
+| `<slug>/setups/index.html` | A car's Setups tab, where `setups-data/<slug>.json` exists. Generated (`render_setups_page`). Its gearing page gets the Gearing and Setups tabs. |
 | `<slug>/index.html` | Forwards to `gears/`, keeping the hash, for links from before the move. Generated. |
 | `lancia-delta-s4-1985/` | Hand-written forwards to `lancia-delta-s4-1986/`, keeping the hash: the car was renamed to match the game's car-info screen. The exporter leaves it alone (it has no `data/` file). |
 | `<slug>/changelog/index.html` | What changed in the car's data per game release, from `car-changelogs.json`. Linked from a line above the gearing page's footer, noindex, not in the sitemap. Generated. |

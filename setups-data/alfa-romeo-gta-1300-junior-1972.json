@@ -1,0 +1,658 @@
+{
+ "slug": "alfa-romeo-gta-1300-junior-1972",
+ "saveId": "AlfaRomeoGTA1300",
+ "gameVersion": "0.7",
+ "asset": "DA_AlfaRomeoGiuliaGTAJunior1300",
+ "wheelsSet": "AlfaRomeoGiuliaGTA1300Junior",
+ "compounds": [
+  {
+   "id": "TarmacSoft",
+   "label": "Tarmac Soft"
+  },
+  {
+   "id": "TarmacMedium",
+   "label": "Tarmac Medium"
+  },
+  {
+   "id": "TarmacHard",
+   "label": "Tarmac Hard"
+  },
+  {
+   "id": "TarmacWet",
+   "label": "Tarmac Wet"
+  },
+  {
+   "id": "TarmacWinter",
+   "label": "Tarmac Winter"
+  },
+  {
+   "id": "TarmacSnow",
+   "label": "Tarmac Snow"
+  },
+  {
+   "id": "GravelSoft",
+   "label": "Gravel Soft"
+  },
+  {
+   "id": "GravelMedium",
+   "label": "Gravel Medium"
+  },
+  {
+   "id": "GravelHard",
+   "label": "Gravel Hard"
+  },
+  {
+   "id": "FullSnow",
+   "label": "Snow (Studs)"
+  }
+ ],
+ "defaultCompound": {
+  "Tarmac": "TarmacSoft",
+  "Gravel": "GravelSoft",
+  "Snow": "FullSnow"
+ },
+ "body": {
+  "pickup": {
+   "front": [
+    -0.0,
+    -0.46753,
+    0.70123
+   ],
+   "rear": [
+    0.0,
+    -0.43213,
+    -1.60032
+   ]
+  },
+  "floorY": -0.43892,
+  "floorSlope": -0.0,
+  "boxes": [
+   {
+    "name": "CentralBox",
+    "centre": [
+     0.0,
+     0.14142,
+     -0.41394
+    ],
+    "half": [
+     0.83728,
+     0.58034,
+     1.1368
+    ]
+   },
+   {
+    "name": "HoodBox",
+    "centre": [
+     0.0,
+     -0.04649,
+     1.32459
+    ],
+    "half": [
+     0.84604,
+     0.39186,
+     0.60172
+    ]
+   },
+   {
+    "name": "BootBox",
+    "centre": [
+     0.0,
+     -0.00035,
+     -1.83085
+    ],
+    "half": [
+     0.79529,
+     0.31525,
+     0.28011
+    ]
+   }
+  ],
+  "fuelTank": [
+   0.0,
+   -0.204,
+   -1.753
+  ],
+  "driverEye": [
+   0.31655,
+   0.4869,
+   -0.507
+  ],
+  "coDriverEye": [
+   -0.31655,
+   0.4869,
+   -0.507
+  ],
+  "graphicOffsetCm": [
+   0.0,
+   -0.3,
+   -55.4
+  ],
+  "graphicPitchDeg": 0.0
+ },
+ "params": [
+  {
+   "id": "Gearbox.GearboxMain.GearsSet",
+   "corners": [
+    "Gearbox.GearboxMain.GearsSet"
+   ],
+   "section": "Gearbox",
+   "label": "Gear Set",
+   "axle": "",
+   "suffix": "GearsSet",
+   "order": 1010,
+   "unit": "",
+   "kind": "option",
+   "wrap": "GearsSets",
+   "options": [
+    {
+     "id": "AlfaRomeoGiuliaGTAJunior1300Set0",
+     "label": "1"
+    },
+    {
+     "id": "AlfaRomeoGiuliaGTAJunior1300Set1",
+     "label": "2"
+    },
+    {
+     "id": "AlfaRomeoGiuliaGTAJunior1300Set2",
+     "label": "3"
+    },
+    {
+     "id": "AlfaRomeoGiuliaGTAJunior1300Set3",
+     "label": "4"
+    },
+    {
+     "id": "AlfaRomeoGiuliaGTAJunior1300Set4",
+     "label": "5"
+    }
+   ]
+  },
+  {
+   "id": "Differentials.Rear.DifferentialRatio",
+   "corners": [
+    "Differentials.Rear.DifferentialRatio"
+   ],
+   "section": "Differentials",
+   "label": "Differential Ratio Rear",
+   "axle": "Rear",
+   "suffix": "DifferentialRatio",
+   "order": 5035,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Gears",
+   "options": [
+    {
+     "id": "41//6",
+     "label": "41//6"
+    },
+    {
+     "id": "43//7",
+     "label": "43//7"
+    },
+    {
+     "id": "41//7",
+     "label": "41//7"
+    },
+    {
+     "id": "43//8",
+     "label": "43//8"
+    },
+    {
+     "id": "41//8",
+     "label": "41//8"
+    },
+    {
+     "id": "43//9",
+     "label": "43//9"
+    },
+    {
+     "id": "41//9",
+     "label": "41//9"
+    },
+    {
+     "id": "41//10",
+     "label": "41//10"
+    },
+    {
+     "id": "43//11",
+     "label": "43//11"
+    },
+    {
+     "id": "41//11",
+     "label": "41//11"
+    }
+   ]
+  },
+  {
+   "id": "Differentials.Rear.LSDRamps",
+   "corners": [
+    "Differentials.Rear.LSDRamps"
+   ],
+   "section": "Differentials",
+   "label": "LSD Power/Coast Ramp Rear",
+   "axle": "Rear",
+   "suffix": "LSDRamps",
+   "order": 5040,
+   "unit": "",
+   "kind": "option",
+   "wrap": "LSDRampAngles",
+   "options": [
+    {
+     "id": "90_90",
+     "label": "90/90"
+    },
+    {
+     "id": "75_85",
+     "label": "75/85"
+    },
+    {
+     "id": "60_70",
+     "label": "60/70"
+    }
+   ]
+  },
+  {
+   "id": "Differentials.Rear.LSDPreload",
+   "corners": [
+    "Differentials.Rear.LSDPreload"
+   ],
+   "section": "Differentials",
+   "label": "LSD Preload Rear",
+   "axle": "Rear",
+   "suffix": "LSDPreload",
+   "order": 5050,
+   "unit": "Nm",
+   "kind": "float",
+   "min": 0.0,
+   "max": 200.0,
+   "step": 1.0
+  },
+  {
+   "id": "Differentials.Rear.LSDFrictionPlates",
+   "corners": [
+    "Differentials.Rear.LSDFrictionPlates"
+   ],
+   "section": "Differentials",
+   "label": "Plates Number Rear",
+   "axle": "Rear",
+   "suffix": "LSDFrictionPlates",
+   "order": 5060,
+   "unit": "",
+   "kind": "int",
+   "min": 0.0,
+   "max": 4.0,
+   "step": 1
+  },
+  {
+   "id": "Wheels.Front.TyrePressure",
+   "corners": [
+    "Wheels.FrontLeft.TyrePressure",
+    "Wheels.FrontRight.TyrePressure"
+   ],
+   "section": "Wheels",
+   "label": "Pressure Front",
+   "axle": "Front",
+   "suffix": "TyrePressure",
+   "order": 6020,
+   "unit": "psi",
+   "kind": "float",
+   "min": 10.0,
+   "max": 40.0,
+   "step": 1.0
+  },
+  {
+   "id": "Wheels.Front.Camber",
+   "corners": [
+    "Wheels.FrontLeft.Camber",
+    "Wheels.FrontRight.Camber"
+   ],
+   "section": "Wheels",
+   "label": "Camber Front",
+   "axle": "Front",
+   "suffix": "Camber",
+   "order": 6030,
+   "unit": "°",
+   "kind": "float",
+   "min": -3.0,
+   "max": 0.0,
+   "step": 0.1
+  },
+  {
+   "id": "Wheels.Front.Toe",
+   "corners": [
+    "Wheels.FrontLeft.Toe",
+    "Wheels.FrontRight.Toe"
+   ],
+   "section": "Wheels",
+   "label": "Toe Front",
+   "axle": "Front",
+   "suffix": "Toe",
+   "order": 6040,
+   "unit": "m",
+   "kind": "float",
+   "min": -0.01,
+   "max": 0.01,
+   "step": 0.0001
+  },
+  {
+   "id": "Wheels.Rear.TyrePressure",
+   "corners": [
+    "Wheels.RearLeft.TyrePressure",
+    "Wheels.RearRight.TyrePressure"
+   ],
+   "section": "Wheels",
+   "label": "Pressure Rear",
+   "axle": "Rear",
+   "suffix": "TyrePressure",
+   "order": 6050,
+   "unit": "psi",
+   "kind": "float",
+   "min": 10.0,
+   "max": 40.0,
+   "step": 1.0
+  },
+  {
+   "id": "Brakes.Front.Disc",
+   "corners": [
+    "Brakes.FrontLeft.Disc",
+    "Brakes.FrontRight.Disc"
+   ],
+   "section": "Brakes",
+   "label": "Brake Discs Front",
+   "axle": "Front",
+   "suffix": "Disc",
+   "order": 7010,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Discs",
+   "options": [
+    {
+     "id": "AlfaRomeo_250mm_Type1_250x22_Planar_4x108_AlfaRomeoDisc00",
+     "label": "250/140x22 P Type1"
+    },
+    {
+     "id": "Brembo_08.2567.30_267x11_Planar_4x108_BremboDisc02",
+     "label": "267/175x11 P Type1"
+    }
+   ]
+  },
+  {
+   "id": "Brakes.Front.Caliper",
+   "corners": [
+    "Brakes.FrontLeft.Caliper",
+    "Brakes.FrontRight.Caliper"
+   ],
+   "section": "Brakes",
+   "label": "Brake Calipers Front",
+   "axle": "Front",
+   "suffix": "Caliper",
+   "order": 7020,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Calipers",
+   "dependsOn": "Brakes.Front.Disc",
+   "optionsBy": {
+    "AlfaRomeo_250mm_Type1_250x22_Planar_4x108_AlfaRomeoDisc00": [
+     {
+      "id": "ATE_Porsche_911_S-Type_2x48_ATECaliper00",
+      "label": "2x48 Type2"
+     }
+    ],
+    "Brembo_08.2567.30_267x11_Planar_4x108_BremboDisc02": [
+     {
+      "id": "ATE_Alfa_1300/1600_M-Type_2x48",
+      "label": "2x48 Type1"
+     }
+    ]
+   }
+  },
+  {
+   "id": "Brakes.Front.PadCompound",
+   "corners": [
+    "Brakes.FrontLeft.PadCompound",
+    "Brakes.FrontRight.PadCompound"
+   ],
+   "section": "Brakes",
+   "label": "Brake Pads Front",
+   "axle": "Front",
+   "suffix": "PadCompound",
+   "order": 7030,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Pads",
+   "dependsOn": "Brakes.Front.Caliper",
+   "optionsBy": {
+    "ATE_Alfa_1300/1600_M-Type_2x48": [
+     {
+      "id": "Type06_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type06_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type06_Hard",
+      "label": "Hard"
+     }
+    ],
+    "ATE_Porsche_911_S-Type_2x48_ATECaliper00": [
+     {
+      "id": "Type07_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type07_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type07_Hard",
+      "label": "Hard"
+     }
+    ]
+   }
+  },
+  {
+   "id": "Brakes.BrakesMain.ProportioningRatio",
+   "corners": [
+    "Brakes.BrakesMain.ProportioningRatio"
+   ],
+   "section": "Brakes",
+   "label": "Proportioning Ratio",
+   "axle": "",
+   "suffix": "ProportioningRatio",
+   "order": 7040,
+   "unit": "",
+   "kind": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01
+  },
+  {
+   "id": "Brakes.BrakesMain.ProportioningPreload",
+   "corners": [
+    "Brakes.BrakesMain.ProportioningPreload"
+   ],
+   "section": "Brakes",
+   "label": "Proportioning Preload",
+   "axle": "",
+   "suffix": "ProportioningPreload",
+   "order": 7045,
+   "unit": "MPa",
+   "kind": "float",
+   "min": 1.75,
+   "max": 4.0,
+   "step": 0.25
+  },
+  {
+   "id": "Brakes.BrakesMain.MasterCylinder",
+   "corners": [
+    "Brakes.BrakesMain.MasterCylinder"
+   ],
+   "section": "Brakes",
+   "label": "Master Cylinder",
+   "axle": "",
+   "suffix": "MasterCylinder",
+   "order": 7050,
+   "unit": "",
+   "kind": "option",
+   "wrap": "MasterCylindersSets",
+   "options": [
+    {
+     "id": "AlfaRomeoGiuliaGTA1300Junior_Set0",
+     "label": "20.64_20.64"
+    },
+    {
+     "id": "AlfaRomeoGiuliaGTA1300Junior_Set1",
+     "label": "22.23_22.23"
+    }
+   ]
+  },
+  {
+   "id": "Brakes.BrakesMain.HandbrakeForce",
+   "corners": [
+    "Brakes.BrakesMain.HandbrakeForce"
+   ],
+   "section": "Brakes",
+   "label": "Handbrake Force",
+   "axle": "",
+   "suffix": "HandbrakeForce",
+   "order": 7070,
+   "unit": "",
+   "kind": "float",
+   "min": 0.5,
+   "max": 1.5,
+   "step": 0.01
+  },
+  {
+   "id": "Brakes.Rear.Disc",
+   "corners": [
+    "Brakes.RearLeft.Disc",
+    "Brakes.RearRight.Disc"
+   ],
+   "section": "Brakes",
+   "label": "Brake Discs Rear",
+   "axle": "Rear",
+   "suffix": "Disc",
+   "order": 7080,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Discs",
+   "options": [
+    {
+     "id": "ATE_24.0109-0101.1_267x9.5_Planar_4x108_ATEDisc00",
+     "label": "267/185x9.5 P Type1"
+    }
+   ]
+  },
+  {
+   "id": "Brakes.Rear.Caliper",
+   "corners": [
+    "Brakes.RearLeft.Caliper",
+    "Brakes.RearRight.Caliper"
+   ],
+   "section": "Brakes",
+   "label": "Brake Calipers Rear",
+   "axle": "Rear",
+   "suffix": "Caliper",
+   "order": 7090,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Calipers",
+   "dependsOn": "Brakes.Rear.Disc",
+   "optionsBy": {
+    "ATE_24.0109-0101.1_267x9.5_Planar_4x108_ATEDisc00": [
+     {
+      "id": "ATE_Alfa_1300/1600_2x30_ATECaliper01",
+      "label": "2x30 Type1"
+     }
+    ]
+   }
+  },
+  {
+   "id": "Brakes.Rear.PadCompound",
+   "corners": [
+    "Brakes.RearLeft.PadCompound",
+    "Brakes.RearRight.PadCompound"
+   ],
+   "section": "Brakes",
+   "label": "Brake Pads Rear",
+   "axle": "Rear",
+   "suffix": "PadCompound",
+   "order": 7100,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Pads",
+   "dependsOn": "Brakes.Rear.Caliper",
+   "optionsBy": {
+    "ATE_Alfa_1300/1600_2x30_ATECaliper01": [
+     {
+      "id": "Type08_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type08_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type08_Hard",
+      "label": "Hard"
+     }
+    ]
+   }
+  }
+ ],
+ "setups": [
+  {
+   "name": "Tarmac · Balanced",
+   "surface": "Tarmac",
+   "preset": "Balanced",
+   "values": {
+    "Gearbox.GearboxMain.GearsSet": "AlfaRomeoGiuliaGTAJunior1300Set0",
+    "Differentials.Rear.DifferentialRatio": "43//9",
+    "Differentials.Rear.LSDRamps": "60_70",
+    "Differentials.Rear.LSDPreload": 80,
+    "Differentials.Rear.LSDFrictionPlates": 4,
+    "Wheels.Front.TyrePressure": 27,
+    "Wheels.Front.Camber": -0.5,
+    "Wheels.Front.Toe": 0.0005,
+    "Wheels.Rear.TyrePressure": 27,
+    "Brakes.Front.Disc": "AlfaRomeo_250mm_Type1_250x22_Planar_4x108_AlfaRomeoDisc00",
+    "Brakes.Front.Caliper": "ATE_Porsche_911_S-Type_2x48_ATECaliper00",
+    "Brakes.Front.PadCompound": "Type07_Medium",
+    "Brakes.BrakesMain.ProportioningRatio": 0.35,
+    "Brakes.BrakesMain.ProportioningPreload": 1.75,
+    "Brakes.BrakesMain.MasterCylinder": "AlfaRomeoGiuliaGTA1300Junior_Set0",
+    "Brakes.BrakesMain.HandbrakeForce": 1,
+    "Brakes.Rear.Disc": "ATE_24.0109-0101.1_267x9.5_Planar_4x108_ATEDisc00",
+    "Brakes.Rear.Caliper": "ATE_Alfa_1300/1600_2x30_ATECaliper01",
+    "Brakes.Rear.PadCompound": "Type08_Medium"
+   }
+  },
+  {
+   "name": "Gravel · Balanced",
+   "surface": "Gravel",
+   "preset": "Balanced",
+   "values": {
+    "Gearbox.GearboxMain.GearsSet": "AlfaRomeoGiuliaGTAJunior1300Set4",
+    "Differentials.Rear.DifferentialRatio": "43//7",
+    "Differentials.Rear.LSDRamps": "60_70",
+    "Differentials.Rear.LSDPreload": 80,
+    "Differentials.Rear.LSDFrictionPlates": 4,
+    "Wheels.Front.TyrePressure": 31,
+    "Wheels.Front.Camber": -1.9,
+    "Wheels.Front.Toe": 0.0005,
+    "Wheels.Rear.TyrePressure": 30,
+    "Brakes.Front.Disc": "Brembo_08.2567.30_267x11_Planar_4x108_BremboDisc02",
+    "Brakes.Front.Caliper": "ATE_Alfa_1300/1600_M-Type_2x48",
+    "Brakes.Front.PadCompound": "Type06_Medium",
+    "Brakes.BrakesMain.ProportioningRatio": 0.35,
+    "Brakes.BrakesMain.ProportioningPreload": 1.75,
+    "Brakes.BrakesMain.MasterCylinder": "AlfaRomeoGiuliaGTA1300Junior_Set0",
+    "Brakes.BrakesMain.HandbrakeForce": 1,
+    "Brakes.Rear.Disc": "ATE_24.0109-0101.1_267x9.5_Planar_4x108_ATEDisc00",
+    "Brakes.Rear.Caliper": "ATE_Alfa_1300/1600_2x30_ATECaliper01",
+    "Brakes.Rear.PadCompound": "Type08_Medium"
+   }
+  }
+ ]
+}

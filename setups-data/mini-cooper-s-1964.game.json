@@ -1,0 +1,832 @@
+{
+ "slug": "mini-cooper-s-1964",
+ "gameVersion": "0.7",
+ "car": {
+  "name": "Mini Cooper S 1275",
+  "mass": 587.9600219726562,
+  "fuel": {
+   "litres": 20,
+   "density": 0.74
+  },
+  "inertia": [
+   478,
+   457,
+   158
+  ],
+  "wheelbase": 2.0350000858306885,
+  "frontWeight": 0.6259999871253967,
+  "track": {
+   "front": 1.312000036239624,
+   "rear": 1.2680000066757202
+  },
+  "baseY": {
+   "front": -0.2939999997615814,
+   "rear": -0.29100000858306885
+  },
+  "hub": {
+   "front": {
+    "Mass": 26.25,
+    "AdjusterRing": 0.012000000104308128,
+    "K": 550000,
+    "ProgressiveK": 15000000,
+    "HelperK": 20000,
+    "HelperRange": 0,
+    "StaticCamber": -1.5,
+    "Damper": {
+     "FastThresholdBump": 0.05000000074505806,
+     "FastThresholdRebound": 0.05000000074505806,
+     "Slow": {
+      "Bump": 2750,
+      "Rebound": 4500
+     },
+     "Fast": {
+      "Bump": 2250,
+      "Rebound": 4500
+     }
+    }
+   },
+   "rear": {
+    "Mass": 23.770000457763672,
+    "AdjusterRing": 0.009999999776482582,
+    "K": 550000,
+    "ProgressiveK": 15000000,
+    "HelperK": 20000,
+    "HelperRange": 0,
+    "ToeOut": -0.0003000000142492354,
+    "StaticCamber": -0.5,
+    "Damper": {
+     "FastThresholdBump": 0.05000000074505806,
+     "FastThresholdRebound": 0.05000000074505806,
+     "Slow": {
+      "Bump": 1500,
+      "Rebound": 2250
+     },
+     "Fast": {
+      "Bump": 1250,
+      "Rebound": 2250
+     }
+    }
+   }
+  },
+  "arb": {
+   "front": 2500,
+   "rear": 3500
+  },
+  "suspension": {
+   "front": {
+    "HubInertiaBox": [
+     0.17,
+     0.488,
+     0.488
+    ],
+    "UseHubInertiaCylinder": true,
+    "HubInertiaCylinderRad": 0.24400000274181366,
+    "HubInertiaCylinderLen": 0.17000000178813934,
+    "SpringCarAttachment": [
+     0.275,
+     0.255,
+     -0.035
+    ],
+    "SpringHubAttachment": [
+     0.275,
+     0.095,
+     -0.035
+    ],
+    "DamperCarAttachment": [
+     0.1275,
+     0.335,
+     -0.05
+    ],
+    "DamperHubAttachment": [
+     0.15,
+     0.075,
+     -0.025
+    ],
+    "BpUpCarAttachment": [
+     0.1675,
+     0.165,
+     0
+    ],
+    "BpUpHubAttachment": [
+     0.15,
+     0.1075,
+     0
+    ],
+    "BpUpDef": {
+     "Bumpstop": -1,
+     "stop": {
+      "asset": "DA_Bumpstop_00",
+      "Length": 0.04399999976158142,
+      "BaseArea": 0.001449999981559813,
+      "AreaReduction": 0.6499999761581421,
+      "C1Coeff": 0.27000001072883606,
+      "C2Coeff": 0.05000000074505806,
+      "DampingBump": 100,
+      "DampingRebound": 2000
+     }
+    },
+    "BpDnCarAttachment": [
+     0.275,
+     0.06,
+     -0.06
+    ],
+    "BpDnHubAttachment": [
+     0.275,
+     0.08,
+     -0.06
+    ],
+    "BpDnDef": {
+     "Bumpstop": -2,
+     "stop": {
+      "asset": "DA_Bumpstop_01",
+      "Length": 0.009999999776482582,
+      "BaseArea": 0.0006000000284984708,
+      "AreaReduction": 0,
+      "C1Coeff": 0.5699999928474426,
+      "C2Coeff": 0.11999999731779099,
+      "DampingBump": 100,
+      "DampingRebound": 2000
+     }
+    },
+    "SteerRefBottom": [
+     0.0785,
+     -0.075,
+     0.0135
+    ],
+    "SteerRefUpper": [
+     0.105,
+     0.0825,
+     0.005
+    ],
+    "EnergyAntiBreaking": true,
+    "JointFixingAntiBreaking": true,
+    "MaxVerticalEnergy": 11000,
+    "MaxHorizontalEnergy": 5000,
+    "SpringHubAttachmentBody": "UCA",
+    "DamperHubAttachmentBody": "UCA",
+    "BpUpHubAttachmentBody": "UCA",
+    "BpDnHubAttachmentBody": "UCA",
+    "Bodies": [
+     {
+      "Name": "UCA",
+      "Mass": 3.5,
+      "Position": [
+       0.2125,
+       0.0856,
+       -0.008
+      ],
+      "Size": [
+       0.215,
+       0.01,
+       0.05
+      ],
+      "IsSymmetrical": true,
+      "IsAxle": 0,
+      "IsPitman": 0
+     }
+    ],
+    "Joints": [
+     {
+      "Name": "CAR_UCA",
+      "Body_1": "",
+      "Body_2": "UCA",
+      "Type": 2,
+      "Attachment_Inside": [
+       0.32,
+       0.0925,
+       0.02
+      ],
+      "Attachment_Outside": [
+       0.32,
+       0.085,
+       -0.06
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "HUB_UCA",
+      "Body_1": "UCA",
+      "Body_2": "",
+      "Type": 5,
+      "Attachment_Inside": [
+       0.105,
+       0.0825,
+       0.005
+      ],
+      "Attachment_Outside": [
+       0.105,
+       0.0825,
+       0.005
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "LCA_Front",
+      "Body_1": "",
+      "Body_2": "",
+      "Type": 1,
+      "Attachment_Inside": [
+       0.3,
+       -0.04,
+       0.38
+      ],
+      "Attachment_Outside": [
+       0.0785,
+       -0.075,
+       0.0135
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "LCA_Rear",
+      "Body_1": "",
+      "Body_2": "",
+      "Type": 1,
+      "Attachment_Inside": [
+       0.365,
+       -0.03,
+       -0.055
+      ],
+      "Attachment_Outside": [
+       0.0785,
+       -0.075,
+       0.0135
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "SteeringRod",
+      "Body_1": "",
+      "Body_2": "",
+      "Type": 1,
+      "Attachment_Inside": [
+       0.34,
+       0.03,
+       -0.128
+      ],
+      "Attachment_Outside": [
+       0.125,
+       0.01,
+       -0.128
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": true,
+      "IsSymmetrical": true
+     }
+    ],
+    "asset": "DA_MiniCooperS1275_Suspension_Front"
+   },
+   "rear": {
+    "HubInertiaBox": [
+     0.17,
+     0.488,
+     0.488
+    ],
+    "UseHubInertiaCylinder": true,
+    "HubInertiaCylinderRad": 0.24400000274181366,
+    "HubInertiaCylinderLen": 0.17000000178813934,
+    "SpringCarAttachment": [
+     0.155,
+     0.03,
+     -0.06
+    ],
+    "SpringHubAttachment": [
+     0.155,
+     -0.029,
+     0.265
+    ],
+    "DamperCarAttachment": [
+     0.115,
+     0.3,
+     0
+    ],
+    "DamperHubAttachment": [
+     0.115,
+     0,
+     0
+    ],
+    "BpUpCarAttachment": [
+     0.115,
+     0.083,
+     0.15
+    ],
+    "BpUpHubAttachment": [
+     0.115,
+     0.013,
+     0.15
+    ],
+    "BpUpDef": {
+     "Bumpstop": -1,
+     "stop": {
+      "asset": "DA_Bumpstop_00",
+      "Length": 0.04399999976158142,
+      "BaseArea": 0.001449999981559813,
+      "AreaReduction": 0.6499999761581421,
+      "C1Coeff": 0.27000001072883606,
+      "C2Coeff": 0.05000000074505806,
+      "DampingBump": 100,
+      "DampingRebound": 2000
+     }
+    },
+    "BpDnType": 2,
+    "BpDnDef": {
+     "Gap": 0.054999999701976776,
+     "Bumpstop": -2,
+     "stop": {
+      "asset": "DA_Bumpstop_02",
+      "Length": 0.009999999776482582,
+      "BaseArea": 0.0008999999845400453,
+      "AreaReduction": 0,
+      "C1Coeff": 0.5699999928474426,
+      "C2Coeff": 0.11999999731779099,
+      "DampingBump": 100,
+      "DampingRebound": 2000
+     }
+    },
+    "SteerRefBottom": [
+     0,
+     0.05,
+     -0.0045
+    ],
+    "SteerRefUpper": [
+     0,
+     -0.05,
+     0.0045
+    ],
+    "EnergyAntiBreaking": true,
+    "JointFixingAntiBreaking": true,
+    "MaxVerticalEnergy": 11000,
+    "MaxHorizontalEnergy": 5000,
+    "XzDispacementThereshold": 0.6000000238418579,
+    "Joints": [
+     {
+      "Name": "Trail_Hinge",
+      "Body_1": "",
+      "Body_2": "",
+      "Type": 2,
+      "Attachment_Inside": [
+       0.2,
+       0.025,
+       0.3
+      ],
+      "Attachment_Outside": [
+       0,
+       0.025,
+       0.3
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     }
+    ],
+    "asset": "DA_MiniCooperS1275_Suspension_Rear"
+   }
+  },
+  "compounds": {
+   "TarmacSoft": {
+    "front": {
+     "tyre": {
+      "width": 0.17000000178813934,
+      "radius": 0.24400000274181366,
+      "mass": 5.400000095367432,
+      "stiffnessDeflated": 33000,
+      "stiffnessPerPsi": 5010,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "170/70R10",
+      "model": "Dunlop Motorsport D93J 165/70R10",
+      "rimDiameter": 0.254
+     },
+     "disc": "Mini_7.5in_Type1_190.5x9.5_Planar_4x101.6_MiniDisc00"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.17000000178813934,
+      "radius": 0.24400000274181366,
+      "mass": 5.400000095367432,
+      "stiffnessDeflated": 33000,
+      "stiffnessPerPsi": 5010,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "170/70R10",
+      "model": "Dunlop Motorsport D93J 165/70R10",
+      "rimDiameter": 0.254
+     },
+     "disc": "Mini_7in_Cooper_S_210x31.75_Planar_4x101.6_MiniDrum00"
+    }
+   },
+   "TarmacMedium": {
+    "front": {
+     "tyre": {
+      "width": 0.17000000178813934,
+      "radius": 0.24400000274181366,
+      "mass": 5.400000095367432,
+      "stiffnessDeflated": 33500,
+      "stiffnessPerPsi": 5305,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "170/70R10",
+      "model": "Dunlop Motorsport D93J 165/70R10",
+      "rimDiameter": 0.254
+     },
+     "disc": "Mini_7.5in_Type1_190.5x9.5_Planar_4x101.6_MiniDisc00"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.17000000178813934,
+      "radius": 0.24400000274181366,
+      "mass": 5.400000095367432,
+      "stiffnessDeflated": 33500,
+      "stiffnessPerPsi": 5305,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "170/70R10",
+      "model": "Dunlop Motorsport D93J 165/70R10",
+      "rimDiameter": 0.254
+     },
+     "disc": "Mini_7in_Cooper_S_210x31.75_Planar_4x101.6_MiniDrum00"
+    }
+   },
+   "TarmacHard": {
+    "front": {
+     "tyre": {
+      "width": 0.17000000178813934,
+      "radius": 0.24400000274181366,
+      "mass": 5.400000095367432,
+      "stiffnessDeflated": 33750,
+      "stiffnessPerPsi": 5675,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "170/70R10",
+      "model": "Dunlop Motorsport D93J 165/70R10",
+      "rimDiameter": 0.254
+     },
+     "disc": "Mini_7.5in_Type1_190.5x9.5_Planar_4x101.6_MiniDisc00"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.17000000178813934,
+      "radius": 0.24400000274181366,
+      "mass": 5.400000095367432,
+      "stiffnessDeflated": 33750,
+      "stiffnessPerPsi": 5675,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "170/70R10",
+      "model": "Dunlop Motorsport D93J 165/70R10",
+      "rimDiameter": 0.254
+     },
+     "disc": "Mini_7in_Cooper_S_210x31.75_Planar_4x101.6_MiniDrum00"
+    }
+   },
+   "TarmacWet": {
+    "front": {
+     "tyre": {
+      "width": 0.17000000178813934,
+      "radius": 0.24400000274181366,
+      "mass": 5.400000095367432,
+      "stiffnessDeflated": 33000,
+      "stiffnessPerPsi": 5010,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "170/70R10",
+      "model": "Dunlop Motorsport D93J 165/70R10",
+      "rimDiameter": 0.254
+     },
+     "disc": "Mini_7.5in_Type1_190.5x9.5_Planar_4x101.6_MiniDisc00"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.17000000178813934,
+      "radius": 0.24400000274181366,
+      "mass": 5.400000095367432,
+      "stiffnessDeflated": 33000,
+      "stiffnessPerPsi": 5010,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "170/70R10",
+      "model": "Dunlop Motorsport D93J 165/70R10",
+      "rimDiameter": 0.254
+     },
+     "disc": "Mini_7in_Cooper_S_210x31.75_Planar_4x101.6_MiniDrum00"
+    }
+   },
+   "TarmacWinter": {
+    "front": {
+     "tyre": {
+      "width": 0.14499999582767487,
+      "radius": 0.2549999952316284,
+      "mass": 7.599999904632568,
+      "stiffnessDeflated": 30250,
+      "stiffnessPerPsi": 4550,
+      "damping": 400,
+      "pressureIdeal": 28,
+      "code": "145/90R10",
+      "model": "Black Rocket BR120 165/70-10",
+      "rimDiameter": 0.254
+     },
+     "disc": "Mini_7.5in_Type1_190.5x9.5_Planar_4x101.6_MiniDisc00"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.14499999582767487,
+      "radius": 0.2549999952316284,
+      "mass": 7.599999904632568,
+      "stiffnessDeflated": 30250,
+      "stiffnessPerPsi": 4550,
+      "damping": 400,
+      "pressureIdeal": 28,
+      "code": "145/90R10",
+      "model": "Black Rocket BR120 165/70-10",
+      "rimDiameter": 0.254
+     },
+     "disc": "Mini_7in_Cooper_S_210x31.75_Planar_4x101.6_MiniDrum00"
+    }
+   },
+   "TarmacSnow": {
+    "front": {
+     "tyre": {
+      "width": 0.14499999582767487,
+      "radius": 0.2549999952316284,
+      "mass": 7.599999904632568,
+      "stiffnessDeflated": 30250,
+      "stiffnessPerPsi": 4550,
+      "damping": 400,
+      "pressureIdeal": 28,
+      "code": "145/90R10",
+      "model": "Black Rocket BR120 165/70-10",
+      "rimDiameter": 0.254
+     },
+     "disc": "Mini_7.5in_Type1_190.5x9.5_Planar_4x101.6_MiniDisc00"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.14499999582767487,
+      "radius": 0.2549999952316284,
+      "mass": 7.599999904632568,
+      "stiffnessDeflated": 30250,
+      "stiffnessPerPsi": 4550,
+      "damping": 400,
+      "pressureIdeal": 28,
+      "code": "145/90R10",
+      "model": "Black Rocket BR120 165/70-10",
+      "rimDiameter": 0.254
+     },
+     "disc": "Mini_7in_Cooper_S_210x31.75_Planar_4x101.6_MiniDrum00"
+    }
+   },
+   "GravelSoft": {
+    "front": {
+     "tyre": {
+      "width": 0.14499999582767487,
+      "radius": 0.2549999952316284,
+      "mass": 6,
+      "stiffnessDeflated": 36000,
+      "stiffnessPerPsi": 2960,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "145/90R10",
+      "model": "Black Rocket BR44 165/70-10",
+      "rimDiameter": 0.254
+     },
+     "disc": "Mini_7.5in_Type1_190.5x9.5_Planar_4x101.6_MiniDisc00"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.14499999582767487,
+      "radius": 0.2549999952316284,
+      "mass": 6,
+      "stiffnessDeflated": 36000,
+      "stiffnessPerPsi": 2960,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "145/90R10",
+      "model": "Black Rocket BR44 165/70-10",
+      "rimDiameter": 0.254
+     },
+     "disc": "Mini_7in_Cooper_S_210x31.75_Planar_4x101.6_MiniDrum00"
+    }
+   },
+   "GravelMedium": {
+    "front": {
+     "tyre": {
+      "width": 0.14499999582767487,
+      "radius": 0.2549999952316284,
+      "mass": 6,
+      "stiffnessDeflated": 36500,
+      "stiffnessPerPsi": 3100,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "145/90R10",
+      "model": "Black Rocket BR44 165/70-10",
+      "rimDiameter": 0.254
+     },
+     "disc": "Mini_7.5in_Type1_190.5x9.5_Planar_4x101.6_MiniDisc00"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.14499999582767487,
+      "radius": 0.2549999952316284,
+      "mass": 6,
+      "stiffnessDeflated": 36500,
+      "stiffnessPerPsi": 3100,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "145/90R10",
+      "model": "Black Rocket BR44 165/70-10",
+      "rimDiameter": 0.254
+     },
+     "disc": "Mini_7in_Cooper_S_210x31.75_Planar_4x101.6_MiniDrum00"
+    }
+   },
+   "GravelHard": {
+    "front": {
+     "tyre": {
+      "width": 0.14499999582767487,
+      "radius": 0.2549999952316284,
+      "mass": 6,
+      "stiffnessDeflated": 37000,
+      "stiffnessPerPsi": 3245,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "145/90R10",
+      "model": "Black Rocket BR44 165/70-10",
+      "rimDiameter": 0.254
+     },
+     "disc": "Mini_7.5in_Type1_190.5x9.5_Planar_4x101.6_MiniDisc00"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.14499999582767487,
+      "radius": 0.2549999952316284,
+      "mass": 6,
+      "stiffnessDeflated": 37000,
+      "stiffnessPerPsi": 3245,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "145/90R10",
+      "model": "Black Rocket BR44 165/70-10",
+      "rimDiameter": 0.254
+     },
+     "disc": "Mini_7in_Cooper_S_210x31.75_Planar_4x101.6_MiniDrum00"
+    }
+   },
+   "FullSnow": {
+    "front": {
+     "tyre": {
+      "width": 0.11500000208616257,
+      "radius": 0.2549999952316284,
+      "mass": 5.5,
+      "stiffnessDeflated": 34750,
+      "stiffnessPerPsi": 6120,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "115/110R10",
+      "model": "Black Rocket BR120 145-10",
+      "rimDiameter": 0.254
+     },
+     "disc": "Mini_7.5in_Type1_190.5x9.5_Planar_4x101.6_MiniDisc00"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.11500000208616257,
+      "radius": 0.2549999952316284,
+      "mass": 5.5,
+      "stiffnessDeflated": 34750,
+      "stiffnessPerPsi": 6120,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "115/110R10",
+      "model": "Black Rocket BR120 145-10",
+      "rimDiameter": 0.254
+     },
+     "disc": "Mini_7in_Cooper_S_210x31.75_Planar_4x101.6_MiniDrum00"
+    }
+   }
+  },
+  "discs": {
+   "Mini_7.5in_Type1_190.5x9.5_Planar_4x101.6_MiniDisc00": {
+    "id": "Mini_7.5in_Type1_190.5x9.5_Planar_4x101.6_MiniDisc00",
+    "label": "190.5/99x9.5 P Type1",
+    "diameter": 0.19050000607967377,
+    "thickness": 0.009499999694526196,
+    "effRadius": 0.07599999755620956
+   },
+   "Mini_7in_Cooper_S_210x31.75_Planar_4x101.6_MiniDrum00": {
+    "id": "Mini_7in_Cooper_S_210x31.75_Planar_4x101.6_MiniDrum00",
+    "label": "210/178x31.75 P Type1",
+    "diameter": 0.20999999344348907,
+    "thickness": 0.009999999776482582,
+    "effRadius": 0.08900000154972076
+   }
+  }
+ },
+ "stages": [
+  {
+   "id": "Munster",
+   "name": "Vallée de Munster",
+   "location": "Alsace",
+   "surfaces": [
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "Saverne",
+   "name": "Saverne",
+   "location": "Alsace",
+   "surfaces": [
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "WalesS4HafrenSouth",
+   "name": "Hafren South",
+   "location": "Wales",
+   "surfaces": [
+    "Gravel"
+   ]
+  },
+  {
+   "id": "WalesS3HafrenNorth",
+   "name": "Hafren North",
+   "location": "Wales",
+   "surfaces": [
+    "Gravel"
+   ]
+  },
+  {
+   "id": "LivignoTestTrack01",
+   "name": "Ice Track",
+   "location": "Livigno Circuit",
+   "surfaces": [
+    "Gravel",
+    "Snow"
+   ]
+  },
+  {
+   "id": "MonteCarloS1Bollene",
+   "name": "Col de Turini",
+   "location": "Monte Carlo",
+   "surfaces": [
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "MonteCarloS2Sisteron",
+   "name": "Sisteron",
+   "location": "Monte Carlo",
+   "surfaces": [
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "GreeceS4Loutraki",
+   "name": "Loutraki",
+   "location": "Greece",
+   "surfaces": [
+    "Gravel"
+   ]
+  },
+  {
+   "id": "GreeceS3Elatia",
+   "name": "Elatia",
+   "location": "Greece",
+   "surfaces": [
+    "Gravel",
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "SwedenS1Vargasen",
+   "name": "Vargåsen",
+   "location": "Sweden",
+   "surfaces": [
+    "Gravel",
+    "Snow"
+   ]
+  },
+  {
+   "id": "SwedenS3Fredriksberg",
+   "name": "Fredriksberg",
+   "location": "Sweden",
+   "surfaces": [
+    "Gravel",
+    "Snow"
+   ]
+  }
+ ]
+}

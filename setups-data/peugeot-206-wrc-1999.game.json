@@ -1,0 +1,920 @@
+{
+ "slug": "peugeot-206-wrc-1999",
+ "gameVersion": "0.7",
+ "car": {
+  "name": "Peugeot 206 WRC",
+  "mass": 1108,
+  "fuel": {
+   "litres": 20,
+   "density": 0.74
+  },
+  "inertia": [
+   1428,
+   1366,
+   353
+  ],
+  "wheelbase": 2.447999954223633,
+  "frontWeight": 0.5809999704360962,
+  "track": {
+   "front": 1.6039999723434448,
+   "rear": 1.6039999723434448
+  },
+  "baseY": {
+   "front": -0.18199999630451202,
+   "rear": -0.18000000715255737
+  },
+  "hub": {
+   "front": {
+    "Mass": 52.900001525878906,
+    "AdjusterRing": 0.061000000685453415,
+    "K": 60000,
+    "HelperRange": 0,
+    "ToeOut": 0.00009999999747378752,
+    "StaticCamber": -2.9000000953674316,
+    "Damper": {
+     "FastThresholdBump": 0.10000000149011612,
+     "FastThresholdRebound": 0.10000000149011612,
+     "Slow": {
+      "Bump": 4250,
+      "Rebound": 7250
+     },
+     "Fast": {
+      "Bump": 3750,
+      "Rebound": 7250
+     }
+    }
+   },
+   "rear": {
+    "Mass": 48.599998474121094,
+    "AdjusterRing": 0.061000000685453415,
+    "K": 45000,
+    "HelperRange": 0,
+    "StaticCamber": -2.700000047683716,
+    "Damper": {
+     "FastThresholdBump": 0.10000000149011612,
+     "FastThresholdRebound": 0.10000000149011612,
+     "Slow": {
+      "Bump": 3500,
+      "Rebound": 6750
+     },
+     "Fast": {
+      "Bump": 3000,
+      "Rebound": 6750
+     }
+    }
+   }
+  },
+  "arb": {
+   "front": 19500,
+   "rear": 16500
+  },
+  "suspension": {
+   "front": {
+    "HubInertiaBox": [
+     0.225,
+     0.648,
+     0.648
+    ],
+    "UseHubInertiaCylinder": true,
+    "HubInertiaCylinderRad": 0.3240000009536743,
+    "HubInertiaCylinderLen": 0.22499999403953552,
+    "SpringCarAttachment": [
+     0.2525,
+     0.42,
+     -0.06
+    ],
+    "SpringHubAttachment": [
+     0.1625,
+     0.08,
+     -0.01
+    ],
+    "DamperCarAttachment": [
+     0.2525,
+     0.42,
+     -0.06
+    ],
+    "DamperHubAttachment": [
+     0.1625,
+     0.08,
+     -0.01
+    ],
+    "BpUpType": 2,
+    "BpUpDef": {
+     "Gap": 0.03999999910593033,
+     "Bumpstop": -2,
+     "stop": {
+      "asset": "DA_Bumpstop_11",
+      "Length": 0.05,
+      "BaseArea": 0.0020000000949949026,
+      "AreaReduction": 0.75,
+      "C1Coeff": 0.8500000238418579,
+      "C2Coeff": 0.17000000178813934,
+      "DampingBump": 250,
+      "DampingRebound": 2500
+     }
+    },
+    "BpDnType": 2,
+    "BpDnDef": {
+     "Gap": 0.11999999731779099,
+     "Bumpstop": -1,
+     "stop": {
+      "asset": "DA_Bumpstop_08",
+      "Length": 0.009999999776482582,
+      "BaseArea": 0.0020000000949949026,
+      "AreaReduction": 0,
+      "C1Coeff": 0.5699999928474426,
+      "C2Coeff": 0.11999999731779099,
+      "DampingBump": 100,
+      "DampingRebound": 2000
+     }
+    },
+    "SteerRefBottom": [
+     0.1125,
+     -0.17,
+     0.02
+    ],
+    "SteerRefUpper": [
+     0.2525,
+     0.42,
+     -0.06
+    ],
+    "EnergyAntiBreaking": true,
+    "JointFixingAntiBreaking": true,
+    "MaxVerticalEnergy": 11000,
+    "MaxHorizontalEnergy": 5000,
+    "SpringCarAttachmentBody": "STRUT",
+    "DamperCarAttachmentBody": "STRUT",
+    "BpUpCarAttachmentBody": "STRUT",
+    "BpDnCarAttachmentBody": "STRUT",
+    "Bodies": [
+     {
+      "Name": "STRUT",
+      "Mass": 0.5,
+      "Position": [
+       0.2525,
+       0.42,
+       -0.06
+      ],
+      "Size": [
+       0.05,
+       0.025,
+       0.05
+      ],
+      "IsSymmetrical": true,
+      "IsAxle": 0,
+      "IsPitman": 0
+     }
+    ],
+    "Joints": [
+     {
+      "Name": "HUB_STRUT",
+      "Body_1": "STRUT",
+      "Body_2": "",
+      "Type": 4,
+      "Attachment_Inside": [
+       0.2525,
+       0.42,
+       -0.06
+      ],
+      "Attachment_Outside": [
+       0.1625,
+       0.08,
+       -0.01
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "CAR_STRUT",
+      "Body_1": "",
+      "Body_2": "STRUT",
+      "Type": 5,
+      "Attachment_Inside": [
+       0.2525,
+       0.42,
+       -0.06
+      ],
+      "Attachment_Outside": [
+       0.2525,
+       0.42,
+       -0.06
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "LCA_Front",
+      "Body_1": "",
+      "Body_2": "",
+      "Type": 1,
+      "Attachment_Inside": [
+       0.5525,
+       -0.16,
+       -0.0325
+      ],
+      "Attachment_Outside": [
+       0.1125,
+       -0.17,
+       0.02
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "LCA_Rear",
+      "Body_1": "",
+      "Body_2": "",
+      "Type": 1,
+      "Attachment_Inside": [
+       0.5525,
+       -0.18,
+       -0.3
+      ],
+      "Attachment_Outside": [
+       0.1125,
+       -0.17,
+       0.02
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "SteeringRod",
+      "Body_1": "",
+      "Body_2": "",
+      "Type": 1,
+      "Attachment_Inside": [
+       0.5525,
+       -0.12,
+       -0.18
+      ],
+      "Attachment_Outside": [
+       0.1125,
+       -0.115,
+       -0.08
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": true,
+      "IsSymmetrical": true
+     }
+    ],
+    "asset": "DA_CitroenXsaraWRC_Suspension_Front"
+   },
+   "rear": {
+    "HubInertiaBox": [
+     0.225,
+     0.648,
+     0.648
+    ],
+    "UseHubInertiaCylinder": true,
+    "HubInertiaCylinderRad": 0.3240000009536743,
+    "HubInertiaCylinderLen": 0.22499999403953552,
+    "SpringCarAttachment": [
+     0.3275,
+     0.51,
+     0.01
+    ],
+    "SpringHubAttachment": [
+     0.2075,
+     0.06,
+     0.01
+    ],
+    "DamperCarAttachment": [
+     0.3275,
+     0.51,
+     0.01
+    ],
+    "DamperHubAttachment": [
+     0.2075,
+     0.06,
+     0.01
+    ],
+    "BpUpType": 2,
+    "BpUpDef": {
+     "Gap": 0.05000000074505806,
+     "Bumpstop": -2,
+     "stop": {
+      "asset": "DA_Bumpstop_11",
+      "Length": 0.05,
+      "BaseArea": 0.0020000000949949026,
+      "AreaReduction": 0.75,
+      "C1Coeff": 0.8500000238418579,
+      "C2Coeff": 0.17000000178813934,
+      "DampingBump": 250,
+      "DampingRebound": 2500
+     }
+    },
+    "BpDnType": 2,
+    "BpDnDef": {
+     "Gap": 0.10999999940395355,
+     "Bumpstop": -1,
+     "stop": {
+      "asset": "DA_Bumpstop_08",
+      "Length": 0.009999999776482582,
+      "BaseArea": 0.0020000000949949026,
+      "AreaReduction": 0,
+      "C1Coeff": 0.5699999928474426,
+      "C2Coeff": 0.11999999731779099,
+      "DampingBump": 100,
+      "DampingRebound": 2000
+     }
+    },
+    "SteerRefBottom": [
+     0.1175,
+     -0.13,
+     0
+    ],
+    "SteerRefUpper": [
+     0.3275,
+     0.51,
+     0.01
+    ],
+    "EnergyAntiBreaking": true,
+    "JointFixingAntiBreaking": true,
+    "MaxVerticalEnergy": 11000,
+    "MaxHorizontalEnergy": 5000,
+    "SpringCarAttachmentBody": "STRUT",
+    "DamperCarAttachmentBody": "STRUT",
+    "BpUpCarAttachmentBody": "STRUT",
+    "BpDnCarAttachmentBody": "STRUT",
+    "Bodies": [
+     {
+      "Name": "STRUT",
+      "Mass": 0.5,
+      "Position": [
+       0.3275,
+       0.51,
+       0.01
+      ],
+      "Size": [
+       0.05,
+       0.025,
+       0.05
+      ],
+      "IsSymmetrical": true,
+      "IsAxle": 0,
+      "IsPitman": 0
+     }
+    ],
+    "Joints": [
+     {
+      "Name": "HUB_STRUT",
+      "Body_1": "STRUT",
+      "Body_2": "",
+      "Type": 4,
+      "Attachment_Inside": [
+       0.3275,
+       0.51,
+       0.01
+      ],
+      "Attachment_Outside": [
+       0.2075,
+       0.06,
+       0.01
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "CAR_STRUT",
+      "Body_1": "",
+      "Body_2": "STRUT",
+      "Type": 5,
+      "Attachment_Inside": [
+       0.3275,
+       0.51,
+       0.01
+      ],
+      "Attachment_Outside": [
+       0.3275,
+       0.51,
+       0.01
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "LCA_Front",
+      "Body_1": "",
+      "Body_2": "",
+      "Type": 1,
+      "Attachment_Inside": [
+       0.5575,
+       -0.13,
+       0.24
+      ],
+      "Attachment_Outside": [
+       0.1175,
+       -0.13,
+       0
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "LCA_Rear",
+      "Body_1": "",
+      "Body_2": "",
+      "Type": 1,
+      "Attachment_Inside": [
+       0.5575,
+       -0.13,
+       -0.14
+      ],
+      "Attachment_Outside": [
+       0.1175,
+       -0.13,
+       0
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "SteeringRod",
+      "Body_1": "",
+      "Body_2": "",
+      "Type": 1,
+      "Attachment_Inside": [
+       0.5575,
+       -0.13,
+       -0.14
+      ],
+      "Attachment_Outside": [
+       0.1275,
+       -0.13,
+       -0.08
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": true,
+      "IsSymmetrical": true
+     }
+    ],
+    "asset": "DA_CitroenXsaraWRC_Suspension_Rear"
+   }
+  },
+  "compounds": {
+   "TarmacSoft": {
+    "front": {
+     "tyre": {
+      "width": 0.22499999403953552,
+      "radius": 0.3240000009536743,
+      "mass": 11.5,
+      "stiffnessDeflated": 50000,
+      "stiffnessPerPsi": 7475,
+      "damping": 350,
+      "pressureIdeal": 28,
+      "code": "225/40R18",
+      "model": "Michelin Pilot Sport R 20/65-18",
+      "rimDiameter": 0.4572
+     },
+     "disc": "Brembo_09.5759_370/266-32_370x32_Baffled_5x130_BremboDisc10"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.22499999403953552,
+      "radius": 0.3240000009536743,
+      "mass": 11.5,
+      "stiffnessDeflated": 50000,
+      "stiffnessPerPsi": 7475,
+      "damping": 350,
+      "pressureIdeal": 28,
+      "code": "225/40R18",
+      "model": "Michelin Pilot Sport R 20/65-18",
+      "rimDiameter": 0.4572
+     },
+     "disc": "Brembo_09.5192.15_305x28_Baffled_5x130_BremboDisc11"
+    }
+   },
+   "TarmacMedium": {
+    "front": {
+     "tyre": {
+      "width": 0.22499999403953552,
+      "radius": 0.3240000009536743,
+      "mass": 11.5,
+      "stiffnessDeflated": 50500,
+      "stiffnessPerPsi": 7970,
+      "damping": 350,
+      "pressureIdeal": 28,
+      "code": "225/40R18",
+      "model": "Michelin Pilot Sport R 20/65-18",
+      "rimDiameter": 0.4572
+     },
+     "disc": "Brembo_09.5759_370/266-32_370x32_Baffled_5x130_BremboDisc10"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.22499999403953552,
+      "radius": 0.3240000009536743,
+      "mass": 11.5,
+      "stiffnessDeflated": 50500,
+      "stiffnessPerPsi": 7970,
+      "damping": 350,
+      "pressureIdeal": 28,
+      "code": "225/40R18",
+      "model": "Michelin Pilot Sport R 20/65-18",
+      "rimDiameter": 0.4572
+     },
+     "disc": "Brembo_09.5192.15_305x28_Baffled_5x130_BremboDisc11"
+    }
+   },
+   "TarmacHard": {
+    "front": {
+     "tyre": {
+      "width": 0.22499999403953552,
+      "radius": 0.3240000009536743,
+      "mass": 11.5,
+      "stiffnessDeflated": 51000,
+      "stiffnessPerPsi": 8515,
+      "damping": 350,
+      "pressureIdeal": 28,
+      "code": "225/40R18",
+      "model": "Michelin Pilot Sport R 20/65-18",
+      "rimDiameter": 0.4572
+     },
+     "disc": "Brembo_09.5759_370/266-32_370x32_Baffled_5x130_BremboDisc10"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.22499999403953552,
+      "radius": 0.3240000009536743,
+      "mass": 11.5,
+      "stiffnessDeflated": 51000,
+      "stiffnessPerPsi": 8515,
+      "damping": 350,
+      "pressureIdeal": 28,
+      "code": "225/40R18",
+      "model": "Michelin Pilot Sport R 20/65-18",
+      "rimDiameter": 0.4572
+     },
+     "disc": "Brembo_09.5192.15_305x28_Baffled_5x130_BremboDisc11"
+    }
+   },
+   "TarmacWet": {
+    "front": {
+     "tyre": {
+      "width": 0.21899999678134918,
+      "radius": 0.3244999945163727,
+      "mass": 11.399999618530273,
+      "stiffnessDeflated": 46750,
+      "stiffnessPerPsi": 7125,
+      "damping": 350,
+      "pressureIdeal": 28,
+      "code": "220/45R18",
+      "model": "Michelin Pilot Sport FW 18/65-18",
+      "rimDiameter": 0.4572
+     },
+     "disc": "Brembo_09.5759_370/266-32_370x32_Baffled_5x130_BremboDisc10"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.21899999678134918,
+      "radius": 0.3244999945163727,
+      "mass": 11.399999618530273,
+      "stiffnessDeflated": 46750,
+      "stiffnessPerPsi": 7125,
+      "damping": 350,
+      "pressureIdeal": 28,
+      "code": "220/45R18",
+      "model": "Michelin Pilot Sport FW 18/65-18",
+      "rimDiameter": 0.4572
+     },
+     "disc": "Brembo_09.5192.15_305x28_Baffled_5x130_BremboDisc11"
+    }
+   },
+   "TarmacWinter": {
+    "front": {
+     "tyre": {
+      "width": 0.22100000083446503,
+      "radius": 0.32499998807907104,
+      "mass": 15.300000190734863,
+      "stiffnessDeflated": 65500,
+      "stiffnessPerPsi": 9940,
+      "damping": 400,
+      "pressureIdeal": 28,
+      "code": "220/45R18",
+      "model": "Michelin Pilot Alpin NA 18/65-18",
+      "rimDiameter": 0.4572
+     },
+     "disc": "Brembo_09.5192.15_305x28_Baffled_5x130_BremboDisc11"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.22100000083446503,
+      "radius": 0.32499998807907104,
+      "mass": 15.300000190734863,
+      "stiffnessDeflated": 65500,
+      "stiffnessPerPsi": 9940,
+      "damping": 400,
+      "pressureIdeal": 28,
+      "code": "220/45R18",
+      "model": "Michelin Pilot Alpin NA 18/65-18",
+      "rimDiameter": 0.4572
+     },
+     "disc": "Brembo_09.5192.15_305x28_Baffled_5x130_BremboDisc11"
+    }
+   },
+   "TarmacSnow": {
+    "front": {
+     "tyre": {
+      "width": 0.22100000083446503,
+      "radius": 0.32499998807907104,
+      "mass": 15.300000190734863,
+      "stiffnessDeflated": 65500,
+      "stiffnessPerPsi": 9940,
+      "damping": 400,
+      "pressureIdeal": 28,
+      "code": "220/45R18",
+      "model": "Michelin Pilot Alpin NA 18/65-18",
+      "rimDiameter": 0.4572
+     },
+     "disc": "Brembo_09.5192.15_305x28_Baffled_5x130_BremboDisc11"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.22100000083446503,
+      "radius": 0.32499998807907104,
+      "mass": 15.300000190734863,
+      "stiffnessDeflated": 65500,
+      "stiffnessPerPsi": 9940,
+      "damping": 400,
+      "pressureIdeal": 28,
+      "code": "220/45R18",
+      "model": "Michelin Pilot Alpin NA 18/65-18",
+      "rimDiameter": 0.4572
+     },
+     "disc": "Brembo_09.5192.15_305x28_Baffled_5x130_BremboDisc11"
+    }
+   },
+   "GravelSoft": {
+    "front": {
+     "tyre": {
+      "width": 0.19699999690055847,
+      "radius": 0.3230000138282776,
+      "mass": 10.899999618530273,
+      "stiffnessDeflated": 67500,
+      "stiffnessPerPsi": 5545,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "195/65R15",
+      "model": "Michelin LTX Force T 17/65-15",
+      "rimDiameter": 0.381
+     },
+     "disc": "Brembo_09.5192.15_305x28_Baffled_5x130_BremboDisc11"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.19699999690055847,
+      "radius": 0.3230000138282776,
+      "mass": 10.899999618530273,
+      "stiffnessDeflated": 67500,
+      "stiffnessPerPsi": 5545,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "195/65R15",
+      "model": "Michelin LTX Force T 17/65-15",
+      "rimDiameter": 0.381
+     },
+     "disc": "Brembo_09.5192.15_305x28_Baffled_5x130_BremboDisc11"
+    }
+   },
+   "GravelMedium": {
+    "front": {
+     "tyre": {
+      "width": 0.19699999690055847,
+      "radius": 0.3230000138282776,
+      "mass": 10.899999618530273,
+      "stiffnessDeflated": 68250,
+      "stiffnessPerPsi": 5800,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "195/65R15",
+      "model": "Michelin LTX Force T 17/65-15",
+      "rimDiameter": 0.381
+     },
+     "disc": "Brembo_09.5192.15_305x28_Baffled_5x130_BremboDisc11"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.19699999690055847,
+      "radius": 0.3230000138282776,
+      "mass": 10.899999618530273,
+      "stiffnessDeflated": 68250,
+      "stiffnessPerPsi": 5800,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "195/65R15",
+      "model": "Michelin LTX Force T 17/65-15",
+      "rimDiameter": 0.381
+     },
+     "disc": "Brembo_09.5192.15_305x28_Baffled_5x130_BremboDisc11"
+    }
+   },
+   "GravelHard": {
+    "front": {
+     "tyre": {
+      "width": 0.19699999690055847,
+      "radius": 0.3230000138282776,
+      "mass": 10.899999618530273,
+      "stiffnessDeflated": 69250,
+      "stiffnessPerPsi": 6120,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "195/65R15",
+      "model": "Michelin LTX Force T 17/65-15",
+      "rimDiameter": 0.381
+     },
+     "disc": "Brembo_09.5192.15_305x28_Baffled_5x130_BremboDisc11"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.19699999690055847,
+      "radius": 0.3230000138282776,
+      "mass": 10.899999618530273,
+      "stiffnessDeflated": 69250,
+      "stiffnessPerPsi": 6120,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "195/65R15",
+      "model": "Michelin LTX Force T 17/65-15",
+      "rimDiameter": 0.381
+     },
+     "disc": "Brembo_09.5192.15_305x28_Baffled_5x130_BremboDisc11"
+    }
+   },
+   "FullSnow": {
+    "front": {
+     "tyre": {
+      "width": 0.1589999943971634,
+      "radius": 0.3244999945163727,
+      "mass": 9.899999618530273,
+      "stiffnessDeflated": 73750,
+      "stiffnessPerPsi": 12830,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "160/75R16",
+      "model": "Michelin Pilot Alpin NA - Sweden 10/65-16",
+      "rimDiameter": 0.4064
+     },
+     "disc": "Brembo_09.5192.15_305x28_Baffled_5x130_BremboDisc11"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.1589999943971634,
+      "radius": 0.3244999945163727,
+      "mass": 9.899999618530273,
+      "stiffnessDeflated": 73750,
+      "stiffnessPerPsi": 12830,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "160/75R16",
+      "model": "Michelin Pilot Alpin NA - Sweden 10/65-16",
+      "rimDiameter": 0.4064
+     },
+     "disc": "Brembo_09.5192.15_305x28_Baffled_5x130_BremboDisc11"
+    }
+   }
+  },
+  "discs": {
+   "Brembo_09.9021_295/191-28_295x28_Baffled_5x130": {
+    "id": "Brembo_09.9021_295/191-28_295x28_Baffled_5x130",
+    "label": "295/191x28 B Type1",
+    "diameter": 0.29499998688697815,
+    "thickness": 0.02800000086426735,
+    "effRadius": 0.125
+   },
+   "Brembo_09.5192.15_305x28_Baffled_5x130_BremboDisc11": {
+    "id": "Brembo_09.5192.15_305x28_Baffled_5x130_BremboDisc11",
+    "label": "305/202x28 B Type1",
+    "diameter": 0.3050000071525574,
+    "thickness": 0.02800000086426735,
+    "effRadius": 0.12999999523162842
+   },
+   "Brembo_09.5759_370/266-32_370x32_Baffled_5x130_BremboDisc10": {
+    "id": "Brembo_09.5759_370/266-32_370x32_Baffled_5x130_BremboDisc10",
+    "label": "370/266x32 B Type2",
+    "diameter": 0.3700000047683716,
+    "thickness": 0.03200000151991844,
+    "effRadius": 0.16200000047683716
+   },
+   "Brembo_09.5759_370/266-32_370x32_Baffled_5x130_BremboDisc10_Peugeot206WRC_Rear": {
+    "id": "Brembo_09.5759_370/266-32_370x32_Baffled_5x130_BremboDisc10_Peugeot206WRC_Rear",
+    "label": "370/266x32 B Type2",
+    "diameter": 0.3700000047683716,
+    "thickness": 0.03200000151991844,
+    "effRadius": 0.16200000047683716
+   }
+  }
+ },
+ "stages": [
+  {
+   "id": "Munster",
+   "name": "Vallée de Munster",
+   "location": "Alsace",
+   "surfaces": [
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "Saverne",
+   "name": "Saverne",
+   "location": "Alsace",
+   "surfaces": [
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "WalesS4HafrenSouth",
+   "name": "Hafren South",
+   "location": "Wales",
+   "surfaces": [
+    "Gravel"
+   ]
+  },
+  {
+   "id": "WalesS3HafrenNorth",
+   "name": "Hafren North",
+   "location": "Wales",
+   "surfaces": [
+    "Gravel"
+   ]
+  },
+  {
+   "id": "LivignoTestTrack01",
+   "name": "Ice Track",
+   "location": "Livigno Circuit",
+   "surfaces": [
+    "Gravel",
+    "Snow"
+   ]
+  },
+  {
+   "id": "MonteCarloS1Bollene",
+   "name": "Col de Turini",
+   "location": "Monte Carlo",
+   "surfaces": [
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "MonteCarloS2Sisteron",
+   "name": "Sisteron",
+   "location": "Monte Carlo",
+   "surfaces": [
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "GreeceS4Loutraki",
+   "name": "Loutraki",
+   "location": "Greece",
+   "surfaces": [
+    "Gravel"
+   ]
+  },
+  {
+   "id": "GreeceS3Elatia",
+   "name": "Elatia",
+   "location": "Greece",
+   "surfaces": [
+    "Gravel",
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "SwedenS1Vargasen",
+   "name": "Vargåsen",
+   "location": "Sweden",
+   "surfaces": [
+    "Gravel",
+    "Snow"
+   ]
+  },
+  {
+   "id": "SwedenS3Fredriksberg",
+   "name": "Fredriksberg",
+   "location": "Sweden",
+   "surfaces": [
+    "Gravel",
+    "Snow"
+   ]
+  }
+ ]
+}

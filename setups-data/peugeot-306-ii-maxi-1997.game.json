@@ -1,0 +1,854 @@
+{
+ "slug": "peugeot-306-ii-maxi-1997",
+ "gameVersion": "0.7",
+ "car": {
+  "name": "Peugeot 306 II Maxi Kit",
+  "mass": 833.9000244140625,
+  "fuel": {
+   "litres": 20,
+   "density": 0.74
+  },
+  "inertia": [
+   1074,
+   994,
+   261
+  ],
+  "wheelbase": 2.5799999237060547,
+  "frontWeight": 0.6359999775886536,
+  "track": {
+   "front": 1.7059999704360962,
+   "rear": 1.6759999990463257
+  },
+  "baseY": {
+   "front": -0.17399999499320984,
+   "rear": -0.17000000178813934
+  },
+  "hub": {
+   "front": {
+    "Mass": 54.849998474121094,
+    "AdjusterRing": 0.042500000447034836,
+    "K": 70000,
+    "HelperK": 200000,
+    "HelperRange": 0,
+    "StaticCamber": -2.299999952316284,
+    "Damper": {
+     "FastThresholdBump": 0.10000000149011612,
+     "FastThresholdRebound": 0.10000000149011612,
+     "Slow": {
+      "Bump": 3250,
+      "Rebound": 7250
+     },
+     "Fast": {
+      "Bump": 2750,
+      "Rebound": 7250
+     }
+    }
+   },
+   "rear": {
+    "Mass": 48.20000076293945,
+    "AdjusterRing": 0.04450000077486038,
+    "K": 40000,
+    "HelperK": 20000,
+    "HelperRange": 0,
+    "StaticCamber": -3.700000047683716,
+    "Damper": {
+     "FastThresholdBump": 0.10000000149011612,
+     "FastThresholdRebound": 0.10000000149011612,
+     "Slow": {
+      "Bump": 2250,
+      "Rebound": 3250
+     },
+     "Fast": {
+      "Bump": 2000,
+      "Rebound": 3250
+     }
+    }
+   }
+  },
+  "arb": {
+   "front": 7500,
+   "rear": 8500
+  },
+  "suspension": {
+   "front": {
+    "HubInertiaBox": [
+     0.199,
+     0.63,
+     0.63
+    ],
+    "UseHubInertiaCylinder": true,
+    "HubInertiaCylinderRad": 0.3149999976158142,
+    "HubInertiaCylinderLen": 0.19900000095367432,
+    "SpringCarAttachment": [
+     0.235,
+     0.545,
+     -0.05
+    ],
+    "SpringHubAttachment": [
+     0.19,
+     0.07,
+     0
+    ],
+    "DamperCarAttachment": [
+     0.235,
+     0.545,
+     -0.05
+    ],
+    "DamperHubAttachment": [
+     0.19,
+     0.07,
+     0
+    ],
+    "BpUpType": 2,
+    "BpUpDef": {
+     "Gap": 0.10999999940395355,
+     "Bumpstop": -2,
+     "stop": {
+      "asset": "DA_Bumpstop_12",
+      "Length": 0.054999999701976776,
+      "BaseArea": 0.0020000000949949026,
+      "AreaReduction": 0.699999988079071,
+      "C1Coeff": 1.100000023841858,
+      "C2Coeff": 0.23000000417232513,
+      "DampingBump": 500,
+      "DampingRebound": 3500
+     }
+    },
+    "BpDnType": 2,
+    "BpDnDef": {
+     "Gap": 0.0949999988079071,
+     "Bumpstop": -1,
+     "stop": {
+      "asset": "DA_Bumpstop_08",
+      "Length": 0.009999999776482582,
+      "BaseArea": 0.0020000000949949026,
+      "AreaReduction": 0,
+      "C1Coeff": 0.5699999928474426,
+      "C2Coeff": 0.11999999731779099,
+      "DampingBump": 100,
+      "DampingRebound": 2000
+     }
+    },
+    "SteerRefBottom": [
+     0.085,
+     -0.145,
+     0
+    ],
+    "SteerRefUpper": [
+     0.25,
+     0.545,
+     -0.05
+    ],
+    "EnergyAntiBreaking": true,
+    "JointFixingAntiBreaking": true,
+    "MaxVerticalEnergy": 11000,
+    "MaxHorizontalEnergy": 5000,
+    "SpringCarAttachmentBody": "STRUT",
+    "DamperCarAttachmentBody": "STRUT",
+    "BpUpCarAttachmentBody": "STRUT",
+    "BpDnCarAttachmentBody": "STRUT",
+    "Bodies": [
+     {
+      "Name": "STRUT",
+      "Mass": 0.5,
+      "Position": [
+       0.235,
+       0.545,
+       -0.05
+      ],
+      "Size": [
+       0.05,
+       0.025,
+       0.05
+      ],
+      "IsSymmetrical": true,
+      "IsAxle": 0,
+      "IsPitman": 0
+     }
+    ],
+    "Joints": [
+     {
+      "Name": "HUB_STRUT",
+      "Body_1": "STRUT",
+      "Body_2": "",
+      "Type": 4,
+      "Attachment_Inside": [
+       0.235,
+       0.545,
+       -0.05
+      ],
+      "Attachment_Outside": [
+       0.19,
+       0.07,
+       0
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "CAR_STRUT",
+      "Body_1": "",
+      "Body_2": "STRUT",
+      "Type": 5,
+      "Attachment_Inside": [
+       0.235,
+       0.545,
+       -0.05
+      ],
+      "Attachment_Outside": [
+       0.235,
+       0.545,
+       -0.05
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "LCA_Front",
+      "Body_1": "",
+      "Body_2": "",
+      "Type": 1,
+      "Attachment_Inside": [
+       0.425,
+       -0.125,
+       0
+      ],
+      "Attachment_Outside": [
+       0.07,
+       -0.145,
+       0
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "LCA_Rear",
+      "Body_1": "",
+      "Body_2": "",
+      "Type": 1,
+      "Attachment_Inside": [
+       0.425,
+       -0.125,
+       -0.26
+      ],
+      "Attachment_Outside": [
+       0.07,
+       -0.145,
+       0
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "SteeringRod",
+      "Body_1": "",
+      "Body_2": "",
+      "Type": 1,
+      "Attachment_Inside": [
+       0.45,
+       -0.025,
+       -0.185
+      ],
+      "Attachment_Outside": [
+       0.11,
+       -0.025,
+       -0.125
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": true,
+      "IsSymmetrical": true
+     }
+    ],
+    "asset": "DA_Peugeot306IIMaxi_Suspension_Front"
+   },
+   "rear": {
+    "HubInertiaBox": [
+     0.199,
+     0.63,
+     0.63
+    ],
+    "UseHubInertiaCylinder": true,
+    "HubInertiaCylinderRad": 0.3149999976158142,
+    "HubInertiaCylinderLen": 0.19900000095367432,
+    "SpringCarAttachment": [
+     0.1,
+     0.4,
+     0
+    ],
+    "SpringHubAttachment": [
+     0.1,
+     0,
+     0
+    ],
+    "DamperCarAttachment": [
+     0.1,
+     0.4,
+     0
+    ],
+    "DamperHubAttachment": [
+     0.1,
+     0,
+     0
+    ],
+    "BpUpType": 2,
+    "BpUpDef": {
+     "Gap": 0.11999999731779099,
+     "Bumpstop": -2,
+     "stop": {
+      "asset": "DA_Bumpstop_13",
+      "Length": 0.06499999761581421,
+      "BaseArea": 0.0020000000949949026,
+      "AreaReduction": 0.75,
+      "C1Coeff": 1.100000023841858,
+      "C2Coeff": 0.23000000417232513,
+      "DampingBump": 500,
+      "DampingRebound": 3500
+     }
+    },
+    "BpDnType": 2,
+    "BpDnDef": {
+     "Gap": 0.08500000089406967,
+     "Bumpstop": -1,
+     "stop": {
+      "asset": "DA_Bumpstop_08",
+      "Length": 0.009999999776482582,
+      "BaseArea": 0.0020000000949949026,
+      "AreaReduction": 0,
+      "C1Coeff": 0.5699999928474426,
+      "C2Coeff": 0.11999999731779099,
+      "DampingBump": 100,
+      "DampingRebound": 2000
+     }
+    },
+    "SteerRefBottom": [
+     0,
+     -0.1,
+     0
+    ],
+    "SteerRefUpper": [
+     0,
+     0.1,
+     0
+    ],
+    "EnergyAntiBreaking": true,
+    "JointFixingAntiBreaking": true,
+    "MaxVerticalEnergy": 11000,
+    "MaxHorizontalEnergy": 5000,
+    "XzDispacementThereshold": 0.6000000238418579,
+    "Joints": [
+     {
+      "Name": "Trail_Hinge",
+      "Body_1": "",
+      "Body_2": "",
+      "Type": 2,
+      "Attachment_Inside": [
+       0.15,
+       -0.07,
+       0.45
+      ],
+      "Attachment_Outside": [
+       0.75,
+       -0.09,
+       0.25
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     }
+    ],
+    "asset": "DA_Peugeot306IIMaxi_Suspension_Rear"
+   }
+  },
+  "compounds": {
+   "TarmacSoft": {
+    "front": {
+     "tyre": {
+      "width": 0.22499999403953552,
+      "radius": 0.3240000009536743,
+      "mass": 11.5,
+      "stiffnessDeflated": 50000,
+      "stiffnessPerPsi": 7475,
+      "damping": 350,
+      "pressureIdeal": 28,
+      "code": "225/40R18",
+      "model": "Michelin Pilot Sport R 20/65-18",
+      "rimDiameter": 0.4572
+     },
+     "disc": "APLockheed_CP3718-1000_376x28_Baffled_4x108_APLockheedDisc02"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.22499999403953552,
+      "radius": 0.3240000009536743,
+      "mass": 11.5,
+      "stiffnessDeflated": 50000,
+      "stiffnessPerPsi": 7475,
+      "damping": 350,
+      "pressureIdeal": 28,
+      "code": "225/40R18",
+      "model": "Michelin Pilot Sport R 20/65-18",
+      "rimDiameter": 0.4572
+     },
+     "disc": "ATE_24.0110-0183.1_266x10_Planar_4x108_ATEDisc04"
+    }
+   },
+   "TarmacMedium": {
+    "front": {
+     "tyre": {
+      "width": 0.22499999403953552,
+      "radius": 0.3240000009536743,
+      "mass": 11.5,
+      "stiffnessDeflated": 50500,
+      "stiffnessPerPsi": 7970,
+      "damping": 350,
+      "pressureIdeal": 28,
+      "code": "225/40R18",
+      "model": "Michelin Pilot Sport R 20/65-18",
+      "rimDiameter": 0.4572
+     },
+     "disc": "APLockheed_CP3718-1000_376x28_Baffled_4x108_APLockheedDisc02"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.22499999403953552,
+      "radius": 0.3240000009536743,
+      "mass": 11.5,
+      "stiffnessDeflated": 50500,
+      "stiffnessPerPsi": 7970,
+      "damping": 350,
+      "pressureIdeal": 28,
+      "code": "225/40R18",
+      "model": "Michelin Pilot Sport R 20/65-18",
+      "rimDiameter": 0.4572
+     },
+     "disc": "ATE_24.0110-0183.1_266x10_Planar_4x108_ATEDisc04"
+    }
+   },
+   "TarmacHard": {
+    "front": {
+     "tyre": {
+      "width": 0.22499999403953552,
+      "radius": 0.3240000009536743,
+      "mass": 11.5,
+      "stiffnessDeflated": 51000,
+      "stiffnessPerPsi": 8515,
+      "damping": 350,
+      "pressureIdeal": 28,
+      "code": "225/40R18",
+      "model": "Michelin Pilot Sport R 20/65-18",
+      "rimDiameter": 0.4572
+     },
+     "disc": "APLockheed_CP3718-1000_376x28_Baffled_4x108_APLockheedDisc02"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.22499999403953552,
+      "radius": 0.3240000009536743,
+      "mass": 11.5,
+      "stiffnessDeflated": 51000,
+      "stiffnessPerPsi": 8515,
+      "damping": 350,
+      "pressureIdeal": 28,
+      "code": "225/40R18",
+      "model": "Michelin Pilot Sport R 20/65-18",
+      "rimDiameter": 0.4572
+     },
+     "disc": "ATE_24.0110-0183.1_266x10_Planar_4x108_ATEDisc04"
+    }
+   },
+   "TarmacWet": {
+    "front": {
+     "tyre": {
+      "width": 0.21899999678134918,
+      "radius": 0.3244999945163727,
+      "mass": 11.399999618530273,
+      "stiffnessDeflated": 46750,
+      "stiffnessPerPsi": 7125,
+      "damping": 350,
+      "pressureIdeal": 28,
+      "code": "220/45R18",
+      "model": "Michelin Pilot Sport FW 18/65-18",
+      "rimDiameter": 0.4572
+     },
+     "disc": "APLockheed_CP3718-1000_376x28_Baffled_4x108_APLockheedDisc02"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.21899999678134918,
+      "radius": 0.3244999945163727,
+      "mass": 11.399999618530273,
+      "stiffnessDeflated": 46750,
+      "stiffnessPerPsi": 7125,
+      "damping": 350,
+      "pressureIdeal": 28,
+      "code": "220/45R18",
+      "model": "Michelin Pilot Sport FW 18/65-18",
+      "rimDiameter": 0.4572
+     },
+     "disc": "ATE_24.0110-0183.1_266x10_Planar_4x108_ATEDisc04"
+    }
+   },
+   "TarmacWinter": {
+    "front": {
+     "tyre": {
+      "width": 0.22100000083446503,
+      "radius": 0.32499998807907104,
+      "mass": 15.300000190734863,
+      "stiffnessDeflated": 65500,
+      "stiffnessPerPsi": 9940,
+      "damping": 400,
+      "pressureIdeal": 28,
+      "code": "220/45R18",
+      "model": "Michelin Pilot Alpin NA 18/65-18",
+      "rimDiameter": 0.4572
+     },
+     "disc": "Alcon_DIV2153X261_290x28_Baffled_4x108_AlconDisc07"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.22100000083446503,
+      "radius": 0.32499998807907104,
+      "mass": 15.300000190734863,
+      "stiffnessDeflated": 65500,
+      "stiffnessPerPsi": 9940,
+      "damping": 400,
+      "pressureIdeal": 28,
+      "code": "220/45R18",
+      "model": "Michelin Pilot Alpin NA 18/65-18",
+      "rimDiameter": 0.4572
+     },
+     "disc": "ATE_24.0110-0183.1_266x10_Planar_4x108_ATEDisc04"
+    }
+   },
+   "TarmacSnow": {
+    "front": {
+     "tyre": {
+      "width": 0.22100000083446503,
+      "radius": 0.32499998807907104,
+      "mass": 15.300000190734863,
+      "stiffnessDeflated": 65500,
+      "stiffnessPerPsi": 9940,
+      "damping": 400,
+      "pressureIdeal": 28,
+      "code": "220/45R18",
+      "model": "Michelin Pilot Alpin NA 18/65-18",
+      "rimDiameter": 0.4572
+     },
+     "disc": "Alcon_DIV2153X261_290x28_Baffled_4x108_AlconDisc07"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.22100000083446503,
+      "radius": 0.32499998807907104,
+      "mass": 15.300000190734863,
+      "stiffnessDeflated": 65500,
+      "stiffnessPerPsi": 9940,
+      "damping": 400,
+      "pressureIdeal": 28,
+      "code": "220/45R18",
+      "model": "Michelin Pilot Alpin NA 18/65-18",
+      "rimDiameter": 0.4572
+     },
+     "disc": "ATE_24.0110-0183.1_266x10_Planar_4x108_ATEDisc04"
+    }
+   },
+   "GravelSoft": {
+    "front": {
+     "tyre": {
+      "width": 0.19699999690055847,
+      "radius": 0.3230000138282776,
+      "mass": 10.899999618530273,
+      "stiffnessDeflated": 67500,
+      "stiffnessPerPsi": 5545,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "195/65R15",
+      "model": "Michelin LTX Force T 17/65-15",
+      "rimDiameter": 0.381
+     },
+     "disc": "Alcon_DIV2153X261_290x28_Baffled_4x108_AlconDisc07"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.19699999690055847,
+      "radius": 0.3230000138282776,
+      "mass": 10.899999618530273,
+      "stiffnessDeflated": 67500,
+      "stiffnessPerPsi": 5545,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "195/65R15",
+      "model": "Michelin LTX Force T 17/65-15",
+      "rimDiameter": 0.381
+     },
+     "disc": "ATE_24.0110-0183.1_266x10_Planar_4x108_ATEDisc04"
+    }
+   },
+   "GravelMedium": {
+    "front": {
+     "tyre": {
+      "width": 0.19699999690055847,
+      "radius": 0.3230000138282776,
+      "mass": 10.899999618530273,
+      "stiffnessDeflated": 68250,
+      "stiffnessPerPsi": 5800,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "195/65R15",
+      "model": "Michelin LTX Force T 17/65-15",
+      "rimDiameter": 0.381
+     },
+     "disc": "Alcon_DIV2153X261_290x28_Baffled_4x108_AlconDisc07"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.19699999690055847,
+      "radius": 0.3230000138282776,
+      "mass": 10.899999618530273,
+      "stiffnessDeflated": 68250,
+      "stiffnessPerPsi": 5800,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "195/65R15",
+      "model": "Michelin LTX Force T 17/65-15",
+      "rimDiameter": 0.381
+     },
+     "disc": "ATE_24.0110-0183.1_266x10_Planar_4x108_ATEDisc04"
+    }
+   },
+   "GravelHard": {
+    "front": {
+     "tyre": {
+      "width": 0.19699999690055847,
+      "radius": 0.3230000138282776,
+      "mass": 10.899999618530273,
+      "stiffnessDeflated": 69250,
+      "stiffnessPerPsi": 6120,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "195/65R15",
+      "model": "Michelin LTX Force T 17/65-15",
+      "rimDiameter": 0.381
+     },
+     "disc": "Alcon_DIV2153X261_290x28_Baffled_4x108_AlconDisc07"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.19699999690055847,
+      "radius": 0.3230000138282776,
+      "mass": 10.899999618530273,
+      "stiffnessDeflated": 69250,
+      "stiffnessPerPsi": 6120,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "195/65R15",
+      "model": "Michelin LTX Force T 17/65-15",
+      "rimDiameter": 0.381
+     },
+     "disc": "ATE_24.0110-0183.1_266x10_Planar_4x108_ATEDisc04"
+    }
+   },
+   "FullSnow": {
+    "front": {
+     "tyre": {
+      "width": 0.1589999943971634,
+      "radius": 0.3244999945163727,
+      "mass": 9.899999618530273,
+      "stiffnessDeflated": 73750,
+      "stiffnessPerPsi": 12830,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "160/75R16",
+      "model": "Michelin Pilot Alpin NA - Sweden 10/65-16",
+      "rimDiameter": 0.4064
+     },
+     "disc": "Alcon_DIV2153X261_290x28_Baffled_4x108_AlconDisc07"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.1589999943971634,
+      "radius": 0.3244999945163727,
+      "mass": 9.899999618530273,
+      "stiffnessDeflated": 73750,
+      "stiffnessPerPsi": 12830,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "160/75R16",
+      "model": "Michelin Pilot Alpin NA - Sweden 10/65-16",
+      "rimDiameter": 0.4064
+     },
+     "disc": "ATE_24.0110-0183.1_266x10_Planar_4x108_ATEDisc04"
+    }
+   }
+  },
+  "discs": {
+   "Alcon_DIV2153X261_290x28_Baffled_4x108_AlconDisc07": {
+    "id": "Alcon_DIV2153X261_290x28_Baffled_4x108_AlconDisc07",
+    "label": "290/200x28 B Type1",
+    "diameter": 0.28999999165534973,
+    "thickness": 0.02800000086426735,
+    "effRadius": 0.125
+   },
+   "Alcon_DIV2153X261_290x28_Drilled_4x108": {
+    "id": "Alcon_DIV2153X261_290x28_Drilled_4x108",
+    "label": "290/200x28 D Type1",
+    "diameter": 0.28999999165534973,
+    "thickness": 0.02800000086426735,
+    "effRadius": 0.125
+   },
+   "APLockheed_CP3580-2900/1_330x28_Baffled_4x108": {
+    "id": "APLockheed_CP3580-2900/1_330x28_Baffled_4x108",
+    "label": "330/230x28 B Type1",
+    "diameter": 0.33000001311302185,
+    "thickness": 0.02800000086426735,
+    "effRadius": 0.14300000667572021
+   },
+   "Alcon_DIV2202X684_360x36_Drilled_4x108": {
+    "id": "Alcon_DIV2202X684_360x36_Drilled_4x108",
+    "label": "360/248x36 D Type1",
+    "diameter": 0.36000001430511475,
+    "thickness": 0.035999998450279236,
+    "effRadius": 0.1550000011920929
+   },
+   "Brembo_09.5759_370/266-32_370x32_Baffled_4x108": {
+    "id": "Brembo_09.5759_370/266-32_370x32_Baffled_4x108",
+    "label": "370/266x32 B Type1",
+    "diameter": 0.3700000047683716,
+    "thickness": 0.03200000151991844,
+    "effRadius": 0.16200000047683716
+   },
+   "APLockheed_CP5914-484_380x28_Drilled_4x108": {
+    "id": "APLockheed_CP5914-484_380x28_Drilled_4x108",
+    "label": "380/265x28 D Type1",
+    "diameter": 0.3799999952316284,
+    "thickness": 0.02800000086426735,
+    "effRadius": 0.164000004529953
+   },
+   "APLockheed_CP3718-1000_376x28_Baffled_4x108_APLockheedDisc02": {
+    "id": "APLockheed_CP3718-1000_376x28_Baffled_4x108_APLockheedDisc02",
+    "label": "376/277.6x28 B Type1",
+    "diameter": 0.37599998712539673,
+    "thickness": 0.02800000086426735,
+    "effRadius": 0.16599999368190765
+   },
+   "ATE_24.0110-0183.1_266x10_Planar_4x108_ATEDisc04": {
+    "id": "ATE_24.0110-0183.1_266x10_Planar_4x108_ATEDisc04",
+    "label": "266/170x10 P Type1",
+    "diameter": 0.26600000262260437,
+    "thickness": 0.009999999776482582,
+    "effRadius": 0.1120000034570694
+   },
+   "APLockheed_CP2866-194_280x9.6_Baffled_4x108": {
+    "id": "APLockheed_CP2866-194_280x9.6_Baffled_4x108",
+    "label": "280/192x9.6 B Type1",
+    "diameter": 0.28,
+    "thickness": 0.009600000455975533,
+    "effRadius": 0.12099999934434891
+   }
+  }
+ },
+ "stages": [
+  {
+   "id": "Munster",
+   "name": "Vallée de Munster",
+   "location": "Alsace",
+   "surfaces": [
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "Saverne",
+   "name": "Saverne",
+   "location": "Alsace",
+   "surfaces": [
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "WalesS4HafrenSouth",
+   "name": "Hafren South",
+   "location": "Wales",
+   "surfaces": [
+    "Gravel"
+   ]
+  },
+  {
+   "id": "WalesS3HafrenNorth",
+   "name": "Hafren North",
+   "location": "Wales",
+   "surfaces": [
+    "Gravel"
+   ]
+  },
+  {
+   "id": "LivignoTestTrack01",
+   "name": "Ice Track",
+   "location": "Livigno Circuit",
+   "surfaces": [
+    "Gravel",
+    "Snow"
+   ]
+  },
+  {
+   "id": "MonteCarloS1Bollene",
+   "name": "Col de Turini",
+   "location": "Monte Carlo",
+   "surfaces": [
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "MonteCarloS2Sisteron",
+   "name": "Sisteron",
+   "location": "Monte Carlo",
+   "surfaces": [
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "GreeceS4Loutraki",
+   "name": "Loutraki",
+   "location": "Greece",
+   "surfaces": [
+    "Gravel"
+   ]
+  },
+  {
+   "id": "GreeceS3Elatia",
+   "name": "Elatia",
+   "location": "Greece",
+   "surfaces": [
+    "Gravel",
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "SwedenS1Vargasen",
+   "name": "Vargåsen",
+   "location": "Sweden",
+   "surfaces": [
+    "Gravel",
+    "Snow"
+   ]
+  },
+  {
+   "id": "SwedenS3Fredriksberg",
+   "name": "Fredriksberg",
+   "location": "Sweden",
+   "surfaces": [
+    "Gravel",
+    "Snow"
+   ]
+  }
+ ]
+}

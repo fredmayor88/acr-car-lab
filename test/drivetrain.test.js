@@ -186,7 +186,8 @@ test('every drivetrain page is still generated, asks not to be indexed, and has 
     assert.doesNotMatch(html, /Fred/, d);
   }
   for (const page of ['index.html', ...carDirs.map(d => `${d}/gears/index.html`)]) {
-    assert.doesNotMatch(read(page), /noindex/, page);
+    // the meta tag, not the word: the analytics snippet writes noindex on the preview only
+    assert.doesNotMatch(read(page), /<meta name="robots"/, page);
   }
 });
 

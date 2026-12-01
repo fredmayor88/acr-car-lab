@@ -1,0 +1,810 @@
+{
+ "slug": "peugeot-208-rally4",
+ "gameVersion": "0.7",
+ "car": {
+  "name": "Peugeot 208 Rally4",
+  "mass": 984.5999755859375,
+  "fuel": {
+   "litres": 20,
+   "density": 0.74
+  },
+  "inertia": [
+   1721,
+   1555,
+   385
+  ],
+  "wheelbase": 2.552999973297119,
+  "frontWeight": 0.546999990940094,
+  "track": {
+   "front": 1.562000036239624,
+   "rear": 1.562000036239624
+  },
+  "baseY": {
+   "front": -0.19300000369548798,
+   "rear": -0.19200000166893005
+  },
+  "hub": {
+   "front": {
+    "Mass": 41.79999923706055,
+    "AdjusterRing": 0.06599999964237213,
+    "K": 46300,
+    "HelperRange": 0,
+    "StaticCamber": -3,
+    "Damper": {
+     "FastThresholdBump": 0.15000000596046448,
+     "FastThresholdRebound": 0.15000000596046448,
+     "Slow": {
+      "Bump": 3555,
+      "Rebound": 5847
+     },
+     "Fast": {
+      "Bump": 2348,
+      "Rebound": 5847
+     }
+    }
+   },
+   "rear": {
+    "Mass": 34.400001525878906,
+    "AdjusterRing": 0.06199999898672104,
+    "K": 42400,
+    "HelperRange": 0,
+    "StaticCamber": -2.5,
+    "Damper": {
+     "FastThresholdBump": 0.15000000596046448,
+     "FastThresholdRebound": 0.15000000596046448,
+     "Slow": {
+      "Bump": 3525,
+      "Rebound": 3670
+     },
+     "Fast": {
+      "Bump": 2522,
+      "Rebound": 3670
+     }
+    }
+   }
+  },
+  "arb": {
+   "front": 8932,
+   "rear": 15200
+  },
+  "suspension": {
+   "front": {
+    "HubInertiaBox": [
+     0.199,
+     0.63,
+     0.63
+    ],
+    "UseHubInertiaCylinder": true,
+    "HubInertiaCylinderRad": 0.3149999976158142,
+    "HubInertiaCylinderLen": 0.19900000095367432,
+    "SpringCarAttachment": [
+     0.235,
+     0.545,
+     -0.05
+    ],
+    "SpringHubAttachment": [
+     0.19,
+     0.07,
+     0
+    ],
+    "DamperCarAttachment": [
+     0.235,
+     0.545,
+     -0.05
+    ],
+    "DamperHubAttachment": [
+     0.19,
+     0.07,
+     0
+    ],
+    "BpUpType": 2,
+    "BpUpDef": {
+     "Gap": 0.10999999940395355,
+     "Bumpstop": -2,
+     "stop": {
+      "asset": "DA_Bumpstop_12",
+      "Length": 0.054999999701976776,
+      "BaseArea": 0.0020000000949949026,
+      "AreaReduction": 0.699999988079071,
+      "C1Coeff": 1.100000023841858,
+      "C2Coeff": 0.23000000417232513,
+      "DampingBump": 500,
+      "DampingRebound": 3500
+     }
+    },
+    "BpDnType": 2,
+    "BpDnDef": {
+     "Gap": 0.0949999988079071,
+     "Bumpstop": -1,
+     "stop": {
+      "asset": "DA_Bumpstop_08",
+      "Length": 0.009999999776482582,
+      "BaseArea": 0.0020000000949949026,
+      "AreaReduction": 0,
+      "C1Coeff": 0.5699999928474426,
+      "C2Coeff": 0.11999999731779099,
+      "DampingBump": 100,
+      "DampingRebound": 2000
+     }
+    },
+    "SteerRefBottom": [
+     0.085,
+     -0.145,
+     0
+    ],
+    "SteerRefUpper": [
+     0.25,
+     0.545,
+     -0.05
+    ],
+    "EnergyAntiBreaking": true,
+    "JointFixingAntiBreaking": true,
+    "MaxVerticalEnergy": 11000,
+    "MaxHorizontalEnergy": 5000,
+    "SpringCarAttachmentBody": "STRUT",
+    "DamperCarAttachmentBody": "STRUT",
+    "BpUpCarAttachmentBody": "STRUT",
+    "BpDnCarAttachmentBody": "STRUT",
+    "Bodies": [
+     {
+      "Name": "STRUT",
+      "Mass": 0.5,
+      "Position": [
+       0.235,
+       0.545,
+       -0.05
+      ],
+      "Size": [
+       0.05,
+       0.025,
+       0.05
+      ],
+      "IsSymmetrical": true,
+      "IsAxle": 0,
+      "IsPitman": 0
+     }
+    ],
+    "Joints": [
+     {
+      "Name": "HUB_STRUT",
+      "Body_1": "STRUT",
+      "Body_2": "",
+      "Type": 4,
+      "Attachment_Inside": [
+       0.235,
+       0.545,
+       -0.05
+      ],
+      "Attachment_Outside": [
+       0.19,
+       0.07,
+       0
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "CAR_STRUT",
+      "Body_1": "",
+      "Body_2": "STRUT",
+      "Type": 5,
+      "Attachment_Inside": [
+       0.235,
+       0.545,
+       -0.05
+      ],
+      "Attachment_Outside": [
+       0.235,
+       0.545,
+       -0.05
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "LCA_Front",
+      "Body_1": "",
+      "Body_2": "",
+      "Type": 1,
+      "Attachment_Inside": [
+       0.425,
+       -0.125,
+       0
+      ],
+      "Attachment_Outside": [
+       0.07,
+       -0.145,
+       0
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "LCA_Rear",
+      "Body_1": "",
+      "Body_2": "",
+      "Type": 1,
+      "Attachment_Inside": [
+       0.425,
+       -0.125,
+       -0.26
+      ],
+      "Attachment_Outside": [
+       0.07,
+       -0.145,
+       0
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "SteeringRod",
+      "Body_1": "",
+      "Body_2": "",
+      "Type": 1,
+      "Attachment_Inside": [
+       0.45,
+       -0.025,
+       -0.185
+      ],
+      "Attachment_Outside": [
+       0.11,
+       -0.025,
+       -0.125
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": true,
+      "IsSymmetrical": true
+     }
+    ],
+    "asset": "DA_Peugeot208Rally4_Suspension_Front"
+   },
+   "rear": {
+    "HubInertiaBox": [
+     0.199,
+     0.63,
+     0.63
+    ],
+    "UseHubInertiaCylinder": true,
+    "HubInertiaCylinderRad": 0.3149999976158142,
+    "HubInertiaCylinderLen": 0.19900000095367432,
+    "SpringCarAttachment": [
+     0.1,
+     0.4,
+     0
+    ],
+    "SpringHubAttachment": [
+     0.1,
+     0,
+     0
+    ],
+    "DamperCarAttachment": [
+     0.1,
+     0.4,
+     0
+    ],
+    "DamperHubAttachment": [
+     0.1,
+     0,
+     0
+    ],
+    "BpUpType": 2,
+    "BpUpDef": {
+     "Gap": 0.11999999731779099,
+     "Bumpstop": -2,
+     "stop": {
+      "asset": "DA_Bumpstop_13",
+      "Length": 0.06499999761581421,
+      "BaseArea": 0.0020000000949949026,
+      "AreaReduction": 0.75,
+      "C1Coeff": 1.100000023841858,
+      "C2Coeff": 0.23000000417232513,
+      "DampingBump": 500,
+      "DampingRebound": 3500
+     }
+    },
+    "BpDnType": 2,
+    "BpDnDef": {
+     "Gap": 0.08500000089406967,
+     "Bumpstop": -1,
+     "stop": {
+      "asset": "DA_Bumpstop_08",
+      "Length": 0.009999999776482582,
+      "BaseArea": 0.0020000000949949026,
+      "AreaReduction": 0,
+      "C1Coeff": 0.5699999928474426,
+      "C2Coeff": 0.11999999731779099,
+      "DampingBump": 100,
+      "DampingRebound": 2000
+     }
+    },
+    "SteerRefBottom": [
+     0,
+     -0.1,
+     0
+    ],
+    "SteerRefUpper": [
+     0,
+     0.1,
+     0
+    ],
+    "EnergyAntiBreaking": true,
+    "JointFixingAntiBreaking": true,
+    "MaxVerticalEnergy": 11000,
+    "MaxHorizontalEnergy": 5000,
+    "XzDispacementThereshold": 0.6000000238418579,
+    "Joints": [
+     {
+      "Name": "Trail_Hinge",
+      "Body_1": "",
+      "Body_2": "",
+      "Type": 2,
+      "Attachment_Inside": [
+       0.15,
+       -0.07,
+       0.45
+      ],
+      "Attachment_Outside": [
+       0.75,
+       -0.09,
+       0.25
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     }
+    ],
+    "asset": "DA_Peugeot208Rally4_Suspension_Rear"
+   }
+  },
+  "compounds": {
+   "TarmacSoft": {
+    "front": {
+     "tyre": {
+      "width": 0.19900000095367432,
+      "radius": 0.3154999911785126,
+      "mass": 10.199999809265137,
+      "stiffnessDeflated": 45000,
+      "stiffnessPerPsi": 6855,
+      "damping": 350,
+      "pressureIdeal": 28,
+      "code": "200/50R17",
+      "model": "Michelin Pilot Sport R 19/63-17",
+      "rimDiameter": 0.43179999999999996
+     },
+     "disc": "Peugeot_904921028B_330x30_Baffled_4x108_PeugeotDisc00"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.19900000095367432,
+      "radius": 0.3154999911785126,
+      "mass": 10.199999809265137,
+      "stiffnessDeflated": 45000,
+      "stiffnessPerPsi": 6855,
+      "damping": 350,
+      "pressureIdeal": 28,
+      "code": "200/50R17",
+      "model": "Michelin Pilot Sport R 19/63-17",
+      "rimDiameter": 0.43179999999999996
+     },
+     "disc": "Peugeot_904644488B_290x8_Planar_4x108_PeugeotDisc02"
+    }
+   },
+   "TarmacMedium": {
+    "front": {
+     "tyre": {
+      "width": 0.19900000095367432,
+      "radius": 0.3154999911785126,
+      "mass": 10.199999809265137,
+      "stiffnessDeflated": 45500,
+      "stiffnessPerPsi": 7275,
+      "damping": 350,
+      "pressureIdeal": 28,
+      "code": "200/50R17",
+      "model": "Michelin Pilot Sport R 19/63-17",
+      "rimDiameter": 0.43179999999999996
+     },
+     "disc": "Peugeot_904921028B_330x30_Baffled_4x108_PeugeotDisc00"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.19900000095367432,
+      "radius": 0.3154999911785126,
+      "mass": 10.199999809265137,
+      "stiffnessDeflated": 45500,
+      "stiffnessPerPsi": 7275,
+      "damping": 350,
+      "pressureIdeal": 28,
+      "code": "200/50R17",
+      "model": "Michelin Pilot Sport R 19/63-17",
+      "rimDiameter": 0.43179999999999996
+     },
+     "disc": "Peugeot_904644488B_290x8_Planar_4x108_PeugeotDisc02"
+    }
+   },
+   "TarmacHard": {
+    "front": {
+     "tyre": {
+      "width": 0.19900000095367432,
+      "radius": 0.3154999911785126,
+      "mass": 10.199999809265137,
+      "stiffnessDeflated": 46000,
+      "stiffnessPerPsi": 7735,
+      "damping": 350,
+      "pressureIdeal": 28,
+      "code": "200/50R17",
+      "model": "Michelin Pilot Sport R 19/63-17",
+      "rimDiameter": 0.43179999999999996
+     },
+     "disc": "Peugeot_904921028B_330x30_Baffled_4x108_PeugeotDisc00"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.19900000095367432,
+      "radius": 0.3154999911785126,
+      "mass": 10.199999809265137,
+      "stiffnessDeflated": 46000,
+      "stiffnessPerPsi": 7735,
+      "damping": 350,
+      "pressureIdeal": 28,
+      "code": "200/50R17",
+      "model": "Michelin Pilot Sport R 19/63-17",
+      "rimDiameter": 0.43179999999999996
+     },
+     "disc": "Peugeot_904644488B_290x8_Planar_4x108_PeugeotDisc02"
+    }
+   },
+   "TarmacWet": {
+    "front": {
+     "tyre": {
+      "width": 0.20200000703334808,
+      "radius": 0.31450000405311584,
+      "mass": 10.300000190734863,
+      "stiffnessDeflated": 45500,
+      "stiffnessPerPsi": 6845,
+      "damping": 350,
+      "pressureIdeal": 28,
+      "code": "200/50R17",
+      "model": "Michelin Pilot Sport A 19/63-17",
+      "rimDiameter": 0.43179999999999996
+     },
+     "disc": "Peugeot_904921028B_330x30_Baffled_4x108_PeugeotDisc00"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.20200000703334808,
+      "radius": 0.31450000405311584,
+      "mass": 10.300000190734863,
+      "stiffnessDeflated": 45500,
+      "stiffnessPerPsi": 6845,
+      "damping": 350,
+      "pressureIdeal": 28,
+      "code": "200/50R17",
+      "model": "Michelin Pilot Sport A 19/63-17",
+      "rimDiameter": 0.43179999999999996
+     },
+     "disc": "Peugeot_904644488B_290x8_Planar_4x108_PeugeotDisc02"
+    }
+   },
+   "TarmacWinter": {
+    "front": {
+     "tyre": {
+      "width": 0.19699999690055847,
+      "radius": 0.3050000071525574,
+      "mass": 12.899999618530273,
+      "stiffnessDeflated": 56500,
+      "stiffnessPerPsi": 8465,
+      "damping": 400,
+      "pressureIdeal": 28,
+      "code": "195/45R17",
+      "model": "Michelin Pilot Alpin NA 16/61-17",
+      "rimDiameter": 0.43179999999999996
+     },
+     "disc": "Peugeot_904207038B_285x26_Baffled_4x108_PeugeotDisc01"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.19699999690055847,
+      "radius": 0.3050000071525574,
+      "mass": 12.899999618530273,
+      "stiffnessDeflated": 56500,
+      "stiffnessPerPsi": 8465,
+      "damping": 400,
+      "pressureIdeal": 28,
+      "code": "195/45R17",
+      "model": "Michelin Pilot Alpin NA 16/61-17",
+      "rimDiameter": 0.43179999999999996
+     },
+     "disc": "Peugeot_904644488B_290x8_Planar_4x108_PeugeotDisc02"
+    }
+   },
+   "TarmacSnow": {
+    "front": {
+     "tyre": {
+      "width": 0.19699999690055847,
+      "radius": 0.3050000071525574,
+      "mass": 12.899999618530273,
+      "stiffnessDeflated": 56500,
+      "stiffnessPerPsi": 8465,
+      "damping": 400,
+      "pressureIdeal": 28,
+      "code": "195/45R17",
+      "model": "Michelin Pilot Alpin NA 16/61-17",
+      "rimDiameter": 0.43179999999999996
+     },
+     "disc": "Peugeot_904207038B_285x26_Baffled_4x108_PeugeotDisc01"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.19699999690055847,
+      "radius": 0.3050000071525574,
+      "mass": 12.899999618530273,
+      "stiffnessDeflated": 56500,
+      "stiffnessPerPsi": 8465,
+      "damping": 400,
+      "pressureIdeal": 28,
+      "code": "195/45R17",
+      "model": "Michelin Pilot Alpin NA 16/61-17",
+      "rimDiameter": 0.43179999999999996
+     },
+     "disc": "Peugeot_904644488B_290x8_Planar_4x108_PeugeotDisc02"
+    }
+   },
+   "GravelSoft": {
+    "front": {
+     "tyre": {
+      "width": 0.19699999690055847,
+      "radius": 0.3230000138282776,
+      "mass": 10.899999618530273,
+      "stiffnessDeflated": 67500,
+      "stiffnessPerPsi": 5545,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "195/65R15",
+      "model": "Michelin LTX Force T 17/65-15",
+      "rimDiameter": 0.381
+     },
+     "disc": "Peugeot_904207038B_285x26_Baffled_4x108_PeugeotDisc01"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.19699999690055847,
+      "radius": 0.3230000138282776,
+      "mass": 10.899999618530273,
+      "stiffnessDeflated": 67500,
+      "stiffnessPerPsi": 5545,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "195/65R15",
+      "model": "Michelin LTX Force T 17/65-15",
+      "rimDiameter": 0.381
+     },
+     "disc": "Peugeot_904644488B_290x8_Planar_4x108_PeugeotDisc02"
+    }
+   },
+   "GravelMedium": {
+    "front": {
+     "tyre": {
+      "width": 0.19699999690055847,
+      "radius": 0.3230000138282776,
+      "mass": 10.899999618530273,
+      "stiffnessDeflated": 68250,
+      "stiffnessPerPsi": 5800,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "195/65R15",
+      "model": "Michelin LTX Force T 17/65-15",
+      "rimDiameter": 0.381
+     },
+     "disc": "Peugeot_904207038B_285x26_Baffled_4x108_PeugeotDisc01"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.19699999690055847,
+      "radius": 0.3230000138282776,
+      "mass": 10.899999618530273,
+      "stiffnessDeflated": 68250,
+      "stiffnessPerPsi": 5800,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "195/65R15",
+      "model": "Michelin LTX Force T 17/65-15",
+      "rimDiameter": 0.381
+     },
+     "disc": "Peugeot_904644488B_290x8_Planar_4x108_PeugeotDisc02"
+    }
+   },
+   "GravelHard": {
+    "front": {
+     "tyre": {
+      "width": 0.19699999690055847,
+      "radius": 0.3230000138282776,
+      "mass": 10.899999618530273,
+      "stiffnessDeflated": 69250,
+      "stiffnessPerPsi": 6120,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "195/65R15",
+      "model": "Michelin LTX Force T 17/65-15",
+      "rimDiameter": 0.381
+     },
+     "disc": "Peugeot_904207038B_285x26_Baffled_4x108_PeugeotDisc01"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.19699999690055847,
+      "radius": 0.3230000138282776,
+      "mass": 10.899999618530273,
+      "stiffnessDeflated": 69250,
+      "stiffnessPerPsi": 6120,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "195/65R15",
+      "model": "Michelin LTX Force T 17/65-15",
+      "rimDiameter": 0.381
+     },
+     "disc": "Peugeot_904644488B_290x8_Planar_4x108_PeugeotDisc02"
+    }
+   },
+   "FullSnow": {
+    "front": {
+     "tyre": {
+      "width": 0.1809999942779541,
+      "radius": 0.3199999928474426,
+      "mass": 10.399999618530273,
+      "stiffnessDeflated": 66750,
+      "stiffnessPerPsi": 11760,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "180/70R15",
+      "model": "Michelin X-Ice North NA 13/64-15",
+      "rimDiameter": 0.381
+     },
+     "disc": "Peugeot_904207038B_285x26_Baffled_4x108_PeugeotDisc01"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.1809999942779541,
+      "radius": 0.3199999928474426,
+      "mass": 10.399999618530273,
+      "stiffnessDeflated": 66750,
+      "stiffnessPerPsi": 11760,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "180/70R15",
+      "model": "Michelin X-Ice North NA 13/64-15",
+      "rimDiameter": 0.381
+     },
+     "disc": "Peugeot_904644488B_290x8_Planar_4x108_PeugeotDisc02"
+    }
+   }
+  },
+  "discs": {
+   "Peugeot_904207038B_285x26_Baffled_4x108_PeugeotDisc01": {
+    "id": "Peugeot_904207038B_285x26_Baffled_4x108_PeugeotDisc01",
+    "label": "285/175x26 B Type1",
+    "diameter": 0.2849999964237213,
+    "thickness": 0.026000000536441803,
+    "effRadius": 0.11900000274181366
+   },
+   "Peugeot_904921028B_330x30_Baffled_4x108_PeugeotDisc00": {
+    "id": "Peugeot_904921028B_330x30_Baffled_4x108_PeugeotDisc00",
+    "label": "330/185x30 B Type1",
+    "diameter": 0.33000001311302185,
+    "thickness": 0.029999999329447746,
+    "effRadius": 0.1340000033378601
+   },
+   "Peugeot_904644488B_290x8_Planar_4x108_PeugeotDisc02": {
+    "id": "Peugeot_904644488B_290x8_Planar_4x108_PeugeotDisc02",
+    "label": "290/205x8 P Type1",
+    "diameter": 0.28999999165534973,
+    "thickness": 0.00800000037997961,
+    "effRadius": 0.12600000202655792
+   }
+  }
+ },
+ "stages": [
+  {
+   "id": "Munster",
+   "name": "Vallée de Munster",
+   "location": "Alsace",
+   "surfaces": [
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "Saverne",
+   "name": "Saverne",
+   "location": "Alsace",
+   "surfaces": [
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "WalesS4HafrenSouth",
+   "name": "Hafren South",
+   "location": "Wales",
+   "surfaces": [
+    "Gravel"
+   ]
+  },
+  {
+   "id": "WalesS3HafrenNorth",
+   "name": "Hafren North",
+   "location": "Wales",
+   "surfaces": [
+    "Gravel"
+   ]
+  },
+  {
+   "id": "LivignoTestTrack01",
+   "name": "Ice Track",
+   "location": "Livigno Circuit",
+   "surfaces": [
+    "Gravel",
+    "Snow"
+   ]
+  },
+  {
+   "id": "MonteCarloS1Bollene",
+   "name": "Col de Turini",
+   "location": "Monte Carlo",
+   "surfaces": [
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "MonteCarloS2Sisteron",
+   "name": "Sisteron",
+   "location": "Monte Carlo",
+   "surfaces": [
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "GreeceS4Loutraki",
+   "name": "Loutraki",
+   "location": "Greece",
+   "surfaces": [
+    "Gravel"
+   ]
+  },
+  {
+   "id": "GreeceS3Elatia",
+   "name": "Elatia",
+   "location": "Greece",
+   "surfaces": [
+    "Gravel",
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "SwedenS1Vargasen",
+   "name": "Vargåsen",
+   "location": "Sweden",
+   "surfaces": [
+    "Gravel",
+    "Snow"
+   ]
+  },
+  {
+   "id": "SwedenS3Fredriksberg",
+   "name": "Fredriksberg",
+   "location": "Sweden",
+   "surfaces": [
+    "Gravel",
+    "Snow"
+   ]
+  }
+ ]
+}

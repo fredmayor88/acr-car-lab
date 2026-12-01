@@ -1,0 +1,778 @@
+// A rotatable wireframe of the car's running gear, drawn on a canvas. No library: every part
+// is a set of 3D line segments projected by a perspective camera that orbits the car.
+//
+// World: metres, ground at y = 0, x to the car's left, y up, z forward; origin under the
+// centre of gravity. Each corner is built from its solved kinematic state (kinematics.js) in
+// the suspension's own frame (x inboard), mirrored for the left side.
+
+import { Corner } from './kinematics.js';
+
+const TAU = Math.PI * 2;
+const VIEWS = {
+  three: { yaw: -0.75, pitch: 0.32 },
+  front: { yaw: 0, pitch: 0.06 }, // yaw 0: the camera ahead of the car, looking back at it
+  side: { yaw: -Math.PI / 2, pitch: 0.04 },
+  top: { yaw: Math.PI, pitch: Math.PI / 2 - 0.001 }, // front of the car at the top
+  rear: { yaw: Math.PI, pitch: 0.06 },
+};
+
+function rotY(a) { const c = Math.cos(a), s = Math.sin(a); return p => [c * p[0] + s * p[2], p[1], -s * p[0] + c * p[2]]; }
+function rotZ(a) { const c = Math.cos(a), s = Math.sin(a); return p => [c * p[0] - s * p[1], s * p[0] + c * p[1], p[2]]; }
+
+export class View3D {
+  constructor(canvas, { onChange } = {}) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.cam = { ...VIEWS.three, dist: 4.3 };
+    this.scene = null;
+    this.exaggerate = 1;
+    this.showTyres = true; // false: the tyres are left out (rims, discs and the rest stay)
+    this.showBoxes = false; // true: the game's collision boxes are drawn
+    this.cgZ = 0; // where the whole car's centre of mass is along it (m, forward +)
+    this.onChange = onChange;
+    this.pointers = new Map();
+    // push mode: grab a lift point and drag it down (press) or up (lift)
+    this.mode = 'orbit';
+    this.onGrab = null; this.onPull = null; this.onRelease = null; this.onSlide = null;
+    this.grab = null;
+    this.handForce = 0; // the hand's force on the body (N, up), from the simulation
+    this.pan = [0, 0, 0]; // right-button drag moves the view; added to the car-centred target
+    this.panning = null;
+    canvas.addEventListener('pointerdown', e => this.down(e));
+    canvas.addEventListener('pointermove', e => this.move(e));
+    for (const t of ['pointerup', 'pointercancel', 'pointerleave']) canvas.addEventListener(t, e => this.up(e));
+    canvas.addEventListener('wheel', e => { e.preventDefault(); this.zoom(Math.exp(e.deltaY * 0.0012)); }, { passive: false });
+    canvas.addEventListener('dblclick', () => this.setView('three'));
+    canvas.addEventListener('contextmenu', e => e.preventDefault()); // the right button pans
+    new ResizeObserver(() => this.draw()).observe(canvas);
+  }
+
+  setView(name) {
+    Object.assign(this.cam, VIEWS[name]);
+    this.cam.dist = name === 'top' ? 5.4 : 4.3;
+    this.pan = [0, 0, 0];
+    this.draw();
+  }
+  zoom(f) { this.cam.dist = Math.max(1.4, Math.min(14, this.cam.dist * f)); this.draw(); }
+
+  down(e) {
+    this.canvas.setPointerCapture(e.pointerId);
+    if (e.button === 2) { // right button: pan
+      this.panning = { id: e.pointerId, last: [e.clientX, e.clientY] };
+      return;
+    }
+    this.pointers.set(e.pointerId, [e.clientX, e.clientY]);
+    if (this.mode === 'push' && this.pointers.size === 1) {
+      const r = this.canvas.getBoundingClientRect();
+      const h = this.nearestHandle(e.clientX - r.left, e.clientY - r.top);
+      if (h) {
+        // metres per pixel at the grabbed point, straight up: how far a drag lifts it
+        const W = this.canvas.clientWidth, H = this.canvas.clientHeight;
+        const a = this.project(h.at, W, H), b = this.project([h.at[0], h.at[1] + 0.1, h.at[2]], W, H);
+        const ppm = a && b ? Math.max(40, Math.hypot(a[0] - b[0], a[1] - b[1]) / 0.1) : 300;
+        this.grab = { x: h.x, z: h.z, y0: e.clientY, ppm, id: e.pointerId, line: h.line ?? null };
+        this.onGrab?.(h.x, h.z);
+      }
+    }
+  }
+  up(e) {
+    if (this.panning && this.panning.id === e.pointerId) { this.panning = null; return; }
+    this.pointers.delete(e.pointerId);
+    if (this.grab && this.grab.id === e.pointerId) { this.grab = null; this.onRelease?.(); this.draw(); }
+  }
+  move(e) {
+    if (this.panning && this.panning.id === e.pointerId) {
+      const [x0, y0] = this.panning.last;
+      this.panning.last = [e.clientX, e.clientY];
+      this.panBy(e.clientX - x0, e.clientY - y0);
+      return;
+    }
+    const prev = this.pointers.get(e.pointerId);
+    if (!prev) return;
+    const cur = [e.clientX, e.clientY];
+    if (this.grab && this.grab.id === e.pointerId) {
+      // taken on a dashed line, left and right slides the hand along it
+      if (this.grab.line) this.slideAlongLine(cur[0] - this.canvas.getBoundingClientRect().left);
+      // down the screen presses, up lifts: the point is pulled towards where the hand is
+      this.onPull?.(-(cur[1] - this.grab.y0) / this.grab.ppm);
+      this.pointers.set(e.pointerId, cur);
+      return;
+    }
+    if (this.pointers.size === 2) {
+      const [a, b] = [...this.pointers.values()];
+      const other = a === prev ? b : a;
+      const d0 = Math.hypot(prev[0] - other[0], prev[1] - other[1]);
+      const d1 = Math.hypot(cur[0] - other[0], cur[1] - other[1]);
+      if (d0 > 0 && d1 > 0) this.zoom(d0 / d1);
+    } else {
+      this.cam.yaw -= (cur[0] - prev[0]) * 0.008;
+      this.cam.pitch = Math.max(-0.2, Math.min(Math.PI / 2 - 0.001, this.cam.pitch + (cur[1] - prev[1]) * 0.008));
+      this.draw();
+    }
+    this.pointers.set(e.pointerId, cur);
+  }
+
+  /**
+   * Move the view by a drag of (dx, dy) pixels: what is under the pointer follows it, at the
+   * depth of the point the camera looks at.
+   */
+  panBy(dx, dy) {
+    const W = this.canvas.clientWidth, H = this.canvas.clientHeight;
+    const f = scaleRef(W, H) / this.cam.dist; // pixels per metre at the target
+    const { yaw, pitch } = this.cam;
+    const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+    const right = [cy, 0, -sy], up = [-sp * sy, cp, -sp * cy]; // the screen's axes in the world
+    for (let k = 0; k < 3; k++) this.pan[k] += (-dx * right[k] + dy * up[k]) / f;
+    this.draw();
+  }
+
+  /** scene: { car, axles: { front: {axle, m, tyre, disc, camberSet}, rear: {...} } } */
+  set(scene) {
+    this.scene = scene;
+    if (scene) { const L = layout(scene); this.target = [0, 0.3, (L.zf + L.zr) / 2]; }
+    this.draw();
+  }
+
+  project(p, W, H) {
+    const { yaw, pitch, dist } = this.cam;
+    const base = this.target || [0, 0.3, 0];
+    const c = [base[0] + this.pan[0], base[1] + this.pan[1], base[2] + this.pan[2]];
+    const t = [p[0] - c[0], p[1] - c[1], p[2] - c[2]];
+    const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+    // camera looks at the origin from yaw (around y) and pitch (above the ground)
+    const x1 = cy * t[0] - sy * t[2];
+    const z1 = sy * t[0] + cy * t[2];
+    const y2 = cp * t[1] - sp * z1;
+    const z2 = sp * t[1] + cp * z1;
+    const depth = dist - z2;
+    if (depth < 0.05) return null;
+    const f = scaleRef(W, H) / depth;
+    return [W / 2 + x1 * f, centreY(H) - y2 * f, depth];
+  }
+
+  draw() {
+    const c = this.canvas, ctx = this.ctx;
+    const dpr = window.devicePixelRatio || 1;
+    const W = c.clientWidth, H = c.clientHeight;
+    if (!W || !H) return;
+    if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) {
+      c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    const css = getComputedStyle(c);
+    const col = name => css.getPropertyValue(name).trim();
+    const colours = { grid: col('--line'), chassis: col('--muted'), link: col('--data'), stop: col('--fg-strong'), arb: col('--fg-strong'),
+      tyre: col('--fg'), box: col('--warn'), crew: col('--muted-text'), disc: col('--warn'), spring: col('--accent'), text: col('--muted-text'), pill: col('--bg'),
+      mark: col('--accent-text') };
+    if (!this.scene) return;
+    const segs = buildScene(this.scene, this.exaggerate);
+    const lines = [];
+    for (const s of segs) {
+      if (s.kind === 'tyre' && !this.showTyres) continue;
+      if (s.kind === 'box' && !this.showBoxes) continue;
+      const a = this.project(s.a, W, H), b = this.project(s.b, W, H);
+      if (a && b) lines.push({ a, b, colour: colours[s.kind], width: s.width ?? 1, depth: (a[2] + b[2]) / 2, dash: s.dash });
+    }
+    for (const s of crewSegs(this.scene)) {
+      const a = this.project(s.a, W, H), b = this.project(s.b, W, H);
+      if (a && b) lines.push({ a, b, colour: colours.crew, width: s.width ?? 1.4, depth: (a[2] + b[2]) / 2, dash: s.dash });
+    }
+    if (this.showBoxes) for (const s of boxSegs(this.scene)) {
+      const a = this.project(s.a, W, H), b = this.project(s.b, W, H);
+      if (a && b) lines.push({ a, b, colour: colours.box, width: 1.2, depth: (a[2] + b[2]) / 2, dash: [5, 4] });
+    }
+    lines.sort((x, y) => y.depth - x.depth);
+    ctx.lineCap = 'round';
+    for (const l of lines) {
+      ctx.strokeStyle = l.colour;
+      ctx.lineWidth = l.width;
+      ctx.setLineDash(l.dash || []);
+      ctx.beginPath();
+      ctx.moveTo(l.a[0], l.a[1]);
+      ctx.lineTo(l.b[0], l.b[1]);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    // ride heights: for each axle, the label on the side nearer the camera, on a solid pill
+    ctx.font = '600 12px "SF Mono",Menlo,Consolas,monospace';
+    const near = new Map();
+    for (const lab of labels(this.scene)) {
+      const p = this.project(lab.at, W, H);
+      if (p && (!near.has(lab.axle) || p[2] < near.get(lab.axle).p[2])) near.set(lab.axle, { lab, p });
+    }
+    for (const { lab, p } of near.values()) {
+      const w = ctx.measureText(lab.text).width + 10;
+      ctx.fillStyle = colours.pill;
+      ctx.strokeStyle = colours.mark;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(p[0] + 5, p[1] - 10, w, 19, 4);
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = colours.mark;
+      ctx.fillText(lab.text, p[0] + 10, p[1] + 4);
+    }
+    if (this.mode === 'push') this.drawHandles(ctx, W, H, colours);
+  }
+
+  /** Where the body is at (x, z), lift-point height: the body's top over its axles. */
+  liftPoint(x, z) {
+    const L = layout(this.scene);
+    const b = this.scene.body || { y: 0, p: 0, r: 0 };
+    return [x, L.bodyY(z) + b.y + b.p * z + b.r * x + LIFT_HEIGHT, z];
+  }
+
+  /**
+   * Lift points: one over each wheel, and three dashed lines that can be taken anywhere along
+   * their length: the centre line of the car from the front axle to the rear, and one across each
+   * axle from wheel to wheel. A line runs from (x0, z0) to (x1, z1) on the body.
+   */
+  handles() {
+    if (!this.scene) return { wheels: [], lines: [], line: null };
+    const L = layout(this.scene);
+    const wheels = [];
+    const lines = [{ kind: 'centre', from: [0, L.zf], to: [0, L.zr] }];
+    for (const [w, z] of [['front', L.zf], ['rear', L.zr]]) {
+      const half = this.scene.car.track[w] / 2;
+      for (const x of [-half, half]) wheels.push({ x, z, at: this.liftPoint(x, z) });
+      lines.push({ kind: w, from: [half, z], to: [-half, z] });
+    }
+    for (const l of lines) l.ends = [this.liftPoint(...l.from), this.liftPoint(...l.to)];
+    // on each line, the point over the whole car's centre of mass: lifted there, the weight left on
+    // the wheels keeps its split, so they all come off the ground together (on an axle line, the
+    // middle: both its wheels together)
+    const cg = lines.map(l => {
+      const z = l.kind === 'centre' ? this.cgZ : l.from[1];
+      return { x: 0, z, at: this.liftPoint(0, z), line: l.kind, cg: true };
+    });
+    return { wheels, lines, cg, line: lines[0].ends, zf: L.zf, zr: L.zr };
+  }
+
+  nearestHandle(px, py) {
+    const W = this.canvas.clientWidth, H = this.canvas.clientHeight;
+    const { wheels, lines, cg } = this.handles();
+    let best = null, bd = 26;
+    for (const h of wheels) {
+      const p = this.project(h.at, W, H);
+      if (!p) continue;
+      const d = Math.hypot(p[0] - px, p[1] - py);
+      if (d < bd) { bd = d; best = h; }
+    }
+    if (best) return best;
+    // a centre-of-mass point snaps from a little further than the line itself takes a grab
+    bd = CG_SNAP + 6;
+    for (const h of cg) {
+      const p = this.project(h.at, W, H);
+      if (!p) continue;
+      const d = Math.hypot(p[0] - px, p[1] - py);
+      if (d < bd) { bd = d; best = h; }
+    }
+    if (best) return best;
+    // a dashed line: the nearest point of the nearest projected line, within reach
+    bd = 16;
+    for (const l of lines) {
+      const a = this.project(l.ends[0], W, H), b = this.project(l.ends[1], W, H);
+      if (!a || !b) continue;
+      const dx = b[0] - a[0], dy = b[1] - a[1];
+      const t = Math.max(0, Math.min(1, ((px - a[0]) * dx + (py - a[1]) * dy) / (dx * dx + dy * dy || 1)));
+      const d = Math.hypot(a[0] + t * dx - px, a[1] + t * dy - py);
+      if (d < bd) {
+        bd = d;
+        const x = l.from[0] + (l.to[0] - l.from[0]) * t, z = l.from[1] + (l.to[1] - l.from[1]) * t;
+        best = { x, z, at: this.liftPoint(x, z), line: l.kind };
+      }
+    }
+    return best;
+  }
+
+  /**
+   * The hand on a dashed line follows the pointer across the screen: the point of that line under
+   * the pointer's x. Not when the line runs (almost) straight up the screen (the centre line seen
+   * from the front, an axle seen from the side), where left and right has nothing to follow.
+   */
+  slideAlongLine(px) {
+    const W = this.canvas.clientWidth, H = this.canvas.clientHeight;
+    const l = this.handles().lines.find(x => x.kind === this.grab.line);
+    if (!l) return;
+    const a = this.project(l.ends[0], W, H), b = this.project(l.ends[1], W, H);
+    if (!a || !b || Math.abs(b[0] - a[0]) < 24) return;
+    let t = Math.max(0, Math.min(1, (px - a[0]) / (b[0] - a[0])));
+    // sliding past the centre-of-mass point, it holds there for a few pixels
+    const c = this.handles().cg.find(h => h.line === l.kind);
+    const pc = c && this.project(c.at, W, H);
+    if (pc && Math.abs(px - pc[0]) <= CG_SNAP) {
+      t = Math.abs(l.to[0] - l.from[0]) > 1e-6 ? (c.x - l.from[0]) / (l.to[0] - l.from[0]) : (c.z - l.from[1]) / (l.to[1] - l.from[1]);
+    }
+    const x = l.from[0] + (l.to[0] - l.from[0]) * t, z = l.from[1] + (l.to[1] - l.from[1]) * t;
+    if (Math.hypot(x - this.grab.x, z - this.grab.z) < 1e-4) return;
+    this.grab.x = x; this.grab.z = z;
+    this.onSlide?.(x, z);
+  }
+
+  drawHandles(ctx, W, H, colours) {
+    const { wheels, lines } = this.handles();
+    ctx.save();
+    ctx.setLineDash([7, 6]); ctx.lineWidth = 2; ctx.strokeStyle = colours.spring; ctx.globalAlpha = 0.85;
+    for (const l of lines) {
+      const a = this.project(l.ends[0], W, H), b = this.project(l.ends[1], W, H);
+      if (!a || !b) continue;
+      ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+    }
+    ctx.restore();
+    for (const h of wheels) {
+      const p = this.project(h.at, W, H);
+      if (!p) continue;
+      ctx.beginPath(); ctx.arc(p[0], p[1], 6, 0, TAU);
+      ctx.fillStyle = colours.spring; ctx.globalAlpha = 0.85; ctx.fill(); ctx.globalAlpha = 1;
+    }
+    // the centre-of-mass points: the usual symbol, a circle with two opposite quarters filled
+    for (const h of this.handles().cg) {
+      const p = this.project(h.at, W, H);
+      if (!p) continue;
+      const r = 7;
+      ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, TAU); ctx.fillStyle = colours.pill; ctx.fill();
+      ctx.fillStyle = colours.spring;
+      for (const a0 of [0, Math.PI]) {
+        ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.arc(p[0], p[1], r, a0, a0 + Math.PI / 2); ctx.closePath(); ctx.fill();
+      }
+      ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, TAU); ctx.strokeStyle = colours.spring; ctx.lineWidth = 1.5; ctx.stroke();
+    }
+    if (!this.grab) return;
+    const at = this.liftPoint(this.grab.x, this.grab.z);
+    const p = this.project(at, W, H);
+    if (!p) return;
+    ctx.beginPath(); ctx.arc(p[0], p[1], 7, 0, TAU); ctx.fillStyle = colours.mark; ctx.fill();
+    const F = this.handForce;
+    if (Math.abs(F) < 5) return;
+    // the hand's force as an arrow, 0.3 m per thousand newtons, the way it pushes the body
+    const lenM = Math.max(-0.7, Math.min(0.7, F / 1000 * 0.3));
+    const tip = this.project([at[0], at[1] + lenM, at[2]], W, H);
+    if (!tip) return;
+    ctx.strokeStyle = colours.mark; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(tip[0], tip[1]); ctx.stroke();
+    const ang = Math.atan2(tip[1] - p[1], tip[0] - p[0]);
+    ctx.beginPath(); ctx.moveTo(tip[0], tip[1]);
+    ctx.lineTo(tip[0] - 10 * Math.cos(ang - 0.4), tip[1] - 10 * Math.sin(ang - 0.4));
+    ctx.lineTo(tip[0] - 10 * Math.cos(ang + 0.4), tip[1] - 10 * Math.sin(ang + 0.4));
+    ctx.closePath(); ctx.fillStyle = colours.mark; ctx.fill();
+    ctx.font = '12px "SF Mono",Menlo,Consolas,monospace';
+    ctx.fillText(`${F < 0 ? 'press' : 'lift'} ${Math.round(Math.abs(F))} N (${Math.round(Math.abs(F) / 9.81)} kg)`, p[0] + 12, p[1] - 10);
+  }
+}
+
+// The zoom follows the view's size up to ZOOM_REF_H; a taller view shows more around the car
+// rather than a bigger car, and most of the extra height goes above the car, clear of the numbers in
+// the top left (a third below it, clear of the options along the bottom).
+const ZOOM_REF_H = 460;
+const scaleRef = (W, H) => Math.min(W, Math.min(H, ZOOM_REF_H) * 1.6) * 1.15;
+const centreY = H => H - 0.48 * Math.min(H, ZOOM_REF_H) - 0.35 * Math.max(0, H - ZOOM_REF_H); // a third of the extra below, for the options row
+
+const LIFT_HEIGHT = 0.36; // above the body's reference: about the tops of the wheels
+const CG_SNAP = 9; // pixels: how close a grab or a slide comes to a centre-of-mass point to take it
+
+/** A body-frame point (x, y up from the centre of gravity, z forward) on the body as it sits now. */
+function bodyPoint(scene) {
+  const L = layout(scene);
+  const b = scene.body || { y: 0, p: 0, r: 0 };
+  const baseY = z => scene.car.baseY.rear + (scene.car.baseY.front - scene.car.baseY.rear) * (z - L.zr) / (L.zf - L.zr);
+  return (x, y, z) => [x, L.bodyY(z) - baseY(z) + y + b.y + b.p * z + b.r * x, z];
+}
+
+/**
+ * The driver and co-driver as schematic seated figures, heads at their eyes (the game's first-person
+ * camera, mirrored for the co-driver), and the fuel tank as a box of its capacity at its position.
+ */
+function crewSegs(scene) {
+  const crew = scene?.car?.crew;
+  if (!crew) return [];
+  const P = bodyPoint(scene);
+  const segs = [];
+  const line = (a, b, width) => segs.push({ a: P(...a), b: P(...b), width });
+  const add = (p, d) => [p[0] + d[0], p[1] + d[1], p[2] + d[2]];
+  for (const [eye, driving] of [[crew.driverEye, true], [crew.coDriverEye, false]]) {
+    if (!eye) continue;
+    // head: two circles round the eye point
+    const head = add(eye, [0, 0.02, -0.03]);
+    for (const [u, v] of [[[1, 0, 0], [0, 1, 0]], [[0, 0, 1], [0, 1, 0]]]) {
+      const pts = [];
+      for (let i = 0; i <= 16; i++) {
+        const a = (i / 16) * TAU;
+        pts.push(add(head, [0.1 * (Math.cos(a) * u[0] + Math.sin(a) * v[0]), 0.1 * (Math.cos(a) * u[1] + Math.sin(a) * v[1]), 0.1 * (Math.cos(a) * u[2] + Math.sin(a) * v[2])]));
+      }
+      for (let i = 0; i < 16; i++) line(pts[i], pts[i + 1], 1.2);
+    }
+    // seated low, as in a rally car: hips just above the floor, heels on it
+    const floor = crew.floorY ?? eye[1] - 0.8;
+    const neck = add(eye, [0, -0.12, -0.06]);
+    const shoulder = s => add(eye, [s * 0.19, -0.22, -0.1]);
+    const hip = s => [eye[0] + s * 0.12, floor + 0.12, eye[2] - 0.25];
+    const knee = s => add(hip(s), [0, 0.14, 0.42]);
+    const foot = s => [eye[0] + s * 0.12, floor + 0.03, knee(s)[2] + 0.34];
+    line(neck, [eye[0], floor + 0.12, eye[2] - 0.25], 1.6);
+    line(shoulder(1), shoulder(-1), 1.6);
+    line(hip(1), hip(-1), 1.6);
+    for (const s of [1, -1]) {
+      line(shoulder(s), hip(s), 1.4);
+      line(hip(s), knee(s), 1.6); line(knee(s), foot(s), 1.6);
+      // hands: on the wheel for the driver, on the lap for the co-driver
+      const hand = driving ? add(eye, [s * 0.18, -0.28, 0.38]) : add(knee(s), [-s * 0.05, 0.08, -0.12]);
+      const elbow = driving ? add(eye, [s * 0.24, -0.44, 0.12]) : add(shoulder(s), [s * 0.04, -0.3, 0.12]);
+      line(shoulder(s), elbow, 1.2); line(elbow, hand, 1.2);
+    }
+  }
+  if (crew.fuelTank) {
+    const [cx, cy, cz] = crew.fuelTank, h = [0.3, 0.15, 0.225]; // 0.6 x 0.3 x 0.45 m: about its 80 litres
+    const c = [];
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) c.push([cx + sx * h[0], cy + sy * h[1], cz + sz * h[2]]);
+    for (let i = 0; i < 8; i++) for (const bit of [1, 2, 4]) if (!(i & bit)) segs.push({ a: P(...c[i]), b: P(...c[i | bit]), width: 1.2, dash: [2, 3] });
+  }
+  return segs;
+}
+
+/**
+ * The game's collision boxes (scene.car.boxes, body frame: x, y up from the centre of gravity,
+ * z forward), placed on the body as it sits now: 12 edges each.
+ */
+function boxSegs(scene) {
+  const boxes = scene?.car?.boxes;
+  if (!boxes) return [];
+  const L = layout(scene);
+  const b = scene.body || { y: 0, p: 0, r: 0 };
+  const baseY = z => scene.car.baseY.rear + (scene.car.baseY.front - scene.car.baseY.rear) * (z - L.zr) / (L.zf - L.zr);
+  // a body-frame point in the view: the wheel-centre line, up to the origin (-BaseY), then up y
+  const P = (x, y, z) => [x, L.bodyY(z) - baseY(z) + y + b.y + b.p * z + b.r * x, z];
+  const segs = [];
+  for (const box of boxes) {
+    const [cx, cy, cz] = box.centre, [hx, hy, hz] = box.half;
+    const c = [];
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) c.push(P(cx + sx * hx, cy + sy * hy, cz + sz * hz));
+    // corners indexed by bits (x, y, z): an edge joins two that differ in one bit
+    for (let i = 0; i < 8; i++) for (const bit of [1, 2, 4]) if (!(i & bit)) segs.push({ a: c[i], b: c[i | bit] });
+  }
+  return segs;
+}
+
+const circle = (centre, u, v, r, n = 28) => {
+  const pts = [];
+  for (let i = 0; i <= n; i++) {
+    const a = (i / n) * TAU;
+    pts.push([centre[0] + r * (Math.cos(a) * u[0] + Math.sin(a) * v[0]),
+      centre[1] + r * (Math.cos(a) * u[1] + Math.sin(a) * v[1]),
+      centre[2] + r * (Math.cos(a) * u[2] + Math.sin(a) * v[2])]);
+  }
+  return pts;
+};
+const polyline = (pts, kind, width) => pts.slice(1).map((b, i) => ({ a: pts[i], b, kind, width }));
+
+/** World layout: axle z positions and the body height at each axle. */
+export function layout(scene) {
+  const { car, axles } = scene;
+  const wb = car.wheelbase;
+  const zf = wb * (1 - car.frontWeight), zr = -wb * car.frontWeight;
+  // the wheel centre sits at the tyre's loaded radius: its radius less its squash
+  const yf = (axles.front.loadedRadius ?? axles.front.tyre.radius) - axles.front.m.travel;
+  const yr = (axles.rear.loadedRadius ?? axles.rear.tyre.radius) - axles.rear.m.travel;
+  // the body is rigid: its frame height varies linearly from the rear axle to the front
+  const bodyY = z => yr + (yf - yr) * (z - zr) / (zf - zr);
+  return { zf, zr, bodyY };
+}
+
+export function buildScene(scene, k = 1) {
+  const { car, axles } = scene;
+  const L = layout(scene);
+  const segs = [];
+  const carPoints = { front: [], rear: [] };
+  const arbEnds = { front: [], rear: [] };
+  for (const which of ['front', 'rear']) {
+    const ax = axles[which];
+    const z0 = which === 'front' ? L.zf : L.zr;
+    const half = car.track[which] / 2;
+    for (const side of [1, -1]) {
+      // the corner's own state when the body is being pushed, else the axle's static one
+      const st = ax.states?.[side] ?? ax.m.state;
+      // suspension frame -> world: the frame's origin is the design wheel centre, at the corner's
+      // body height (tyre radius less the travel, so the wheel stays on the ground)
+      const yc = ax.heights?.[side] ?? L.bodyY(z0);
+      const W = p => [side * (half - p[0]), yc + p[1], z0 + p[2]];
+      const at = (body, p) => W(Corner.at(st, body, p));
+      const susp = ax.axle.susp;
+      // links
+      const live = ax.axle.corner.axle; // a live axle: { name, width }
+      for (const j of susp.Joints) {
+        // a link of a live axle that is not mirrored (a Panhard rod, a single top link) exists once
+        if (live && !j.IsSymmetrical && side !== 1) continue;
+        if (j.Type === 3) continue; // the hub fixed to its axle: nothing to draw
+        const a = at(j.Body_1 || 'car', j.Attachment_Inside);
+        const b = at(j.Body_2 || 'hub', j.Attachment_Outside);
+        if (j.Type === 1) segs.push({ a, b, kind: 'link', width: j.IsSteeringRod ? 1.4 : 1.8 });
+        if (j.Type === 2) {
+          const moving = j.Body_2 || 'hub';
+          const out = at(moving, j.Attachment_Outside);
+          const inn = at(moving, j.Attachment_Inside);
+          segs.push({ a: inn, b: out, kind: 'chassis', width: 1 });
+          // the arm: from its hinge to its ball joint, or to the wheel centre when the hub itself is hinged
+          const ball = susp.Joints.find(x => x.Body_1 === j.Body_2 && x.Type === 5);
+          const tip = moving === 'hub' ? at('hub', [0, 0, 0]) : ball ? at(moving, ball.Attachment_Inside) : null;
+          if (tip) segs.push({ a: inn, b: tip, kind: 'link', width: 1.8 }, { a: out, b: tip, kind: 'link', width: 1.8 });
+        }
+        if (j.Type === 4) segs.push({ a: at(j.Body_1, j.Attachment_Inside), b: at('hub', j.Attachment_Outside), kind: 'link', width: 2.2 });
+        if (j.Body_1 === '' || j.Body_1 === undefined) carPoints[which].push(W(j.Attachment_Inside));
+      }
+      // the beam of a live axle, from this wheel to the middle of the car
+      if (live) segs.push({ a: at(live.name, [0, 0, 0]), b: at(live.name, [live.width / 2, 0, 0]), kind: 'link', width: 3 });
+      // the rubber stops. On the spring's or the damper's line: bump (above the damper body) and
+      // droop (inside it). With mounting points of their own: a block between the two, or a strap.
+      const { up: bumpDef, down: droopDef } = ax.axle.stops ?? {};
+      const ends = st => [at(st.line.carBody, st.line.carPoint), at(st.line.hubBody, st.line.hubPoint)];
+      let top = null, damperDrawn = false;
+      for (const def of [bumpDef, droopDef]) {
+        if (!def) continue;
+        if (def.mount === 'own') {
+          segs.push(...ownStop(at(def.b1, def.p1), at(def.b2, def.p2), def, ax.axle.compressionOf(def, st)));
+        } else if (def === bumpDef) {
+          const r = bumpStop(...ends(def), def); segs.push(...r.segs); top = { line: def.line, capAt: r.capAt };
+          damperDrawn ||= def.mount === 'damper';
+        } else {
+          segs.push(...droopStop(...ends(def), def, top && top.line === def.line ? top.capAt : null));
+          damperDrawn ||= def.mount === 'damper';
+        }
+      }
+      // the damper, where no stop on it drew its body
+      if (!damperDrawn) {
+        segs.push({ a: at(ax.axle.damper.carBody, ax.axle.damper.carPoint), b: at(ax.axle.damper.hubBody, ax.axle.damper.hubPoint), kind: 'chassis', width: 2.4 });
+      }
+      // spring: a helix between its two points
+      const s1 = at(ax.axle.spring.carBody, ax.axle.spring.carPoint);
+      const s2 = at(ax.axle.spring.hubBody, ax.axle.spring.hubPoint);
+      segs.push(...helix(s1, s2, 0.034, 7));
+      // the upright: hub attachment points to the wheel centre
+      const centre = at('hub', [0, 0, 0]);
+      for (const j of susp.Joints) {
+        if ((j.Body_2 || 'hub') === 'hub' && j.Type !== 2 && j.Type !== 3) segs.push({ a: centre, b: at('hub', j.Attachment_Outside), kind: 'chassis', width: 1.2 });
+      }
+      // wheel frame: spin axis and the wheel plane, from toe and camber (exaggerated by k)
+      const ang = ax.angles?.[side] ?? { toeOut: ax.m.toeOut, camber: ax.m.camber };
+      const toeOut = ang.toeOut * Math.PI / 180 * k;
+      const camber = ang.camber * Math.PI / 180 * k;
+      // in the suspension frame: axis points inboard (+x); toe-out turns the front outboard
+      let axis = [1, 0, 0], fwd = [0, 0, 1], up = [0, 1, 0];
+      // toe-out turns the front of the wheel outboard: towards -x in this frame
+      const rz = rotZ(camber), ry = rotY(-toeOut);
+      axis = ry(rz(axis)); up = ry(rz(up)); fwd = ry(fwd);
+      const mirror = p => [side * -p[0], p[1], p[2]];
+      const A = mirror(axis), F = mirror(fwd), U = mirror(up);
+      const { width, radius, rimDiameter } = ax.tyre;
+      const off = (c, d) => [c[0] + A[0] * d, c[1] + A[1] * d, c[2] + A[2] * d];
+      // the tyre squashed flat where it meets the ground
+      const ground = pts => pts.map(q => [q[0], Math.max(0, q[1]), q[2]]);
+      const outer = ground(circle(off(centre, -width / 2), F, U, radius));
+      const inner = ground(circle(off(centre, width / 2), F, U, radius));
+      segs.push(...polyline(outer, 'tyre', 1.4), ...polyline(inner, 'tyre', 1.4));
+      for (let i = 0; i < 28; i += 2) segs.push({ a: outer[i], b: inner[i], kind: 'tyre', width: 0.6 });
+      if (rimDiameter) segs.push(...polyline(circle(off(centre, -width / 2), F, U, rimDiameter / 2, 24), 'chassis', 1));
+      if (ax.disc) {
+        const dz = Math.min(width / 2, 0.07);
+        for (const d of [dz, dz + ax.disc.thickness]) segs.push(...polyline(circle(off(centre, d), F, U, ax.disc.diameter / 2, 24), 'disc', 1.6));
+      }
+      // anti-roll bar (schematic: the game gives its stiffness, not its shape): a bar across the
+      // car near the lower arms' inner pivots, an arm back from each end, a drop link down to the
+      // lower ball joint, which moves with the wheel
+      const arb = arbPoints(susp);
+      if (arb) {
+        const ball = at(arb.ballBody, arb.ball);
+        const end = W(arb.end);
+        const tip = [ball[0], ball[1] + 0.07, ball[2]];
+        segs.push({ a: end, b: tip, kind: 'arb', width: 2.2 }, { a: tip, b: ball, kind: 'arb', width: 1.4 });
+        arbEnds[which].push(end);
+      }
+      // ride-height marker, outboard of the tyre: ground to the body's reference height, and a
+      // short tick in towards the body at the top
+      if (car.rideRef) {
+        const xo = side * (half + ax.tyre.width / 2 + RH_OUT);
+        const yRef = yc + car.rideRef[which];
+        segs.push({ a: [xo, 0, z0], b: [xo, yRef, z0], kind: 'mark', width: 1.2, dash: [3, 3] },
+          { a: [xo, yRef, z0], b: [xo - side * 0.06, yRef, z0], kind: 'mark', width: 1.2 });
+      }
+    }
+  }
+  for (const which of ['front', 'rear']) {
+    if (arbEnds[which].length === 2) segs.push({ a: arbEnds[which][0], b: arbEnds[which][1], kind: 'arb', width: 3.4 });
+  }
+  // chassis: join the car-side points across the car and along each side
+  for (const which of ['front', 'rear']) {
+    const pts = carPoints[which];
+    const n = pts.length / 2;
+    for (let i = 0; i < n; i++) segs.push({ a: pts[i], b: pts[i + n], kind: 'chassis', width: 0.8 });
+  }
+  // along the car: its floor, the flat bottom of the game's collision boxes (level when the body
+  // is). Joining the suspension mounts front to rear instead would slope wherever the rear mounts
+  // sit lower on the body than the front ones, and look like pitch.
+  const floorBoxes = !car.floor ? [] : (car.boxes || []).filter(bx => Math.abs((bx.centre[1] - bx.half[1]) - Math.min(...car.boxes.map(q => q.centre[1] - q.half[1]))) < 0.01);
+  if (floorBoxes.length) {
+    const P = bodyPoint(scene);
+    const y = Math.min(...floorBoxes.map(bx => bx.centre[1] - bx.half[1]));
+    const hx = Math.max(...floorBoxes.map(bx => bx.half[0]));
+    const zr0 = Math.min(...floorBoxes.map(bx => bx.centre[2] - bx.half[2]));
+    const zf0 = Math.max(...floorBoxes.map(bx => bx.centre[2] + bx.half[2]));
+    const c = [P(hx, y, zf0), P(-hx, y, zf0), P(-hx, y, zr0), P(hx, y, zr0)];
+    for (let i = 0; i < 4; i++) segs.push({ a: c[i], b: c[(i + 1) % 4], kind: 'chassis', width: 0.8 });
+  } else {
+    const lowest = which => carPoints[which].reduce((m, p) => (p[1] < m[1] ? p : m), carPoints[which][0]);
+    for (const side of [1, -1]) {
+      const f = carPoints.front.filter(p => Math.sign(p[0]) === side).sort((a, b) => a[1] - b[1])[0] ?? lowest('front');
+      const r = carPoints.rear.filter(p => Math.sign(p[0]) === side).sort((a, b) => a[1] - b[1])[0] ?? lowest('rear');
+      segs.push({ a: f, b: r, kind: 'chassis', width: 0.8 });
+    }
+  }
+  // ground grid
+  for (let x = -1.5; x <= 1.5001; x += 0.5) segs.push({ a: [x, 0, -2.4], b: [x, 0, 2.4], kind: 'grid', width: 0.6 });
+  for (let z = -2.4; z <= 2.4001; z += 0.4) segs.push({ a: [-1.5, 0, z], b: [1.5, 0, z], kind: 'grid', width: 0.6 });
+  return segs;
+}
+
+/** Two unit vectors at right angles to n (a unit vector). */
+function across(n) {
+  const t = Math.abs(n[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+  let u = [n[1] * t[2] - n[2] * t[1], n[2] * t[0] - n[0] * t[2], n[0] * t[1] - n[1] * t[0]];
+  const ul = Math.hypot(...u); u = u.map(x => x / ul);
+  const v = [n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0]];
+  return [u, v];
+}
+
+/**
+ * A bump stop on the damper line from car end C to hub end H: the rubber block hangs from the
+ * car end (a frustum, base and tip at their real areas) and the cap it closes on, the top of the
+ * damper body, is fixed to the hub end, placed so they meet when the damper has shortened by the
+ * gap. Squashed by however much shorter the damper is now, in the warning colour.
+ * Returns the parts and where the body's top is (from the hub end).
+ */
+function bumpStop(C, H, stop) {
+  const d = [C[0] - H[0], C[1] - H[1], C[2] - H[2]];
+  const Ld = Math.hypot(...d);
+  const n = d.map(x => x / Ld); // hub end -> car end
+  const [u, v] = across(n);
+  const Lc = stop.length0 - stop.gap; // damper length at first touch
+  const Lr = stop.Length;
+  const hang = Math.max(0.005, Math.min(0.035, Lc - Lr - 0.02)); // base below the car end
+  const capAt = Lc - hang - Lr; // from the hub end
+  const squash = Math.max(0, Lc - Ld);
+  const rubber = Math.max(0.002, Lr - squash);
+  const at = dist => [0, 1, 2].map(k => H[k] + n[k] * dist); // a point on the line, from the hub end
+  const segs = frustum(at(Ld - hang), at(Ld - hang - rubber), u, v, stop, squash > 0);
+  segs.push(...polyline(circle(at(capAt), u, v, Math.sqrt(stop.BaseArea / Math.PI) * 1.3, 16), 'chassis', 1.4));
+  segs.push({ a: H, b: at(capAt), kind: 'chassis', width: 2.4 }); // the damper body up to its cap
+  return { segs, capAt };
+}
+
+/**
+ * A droop stop on the damper line: the rubber sits on the rod inside the damper body, its tip up
+ * towards the body's top, and meets it once the damper has lengthened by the gap. `capAt`: where
+ * the body's top is (from the hub end), as the bump stop put it; without one on this line, the
+ * body is drawn here.
+ */
+function droopStop(C, H, stop, capAt) {
+  const d = [C[0] - H[0], C[1] - H[1], C[2] - H[2]];
+  const Ld = Math.hypot(...d);
+  const n = d.map(x => x / Ld);
+  const [u, v] = across(n);
+  const segs = [];
+  const at = dist => [0, 1, 2].map(k => H[k] + n[k] * dist);
+  if (capAt == null) {
+    capAt = stop.length0 * 0.55;
+    segs.push(...polyline(circle(at(capAt), u, v, Math.sqrt(stop.BaseArea / Math.PI) * 1.3, 16), 'chassis', 1.4));
+    segs.push({ a: H, b: at(capAt), kind: 'chassis', width: 2.4 });
+  }
+  const free = stop.length0 + stop.gap - Ld; // how much further the damper can lengthen before it touches
+  const squash = Math.max(0, -free);
+  const tipAt = capAt - Math.max(0, free);
+  const baseAt = Math.max(0.005, tipAt - Math.max(0.002, stop.Length - squash));
+  segs.push(...frustum(at(baseAt), at(tipAt), u, v, stop, squash > 0));
+  return segs;
+}
+
+/**
+ * A stop with mounting points of its own, from its car-side point C to its wheel-side point H.
+ * A rubber block: it sits on the car-side point, its tip towards the other, which carries the
+ * pad it closes on; squashed by `comp` once they meet. A strap (a droop stop that holds by
+ * pulling): a dashed line between the two, in the warning colour once it is taut.
+ */
+function ownStop(C, H, stop, comp) {
+  if (stop.retainer) return [{ a: C, b: H, kind: comp > 0 ? 'disc' : 'stop', width: 1.6, dash: comp > 0 ? null : [4, 3] }];
+  const d = [H[0] - C[0], H[1] - C[1], H[2] - C[2]];
+  const Ld = Math.hypot(...d) || 1e-6;
+  const n = d.map(x => x / Ld); // car side -> wheel side
+  const [u, v] = across(n);
+  const squash = Math.max(0, comp);
+  const rubber = Math.max(0.002, stop.Length - squash);
+  const at = dist => [0, 1, 2].map(k => C[k] + n[k] * dist);
+  const segs = frustum(C, at(Math.min(rubber, Ld)), u, v, stop, squash > 0);
+  segs.push(...polyline(circle(H, u, v, Math.sqrt(stop.BaseArea / Math.PI) * 1.3, 16), 'chassis', 1.4));
+  return segs;
+}
+
+/** A rubber stop: base and tip rings at their real areas, joined; warning colour when squashed. */
+function frustum(base, tip, u, v, stop, pressed) {
+  const kind = pressed ? 'disc' : 'stop';
+  const rBase = Math.sqrt(stop.BaseArea / Math.PI);
+  const rTip = Math.sqrt(stop.BaseArea * (1 - (stop.AreaReduction || 0)) / Math.PI);
+  const segs = [...polyline(circle(base, u, v, rBase, 16), kind, 1.3), ...polyline(circle(tip, u, v, rTip, 16), kind, 1.3)];
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * TAU, cu = Math.cos(a), sv = Math.sin(a);
+    segs.push({ a: [0, 1, 2].map(k => base[k] + rBase * (cu * u[k] + sv * v[k])),
+      b: [0, 1, 2].map(k => tip[k] + rTip * (cu * u[k] + sv * v[k])), kind, width: 1 });
+  }
+  return segs;
+}
+
+/**
+ * Where the schematic anti-roll bar goes on a corner: its end, on the car, inboard and level with
+ * the lower ball joint, 18 cm towards the middle of the car; and that ball joint, which the drop
+ * link reaches. None for a corner with no lower ball joint.
+ */
+function arbPoints(susp) {
+  const balls = susp.Joints.filter(j => (j.Body_2 || 'hub') === 'hub' && j.Type !== 2)
+    .map(j => ({ p: j.Attachment_Outside, body: 'hub' }));
+  for (const j of susp.Joints) if (j.Type === 5 && j.Body_1 && !j.Body_2) balls.push({ p: j.Attachment_Inside, body: j.Body_1 });
+  if (!balls.length) return null;
+  const low = balls.reduce((a, b) => (b.p[1] < a.p[1] ? b : a));
+  const zIn = low.p[2] > 0 ? -0.18 : 0.18;
+  return { ball: low.p, ballBody: low.body, end: [low.p[0] + 0.2, low.p[1] + 0.07, low.p[2] + zIn] };
+}
+
+function helix(a, b, r, turns) {
+  const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+  const L = Math.hypot(...d);
+  const n = d.map(v => v / L);
+  const t = Math.abs(n[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+  let u = [n[1] * t[2] - n[2] * t[1], n[2] * t[0] - n[0] * t[2], n[0] * t[1] - n[1] * t[0]];
+  const ul = Math.hypot(...u); u = u.map(v => v / ul);
+  const v = [n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0]];
+  const pts = [];
+  const steps = turns * 14;
+  for (let i = 0; i <= steps; i++) {
+    const s = 0.1 + 0.8 * i / steps, a2 = (i / 14) * TAU;
+    pts.push([0, 1, 2].map(k => a[k] + d[k] * s + r * (Math.cos(a2) * u[k] + Math.sin(a2) * v[k])));
+  }
+  return [{ a, b: pts[0], kind: 'spring', width: 1.2 }, ...polyline(pts, 'spring', 1.2),
+    { a: pts[pts.length - 1], b, kind: 'spring', width: 1.2 }];
+}
+
+const RH_OUT = 0.1; // the ride-height marker's distance outboard of the tyre
+
+/** Ride-height labels: per axle, one on each side, beside the marker outboard of the tyre. */
+function labels(scene) {
+  const L = layout(scene);
+  const out = [];
+  if (!scene.car.rideRef) return out;
+  for (const which of ['front', 'rear']) {
+    const z0 = which === 'front' ? L.zf : L.zr;
+    const half = scene.car.track[which] / 2;
+    const ax = scene.axles[which];
+    for (const side of [1, -1]) {
+      const y = (ax.heights?.[side] ?? L.bodyY(z0)) + scene.car.rideRef[which];
+      out.push({ axle: which, side, at: [side * (half + ax.tyre.width / 2 + RH_OUT), y / 2, z0],
+        text: `${Math.round(y * 1000)} mm` });
+    }
+  }
+  return out;
+}

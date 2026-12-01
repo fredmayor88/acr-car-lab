@@ -1,0 +1,1004 @@
+{
+ "slug": "lancia-delta-integrale-evoluzione-1992",
+ "gameVersion": "0.7",
+ "car": {
+  "name": "Lancia Delta Integrale Evo",
+  "mass": 1054.699951171875,
+  "fuel": {
+   "litres": 0,
+   "density": 0.74
+  },
+  "inertia": [
+   1436,
+   1385,
+   321
+  ],
+  "wheelbase": 2.4800000190734863,
+  "frontWeight": 0.6230000257492065,
+  "track": {
+   "front": 1.6349999904632568,
+   "rear": 1.6139999628067017
+  },
+  "baseY": {
+   "front": -0.18299999833106995,
+   "rear": -0.18000000715255737
+  },
+  "hub": {
+   "front": {
+    "Mass": 49.20000076293945,
+    "AdjusterRing": 0.054999999701976776,
+    "K": 65000,
+    "HelperRange": 0,
+    "ToeOut": 0.00009999999747378752,
+    "StaticCamber": -3.200000047683716,
+    "Damper": {
+     "FastThresholdBump": 0.15000000596046448,
+     "FastThresholdRebound": 0.15000000596046448,
+     "Slow": {
+      "Bump": 4250,
+      "Rebound": 7250
+     },
+     "Fast": {
+      "Bump": 3250,
+      "Rebound": 6750
+     }
+    }
+   },
+   "rear": {
+    "Mass": 45.900001525878906,
+    "AdjusterRing": 0.04800000041723251,
+    "K": 50000,
+    "HelperRange": 0,
+    "StaticCamber": -2.299999952316284,
+    "Damper": {
+     "FastThresholdBump": 0.15000000596046448,
+     "FastThresholdRebound": 0.15000000596046448,
+     "Slow": {
+      "Bump": 3750,
+      "Rebound": 4250
+     },
+     "Fast": {
+      "Bump": 3250,
+      "Rebound": 3750
+     }
+    }
+   }
+  },
+  "arb": {
+   "front": 14500,
+   "rear": 18500
+  },
+  "suspension": {
+   "front": {
+    "HubInertiaBox": [
+     0.25,
+     0.62,
+     0.62
+    ],
+    "UseHubInertiaCylinder": true,
+    "HubInertiaCylinderRad": 0.3100000023841858,
+    "HubInertiaCylinderLen": 0.25,
+    "SpringCarAttachment": [
+     0.25,
+     0.545,
+     -0.06
+    ],
+    "SpringHubAttachment": [
+     0.2,
+     0.07,
+     -0.01
+    ],
+    "DamperCarAttachment": [
+     0.25,
+     0.545,
+     -0.06
+    ],
+    "DamperHubAttachment": [
+     0.2,
+     0.07,
+     -0.01
+    ],
+    "BpUpType": 2,
+    "BpUpDef": {
+     "Gap": 0.05999999865889549,
+     "Bumpstop": -2,
+     "stop": {
+      "asset": "DA_Bumpstop_11",
+      "Length": 0.05,
+      "BaseArea": 0.0020000000949949026,
+      "AreaReduction": 0.75,
+      "C1Coeff": 0.8500000238418579,
+      "C2Coeff": 0.17000000178813934,
+      "DampingBump": 250,
+      "DampingRebound": 2500
+     }
+    },
+    "BpDnType": 2,
+    "BpDnDef": {
+     "Gap": 0.11999999731779099,
+     "Bumpstop": -1,
+     "stop": {
+      "asset": "DA_Bumpstop_08",
+      "Length": 0.009999999776482582,
+      "BaseArea": 0.0020000000949949026,
+      "AreaReduction": 0,
+      "C1Coeff": 0.5699999928474426,
+      "C2Coeff": 0.11999999731779099,
+      "DampingBump": 100,
+      "DampingRebound": 2000
+     }
+    },
+    "SteerRefBottom": [
+     0.105,
+     -0.135,
+     0.005
+    ],
+    "SteerRefUpper": [
+     0.25,
+     0.545,
+     -0.06
+    ],
+    "EnergyAntiBreaking": true,
+    "JointFixingAntiBreaking": true,
+    "MaxVerticalEnergy": 11000,
+    "MaxHorizontalEnergy": 5000,
+    "SpringCarAttachmentBody": "STRUT",
+    "DamperCarAttachmentBody": "STRUT",
+    "BpUpCarAttachmentBody": "STRUT",
+    "BpDnCarAttachmentBody": "STRUT",
+    "Bodies": [
+     {
+      "Name": "STRUT",
+      "Mass": 0.5,
+      "Position": [
+       0.25,
+       0.545,
+       -0.06
+      ],
+      "Size": [
+       0.05,
+       0.025,
+       0.05
+      ],
+      "IsSymmetrical": true,
+      "IsAxle": 0,
+      "IsPitman": 0
+     }
+    ],
+    "Joints": [
+     {
+      "Name": "HUB_STRUT",
+      "Body_1": "STRUT",
+      "Body_2": "",
+      "Type": 4,
+      "Attachment_Inside": [
+       0.25,
+       0.545,
+       -0.06
+      ],
+      "Attachment_Outside": [
+       0.2,
+       0.07,
+       -0.01
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "CAR_STRUT",
+      "Body_1": "",
+      "Body_2": "STRUT",
+      "Type": 5,
+      "Attachment_Inside": [
+       0.25,
+       0.545,
+       -0.06
+      ],
+      "Attachment_Outside": [
+       0.25,
+       0.545,
+       -0.06
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "LCA_Front",
+      "Body_1": "",
+      "Body_2": "",
+      "Type": 1,
+      "Attachment_Inside": [
+       0.43,
+       -0.115,
+       0.335
+      ],
+      "Attachment_Outside": [
+       0.105,
+       -0.135,
+       0.005
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "LCA_Rear",
+      "Body_1": "",
+      "Body_2": "",
+      "Type": 1,
+      "Attachment_Inside": [
+       0.48,
+       -0.125,
+       -0.17
+      ],
+      "Attachment_Outside": [
+       0.105,
+       -0.135,
+       0.005
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "SteeringRod",
+      "Body_1": "",
+      "Body_2": "",
+      "Type": 1,
+      "Attachment_Inside": [
+       0.52,
+       -0.005,
+       -0.14
+      ],
+      "Attachment_Outside": [
+       0.16,
+       -0.01,
+       -0.13
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": true,
+      "IsSymmetrical": true
+     }
+    ],
+    "asset": "DA_LanciaDeltaHFIntegraleEvo_Suspension_Front"
+   },
+   "rear": {
+    "HubInertiaBox": [
+     0.25,
+     0.62,
+     0.62
+    ],
+    "UseHubInertiaCylinder": true,
+    "HubInertiaCylinderRad": 0.3100000023841858,
+    "HubInertiaCylinderLen": 0.25,
+    "SpringCarAttachment": [
+     0.29,
+     0.545,
+     0
+    ],
+    "SpringHubAttachment": [
+     0.18,
+     0.08,
+     0
+    ],
+    "DamperCarAttachment": [
+     0.29,
+     0.545,
+     0
+    ],
+    "DamperHubAttachment": [
+     0.18,
+     0.08,
+     0
+    ],
+    "BpUpType": 2,
+    "BpUpDef": {
+     "Gap": 0.054999999701976776,
+     "Bumpstop": -2,
+     "stop": {
+      "asset": "DA_Bumpstop_11",
+      "Length": 0.05,
+      "BaseArea": 0.0020000000949949026,
+      "AreaReduction": 0.75,
+      "C1Coeff": 0.8500000238418579,
+      "C2Coeff": 0.17000000178813934,
+      "DampingBump": 250,
+      "DampingRebound": 2500
+     }
+    },
+    "BpDnType": 2,
+    "BpDnDef": {
+     "Gap": 0.10000000149011612,
+     "Bumpstop": -1,
+     "stop": {
+      "asset": "DA_Bumpstop_08",
+      "Length": 0.009999999776482582,
+      "BaseArea": 0.0020000000949949026,
+      "AreaReduction": 0,
+      "C1Coeff": 0.5699999928474426,
+      "C2Coeff": 0.11999999731779099,
+      "DampingBump": 100,
+      "DampingRebound": 2000
+     }
+    },
+    "SteerRefBottom": [
+     0.1,
+     -0.095,
+     0.075
+    ],
+    "SteerRefUpper": [
+     0.29,
+     0.545,
+     0
+    ],
+    "EnergyAntiBreaking": true,
+    "JointFixingAntiBreaking": true,
+    "MaxVerticalEnergy": 11000,
+    "MaxHorizontalEnergy": 5000,
+    "SpringCarAttachmentBody": "STRUT",
+    "DamperCarAttachmentBody": "STRUT",
+    "BpUpCarAttachmentBody": "STRUT",
+    "BpDnCarAttachmentBody": "STRUT",
+    "Bodies": [
+     {
+      "Name": "STRUT",
+      "Mass": 0.5,
+      "Position": [
+       0.29,
+       0.545,
+       0
+      ],
+      "Size": [
+       0.05,
+       0.025,
+       0.05
+      ],
+      "IsSymmetrical": true,
+      "IsAxle": 0,
+      "IsPitman": 0
+     }
+    ],
+    "Joints": [
+     {
+      "Name": "HUB_STRUT",
+      "Body_1": "STRUT",
+      "Body_2": "",
+      "Type": 4,
+      "Attachment_Inside": [
+       0.29,
+       0.545,
+       0
+      ],
+      "Attachment_Outside": [
+       0.18,
+       0.08,
+       0
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "CAR_STRUT",
+      "Body_1": "",
+      "Body_2": "STRUT",
+      "Type": 5,
+      "Attachment_Inside": [
+       0.29,
+       0.545,
+       0
+      ],
+      "Attachment_Outside": [
+       0.29,
+       0.545,
+       0
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "LCA_Front",
+      "Body_1": "",
+      "Body_2": "",
+      "Type": 1,
+      "Attachment_Inside": [
+       0.24,
+       -0.16,
+       0.52
+      ],
+      "Attachment_Outside": [
+       0.12,
+       -0.15,
+       -0.07
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "LCA_Rear",
+      "Body_1": "",
+      "Body_2": "",
+      "Type": 1,
+      "Attachment_Inside": [
+       0.66,
+       -0.11,
+       0.075
+      ],
+      "Attachment_Outside": [
+       0.1,
+       -0.095,
+       0.075
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "SteeringRod",
+      "Body_1": "",
+      "Body_2": "",
+      "Type": 1,
+      "Attachment_Inside": [
+       0.66,
+       -0.11,
+       -0.1
+      ],
+      "Attachment_Outside": [
+       0.1,
+       -0.095,
+       -0.1
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": true,
+      "IsSymmetrical": true
+     }
+    ],
+    "asset": "DA_LanciaDeltaHFIntegraleEvo_Suspension_Rear"
+   }
+  },
+  "compounds": {
+   "TarmacSoft": {
+    "front": {
+     "tyre": {
+      "width": 0.25,
+      "radius": 0.3100000023841858,
+      "mass": 13.399999618530273,
+      "stiffnessDeflated": 52250,
+      "stiffnessPerPsi": 7775,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "250/40R17",
+      "model": "Pirelli P7 Corsa Classic D 235/40R17",
+      "rimDiameter": 0.43179999999999996
+     },
+     "disc": "Brembo_355mm_Type1_355x30_Drilled_4x98_BremboDisc06"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.25,
+      "radius": 0.3100000023841858,
+      "mass": 13.399999618530273,
+      "stiffnessDeflated": 52250,
+      "stiffnessPerPsi": 7775,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "250/40R17",
+      "model": "Pirelli P7 Corsa Classic D 235/40R17",
+      "rimDiameter": 0.43179999999999996
+     },
+     "disc": "Brembo_313mm_Type1_313x25.4_Baffled&Drilled_4x98_BremboDisc05"
+    }
+   },
+   "TarmacMedium": {
+    "front": {
+     "tyre": {
+      "width": 0.25,
+      "radius": 0.3100000023841858,
+      "mass": 13.399999618530273,
+      "stiffnessDeflated": 52750,
+      "stiffnessPerPsi": 8300,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "250/40R17",
+      "model": "Pirelli P7 Corsa Classic D 235/40R17",
+      "rimDiameter": 0.43179999999999996
+     },
+     "disc": "Brembo_355mm_Type1_355x30_Drilled_4x98_BremboDisc06"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.25,
+      "radius": 0.3100000023841858,
+      "mass": 13.399999618530273,
+      "stiffnessDeflated": 52750,
+      "stiffnessPerPsi": 8300,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "250/40R17",
+      "model": "Pirelli P7 Corsa Classic D 235/40R17",
+      "rimDiameter": 0.43179999999999996
+     },
+     "disc": "Brembo_313mm_Type1_313x25.4_Baffled&Drilled_4x98_BremboDisc05"
+    }
+   },
+   "TarmacHard": {
+    "front": {
+     "tyre": {
+      "width": 0.25,
+      "radius": 0.3100000023841858,
+      "mass": 13.399999618530273,
+      "stiffnessDeflated": 53250,
+      "stiffnessPerPsi": 8890,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "250/40R17",
+      "model": "Pirelli P7 Corsa Classic D 235/40R17",
+      "rimDiameter": 0.43179999999999996
+     },
+     "disc": "Brembo_355mm_Type1_355x30_Drilled_4x98_BremboDisc06"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.25,
+      "radius": 0.3100000023841858,
+      "mass": 13.399999618530273,
+      "stiffnessDeflated": 53250,
+      "stiffnessPerPsi": 8890,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "250/40R17",
+      "model": "Pirelli P7 Corsa Classic D 235/40R17",
+      "rimDiameter": 0.43179999999999996
+     },
+     "disc": "Brembo_313mm_Type1_313x25.4_Baffled&Drilled_4x98_BremboDisc05"
+    }
+   },
+   "TarmacWet": {
+    "front": {
+     "tyre": {
+      "width": 0.25,
+      "radius": 0.3100000023841858,
+      "mass": 13.5,
+      "stiffnessDeflated": 52250,
+      "stiffnessPerPsi": 7775,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "250/40R17",
+      "model": "Pirelli P7 Corsa Classic W 235/40R17",
+      "rimDiameter": 0.43179999999999996
+     },
+     "disc": "Brembo_355mm_Type1_355x30_Drilled_4x98_BremboDisc06"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.25,
+      "radius": 0.3100000023841858,
+      "mass": 13.5,
+      "stiffnessDeflated": 52250,
+      "stiffnessPerPsi": 7775,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "250/40R17",
+      "model": "Pirelli P7 Corsa Classic W 235/40R17",
+      "rimDiameter": 0.43179999999999996
+     },
+     "disc": "Brembo_313mm_Type1_313x25.4_Baffled&Drilled_4x98_BremboDisc05"
+    }
+   },
+   "TarmacWinter": {
+    "front": {
+     "tyre": {
+      "width": 0.17499999701976776,
+      "radius": 0.3100000023841858,
+      "mass": 12,
+      "stiffnessDeflated": 49750,
+      "stiffnessPerPsi": 7510,
+      "damping": 400,
+      "pressureIdeal": 28,
+      "code": "175/70R15",
+      "model": "Pirelli Sottozero Snow WM 165/80R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "Brembo_313mm_Type1_313x25.4_Baffled&Drilled_4x98_BremboDisc05"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.17499999701976776,
+      "radius": 0.3100000023841858,
+      "mass": 12,
+      "stiffnessDeflated": 49750,
+      "stiffnessPerPsi": 7510,
+      "damping": 400,
+      "pressureIdeal": 28,
+      "code": "175/70R15",
+      "model": "Pirelli Sottozero Snow WM 165/80R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "Brembo_256mm_Type1_256x25.4_Baffled&Drilled_4x98_BremboDisc04"
+    }
+   },
+   "TarmacSnow": {
+    "front": {
+     "tyre": {
+      "width": 0.17499999701976776,
+      "radius": 0.3100000023841858,
+      "mass": 12,
+      "stiffnessDeflated": 49750,
+      "stiffnessPerPsi": 7510,
+      "damping": 400,
+      "pressureIdeal": 28,
+      "code": "175/70R15",
+      "model": "Pirelli Sottozero Snow WM 165/80R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "Brembo_313mm_Type1_313x25.4_Baffled&Drilled_4x98_BremboDisc05"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.17499999701976776,
+      "radius": 0.3100000023841858,
+      "mass": 12,
+      "stiffnessDeflated": 49750,
+      "stiffnessPerPsi": 7510,
+      "damping": 400,
+      "pressureIdeal": 28,
+      "code": "175/70R15",
+      "model": "Pirelli Sottozero Snow WM 165/80R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "Brembo_256mm_Type1_256x25.4_Baffled&Drilled_4x98_BremboDisc04"
+    }
+   },
+   "GravelSoft": {
+    "front": {
+     "tyre": {
+      "width": 0.2029999941587448,
+      "radius": 0.3199999928474426,
+      "mass": 11,
+      "stiffnessDeflated": 59750,
+      "stiffnessPerPsi": 4875,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "205/65R15",
+      "model": "Pirelli Scorpion GM 185/70R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "Brembo_313mm_Type1_313x25.4_Baffled&Drilled_4x98_BremboDisc05"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.2029999941587448,
+      "radius": 0.3199999928474426,
+      "mass": 11,
+      "stiffnessDeflated": 59750,
+      "stiffnessPerPsi": 4875,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "205/65R15",
+      "model": "Pirelli Scorpion GM 185/70R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "Brembo_256mm_Type1_256x25.4_Baffled&Drilled_4x98_BremboDisc04"
+    }
+   },
+   "GravelMedium": {
+    "front": {
+     "tyre": {
+      "width": 0.2029999941587448,
+      "radius": 0.3199999928474426,
+      "mass": 11,
+      "stiffnessDeflated": 60500,
+      "stiffnessPerPsi": 5100,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "205/65R15",
+      "model": "Pirelli Scorpion GM 185/70R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "Brembo_313mm_Type1_313x25.4_Baffled&Drilled_4x98_BremboDisc05"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.2029999941587448,
+      "radius": 0.3199999928474426,
+      "mass": 11,
+      "stiffnessDeflated": 60500,
+      "stiffnessPerPsi": 5100,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "205/65R15",
+      "model": "Pirelli Scorpion GM 185/70R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "Brembo_256mm_Type1_256x25.4_Baffled&Drilled_4x98_BremboDisc04"
+    }
+   },
+   "GravelHard": {
+    "front": {
+     "tyre": {
+      "width": 0.2029999941587448,
+      "radius": 0.3199999928474426,
+      "mass": 11,
+      "stiffnessDeflated": 61250,
+      "stiffnessPerPsi": 5405,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "205/65R15",
+      "model": "Pirelli Scorpion GM 185/70R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "Brembo_313mm_Type1_313x25.4_Baffled&Drilled_4x98_BremboDisc05"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.2029999941587448,
+      "radius": 0.3199999928474426,
+      "mass": 11,
+      "stiffnessDeflated": 61250,
+      "stiffnessPerPsi": 5405,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "205/65R15",
+      "model": "Pirelli Scorpion GM 185/70R15",
+      "rimDiameter": 0.381
+     },
+     "disc": "Brembo_256mm_Type1_256x25.4_Baffled&Drilled_4x98_BremboDisc04"
+    }
+   },
+   "FullSnow": {
+    "front": {
+     "tyre": {
+      "width": 0.1469999998807907,
+      "radius": 0.3240000009536743,
+      "mass": 9.399999618530273,
+      "stiffnessDeflated": 58750,
+      "stiffnessPerPsi": 10270,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "145/80R16",
+      "model": "Pirelli Sottozero Ice WR 145/85R16",
+      "rimDiameter": 0.4064
+     },
+     "disc": "Brembo_313mm_Type1_313x25.4_Baffled&Drilled_4x98_BremboDisc05"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.1469999998807907,
+      "radius": 0.3240000009536743,
+      "mass": 9.399999618530273,
+      "stiffnessDeflated": 58750,
+      "stiffnessPerPsi": 10270,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "145/80R16",
+      "model": "Pirelli Sottozero Ice WR 145/85R16",
+      "rimDiameter": 0.4064
+     },
+     "disc": "Brembo_256mm_Type1_256x25.4_Baffled&Drilled_4x98_BremboDisc04"
+    }
+   }
+  },
+  "discs": {
+   "Brembo_256mm_Type1_256x25.4_Baffled&Drilled_4x98_BremboDisc04": {
+    "id": "Brembo_256mm_Type1_256x25.4_Baffled&Drilled_4x98_BremboDisc04",
+    "label": "256/150x25.4 B&D Type1",
+    "diameter": 0.25600001215934753,
+    "thickness": 0.02539999969303608,
+    "effRadius": 0.10499999672174454
+   },
+   "Brembo_282mm_Type1_282x25.4_Baffled&Drilled_4x98": {
+    "id": "Brembo_282mm_Type1_282x25.4_Baffled&Drilled_4x98",
+    "label": "282/178x25.4 B&D Type1",
+    "diameter": 0.28200000524520874,
+    "thickness": 0.02539999969303608,
+    "effRadius": 0.11800000071525574
+   },
+   "Brembo_282mm_Type2_282x25.4_Baffled&Drilled_4x98": {
+    "id": "Brembo_282mm_Type2_282x25.4_Baffled&Drilled_4x98",
+    "label": "282/178x25.4 B&D Type2",
+    "diameter": 0.28200000524520874,
+    "thickness": 0.02539999969303608,
+    "effRadius": 0.11800000071525574
+   },
+   "Brembo_313mm_Type1_313x25.4_Baffled&Drilled_4x98_BremboDisc05": {
+    "id": "Brembo_313mm_Type1_313x25.4_Baffled&Drilled_4x98_BremboDisc05",
+    "label": "313/208x25.4 B&D Type1",
+    "diameter": 0.31299999356269836,
+    "thickness": 0.02539999969303608,
+    "effRadius": 0.13300000131130219
+   },
+   "Brembo_313mm_Type2_313x25.4_Baffled&Drilled_4x98": {
+    "id": "Brembo_313mm_Type2_313x25.4_Baffled&Drilled_4x98",
+    "label": "313/208x25.4 B&D Type2",
+    "diameter": 0.31299999356269836,
+    "thickness": 0.02539999969303608,
+    "effRadius": 0.13300000131130219
+   },
+   "Brembo_332mm_Type1_332x30_Baffled&Drilled_4x98": {
+    "id": "Brembo_332mm_Type1_332x30_Baffled&Drilled_4x98",
+    "label": "332/225x30 B&D Type1",
+    "diameter": 0.3319999873638153,
+    "thickness": 0.029999999329447746,
+    "effRadius": 0.1420000046491623
+   },
+   "Brembo_332mm_Type2_332x30_Baffled&Drilled_4x98": {
+    "id": "Brembo_332mm_Type2_332x30_Baffled&Drilled_4x98",
+    "label": "332/225x30 B&D Type2",
+    "diameter": 0.3319999873638153,
+    "thickness": 0.029999999329447746,
+    "effRadius": 0.1420000046491623
+   },
+   "Brembo_332mm_Type3_332x30_Drilled_4x98": {
+    "id": "Brembo_332mm_Type3_332x30_Drilled_4x98",
+    "label": "332/225x30 D Type1",
+    "diameter": 0.3319999873638153,
+    "thickness": 0.029999999329447746,
+    "effRadius": 0.1420000046491623
+   },
+   "Brembo_355mm_Type1_355x30_Drilled_4x98_BremboDisc06": {
+    "id": "Brembo_355mm_Type1_355x30_Drilled_4x98_BremboDisc06",
+    "label": "355/248x30 D Type1",
+    "diameter": 0.35499998927116394,
+    "thickness": 0.029999999329447746,
+    "effRadius": 0.15399999916553497
+   },
+   "ATE_24.0111-0130.1_227x10_Planar_4x98_ATEDisc01_LanciaDeltaHFIntegraleEvoluzione_Rear": {
+    "id": "ATE_24.0111-0130.1_227x10_Planar_4x98_ATEDisc01_LanciaDeltaHFIntegraleEvoluzione_Rear",
+    "label": "227/135x10 P Type1",
+    "diameter": 0.22699999809265137,
+    "thickness": 0.009999999776482582,
+    "effRadius": 0.09399999678134918
+   },
+   "Brembo_256mm_Type1_256x25.4_Baffled&Drilled_4x98_BremboDisc04_LanciaDeltaHFIntegraleEvoluzione_Rear": {
+    "id": "Brembo_256mm_Type1_256x25.4_Baffled&Drilled_4x98_BremboDisc04_LanciaDeltaHFIntegraleEvoluzione_Rear",
+    "label": "256/150x25.4 B&D Type1",
+    "diameter": 0.25600001215934753,
+    "thickness": 0.02539999969303608,
+    "effRadius": 0.10499999672174454
+   },
+   "Brembo_282mm_Type1_282x25.4_Baffled&Drilled_4x98_LanciaDeltaHFIntegraleEvoluzione_Rear": {
+    "id": "Brembo_282mm_Type1_282x25.4_Baffled&Drilled_4x98_LanciaDeltaHFIntegraleEvoluzione_Rear",
+    "label": "282/178x25.4 B&D Type1",
+    "diameter": 0.28200000524520874,
+    "thickness": 0.02539999969303608,
+    "effRadius": 0.11800000071525574
+   },
+   "Brembo_282mm_Type2_282x25.4_Baffled&Drilled_4x98_LanciaDeltaHFIntegraleEvoluzione_Rear": {
+    "id": "Brembo_282mm_Type2_282x25.4_Baffled&Drilled_4x98_LanciaDeltaHFIntegraleEvoluzione_Rear",
+    "label": "282/178x25.4 B&D Type2",
+    "diameter": 0.28200000524520874,
+    "thickness": 0.02539999969303608,
+    "effRadius": 0.11800000071525574
+   },
+   "Brembo_278mm_Type1_278x25.4_Drilled_4x98": {
+    "id": "Brembo_278mm_Type1_278x25.4_Drilled_4x98",
+    "label": "278/187x25.4 D Type1",
+    "diameter": 0.27799999713897705,
+    "thickness": 0.02539999969303608,
+    "effRadius": 0.11900000274181366
+   },
+   "Brembo_313mm_Type1_313x25.4_Baffled&Drilled_4x98_BremboDisc05_LanciaDeltaHFIntegraleEvoluzione_Rear": {
+    "id": "Brembo_313mm_Type1_313x25.4_Baffled&Drilled_4x98_BremboDisc05_LanciaDeltaHFIntegraleEvoluzione_Rear",
+    "label": "313/208x25.4 B&D Type1",
+    "diameter": 0.31299999356269836,
+    "thickness": 0.02539999969303608,
+    "effRadius": 0.13300000131130219
+   },
+   "Brembo_313mm_Type2_313x25.4_Baffled&Drilled_4x98_LanciaDeltaHFIntegraleEvoluzione_Rear": {
+    "id": "Brembo_313mm_Type2_313x25.4_Baffled&Drilled_4x98_LanciaDeltaHFIntegraleEvoluzione_Rear",
+    "label": "313/208x25.4 B&D Type2",
+    "diameter": 0.31299999356269836,
+    "thickness": 0.02539999969303608,
+    "effRadius": 0.13300000131130219
+   }
+  }
+ },
+ "stages": [
+  {
+   "id": "Munster",
+   "name": "Vallée de Munster",
+   "location": "Alsace",
+   "surfaces": [
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "Saverne",
+   "name": "Saverne",
+   "location": "Alsace",
+   "surfaces": [
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "WalesS4HafrenSouth",
+   "name": "Hafren South",
+   "location": "Wales",
+   "surfaces": [
+    "Gravel"
+   ]
+  },
+  {
+   "id": "WalesS3HafrenNorth",
+   "name": "Hafren North",
+   "location": "Wales",
+   "surfaces": [
+    "Gravel"
+   ]
+  },
+  {
+   "id": "LivignoTestTrack01",
+   "name": "Ice Track",
+   "location": "Livigno Circuit",
+   "surfaces": [
+    "Gravel",
+    "Snow"
+   ]
+  },
+  {
+   "id": "MonteCarloS1Bollene",
+   "name": "Col de Turini",
+   "location": "Monte Carlo",
+   "surfaces": [
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "MonteCarloS2Sisteron",
+   "name": "Sisteron",
+   "location": "Monte Carlo",
+   "surfaces": [
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "GreeceS4Loutraki",
+   "name": "Loutraki",
+   "location": "Greece",
+   "surfaces": [
+    "Gravel"
+   ]
+  },
+  {
+   "id": "GreeceS3Elatia",
+   "name": "Elatia",
+   "location": "Greece",
+   "surfaces": [
+    "Gravel",
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "SwedenS1Vargasen",
+   "name": "Vargåsen",
+   "location": "Sweden",
+   "surfaces": [
+    "Gravel",
+    "Snow"
+   ]
+  },
+  {
+   "id": "SwedenS3Fredriksberg",
+   "name": "Fredriksberg",
+   "location": "Sweden",
+   "surfaces": [
+    "Gravel",
+    "Snow"
+   ]
+  }
+ ]
+}

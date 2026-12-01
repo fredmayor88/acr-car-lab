@@ -1,0 +1,636 @@
+{
+ "slug": "mini-cooper-s-1964",
+ "saveId": "MiniCooperS1275",
+ "gameVersion": "0.7",
+ "asset": "DA_MiniCooperS1275",
+ "wheelsSet": "MiniCooperS1275",
+ "compounds": [
+  {
+   "id": "TarmacSoft",
+   "label": "Tarmac Soft"
+  },
+  {
+   "id": "TarmacMedium",
+   "label": "Tarmac Medium"
+  },
+  {
+   "id": "TarmacHard",
+   "label": "Tarmac Hard"
+  },
+  {
+   "id": "TarmacWet",
+   "label": "Tarmac Wet"
+  },
+  {
+   "id": "TarmacWinter",
+   "label": "Tarmac Winter"
+  },
+  {
+   "id": "TarmacSnow",
+   "label": "Tarmac Snow"
+  },
+  {
+   "id": "GravelSoft",
+   "label": "Gravel Soft"
+  },
+  {
+   "id": "GravelMedium",
+   "label": "Gravel Medium"
+  },
+  {
+   "id": "GravelHard",
+   "label": "Gravel Hard"
+  },
+  {
+   "id": "FullSnow",
+   "label": "Snow (Studs)"
+  }
+ ],
+ "defaultCompound": {
+  "Tarmac": "TarmacSoft",
+  "Gravel": "GravelSoft",
+  "Snow": "FullSnow"
+ },
+ "body": {
+  "pickup": null,
+  "floorY": -0.45932,
+  "floorSlope": -0.0,
+  "boxes": [
+   {
+    "name": "CentralBox",
+    "centre": [
+     0.0,
+     0.15075,
+     -0.54963
+    ],
+    "half": [
+     0.71183,
+     0.61007,
+     1.01344
+    ]
+   },
+   {
+    "name": "HoodBox",
+    "centre": [
+     0.0,
+     -0.0539,
+     0.90654
+    ],
+    "half": [
+     0.73752,
+     0.3912,
+     0.44273
+    ]
+   },
+   {
+    "name": "BootBox",
+    "centre": [
+     -0.0,
+     -0.01927,
+     -1.68798
+    ],
+    "half": [
+     0.67973,
+     0.37415,
+     0.12492
+    ]
+   }
+  ],
+  "fuelTank": [
+   0.0,
+   0.0165,
+   -1.412
+  ],
+  "driverEye": [
+   -0.25683,
+   0.48534,
+   -0.44958
+  ],
+  "coDriverEye": [
+   0.25683,
+   0.48534,
+   -0.44958
+  ],
+  "graphicOffsetCm": [
+   0.0,
+   -26.2,
+   -53.35
+  ],
+  "graphicPitchDeg": 0.0
+ },
+ "params": [
+  {
+   "id": "Gearbox.GearboxMain.GearsSet",
+   "corners": [
+    "Gearbox.GearboxMain.GearsSet"
+   ],
+   "section": "Gearbox",
+   "label": "Gear Set",
+   "axle": "",
+   "suffix": "GearsSet",
+   "order": 1010,
+   "unit": "",
+   "kind": "option",
+   "wrap": "GearsSets",
+   "options": [
+    {
+     "id": "MiniCooperS1275Set0",
+     "label": "1"
+    },
+    {
+     "id": "MiniCooperS1275Set1",
+     "label": "2"
+    },
+    {
+     "id": "MiniCooperS1275Set2",
+     "label": "3"
+    },
+    {
+     "id": "MiniCooperS1275Set3",
+     "label": "4"
+    }
+   ]
+  },
+  {
+   "id": "Suspensions.Front.AdjusterRing",
+   "corners": [
+    "Suspensions.FrontLeft.AdjusterRing",
+    "Suspensions.FrontRight.AdjusterRing"
+   ],
+   "section": "Suspensions",
+   "label": "Adjuster Ring Front",
+   "axle": "Front",
+   "suffix": "AdjusterRing",
+   "order": 2010,
+   "unit": "m",
+   "kind": "float",
+   "min": 0.012,
+   "max": 0.0155,
+   "step": 0.0035
+  },
+  {
+   "id": "Suspensions.Rear.AdjusterRing",
+   "corners": [
+    "Suspensions.RearLeft.AdjusterRing",
+    "Suspensions.RearRight.AdjusterRing"
+   ],
+   "section": "Suspensions",
+   "label": "Adjuster Ring Rear",
+   "axle": "Rear",
+   "suffix": "AdjusterRing",
+   "order": 2030,
+   "unit": "m",
+   "kind": "float",
+   "min": 0.01,
+   "max": 0.0107,
+   "step": 0.0007
+  },
+  {
+   "id": "Axles.Front.ARBStiffness",
+   "corners": [
+    "Axles.Front.ARBStiffness"
+   ],
+   "section": "Axles",
+   "label": "Anti-roll Bar Stiffness Front",
+   "axle": "Front",
+   "suffix": "ARBStiffness",
+   "order": 4010,
+   "unit": "N/m",
+   "kind": "float",
+   "min": 0.0,
+   "max": 5500.0,
+   "step": 500.0
+  },
+  {
+   "id": "Axles.Rear.ARBStiffness",
+   "corners": [
+    "Axles.Rear.ARBStiffness"
+   ],
+   "section": "Axles",
+   "label": "Anti-roll Bar Stiffness Rear",
+   "axle": "Rear",
+   "suffix": "ARBStiffness",
+   "order": 4020,
+   "unit": "N/m",
+   "kind": "float",
+   "min": 0.0,
+   "max": 4500.0,
+   "step": 500.0
+  },
+  {
+   "id": "Differentials.Front.DifferentialRatio",
+   "corners": [
+    "Differentials.Front.DifferentialRatio"
+   ],
+   "section": "Differentials",
+   "label": "Differential Ratio Front",
+   "axle": "Front",
+   "suffix": "DifferentialRatio",
+   "order": 5005,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Gears",
+   "options": [
+    {
+     "id": "67//14",
+     "label": "67//14"
+    },
+    {
+     "id": "65//15",
+     "label": "65//15"
+    },
+    {
+     "id": "64//15",
+     "label": "64//15"
+    },
+    {
+     "id": "62//15",
+     "label": "62//15"
+    },
+    {
+     "id": "63//16",
+     "label": "63//16"
+    },
+    {
+     "id": "64//17",
+     "label": "64//17"
+    },
+    {
+     "id": "62//18",
+     "label": "62//18"
+    }
+   ]
+  },
+  {
+   "id": "Differentials.Front.LSDRamps",
+   "corners": [
+    "Differentials.Front.LSDRamps"
+   ],
+   "section": "Differentials",
+   "label": "LSD Power/Coast Ramp Front",
+   "axle": "Front",
+   "suffix": "LSDRamps",
+   "order": 5010,
+   "unit": "",
+   "kind": "option",
+   "wrap": "LSDRampAngles",
+   "options": [
+    {
+     "id": "60_80",
+     "label": "60/80"
+    },
+    {
+     "id": "45_65",
+     "label": "45/65"
+    },
+    {
+     "id": "35_60",
+     "label": "35/60"
+    }
+   ]
+  },
+  {
+   "id": "Differentials.Front.LSDPreload",
+   "corners": [
+    "Differentials.Front.LSDPreload"
+   ],
+   "section": "Differentials",
+   "label": "LSD Preload Front",
+   "axle": "Front",
+   "suffix": "LSDPreload",
+   "order": 5020,
+   "unit": "Nm",
+   "kind": "float",
+   "min": 0.0,
+   "max": 150.0,
+   "step": 1.0
+  },
+  {
+   "id": "Differentials.Front.LSDFrictionPlates",
+   "corners": [
+    "Differentials.Front.LSDFrictionPlates"
+   ],
+   "section": "Differentials",
+   "label": "Plates Number Front",
+   "axle": "Front",
+   "suffix": "LSDFrictionPlates",
+   "order": 5030,
+   "unit": "",
+   "kind": "int",
+   "min": 2.0,
+   "max": 4.0,
+   "step": 1
+  },
+  {
+   "id": "Wheels.Front.TyrePressure",
+   "corners": [
+    "Wheels.FrontLeft.TyrePressure",
+    "Wheels.FrontRight.TyrePressure"
+   ],
+   "section": "Wheels",
+   "label": "Pressure Front",
+   "axle": "Front",
+   "suffix": "TyrePressure",
+   "order": 6020,
+   "unit": "psi",
+   "kind": "float",
+   "min": 10.0,
+   "max": 40.0,
+   "step": 1.0
+  },
+  {
+   "id": "Wheels.Front.Toe",
+   "corners": [
+    "Wheels.FrontLeft.Toe",
+    "Wheels.FrontRight.Toe"
+   ],
+   "section": "Wheels",
+   "label": "Toe Front",
+   "axle": "Front",
+   "suffix": "Toe",
+   "order": 6040,
+   "unit": "m",
+   "kind": "float",
+   "min": -0.001,
+   "max": 0.001,
+   "step": 0.0001
+  },
+  {
+   "id": "Wheels.Rear.TyrePressure",
+   "corners": [
+    "Wheels.RearLeft.TyrePressure",
+    "Wheels.RearRight.TyrePressure"
+   ],
+   "section": "Wheels",
+   "label": "Pressure Rear",
+   "axle": "Rear",
+   "suffix": "TyrePressure",
+   "order": 6050,
+   "unit": "psi",
+   "kind": "float",
+   "min": 10.0,
+   "max": 40.0,
+   "step": 1.0
+  },
+  {
+   "id": "Brakes.Front.Disc",
+   "corners": [
+    "Brakes.FrontLeft.Disc",
+    "Brakes.FrontRight.Disc"
+   ],
+   "section": "Brakes",
+   "label": "Brake Discs Front",
+   "axle": "Front",
+   "suffix": "Disc",
+   "order": 7010,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Discs",
+   "options": [
+    {
+     "id": "Mini_7.5in_Type1_190.5x9.5_Planar_4x101.6_MiniDisc00",
+     "label": "190.5/99x9.5 P Type1"
+    }
+   ]
+  },
+  {
+   "id": "Brakes.Front.Caliper",
+   "corners": [
+    "Brakes.FrontLeft.Caliper",
+    "Brakes.FrontRight.Caliper"
+   ],
+   "section": "Brakes",
+   "label": "Brake Calipers Front",
+   "axle": "Front",
+   "suffix": "Caliper",
+   "order": 7020,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Calipers",
+   "dependsOn": "Brakes.Front.Disc",
+   "optionsBy": {
+    "Mini_7.5in_Type1_190.5x9.5_Planar_4x101.6_MiniDisc00": [
+     {
+      "id": "APLockheed_27H4656_2x44.5_APLockheedCaliper00",
+      "label": "2x44.4 Type1"
+     }
+    ]
+   }
+  },
+  {
+   "id": "Brakes.Front.PadCompound",
+   "corners": [
+    "Brakes.FrontLeft.PadCompound",
+    "Brakes.FrontRight.PadCompound"
+   ],
+   "section": "Brakes",
+   "label": "Brake Pads Front",
+   "axle": "Front",
+   "suffix": "PadCompound",
+   "order": 7030,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Pads",
+   "dependsOn": "Brakes.Front.Caliper",
+   "optionsBy": {
+    "APLockheed_27H4656_2x44.5_APLockheedCaliper00": [
+     {
+      "id": "Type04_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type04_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type04_Hard",
+      "label": "Hard"
+     }
+    ]
+   }
+  },
+  {
+   "id": "Brakes.BrakesMain.ProportioningRatio",
+   "corners": [
+    "Brakes.BrakesMain.ProportioningRatio"
+   ],
+   "section": "Brakes",
+   "label": "Proportioning Ratio",
+   "axle": "",
+   "suffix": "ProportioningRatio",
+   "order": 7040,
+   "unit": "",
+   "kind": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01
+  },
+  {
+   "id": "Brakes.BrakesMain.ProportioningPreload",
+   "corners": [
+    "Brakes.BrakesMain.ProportioningPreload"
+   ],
+   "section": "Brakes",
+   "label": "Proportioning Preload",
+   "axle": "",
+   "suffix": "ProportioningPreload",
+   "order": 7045,
+   "unit": "MPa",
+   "kind": "float",
+   "min": 1.75,
+   "max": 4.0,
+   "step": 0.25
+  },
+  {
+   "id": "Brakes.BrakesMain.HandbrakeForce",
+   "corners": [
+    "Brakes.BrakesMain.HandbrakeForce"
+   ],
+   "section": "Brakes",
+   "label": "Handbrake Force",
+   "axle": "",
+   "suffix": "HandbrakeForce",
+   "order": 7070,
+   "unit": "",
+   "kind": "float",
+   "min": 0.5,
+   "max": 1.5,
+   "step": 0.01
+  },
+  {
+   "id": "Brakes.Rear.Disc",
+   "corners": [
+    "Brakes.RearLeft.Disc",
+    "Brakes.RearRight.Disc"
+   ],
+   "section": "Brakes",
+   "label": "Brake Discs Rear",
+   "axle": "Rear",
+   "suffix": "Disc",
+   "order": 7080,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Discs",
+   "options": [
+    {
+     "id": "Mini_7in_Cooper_S_210x31.75_Planar_4x101.6_MiniDrum00",
+     "label": "210/178x31.75 P Type1"
+    }
+   ]
+  },
+  {
+   "id": "Brakes.Rear.Caliper",
+   "corners": [
+    "Brakes.RearLeft.Caliper",
+    "Brakes.RearRight.Caliper"
+   ],
+   "section": "Brakes",
+   "label": "Brake Calipers Rear",
+   "axle": "Rear",
+   "suffix": "Caliper",
+   "order": 7090,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Calipers",
+   "dependsOn": "Brakes.Rear.Disc",
+   "optionsBy": {
+    "Mini_7in_Cooper_S_210x31.75_Planar_4x101.6_MiniDrum00": [
+     {
+      "id": "Mini_5/8in_1x15.9_MiniCaliper00",
+      "label": "1x15.9 Type1"
+     }
+    ]
+   }
+  },
+  {
+   "id": "Brakes.Rear.PadCompound",
+   "corners": [
+    "Brakes.RearLeft.PadCompound",
+    "Brakes.RearRight.PadCompound"
+   ],
+   "section": "Brakes",
+   "label": "Brake Pads Rear",
+   "axle": "Rear",
+   "suffix": "PadCompound",
+   "order": 7100,
+   "unit": "",
+   "kind": "option",
+   "wrap": "Pads",
+   "dependsOn": "Brakes.Rear.Caliper",
+   "optionsBy": {
+    "Mini_5/8in_1x15.9_MiniCaliper00": [
+     {
+      "id": "Type05_Soft",
+      "label": "Soft"
+     },
+     {
+      "id": "Type05_Medium",
+      "label": "Medium"
+     },
+     {
+      "id": "Type05_Hard",
+      "label": "Hard"
+     }
+    ]
+   }
+  }
+ ],
+ "setups": [
+  {
+   "name": "Tarmac · Balanced",
+   "surface": "Tarmac",
+   "preset": "Balanced",
+   "values": {
+    "Gearbox.GearboxMain.GearsSet": "MiniCooperS1275Set0",
+    "Suspensions.Front.AdjusterRing": 0.012,
+    "Suspensions.Rear.AdjusterRing": 0.01,
+    "Axles.Front.ARBStiffness": 2500,
+    "Axles.Rear.ARBStiffness": 3500,
+    "Differentials.Front.DifferentialRatio": "63//16",
+    "Differentials.Front.LSDRamps": "35_60",
+    "Differentials.Front.LSDPreload": 70,
+    "Differentials.Front.LSDFrictionPlates": 4,
+    "Wheels.Front.TyrePressure": 26,
+    "Wheels.Front.Toe": 0,
+    "Wheels.Rear.TyrePressure": 27,
+    "Brakes.Front.Disc": "Mini_7.5in_Type1_190.5x9.5_Planar_4x101.6_MiniDisc00",
+    "Brakes.Front.Caliper": "APLockheed_27H4656_2x44.5_APLockheedCaliper00",
+    "Brakes.Front.PadCompound": "Type04_Medium",
+    "Brakes.BrakesMain.ProportioningRatio": 0.5,
+    "Brakes.BrakesMain.ProportioningPreload": 2.25,
+    "Brakes.BrakesMain.HandbrakeForce": 1,
+    "Brakes.Rear.Disc": "Mini_7in_Cooper_S_210x31.75_Planar_4x101.6_MiniDrum00",
+    "Brakes.Rear.Caliper": "Mini_5/8in_1x15.9_MiniCaliper00",
+    "Brakes.Rear.PadCompound": "Type05_Medium"
+   }
+  },
+  {
+   "name": "Gravel · Balanced",
+   "surface": "Gravel",
+   "preset": "Balanced",
+   "values": {
+    "Gearbox.GearboxMain.GearsSet": "MiniCooperS1275Set3",
+    "Suspensions.Front.AdjusterRing": 0.0155,
+    "Suspensions.Rear.AdjusterRing": 0.0107,
+    "Axles.Front.ARBStiffness": 2500,
+    "Axles.Rear.ARBStiffness": 3500,
+    "Differentials.Front.DifferentialRatio": "63//16",
+    "Differentials.Front.LSDRamps": "35_60",
+    "Differentials.Front.LSDPreload": 70,
+    "Differentials.Front.LSDFrictionPlates": 4,
+    "Wheels.Front.TyrePressure": 29,
+    "Wheels.Front.Toe": 0,
+    "Wheels.Rear.TyrePressure": 31,
+    "Brakes.Front.Disc": "Mini_7.5in_Type1_190.5x9.5_Planar_4x101.6_MiniDisc00",
+    "Brakes.Front.Caliper": "APLockheed_27H4656_2x44.5_APLockheedCaliper00",
+    "Brakes.Front.PadCompound": "Type04_Hard",
+    "Brakes.BrakesMain.ProportioningRatio": 0.6,
+    "Brakes.BrakesMain.ProportioningPreload": 3.5,
+    "Brakes.BrakesMain.HandbrakeForce": 1,
+    "Brakes.Rear.Disc": "Mini_7in_Cooper_S_210x31.75_Planar_4x101.6_MiniDrum00",
+    "Brakes.Rear.Caliper": "Mini_5/8in_1x15.9_MiniCaliper00",
+    "Brakes.Rear.PadCompound": "Type05_Medium"
+   }
+  }
+ ]
+}

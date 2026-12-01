@@ -1,0 +1,863 @@
+{
+ "slug": "alpine-a110-1-8-1973",
+ "gameVersion": "0.7",
+ "car": {
+  "name": "Alpine_A110",
+  "mass": 604.2000122070312,
+  "fuel": {
+   "litres": 20,
+   "density": 0.74
+  },
+  "inertia": [
+   493,
+   436,
+   104
+  ],
+  "wheelbase": 2.0999999046325684,
+  "frontWeight": 0.375,
+  "track": {
+   "front": 1.2760000228881836,
+   "rear": 1.2549999952316284
+  },
+  "baseY": {
+   "front": -0.22699999809265137,
+   "rear": -0.2290000021457672
+  },
+  "hub": {
+   "front": {
+    "Mass": 30.5,
+    "AdjusterRing": 0.05700000002980232,
+    "K": 90000,
+    "HelperK": 200000,
+    "HelperRange": 0,
+    "Damper": {
+     "FastThresholdBump": 0.05000000074505806,
+     "FastThresholdRebound": 0.05000000074505806,
+     "Slow": {
+      "Bump": 9000,
+      "Rebound": 12000
+     },
+     "Fast": {
+      "Bump": 6500,
+      "Rebound": 12000
+     }
+    }
+   },
+   "rear": {
+    "Mass": 38.900001525878906,
+    "AdjusterRing": 0.03500000014901161,
+    "K": 101250,
+    "HelperK": 20000,
+    "HelperRange": 0,
+    "StaticCamber": -1,
+    "Damper": {
+     "FastThresholdBump": 0.10000000149011612,
+     "FastThresholdRebound": 0.10000000149011612,
+     "Slow": {
+      "Bump": 3750,
+      "Rebound": 7250
+     },
+     "Fast": {
+      "Bump": 3250,
+      "Rebound": 7250
+     }
+    }
+   }
+  },
+  "arb": {
+   "front": 6250,
+   "rear": 0
+  },
+  "suspension": {
+   "front": {
+    "HubInertiaBox": [
+     0.195,
+     0.53,
+     0.53
+    ],
+    "UseHubInertiaCylinder": true,
+    "HubInertiaCylinderRad": 0.26499998569488525,
+    "HubInertiaCylinderLen": 0.19499999284744263,
+    "SpringCarAttachment": [
+     0.3,
+     0.16,
+     0
+    ],
+    "SpringHubAttachment": [
+     0.3,
+     -0.04,
+     0
+    ],
+    "DamperCarAttachment": [
+     0.2725,
+     0.24,
+     0
+    ],
+    "DamperHubAttachment": [
+     0.3,
+     -0.04,
+     0
+    ],
+    "BpUpCarAttachment": [
+     0.1825,
+     0.045,
+     0
+    ],
+    "BpUpHubAttachment": [
+     0.1875,
+     -0.065,
+     0
+    ],
+    "BpUpDef": {
+     "Gap": 0.03999999910593033,
+     "Bumpstop": -1,
+     "stop": {
+      "asset": "DA_Bumpstop_21",
+      "Length": 0.07500000298023224,
+      "BaseArea": 0.0015999999595806003,
+      "AreaReduction": 0.5,
+      "C1Coeff": 0.75,
+      "C2Coeff": 0.1599999964237213,
+      "DampingBump": 100,
+      "DampingRebound": 2000
+     }
+    },
+    "BpDnCarAttachment": [
+     0.1825,
+     0.1,
+     0
+    ],
+    "BpDnHubAttachment": [
+     0.1825,
+     0.14,
+     0
+    ],
+    "BpDnDef": {
+     "Gap": 0.019999999552965164,
+     "Bumpstop": -2,
+     "stop": {
+      "asset": "DA_Bumpstop_22",
+      "Length": 0.03500000014901161,
+      "BaseArea": 0.000699999975040555,
+      "AreaReduction": 0.4000000059604645,
+      "C1Coeff": 0.75,
+      "C2Coeff": 0.1599999964237213,
+      "DampingBump": 100,
+      "DampingRebound": 2000
+     }
+    },
+    "SteerRefBottom": [
+     0.09,
+     -0.085,
+     0.0125
+    ],
+    "SteerRefUpper": [
+     0.13,
+     0.12,
+     -0.0165
+    ],
+    "EnergyAntiBreaking": true,
+    "JointFixingAntiBreaking": true,
+    "MaxVerticalEnergy": 11000,
+    "MaxHorizontalEnergy": 5000,
+    "SpringHubAttachmentBody": "LCA",
+    "DamperHubAttachmentBody": "LCA",
+    "BpUpHubAttachmentBody": "LCA",
+    "BpDnHubAttachmentBody": "LCA",
+    "Bodies": [
+     {
+      "Name": "LCA",
+      "Mass": 4.5,
+      "Position": [
+       0.2169,
+       -0.051,
+       -0.044
+      ],
+      "Size": [
+       0.2538,
+       0.01,
+       0.05
+      ],
+      "IsSymmetrical": true,
+      "IsAxle": 0,
+      "IsPitman": 0
+     },
+     {
+      "Name": "UCA",
+      "Mass": 3,
+      "Position": [
+       0.2263,
+       0.1563,
+       -0.023
+      ],
+      "Size": [
+       0.1925,
+       0.01,
+       0.05
+      ],
+      "IsSymmetrical": true,
+      "IsAxle": 0,
+      "IsPitman": 0
+     }
+    ],
+    "Joints": [
+     {
+      "Name": "SteeringRod",
+      "Body_1": "",
+      "Body_2": "",
+      "Type": 1,
+      "Attachment_Inside": [
+       0.3575,
+       0.15,
+       0.08
+      ],
+      "Attachment_Outside": [
+       0.06,
+       0.09,
+       0.13
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": true,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "UCA_Hub",
+      "Body_1": "UCA",
+      "Body_2": "",
+      "Type": 5,
+      "Attachment_Inside": [
+       0.13,
+       0.12,
+       -0.0165
+      ],
+      "Attachment_Outside": [
+       0.13,
+       0.12,
+       -0.0165
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "UCA_Car",
+      "Body_1": "",
+      "Body_2": "UCA",
+      "Type": 2,
+      "Attachment_Inside": [
+       0.3225,
+       0.165,
+       0.05
+      ],
+      "Attachment_Outside": [
+       0.3225,
+       0.16,
+       -0.11
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "LCA_Car",
+      "Body_1": "",
+      "Body_2": "LCA",
+      "Type": 2,
+      "Attachment_Inside": [
+       0.425,
+       -0.02,
+       0.125
+      ],
+      "Attachment_Outside": [
+       0.2625,
+       -0.015,
+       -0.325
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     },
+     {
+      "Name": "LCA_Hub",
+      "Body_1": "LCA",
+      "Body_2": "",
+      "Type": 5,
+      "Attachment_Inside": [
+       0.09,
+       -0.085,
+       0.0125
+      ],
+      "Attachment_Outside": [
+       0.09,
+       -0.085,
+       0.0125
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     }
+    ],
+    "asset": "DA_AlpineA110_Suspension_Front"
+   },
+   "rear": {
+    "HubInertiaBox": [
+     0.195,
+     0.53,
+     0.53
+    ],
+    "UseHubInertiaCylinder": true,
+    "HubInertiaCylinderRad": 0.26499998569488525,
+    "HubInertiaCylinderLen": 0.19499999284744263,
+    "SpringCarAttachment": [
+     0.21,
+     0.23,
+     0
+    ],
+    "SpringHubAttachment": [
+     0.17,
+     -0.025,
+     0
+    ],
+    "DamperCarAttachment": [
+     0.18,
+     0.305,
+     0
+    ],
+    "DamperHubAttachment": [
+     0.17,
+     -0.025,
+     0
+    ],
+    "BpUpType": 2,
+    "BpUpCarAttachment": [
+     0.2625,
+     0.07,
+     0
+    ],
+    "BpUpHubAttachment": [
+     0.2625,
+     0.01,
+     0
+    ],
+    "BpUpDef": {
+     "Gap": 0.03999999910593033,
+     "Bumpstop": -2,
+     "stop": {
+      "asset": "DA_Bumpstop_23",
+      "Length": 0.03999999910593033,
+      "BaseArea": 0.0020000000949949026,
+      "AreaReduction": 0,
+      "C1Coeff": 0.3799999952316284,
+      "C2Coeff": 0.07999999821186066,
+      "DampingBump": 100,
+      "DampingRebound": 2000
+     }
+    },
+    "BpDnRetainer": true,
+    "BpDnCarAttachment": [
+     0.2625,
+     0.11,
+     0
+    ],
+    "BpDnHubAttachment": [
+     0.2625,
+     0.01,
+     0
+    ],
+    "BpDnDef": {
+     "Gap": 0.10999999940395355,
+     "Bumpstop": -1,
+     "stop": {
+      "asset": "DA_Bumpstop_06",
+      "Length": 0.009999999776482582,
+      "BaseArea": 0.00039999998989515007,
+      "AreaReduction": 0,
+      "C1Coeff": 3,
+      "C2Coeff": 0,
+      "DampingBump": 100,
+      "DampingRebound": 2000
+     }
+    },
+    "EnergyAntiBreaking": true,
+    "JointFixingAntiBreaking": true,
+    "MaxVerticalEnergy": 11000,
+    "MaxHorizontalEnergy": 5000,
+    "XzDispacementThereshold": 0.6000000238418579,
+    "Joints": [
+     {
+      "Name": "Trail_Hinge",
+      "Body_1": "",
+      "Body_2": "",
+      "Type": 2,
+      "Attachment_Inside": [
+       0.535,
+       -0.015,
+       0.635
+      ],
+      "Attachment_Outside": [
+       0.4525,
+       0.01,
+       0
+      ],
+      "ERP": 0.8999999761581421,
+      "CFM": 0,
+      "IsSteeringRod": 0,
+      "IsSymmetrical": true
+     }
+    ],
+    "asset": "DA_AlpineA110_Suspension_Rear"
+   }
+  },
+  "compounds": {
+   "TarmacSoft": {
+    "front": {
+     "tyre": {
+      "width": 0.19499999284744263,
+      "radius": 0.265500009059906,
+      "mass": 8.899999618530273,
+      "stiffnessDeflated": 38500,
+      "stiffnessPerPsi": 5780,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "195/50R13",
+      "model": "Michelin Classic TB5+ 16/53-13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "Brembo_08.2284.10_254x12_Planar_3x150_BremboDisc03"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.19499999284744263,
+      "radius": 0.265500009059906,
+      "mass": 8.899999618530273,
+      "stiffnessDeflated": 38500,
+      "stiffnessPerPsi": 5780,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "195/50R13",
+      "model": "Michelin Classic TB5+ 16/53-13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "Renault_250mm_Type1_250x10_Planar_3x150_RenaultDisc00"
+    }
+   },
+   "TarmacMedium": {
+    "front": {
+     "tyre": {
+      "width": 0.19499999284744263,
+      "radius": 0.265500009059906,
+      "mass": 8.899999618530273,
+      "stiffnessDeflated": 39000,
+      "stiffnessPerPsi": 6120,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "195/50R13",
+      "model": "Michelin Classic TB5+ 16/53-13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "Brembo_08.2284.10_254x12_Planar_3x150_BremboDisc03"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.19499999284744263,
+      "radius": 0.265500009059906,
+      "mass": 8.899999618530273,
+      "stiffnessDeflated": 39000,
+      "stiffnessPerPsi": 6120,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "195/50R13",
+      "model": "Michelin Classic TB5+ 16/53-13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "Renault_250mm_Type1_250x10_Planar_3x150_RenaultDisc00"
+    }
+   },
+   "TarmacHard": {
+    "front": {
+     "tyre": {
+      "width": 0.19499999284744263,
+      "radius": 0.265500009059906,
+      "mass": 8.899999618530273,
+      "stiffnessDeflated": 39500,
+      "stiffnessPerPsi": 6500,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "195/50R13",
+      "model": "Michelin Classic TB5+ 16/53-13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "Brembo_08.2284.10_254x12_Planar_3x150_BremboDisc03"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.19499999284744263,
+      "radius": 0.265500009059906,
+      "mass": 8.899999618530273,
+      "stiffnessDeflated": 39500,
+      "stiffnessPerPsi": 6500,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "195/50R13",
+      "model": "Michelin Classic TB5+ 16/53-13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "Renault_250mm_Type1_250x10_Planar_3x150_RenaultDisc00"
+    }
+   },
+   "TarmacWet": {
+    "front": {
+     "tyre": {
+      "width": 0.1889999955892563,
+      "radius": 0.2709999978542328,
+      "mass": 9.100000381469727,
+      "stiffnessDeflated": 36500,
+      "stiffnessPerPsi": 5545,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "190/55R13",
+      "model": "Michelin Classic TB15+ 16/53-13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "Brembo_08.2284.10_254x12_Planar_3x150_BremboDisc03"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.1889999955892563,
+      "radius": 0.2709999978542328,
+      "mass": 9.100000381469727,
+      "stiffnessDeflated": 36500,
+      "stiffnessPerPsi": 5545,
+      "damping": 450,
+      "pressureIdeal": 28,
+      "code": "190/55R13",
+      "model": "Michelin Classic TB15+ 16/53-13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "Renault_250mm_Type1_250x10_Planar_3x150_RenaultDisc00"
+    }
+   },
+   "TarmacWinter": {
+    "front": {
+     "tyre": {
+      "width": 0.14000000059604645,
+      "radius": 0.2784999907016754,
+      "mass": 8.800000190734863,
+      "stiffnessDeflated": 38500,
+      "stiffnessPerPsi": 5815,
+      "damping": 400,
+      "pressureIdeal": 28,
+      "code": "140/80R13",
+      "model": "MaxSport Alaska 3 155/70R13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "Brembo_08.2284.10_254x12_Planar_3x150_BremboDisc03"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.14000000059604645,
+      "radius": 0.2784999907016754,
+      "mass": 8.800000190734863,
+      "stiffnessDeflated": 38500,
+      "stiffnessPerPsi": 5815,
+      "damping": 400,
+      "pressureIdeal": 28,
+      "code": "140/80R13",
+      "model": "MaxSport Alaska 3 155/70R13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "Renault_250mm_Type1_250x10_Planar_3x150_RenaultDisc00"
+    }
+   },
+   "TarmacSnow": {
+    "front": {
+     "tyre": {
+      "width": 0.14000000059604645,
+      "radius": 0.2784999907016754,
+      "mass": 8.800000190734863,
+      "stiffnessDeflated": 38500,
+      "stiffnessPerPsi": 5815,
+      "damping": 400,
+      "pressureIdeal": 28,
+      "code": "140/80R13",
+      "model": "MaxSport Alaska 3 155/70R13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "Brembo_08.2284.10_254x12_Planar_3x150_BremboDisc03"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.14000000059604645,
+      "radius": 0.2784999907016754,
+      "mass": 8.800000190734863,
+      "stiffnessDeflated": 38500,
+      "stiffnessPerPsi": 5815,
+      "damping": 400,
+      "pressureIdeal": 28,
+      "code": "140/80R13",
+      "model": "MaxSport Alaska 3 155/70R13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "Renault_250mm_Type1_250x10_Planar_3x150_RenaultDisc00"
+    }
+   },
+   "GravelSoft": {
+    "front": {
+     "tyre": {
+      "width": 0.1720000058412552,
+      "radius": 0.27549999952316284,
+      "mass": 7.800000190734863,
+      "stiffnessDeflated": 45750,
+      "stiffnessPerPsi": 3715,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "170/65R13",
+      "model": "Yokohama Advan 035 165/65R13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "Brembo_08.2284.10_254x12_Planar_3x150_BremboDisc03"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.1720000058412552,
+      "radius": 0.27549999952316284,
+      "mass": 7.800000190734863,
+      "stiffnessDeflated": 45750,
+      "stiffnessPerPsi": 3715,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "170/65R13",
+      "model": "Yokohama Advan 035 165/65R13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "Renault_250mm_Type1_250x10_Planar_3x150_RenaultDisc00"
+    }
+   },
+   "GravelMedium": {
+    "front": {
+     "tyre": {
+      "width": 0.1720000058412552,
+      "radius": 0.27549999952316284,
+      "mass": 7.800000190734863,
+      "stiffnessDeflated": 45000,
+      "stiffnessPerPsi": 3820,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "170/65R13",
+      "model": "Yokohama Advan 035 165/65R13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "Brembo_08.2284.10_254x12_Planar_3x150_BremboDisc03"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.1720000058412552,
+      "radius": 0.27549999952316284,
+      "mass": 7.800000190734863,
+      "stiffnessDeflated": 45000,
+      "stiffnessPerPsi": 3820,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "170/65R13",
+      "model": "Yokohama Advan 035 165/65R13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "Renault_250mm_Type1_250x10_Planar_3x150_RenaultDisc00"
+    }
+   },
+   "GravelHard": {
+    "front": {
+     "tyre": {
+      "width": 0.1720000058412552,
+      "radius": 0.27549999952316284,
+      "mass": 7.800000190734863,
+      "stiffnessDeflated": 44000,
+      "stiffnessPerPsi": 3895,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "170/65R13",
+      "model": "Yokohama Advan 035 165/65R13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "Brembo_08.2284.10_254x12_Planar_3x150_BremboDisc03"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.1720000058412552,
+      "radius": 0.27549999952316284,
+      "mass": 7.800000190734863,
+      "stiffnessDeflated": 44000,
+      "stiffnessPerPsi": 3895,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "170/65R13",
+      "model": "Yokohama Advan 035 165/65R13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "Renault_250mm_Type1_250x10_Planar_3x150_RenaultDisc00"
+    }
+   },
+   "FullSnow": {
+    "front": {
+     "tyre": {
+      "width": 0.15,
+      "radius": 0.2750000059604645,
+      "mass": 7.300000190734863,
+      "stiffnessDeflated": 47250,
+      "stiffnessPerPsi": 8245,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "150/75R13",
+      "model": "Black Rocket BR110 10/54-13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "Brembo_08.2284.10_254x12_Planar_3x150_BremboDisc03"
+    },
+    "rear": {
+     "tyre": {
+      "width": 0.15,
+      "radius": 0.2750000059604645,
+      "mass": 7.300000190734863,
+      "stiffnessDeflated": 47250,
+      "stiffnessPerPsi": 8245,
+      "damping": 500,
+      "pressureIdeal": 32,
+      "code": "150/75R13",
+      "model": "Black Rocket BR110 10/54-13",
+      "rimDiameter": 0.3302
+     },
+     "disc": "Renault_250mm_Type1_250x10_Planar_3x150_RenaultDisc00"
+    }
+   }
+  },
+  "discs": {
+   "Brembo_08.2284.10_254x12_Planar_3x150_BremboDisc03": {
+    "id": "Brembo_08.2284.10_254x12_Planar_3x150_BremboDisc03",
+    "label": "254/160x12 P Type1",
+    "diameter": 0.2540000081062317,
+    "thickness": 0.012000000104308128,
+    "effRadius": 0.10700000077486038
+   },
+   "Renault_260mm_Type1_260x8_Planar_3x150": {
+    "id": "Renault_260mm_Type1_260x8_Planar_3x150",
+    "label": "260/170x8 P Type1",
+    "diameter": 0.25999999046325684,
+    "thickness": 0.00800000037997961,
+    "effRadius": 0.10999999940395355
+   },
+   "Renault_250mm_Type1_250x10_Planar_3x150_RenaultDisc00": {
+    "id": "Renault_250mm_Type1_250x10_Planar_3x150_RenaultDisc00",
+    "label": "250/160x10 P Type1",
+    "diameter": 0.25,
+    "thickness": 0.009999999776482582,
+    "effRadius": 0.10499999672174454
+   },
+   "Renault_260mm_Type1_260x8_Planar_3x150_AlpineA1101800_Rear": {
+    "id": "Renault_260mm_Type1_260x8_Planar_3x150_AlpineA1101800_Rear",
+    "label": "260/170x8 P Type1",
+    "diameter": 0.25999999046325684,
+    "thickness": 0.00800000037997961,
+    "effRadius": 0.10999999940395355
+   }
+  }
+ },
+ "stages": [
+  {
+   "id": "Munster",
+   "name": "Vallée de Munster",
+   "location": "Alsace",
+   "surfaces": [
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "Saverne",
+   "name": "Saverne",
+   "location": "Alsace",
+   "surfaces": [
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "WalesS4HafrenSouth",
+   "name": "Hafren South",
+   "location": "Wales",
+   "surfaces": [
+    "Gravel"
+   ]
+  },
+  {
+   "id": "WalesS3HafrenNorth",
+   "name": "Hafren North",
+   "location": "Wales",
+   "surfaces": [
+    "Gravel"
+   ]
+  },
+  {
+   "id": "LivignoTestTrack01",
+   "name": "Ice Track",
+   "location": "Livigno Circuit",
+   "surfaces": [
+    "Gravel",
+    "Snow"
+   ]
+  },
+  {
+   "id": "MonteCarloS1Bollene",
+   "name": "Col de Turini",
+   "location": "Monte Carlo",
+   "surfaces": [
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "MonteCarloS2Sisteron",
+   "name": "Sisteron",
+   "location": "Monte Carlo",
+   "surfaces": [
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "GreeceS4Loutraki",
+   "name": "Loutraki",
+   "location": "Greece",
+   "surfaces": [
+    "Gravel"
+   ]
+  },
+  {
+   "id": "GreeceS3Elatia",
+   "name": "Elatia",
+   "location": "Greece",
+   "surfaces": [
+    "Gravel",
+    "Tarmac"
+   ]
+  },
+  {
+   "id": "SwedenS1Vargasen",
+   "name": "Vargåsen",
+   "location": "Sweden",
+   "surfaces": [
+    "Gravel",
+    "Snow"
+   ]
+  },
+  {
+   "id": "SwedenS3Fredriksberg",
+   "name": "Fredriksberg",
+   "location": "Sweden",
+   "surfaces": [
+    "Gravel",
+    "Snow"
+   ]
+  }
+ ]
+}
