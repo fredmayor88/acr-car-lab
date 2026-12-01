@@ -2,16 +2,18 @@
 
 **→ https://acr-car-lab.fredmayor.me/**
 
-Interactive gearing and power charts for 20 cars in Assetto Corsa Rally. Each car has a
-gearing page at **`<slug>/gears/`**: the power and torque curve, every selectable final drive,
-where each gear tops out, shift points, and speed against revs.
+Interactive gearing and power charts, and a setup editor, for 20 cars in Assetto Corsa Rally.
+Each car has a gearing page at **`<slug>/gears/`**: the power and torque curve, every selectable
+final drive, where each gear tops out, shift points, and speed against revs. And a Setups page
+at **`<slug>/setups/`**: the suspension in 3D, what each setting does to the car, and the
+player's own setups from the save file (see *Setups tab* below).
 
 `<slug>/` forwards to `<slug>/gears/`, keeping the hash, for links from before the move.
 
 Every gearing number, and every rev limit, is read from the game's own files. Only the rolling
 factor is fitted, not read — see below.
 
-## Setups tab (in development, every car)
+## Setups tab
 
 **`<slug>/setups/`**, reached by the **Gearing · Setups** tabs under the car's name. All 20 cars
 have one. The Lancia Stratos is the car it was built on and the only one checked against the
@@ -429,9 +431,10 @@ purpose has to be in the markup the server sends. Each page canonicals to `./`, 
 and the state hash do not read as pages of their own.
 
 `sitemap.xml` is written by the exporter from the same car list as the picker, in the same
-run, so a car cannot be exported without being listed or pruned without leaving. The forward
-at `<slug>/` and the drivetrain pages are left out: one canonicals to `gears/` and the other
-is noindex. `test/sitemap.test.js` holds all of that in place.
+run, so a car cannot be exported without being listed or pruned without leaving. It lists the
+picker and, per car, the gearing page and the Setups page. The forward at `<slug>/` and the
+drivetrain pages are left out: one canonicals to `gears/` and the other is noindex.
+`test/sitemap.test.js` holds all of that in place.
 
 **The site has its own domain, `acr-car-lab.fredmayor.me`** (a CNAME in the fredmayor.me
 Route 53 zone to `fredmayor88.github.io`, and the `CNAME` file GitHub keeps in the live repo).
@@ -512,7 +515,7 @@ carries it itself. `test/preview.test.js` runs it for both paths.
 | `tools/build_setups_data.py` | The Setups tab's data, `setups-data/<slug>.json`. |
 | `data/` | Generated. Never edit by hand. |
 | `index.html` | The car picker. Generated. Never edit by hand. |
-| `sitemap.xml` | The picker and every car's gearing page, absolute. Generated. Never edit by hand. |
+| `sitemap.xml` | The picker and every car's gearing and Setups pages, absolute. Generated. Never edit by hand. |
 | `robots.txt` | Hand-written: allow everything, and where the sitemap is. |
 | `google8024ca1d43961260.html` | Search Console's verification token. Deleting it un-verifies the property. |
 | `<slug>/gears/index.html` | A car's gearing page. Generated. Never edit by hand. |

@@ -390,9 +390,9 @@ INDEX_PAGE = """<!doctype html>
 """
 
 
-# The picker and one gearing page per car, and nothing else: the forward at <slug>/
-# canonicals to gears/, and a drivetrain page is noindex. Crawlers ignore the order, so
-# it is by slug, which is the order the site's own test reads the directories in.
+# The picker, then per car its gearing page and its Setups page, and nothing else: the
+# forward at <slug>/ canonicals to gears/, and a drivetrain page is noindex. Crawlers ignore
+# the order, so it is by slug, which is the order the site's own test reads the directories in.
 SITEMAP = """<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 {urls}
@@ -478,6 +478,11 @@ def render_setups_page(slug, name):
 def has_setups(out, slug):
     """Whether the site has a Setups page for this car: its setups data is in place."""
     return os.path.isfile(os.path.join(out, SETUPS_DIR, slug + '.json'))
+
+
+def setups_slugs(out, cars):
+    """The cars that have a Setups page: what the sitemap lists beside their gearing pages."""
+    return {c['slug'] for c in cars if has_setups(out, c['slug'])}
 
 
 def render_car_page(slug, name, publish_drivetrain=None, setups=False):
@@ -637,11 +642,15 @@ def render_index_page(cars, publish_drivetrain=None):
                              theme_button=THEME_BUTTON)
 
 
-def render_sitemap(cars):
-    """sitemap.xml: the picker, then every car's gearing page, as absolute URLs. A car
-    added to the export is added here in the same run, so the two cannot drift."""
-    slugs = sorted(c['slug'] for c in cars)
-    urls = [SITE] + [f'{SITE}{slug}/{CAR_PAGE_DIR}/' for slug in slugs]
+def render_sitemap(cars, setups=()):
+    """sitemap.xml: the picker, then every car's gearing page and, for the slugs in `setups`,
+    its Setups page, as absolute URLs. A car added to the export is added here in the same
+    run, so the two cannot drift."""
+    urls = [SITE]
+    for slug in sorted(c['slug'] for c in cars):
+        urls.append(f'{SITE}{slug}/{CAR_PAGE_DIR}/')
+        if slug in setups:
+            urls.append(f'{SITE}{slug}/{SETUPS_PAGE_DIR}/')
     return SITEMAP.format(
         urls='\n'.join(f'  <url><loc>{_html.escape(u)}</loc></url>' for u in urls))
 
@@ -858,7 +867,7 @@ def write_pages(out):
     with open(os.path.join(out, 'index.html'), 'w', encoding='utf-8', newline='\n') as fh:
         fh.write(render_index_page(cars))
     with open(os.path.join(out, 'sitemap.xml'), 'w', encoding='utf-8', newline='\n') as fh:
-        fh.write(render_sitemap(cars))
+        fh.write(render_sitemap(cars, setups_slugs(out, cars)))
     return len(cars)
 
 
@@ -946,7 +955,7 @@ def main():
             fh.write(render_index_page(cars))
         with open(os.path.join(out, 'sitemap.xml'), 'w',
                   encoding='utf-8', newline='\n') as fh:
-            fh.write(render_sitemap(cars))
+            fh.write(render_sitemap(cars, setups_slugs(out, cars)))
         for p in pruned:
             print(f'  -- pruned {p}')
         for f in failed:

@@ -1,7 +1,7 @@
-// The sitemap is written by hand, so it is the one file that can quietly fall behind the cars:
-// a nineteenth car added without a line here is a page Google is never told about. These tests
-// are that guard. They also hold the two exclusions in place, because each has a reason on the
-// page itself: a <slug>/ redirect canonicals to gears/, and a drivetrain page is noindex.
+// The sitemap is the one file that can quietly fall behind the cars: a car added without its
+// lines here is a page Google is never told about. These tests are that guard. They also hold
+// the two exclusions in place, because each has a reason on the page itself: a <slug>/ redirect
+// canonicals to gears/, and a drivetrain page is noindex.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -13,9 +13,10 @@ const SITE = 'https://acr-car-lab.fredmayor.me/';
 const slugs = readdirSync(ROOT).filter(d => existsSync(new URL(`data/${d}.json`, ROOT)));
 const locs = [...read('sitemap.xml').matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]);
 
-test('the sitemap lists the home page and every car, in that order, and nothing else', () => {
+test('the sitemap lists the home page, then every car\'s gearing and Setups page, and nothing else', () => {
   assert.equal(slugs.length, 20);
-  assert.deepEqual(locs, [SITE, ...slugs.map(s => `${SITE}${s}/gears/`)]);
+  assert.deepEqual(locs,
+    [SITE, ...slugs.flatMap(s => [`${SITE}${s}/gears/`, `${SITE}${s}/setups/`])]);
 });
 
 test('every URL in the sitemap is a directory that exists', () => {
@@ -37,8 +38,8 @@ test('the redirect and drivetrain pages stay out, and stay unindexable', () => {
 });
 
 test('every page in the sitemap canonicals to itself', () => {
-  // a gearing page takes ?pw=kW and a state hash, so the same page has many URLs; the
-  // canonical folds them into one, and points at the directory, not at index.html
+  // a gearing page takes ?pw=kW and a state hash, and a Setups page ?dev, so the same page has
+  // many URLs; the canonical folds them into one, and points at the directory, not at index.html
   for (const loc of locs) {
     const p = `${loc.slice(SITE.length)}index.html`;
     assert.ok(read(p).includes('<link rel="canonical" href="./">'), p);

@@ -531,6 +531,14 @@ class Sitemap(unittest.TestCase):
         self.assertNotIn('acr-car-lab/lancia-stratos/</loc>', xml)
         self.assertNotIn('drivetrain', xml)
 
+    def test_it_lists_a_setups_page_after_its_car_gearing_page(self):
+        base = 'https://acr-car-lab.fredmayor.me/'
+        xml = render_sitemap(self.CARS, {'lancia-stratos'})
+        self.assertIn(f'<loc>{base}lancia-stratos/gears/</loc></url>\n'
+                      f'  <url><loc>{base}lancia-stratos/setups/</loc>', xml)
+        self.assertNotIn('audi-quattro-gr4-1981/setups/', xml)
+        self.assertEqual(xml.count('<url>'), len(self.CARS) + 2)
+
     def test_the_cars_are_in_slug_order(self):
         # the site's own test reads its directories, and that is the order it gets
         xml = render_sitemap(self.CARS)
