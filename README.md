@@ -1,6 +1,6 @@
 # ACR Car Lab
 
-**→ https://fredmayor88.github.io/acr-car-lab/**
+**→ https://acr-car-lab.fredmayor.me/**
 
 Interactive gearing and power charts for 20 cars in Assetto Corsa Rally. Each car has a
 gearing page at **`<slug>/gears/`**: the power and torque curve, every selectable final drive,
@@ -274,23 +274,18 @@ run, so a car cannot be exported without being listed or pruned without leaving.
 at `<slug>/` and the drivetrain pages are left out: one canonicals to `gears/` and the other
 is noindex. `test/sitemap.test.js` holds all of that in place.
 
-**`robots.txt` does nothing while this is a project page.** Crawlers read robots.txt from the
-host root, and a project page does not own it: for `https://fredmayor88.github.io/acr-car-lab/`
-the file they fetch is `https://fredmayor88.github.io/robots.txt`, which this repo cannot
-serve. It is in place for the day the site has its own domain. Until then the sitemap is
-submitted by hand, once:
+**The site has its own domain, `acr-car-lab.fredmayor.me`** (a CNAME in the fredmayor.me
+Route 53 zone to `fredmayor88.github.io`, and the `CNAME` file GitHub keeps in this repo). GitHub
+redirects every old `fredmayor88.github.io/acr-car-lab/...` URL to the same path here. With
+the domain, `robots.txt` is read from the host root and names the sitemap itself.
+
+Search Console, for a new property:
 
 1. Open [Google Search Console](https://search.google.com/search-console) and sign in with the
    Google account you want to own the data.
-2. Add a property, and pick **URL prefix**, not Domain — Domain needs DNS records, which a
-   `github.io` subpath cannot have. Enter the address with its trailing slash:
-   `https://fredmayor88.github.io/acr-car-lab/`.
-3. Verify with the **HTML file** method. Download the `google<...>.html` file it offers, commit
-   it to this repo's root, push, and wait for Pages to deploy (a minute). Check it is live at
-   `https://fredmayor88.github.io/acr-car-lab/google<...>.html`, then press Verify. The HTML tag
-   method works too, but the picker is generated, so the tag would have to go into the
-   exporter's template. **Done:** `google8024ca1d43961260.html` is in the root, and a test keeps
-   it there — removing it un-verifies the property.
+2. Add a property, **URL prefix**: `https://acr-car-lab.fredmayor.me/`.
+3. Verify with the **HTML file** method: `google8024ca1d43961260.html` is already in the root,
+   and a test keeps it there. If Google offers a different file name, commit that one too.
 4. In the left sidebar open **Sitemaps**. The field is relative to the property, so enter
    `sitemap.xml` and press Submit. It should read *Success* within a few minutes, and
    *21 discovered pages* within a day or so.
