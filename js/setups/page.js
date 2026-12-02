@@ -821,6 +821,12 @@ const TIPS = {
   },
   wheelRate: ['How stiff the suspension is at the wheel. Think about it as an effective spring rate after taking into account the levers.'],
   motionRatio: ['How far the spring moves for each millimetre of wheel movement. 0.58 means 5.8 mm of spring for 10 mm of wheel. Wheel rate = spring rate × motion ratio².'],
+  rake: {
+    pickup: ['How much the body is tilted nose-down or nose-up: the height of the car\'s floor at the rear axle minus its height at the front axle. It is not the difference between the two ride heights above. The game measures those at two points that sit at different heights on the body, so they differ even when the floor is level.'],
+    none: ['How much the body is tilted nose-down or nose-up: the height of the car\'s floor at the rear axle minus its height at the front axle. It is not the difference between the two numbers above. Those say how far each end moved from the Tarmac default, and the car need not be level on that default.'],
+  },
+  camber: ['The camber the wheel really has where the car rests with this setup. The Camber setting is exact only at the height the car was designed to sit at. Higher or lower than that, the suspension arms tilt the wheel a little, so this number can differ from the setting.'],
+  toe: ['The toe each wheel really has where the car rests with this setup. The degrees shown next to the Toe setting are for the height the car was designed to sit at. Higher or lower than that, the suspension turns the wheel in or out a little, so the two numbers can differ slightly.'],
   frequency: ['How many times per second the car would bounce on that axle\'s springs, without the dampers. Higher means a firmer, busier ride; lower means softer, with more body movement.'],
 };
 const APPROX = 'This is an approximation: if the car drives fine, don\'t worry about it.';
@@ -922,7 +928,7 @@ function measureRows() {
     }, `${Math.round(2 * (S.axles.front.cornerMass + S.axles.rear.cornerMass))} kg in all with fuel and crew`),
     both('Ride height', rideCell, S.game.rideKind === 'none' ? 'against the Tarmac default' : null,
       TIPS.rideHeight[S.game.rideKind]),
-    h('tr', {}, h('th', {}, 'Rake', h('span', { class: 'mnote' }, 'floor height, rear minus front')), h('td', { colspan: 2 },
+    h('tr', {}, h('th', {}, 'Rake', tip(...TIPS.rake[S.game.rideKind]), h('span', { class: 'mnote' }, 'floor height, rear minus front')), h('td', { colspan: 2 },
       `${signed(rake * 1000)} mm`, h('span', { class: 'dim' },
         Math.round(rake * 1000) ? ` (${rake > 0 ? 'rear' : 'front'} higher, ${Math.abs(pitchDeg).toFixed(2)}°)` : ' (level)'))),
     both('Bump stop', stopCell, stopNote('bump'), TIPS.bump),
@@ -941,8 +947,8 @@ function measureRows() {
       return touching(w) ? h('span', {}, `${M[w].m.frequency.toFixed(2)} Hz with the bump stop`, h('span', { class: 'dim' }, ` spring alone ${spring.toFixed(2)} Hz`))
         : `${spring.toFixed(2)} Hz`;
     }, null, TIPS.frequency),
-    both('Camber at ride height', w => `${M[w].m.camber.toFixed(2)}°`),
-    both('Toe per wheel', toe, 'at ride height'),
+    both('Camber at ride height', w => `${M[w].m.camber.toFixed(2)}°`, null, TIPS.camber),
+    both('Toe per wheel', toe, 'at ride height', TIPS.toe),
     both('Tyre', w => h('span', {}, M[w].tyre.code, h('span', { class: 'dim' }, ` ${Math.round(M[w].tyre.width * 1000)} wide, ${Math.round(M[w].tyre.radius * 2000)} tall`))),
     both('Tyre stiffness', w => h('span', {}, `${(M[w].stiffness / 1000).toFixed(0)} kN/m`,
       h('span', { class: 'dim' }, ` squashed ${(M[w].squash * 1000).toFixed(1)} mm at rest`)), "the game's carcass rate plus a gain per psi"),
