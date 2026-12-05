@@ -13,6 +13,8 @@ import { barSummaryParts, setLabel } from './barSummary.js';
 import { CHANGELOG, dataLine, factorNote, revLimitNote } from './footer.js';
 import './sitefooter.js';
 import { currentTheme, onThemeChange } from './theme.js';
+import { applyToGearing, onChange as onSharedGearing, publish as publishGearing,
+  read as readSharedGearing, recordChanges, recordFromGearing } from './gearSync.js';
 import { track } from './tracking.js';
 import { coarseClick, isTap, leaveRedraws, movesHover, slopInViewBox, touchStep } from './hover.js';
 import * as powerTorque from './charts/powerTorque.js';
@@ -39,6 +41,10 @@ let car = null;
 let state = null;
 let index = {};
 let controls = null;
+// The gearing as last shared with the Setups tab or taken from it (js/gearSync.js). A change
+// publishes only what differs from it, so a value this page cannot show (a tyre it has no data
+// for) stays as the Setups tab left it.
+let shared = null;
 const hover = { power: null, ladder: null, shift: null, revs: null };
 // each chart's render() hands back the pixel-to-value mappings its hover needs.
 // They are kept here rather than on the modules: an ES module namespace object is
@@ -167,7 +173,7 @@ function buildShell() {
     // the hash is written on every commit(); writing it again here makes the link line match
     // the settings above it even if something changed state without committing
     copyButton('Copy settings', 'copy-settings', () => {
-      history.replaceState(null, '', toHash(state, data));
+      history.replaceState({ gearSync: 1 }, '', toHash(state, data));
       return settingsText(data, state, location.href);
     }));
 
@@ -730,12 +736,36 @@ function clearHover() {
   for (const id in hover) hover[id] = null;
 }
 
+/** A change the player made: shown, and the gearing part of it shared with the Setups tab. */
 function commit() {
+  show();
+  const next = recordFromGearing(data, state);
+  const changes = recordChanges(shared, next);
+  if (changes) publishGearing(slug, changes);
+  shared = next;
+}
+
+/**
+ * Show the state: the hash, the controls, the charts. Shares nothing and counts nothing, so it
+ * is also how gearing from the Setups tab is shown. The history state marks the hash as this
+ * page's own, which tells a reload or Back apart from a pasted link (main).
+ */
+function show() {
   car = withRevLimit(data, state.rl);
   clearHover();
-  history.replaceState(null, '', toHash(state, data));
+  history.replaceState({ gearSync: 1 }, '', toHash(state, data));
   syncControls();
   draw();
+}
+
+/** Gearing the Setups tab published: shown as it is, never shared back and never counted. */
+function takeShared(rec) {
+  if (!rec) return;
+  const next = applyToGearing(data, state, rec);
+  shared = recordFromGearing(data, next);
+  if (JSON.stringify(next) === JSON.stringify(state)) return;
+  state = next;
+  show();
 }
 
 function syncControls() {
@@ -777,20 +807,38 @@ async function main() {
     if (loading) loading.textContent = 'Could not load the data for this car.';
     throw err;
   }
-  state = parseHash(location.hash, data);
+  // A hash this page wrote (a reload, Back) gives way to what the Setups tab stored since. A
+  // pasted or shared link has no such mark: it wins, and is then shared.
+  const hash = location.hash;
+  const own = !hash || history.state?.gearSync === 1;
+  state = parseHash(hash, data);
+  const stored = own ? readSharedGearing(slug) : null;
+  if (stored) state = applyToGearing(data, state, stored);
   car = withRevLimit(data, state.rl);
   controls = buildShell();
-  commit();
+  show();
+  shared = recordFromGearing(data, state);
+  // Only a pasted or shared link is shared. A first visit, or a reload of one with the page's
+  // own hash and nothing stored, holds stock gearing (a change would have been stored by
+  // commit()), and stock gearing must not replace what the Setups tab shows.
+  if (!own) publishGearing(slug, shared);
+  onSharedGearing(slug, takeShared);
+  // Back or Forward from the bfcache does not run main() again
+  window.addEventListener('pageshow', e => { if (e.persisted) takeShared(readSharedGearing(slug)); });
   onThemeChange(() => {
     syncControls();
     RENDER.revs();
   });
   window.addEventListener('hashchange', () => {
+    // As on load: Back or Forward to a hash this page wrote gives way to what is stored; a link
+    // pasted into this tab has no mark, wins, and is shared.
+    const ownEntry = history.state?.gearSync === 1;
     state = parseHash(location.hash, data);
-    car = withRevLimit(data, state.rl);
-    clearHover();
-    syncControls();
-    draw();
+    const fromSetups = ownEntry ? readSharedGearing(slug) : null;
+    if (fromSetups) state = applyToGearing(data, state, fromSetups);
+    show();
+    shared = recordFromGearing(data, state);
+    if (!ownEntry) publishGearing(slug, shared);
   });
 }
 

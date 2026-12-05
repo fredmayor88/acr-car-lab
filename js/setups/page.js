@@ -17,6 +17,9 @@ import { Corner } from './kinematics.js';
 import { changed, check, decimals, format, isNumeric, options, parse, problems, settle, step } from './model.js';
 import { addSetup, listSetups, parseSave, serializeSave, valuesFromSave } from './savefile.js';
 import * as store from './store.js';
+import { applyToSetups, compoundForSurface, isGearingParam, onChange as onSharedGearing,
+  publish as publishGearing, read as readSharedGearing, readCurrent, recordFromSetups,
+  writeCurrent } from '../gearSync.js';
 // as trackEvent: `track` is also the stage of a setup in this file (saveToGame, pick)
 import { track as trackEvent } from '../tracking.js';
 
@@ -73,8 +76,10 @@ async function boot() {
   });
   const [data, game] = await Promise.all([json(`setups-data/${slug}.json`), json(`setups-data/${slug}.game.json`)]);
   S.data = data;
+  // read before the first pick, which would otherwise replace it
+  const kept = readCurrent(slug);
   layout();
-  pick({ kind: 'default', key: data.setups[0].name });
+  pick({ kind: 'default', key: data.setups[0].name }, { boot: true });
   useGame(game.car);
   S.stages = game.stages ?? [];
   if (DEV) {
@@ -83,7 +88,74 @@ async function boot() {
     store.clearOld();
     await restoreSave();
   }
+  // the setup shown last time (its save setups exist only now), then the Gearing tab's gearing
+  // on top of it, then what this page shows back to the Gearing tab: never before applying
+  restoreCurrent(kept);
+  applyGearing(readSharedGearing(slug));
+  rememberCurrent();
+  shareGearing();
   renderAll();
+  onSharedGearing(slug, takeGearing);
+  // Back or Forward from the bfcache does not boot again
+  window.addEventListener('pageshow', e => { if (e.persisted) takeGearing(readSharedGearing(slug)); });
+}
+
+// ------------------------------------------------------------------ shared with the Gearing tab
+
+/** Keep the setup on screen per car, so a return to this tab opens on it (js/gearSync.js). */
+function rememberCurrent() {
+  if (!S.current) return;
+  writeCurrent(slug, { kind: S.current.kind, key: S.current.key, values: S.current.values, compound: S.compound });
+}
+
+/** Publish the gearing on screen (gear set, final drive, tyres fitted) for the Gearing tab. */
+function shareGearing() {
+  if (S.current) publishGearing(slug, recordFromSetups(P(), S.current.values, S.compound));
+}
+
+/**
+ * The setup kept from the last visit, if it still exists: its own values as the base, the kept
+ * values on top, so the edits show as edits.
+ */
+function restoreCurrent(kept) {
+  if (!kept || (kept.kind !== 'default' && kept.kind !== 'save') || typeof kept.key !== 'string') return;
+  const src = { kind: kept.kind, key: kept.key };
+  const exists = src.kind === 'default' ? S.data.setups.some(s => s.name === src.key)
+    : S.mine.some(x => x.time.getTime() + x.name === src.key);
+  if (!exists) return;
+  const own = setupOf(src);
+  const edits = kept.values && typeof kept.values === 'object' ? kept.values : {};
+  const known = Object.fromEntries(S.data.params.filter(p => Object.prototype.hasOwnProperty.call(edits, p.id))
+    .map(p => [p.id, edits[p.id]]));
+  S.current = { ...src, ...own, base: { ...own.values }, values: settle(paramsFor(own.surface), { ...own.values, ...known }) };
+  S.compound = S.data.compounds.some(c => c.id === kept.compound) ? kept.compound : compoundFor(own.surface);
+  S.notes = {}; S.errors = {}; S.saved = ''; S.saveName = null;
+}
+
+/**
+ * The Gearing tab's gearing applied to the values (not the base: they show as changes, and Save
+ * setup writes them) and the tyres fitted. Shares nothing back and counts nothing. -> the ids
+ * that changed, or null when nothing did.
+ */
+function applyGearing(rec) {
+  if (!rec || !S.current) return null;
+  const { values, changedIds } = applyToSetups(P(), S.current.values, rec);
+  const compound = compoundForSurface(S.data, S.compound, rec.tyre);
+  if (!changedIds.length && compound === S.compound) return null;
+  S.current.values = settle(P(), values);
+  S.compound = compound;
+  if (changedIds.length) S.saved = '';
+  rememberCurrent();
+  return changedIds;
+}
+
+/** Gearing published by the Gearing tab while this page is open: applied and shown. */
+function takeGearing(rec) {
+  const ids = applyGearing(rec);
+  if (!ids) return;
+  const field = ids.find(id => document.getElementById(`in-${id}`));
+  if (field) anchored(field, renderAll);
+  else renderAll();
 }
 
 /** An ordinary file picker: no folder is off limits to it, unlike the File System Access API,
@@ -368,9 +440,8 @@ function say(el, text, bad) { el.textContent = text; el.classList.toggle('bad', 
 
 // ------------------------------------------------------------------ choosing a setup
 
-function pick(src) {
-  if (S.current && changed(P(), S.current.values, S.current.base).size
-      && !confirm('Your changes to this setup are not saved. Switch anyway?')) return;
+/** A list setup as it is in the game or the save file: `{ name, values, surface, track, version, index }`. */
+function setupOf(src) {
   let name, values, surface, track = null, version = null, index = null;
   if (src.kind === 'default') {
     const d = S.data.setups.find(s => s.name === src.key);
@@ -381,16 +452,37 @@ function pick(src) {
     name = s.name; values = settle(paramsFor(s.surface), { ...def.values, ...valuesFromSave(S.data.params, s.raw) });
     surface = s.surface; track = s.track; version = s.version; index = s.index;
   }
-  S.current = { ...src, name, values, base: { ...values }, surface, track, version, index };
-  S.compound = S.data.defaultCompound[surface] ?? (surface === 'Snow' ? 'FullSnow' : S.data.compounds[0].id);
+  return { name, values, surface, track, version, index };
+}
+
+/** The tyres a setup for `surface` starts on. */
+const compoundFor = surface => S.data.defaultCompound[surface] ?? (surface === 'Snow' ? 'FullSnow' : S.data.compounds[0].id);
+
+/**
+ * Show a list setup. It brings its own gearing and tyres, so they are shared with the Gearing
+ * tab, except at boot (which shares only after applying the Gearing tab's). -> switched?
+ */
+function pick(src, { boot = false } = {}) {
+  if (S.current && changed(P(), S.current.values, S.current.base).size
+      && !confirm('Your changes to this setup are not saved. Switch anyway?')) return false;
+  const own = setupOf(src);
+  S.current = { ...src, ...own, base: { ...own.values } };
+  S.compound = compoundFor(own.surface);
   S.notes = {}; S.errors = {}; S.saved = ''; S.saveName = null;
   renderAll();
+  if (!boot) {
+    rememberCurrent();
+    shareGearing();
+  }
+  return true;
 }
 
 function setValue(id, v) {
   trackEvent('setups-edit-value');
   S.current.values = settle(P(), { ...S.current.values, [id]: v });
   S.saved = '';
+  rememberCurrent();
+  if (isGearingParam(P().find(p => p.id === id))) shareGearing();
   anchored(id, renderAll);
 }
 
@@ -984,7 +1076,7 @@ function renderMeasures() {
         h('tbody', {}, ...measureRows()))),
     h('div', { class: 'ctl tyrectl' },
       h('label', { for: 'compound' }, 'Tyres fitted'),
-      h('select', { id: 'compound', onchange: e => { S.compound = e.target.value; renderAll(); } },
+      h('select', { id: 'compound', onchange: e => { S.compound = e.target.value; rememberCurrent(); shareGearing(); renderAll(); } },
         ...S.data.compounds.map(c => h('option', { value: c.id, selected: c.id === S.compound }, c.label))),
       h('span', { class: 'hint' }, 'Picked per stage in the game, not part of the setup.')));
 }
@@ -1104,7 +1196,7 @@ function scrubbable(p, input, bar) {
     const moved = drag.moving;
     drag = null;
     document.body.classList.remove('scrubbing');
-    if (moved) { delete S.errors[p.id]; delete S.notes[p.id]; anchored(p.id, renderAll); }
+    if (moved) { delete S.errors[p.id]; delete S.notes[p.id]; rememberCurrent(); anchored(p.id, renderAll); }
   };
   input.addEventListener('pointerdown', e => start(e, 'number'));
   // a click (not a drag) selects the number, so typing replaces it

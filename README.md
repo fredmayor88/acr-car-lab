@@ -128,6 +128,25 @@ picked from the list), `setups-edit-value` (a value changed), `setups-click-wire
 or touch on the 3D view), `setups-save` (the save file downloaded with a setup added). No value,
 name or file content is sent, only the event's name.
 
+### Gearing shared with the Gearing tab
+
+The Setups and Gearing tabs of a car show the same gearing: the gear set, the final drive (the
+Primary Gear and each differential ratio the Gearing tab shows, matched by the Setups label and
+the gear's name, e.g. `65//19`) and the tyre (the **Tyres fitted** compound against the Gearing
+surface: Tarmac Soft, Medium and Hard are dry tarmac, Tarmac Wet wet tarmac, Tarmac Winter winter
+tarmac, the gravel compounds gravel, Snow (Studs) snow; Tarmac Snow has no Gearing tyre and leaves
+the Gearing surface as it is). A change on one tab shows on the other when switching tabs, and
+at once when both are open in two browser tabs. Nothing else is shared (rolling factor, rev
+floor, ceiling and limit, units).
+
+It is per browser, in localStorage (`js/gearSync.js`): `acr-car-lab-gearing:<slug>` holds the
+shared gearing, and `acr-car-lab-current:<slug>` the setup on the Setups tab with its values and
+tyres, so a return to the tab opens on it. Gearing that arrives from the Gearing tab changes the
+setup's values, not the setup itself: the rows show as changed, and **Save setup…** writes them.
+A gearing link (a hash someone shared or pasted) wins over what is stored, and is then shared.
+Otherwise the Gearing tab shares only a change made on it: a first visit, or a reload of one,
+shares nothing. Values applied from the other tab are not counted as events.
+
 ### What differs from car to car
 
 - **Rest position.** On 18 cars the loaded weight is within 90 kg of what the car's own spring
