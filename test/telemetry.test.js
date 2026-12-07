@@ -218,6 +218,8 @@ test('safeguard: inside one stretch the position jumps 300 m between two overvie
     [{ stretch: 3, from: s.firstTime, to: sample(99) }],
   ]);
   near(list[1].seconds, 99 * SAMPLE_S, 1e-9, 'seconds before the jump');
+  // while recording, only the piece after the jump is still being driven
+  assert.deepEqual(drives([s], true, s.lastTime, CLOCK_NOW).map(d => d.live), [true, false]);
 });
 
 test('fast driving does not cut: 14 m between overview samples at 172 km/h', () => {

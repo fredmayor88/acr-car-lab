@@ -209,7 +209,6 @@ export function drives(stretches, recording, now, clockNow) {
     else groups.push([q]);
   });
 
-  const newest = stretches.at(-1);
   const out = [];
   for (const g of groups) {
     if (g.reduce((t, p) => t + p.moving, 0) < MOVING_S) continue;
@@ -221,7 +220,7 @@ export function drives(stretches, recording, now, clockNow) {
       started: new Date(clockNow - (now - parts[0].from) / 1000),
       seconds: g.reduce((t, p) => t + (p.to - p.from) / 1e6, 0),
       km: g.some(p => p.km === null) ? null : g.reduce((t, p) => t + p.km, 0),
-      live: Boolean(recording) && g.at(-1).s === newest,
+      live: Boolean(recording) && g.at(-1) === pieces.at(-1), // the newest stretch's last piece
     });
   }
   return out.reverse();
