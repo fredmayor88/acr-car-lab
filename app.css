@@ -479,8 +479,12 @@ a.act{text-decoration:none}
 
 .viewctl .pushbtn[aria-pressed="true"]{color:var(--accent-text);border-color:var(--accent);background:var(--accent-wash)}
 .simhint{margin:0 0 6px}
-.simtable{border-collapse:collapse;font:11.5px "SF Mono",Menlo,Consolas,monospace;color:var(--fg);table-layout:fixed;width:77ch}
+.simtable{border-collapse:collapse;font:11.5px "SF Mono",Menlo,Consolas,monospace;color:var(--fg);table-layout:fixed;width:81ch}
 .simtable th,.simtable td{padding:1px 8px 1px 0;text-align:left;font-weight:400;white-space:nowrap;overflow:hidden}
+/* the four value columns are right-aligned, heads and values on one line at the right; each column is its longest text
+   plus 2ch (12.6 px) of gap, so no padding on that side. Specificity (0,2,1) / (0,2,2) over `.simtable th,.simtable td` (0,1,1) */
+.simtable td:nth-child(n+2),.simtable thead th:nth-child(n+2){text-align:right;padding-right:0}
+.simtable th:first-child{text-align:left}
 .simtable thead th{color:var(--muted-text)}
 .simtable tbody th{color:var(--muted-text);font-family:-apple-system,"Segoe UI",sans-serif}
 .viewctl .weld[hidden],.viewctl #ggwrap[hidden]{display:none}

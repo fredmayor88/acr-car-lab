@@ -1058,3 +1058,33 @@ test('drive round 33: the table of values has its own help, kept apart from the 
   // #simhelp's lines are as they were
   assert.equal(src.split("h('div', { class: 'simhelp', id: 'simhelp', hidden: true })").length, 2);
 });
+
+test('drive round 34: the table of values is right-aligned in its four value columns', () => {
+  const rules = [...css.replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{}]+)\{([^}]*)\}/g)].map(m => [m[1].trim(), m[2]]);
+  const rule = sel => rules.find(([s]) => s.split(',').map(x => x.trim()).includes(sel));
+  // value cells and heads of columns 2 to 5: right; the first column: left
+  const right = rule('.simtable td:nth-child(n+2)');
+  assert.ok(right, 'a rule for the value cells');
+  assert.ok(right[0].split(',').map(x => x.trim()).includes('.simtable thead th:nth-child(n+2)'), 'and for the heads, in the same rule');
+  assert.match(right[1], /text-align:right/);
+  assert.match(right[1], /padding-right:0/);
+  const left = rule('.simtable th:first-child');
+  assert.ok(left && /text-align:left/.test(left[1]), 'the names column stays left');
+  // it wins over `.simtable th,.simtable td{text-align:left}` (0,1,1): `.simtable td:nth-child(n+2)` is (0,2,1), `.simtable thead th:nth-child(n+2)` (0,2,2)
+  assert.match(css, /\.simtable th,\.simtable td\{[^}]*text-align:left/);
+  // widths: five columns, the sum is the table's width
+  const widths = src.match(/\['(\d+)ch', '(\d+)ch', '(\d+)ch', '(\d+)ch', '(\d+)ch'\]\.map\(w => h\('col'/).slice(1).map(Number);
+  const table = Number(css.match(/\.simtable\{[^}]*width:(\d+)ch/)[1]);
+  assert.equal(widths.reduce((a, b) => a + b, 0), table, 'the widths add up to the table');
+  assert.equal(widths[0], 12, 'the names column as before');
+  // each value column holds its longest text (heads included) and 12 px of gap before it (at 6 px per ch at least)
+  const longest = [
+    ['Suspension', 'at rest', '9 mm extended', '100 mm compressed'],
+    ['Spring force', '344 kg', '12.00 kN'],
+    ['Tyre: load, squash', '212 kg, 8.6 mm', '12.00 kN, 50.0 mm', 'in the air'],
+    ['Stops', 'bump 950 kg', 'droop 11.66 kN', '—'],
+  ].map(col => Math.max(...col.map(s => s.length)));
+  assert.deepEqual(longest, [17, 12, 18, 14]);
+  longest.forEach((len, k) => assert.ok((widths[k + 1] - len) * 6 >= 12, `column ${k + 2}: ${widths[k + 1]}ch for ${len} characters`));
+  assert.match(src, /h\('colgroup', \{\}, \.\.\.\['12ch', '19ch', '14ch', '20ch', '16ch'\]/);
+});

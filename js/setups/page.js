@@ -1073,7 +1073,7 @@ function renderReadout(snap, arb) {
     h('div', {}, h('table', { class: 'simtable' },
       // fixed widths, wide enough for the longest values ("100 mm compressed", "12.00 kN, 50.0 mm",
       // "droop 11.66 kN"), so the panel keeps its size as the numbers change
-      h('colgroup', {}, ...['12ch', '18ch', '13ch', '19ch', '15ch'].map(w => h('col', { style: `width:${w}` }))),
+      h('colgroup', {}, ...['12ch', '19ch', '14ch', '20ch', '16ch'].map(w => h('col', { style: `width:${w}` }))),
       h('thead', {}, h('tr', {}, h('th', {}, ''), h('th', {}, 'Suspension'), h('th', {}, 'Spring force'), h('th', {}, 'Tyre: load, squash'), h('th', {}, 'Stops'))),
       h('tbody', {}, ...order.map(([w, side]) => row(snap.find(c => c.w === w && c.side === side))))),
       h('p', { class: 'arbline' }, `Anti-roll bars: front ${kn(arb.front)}, rear ${kn(arb.rear)}`)),
