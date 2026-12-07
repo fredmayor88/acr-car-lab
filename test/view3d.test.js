@@ -250,18 +250,23 @@ test('steer on the front right also turns its front to the car\'s left', () => {
   samePoints(after[0].segs, before[0].segs, 0, 'the left wheel');
 });
 
-test('ground lines come out as given, not moved by the pose', () => {
+test('ground lines, one per side, come out as given, not moved by the pose', () => {
   const line = (x, y0) => Array.from({ length: 9 }, (_, i) => [x, y0 + 0.01 * i, -4 + i]);
-  const wheelsGiven = [line(0.7, 0.01), line(-0.7, -0.02), line(0.72, 0.03), line(-0.72, 0)];
+  const lines = [line(0.7, 0.01), line(-0.7, -0.02)];
   const cross = [[[0.7, 0.01, 0], [-0.7, -0.02, 0]], [[0.7, 0.015, 0.5], [-0.7, -0.015, 0.5]]];
-  const copy = JSON.parse(JSON.stringify({ wheelsGiven, cross }));
+  const copy = JSON.parse(JSON.stringify({ lines, cross }));
   const c = Math.cos(0.2), s = Math.sin(0.2);
   const pose = { R: [[c, s, 0], [-s, c, 0], [0, 0, 1]], t: [0.1, 0.2, 0.3] };
-  const segs = buildScene({ ...scene, pose, ground: { wheels: wheelsGiven, cross } });
+  const segs = buildScene({ ...scene, pose, ground: { lines, cross } });
   const ground = segs.filter(s => s.kind === 'ground');
-  assert.deepEqual(ground, wheelsGiven.flatMap(pts => pts.slice(1).map((b, i) => ({ a: pts[i], b, kind: 'ground', width: 1.4 }))));
+  assert.equal(ground.length, 16, 'both lines drawn');
+  assert.deepEqual(ground, lines.flatMap(pts => pts.slice(1).map((b, i) => ({ a: pts[i], b, kind: 'ground', width: 1.4 }))));
   assert.deepEqual(segs.filter(s => s.kind === 'grid'), cross.map(([a, b]) => ({ a, b, kind: 'grid', width: 0.6 })));
-  assert.deepEqual({ wheelsGiven, cross }, copy, 'the given lines are not changed');
+  assert.deepEqual({ lines, cross }, copy, 'the given lines are not changed');
+  // the scene's doc comment says what it takes
+  const src = readFileSync(new URL('../js/setups/view3d.js', import.meta.url), 'utf8');
+  const doc = src.slice(src.indexOf('The scene as line segments'), src.indexOf('export function buildScene'));
+  assert.match(doc, /scene\.ground \{ lines: \[left, right\]/);
 });
 
 test('the view keeps where it looks while a pose is drawn', () => {

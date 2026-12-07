@@ -508,8 +508,9 @@ export function layout(scene) {
  *   scene.steer  { front: { 1: rad, [-1]: rad } }: each front hub, and everything on it, turned about
  *                its steering axis (SteerRefBottom to SteerRefUpper), positive to the left. Never
  *                scaled by k.
- *   scene.ground { wheels: [polylines], cross: [[a, b], ...] }: lines in the level frame, drawn as
- *                they are (the pose does not move them).
+ *   scene.ground { lines: [left, right], cross: [[a, b], ...] }: one polyline per side of the car
+ *                and the cross lines between them, in the level frame, drawn as they are (the pose
+ *                does not move them).
  */
 export function buildScene(scene, k = 1) {
   const { car, axles, pose } = scene;
@@ -694,7 +695,7 @@ export function buildScene(scene, k = 1) {
   }
   // the ground the wheels ran on, already in the level frame
   if (scene.ground) {
-    for (const pts of scene.ground.wheels) {
+    for (const pts of scene.ground.lines) {
       for (let i = 1; i < pts.length; i++) segs.push({ a: pts[i - 1], b: pts[i], kind: 'ground', width: 1.4 });
     }
     for (const [a, b] of scene.ground.cross) segs.push({ a, b, kind: 'grid', width: 0.6 });

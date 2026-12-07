@@ -333,42 +333,119 @@ const toLine = (p, line) => {
 };
 const flatLength = line => line.reduce((s, p, k) => (k ? s + Math.hypot(p[0] - line[k - 1][0], p[2] - line[k - 1][2]) : 0), 0);
 
-test('ground: on the air fixture each wheel line passes within 3 mm of its own contact point at x, z of the wheel, spans about 8 m of path, and is in front and behind', () => {
-  for (const i of [200, 400, 600]) {
-    const g = ground(air, i);
-    assert.equal(g.wheels.length, 4);
-    for (let w = 0; w < 4; w++) {
-      const line = g.wheels[w], own = contactIn(air, i, i, w);
-      assert.ok(toLine(own, line) < 0.003, `record ${i} wheel ${w}`);
-      const len = flatLength(line);
-      assert.ok(len > 7.8 && len < 8.01, `record ${i} wheel ${w}: ${len} m`);
-      assert.ok(line[0][2] < own[2] - 3.5 && line.at(-1)[2] > own[2] + 3.5, `record ${i} wheel ${w}: behind and ahead`);
-      for (let k = 1; k < line.length; k++) assert.ok(Math.hypot(line[k][0] - line[k - 1][0], line[k][2] - line[k - 1][2]) >= 0.05 - 1e-6, 'thinned to 5 cm');
+/** The largest distance between two successive points of a line. */
+const largestStep = line => line.reduce((m, p, k) => (k ? Math.max(m, Math.hypot(p[0] - line[k - 1][0], p[1] - line[k - 1][1], p[2] - line[k - 1][2])) : m), 0);
+/** The index of the line's point nearest to p. */
+const nearestIndex = (p, line) => line.reduce((best, q, k) => (Math.hypot(...[0, 1, 2].map(j => q[j] - p[j])) < Math.hypot(...[0, 1, 2].map(j => line[best][j] - p[j])) ? k : best), 0);
+const SIDES = [[0, 2], [1, 3]]; // [front, rear] wheel of the left side, then of the right
+/**
+ * Columns of a car on flat ground, moving `ds` metres per record along the level unit vector
+ * `travel`, its heading h (forward [-sin h, 0, cos h]); wheelbase 2.2 m, track 1.4 m. Only what
+ * ground() reads.
+ */
+const driven = ({ n = 400, h, travel, ds = 0.05 }) => {
+  const fwd = [-Math.sin(h), 0, Math.cos(h)], left = [Math.cos(h), 0, Math.sin(h)];
+  const cols = { n, heading: new Float32Array(n).fill(h), tyreContactPoint: new Float32Array(n * 12) };
+  for (let r = 0; r < n; r++) {
+    for (const [w, along, across] of [[0, 1.1, 0.7], [1, 1.1, -0.7], [2, -1.1, 0.7], [3, -1.1, -0.7]]) {
+      for (const q of [0, 2]) cols.tyreContactPoint[r * 12 + w * 3 + q] = travel[q] * ds * r + fwd[q] * along + left[q] * across;
     }
   }
-});
+  return cols;
+};
 
-test('ground: at the first record there is no line behind, and nothing throws', () => {
-  const g = ground(air, 0);
-  for (let w = 0; w < 4; w++) {
-    assert.deepEqual(g.wheels[w][0], contactIn(air, 0, 0, w));
-    assert.ok(g.wheels[w].at(-1)[2] > g.wheels[w][0][2] + 3.5);
+test('ground: on the air fixture one line per side, under both its wheels, from 3.5 m behind to 3.5 m ahead, unbroken', () => {
+  for (const i of [200, 400, 600]) {
+    const g = ground(air, i);
+    assert.equal(g.wheels, undefined);
+    assert.equal(g.lines.length, 2);
+    SIDES.forEach(([fw, rw], side) => {
+      const line = g.lines[side], front = contactIn(air, i, i, fw), rear = contactIn(air, i, i, rw);
+      assert.ok(toLine(front, line) < 0.003 && toLine(rear, line) < 0.003, `record ${i} side ${side}: both contact points`);
+      assert.ok(Math.hypot(line[0][0] - rear[0], line[0][2] - rear[2]) > 3.5 && line[0][2] < rear[2], `record ${i} side ${side}: behind`);
+      assert.ok(Math.hypot(line.at(-1)[0] - front[0], line.at(-1)[2] - front[2]) > 3.5 && line.at(-1)[2] > front[2], `record ${i} side ${side}: ahead`);
+      assert.ok(largestStep(line) <= 0.06, `record ${i} side ${side}: a step of ${largestStep(line)} m`);
+    });
   }
-  assert.doesNotThrow(() => ground(air, air.n - 1));
-  const one = ground(slice(air, 10, 11), 0);
-  assert.deepEqual(one.wheels.map(l => l.length), [1, 1, 1, 1]);
 });
 
-test('ground: cross lines join the two front lines every 0.5 m', () => {
+test('ground: where the rear wheels run in the front wheels\' tracks, the line between the axles is the ground the front wheels ran on', () => {
+  // The air fixture's rear wheels run 1 to 25 cm beside the front wheels' tracks all through (the car
+  // is never quite straight), so the straight piece is made from it: each rear contact point is its
+  // side's front contact point of 40 records (about one wheelbase) earlier. The ground's heights are
+  // the recorded ones.
+  const K = 40, s = slice(air, K, air.n), P = s.tyreContactPoint;
+  for (let r = 0; r < s.n; r++) for (const w of [0, 1]) for (let q = 0; q < 3; q++) P[r * 12 + (w + 2) * 3 + q] = air.tyreContactPoint[r * 12 + w * 3 + q];
+  for (const i of [200 - K, 400 - K, 600 - K]) {
+    const g = ground(s, i);
+    SIDES.forEach(([fw, rw], side) => {
+      const earlier = Array.from({ length: i + 1 }, (_, r) => contactIn(s, i, r, fw));
+      const front = contactIn(s, i, i, fw), rear = contactIn(s, i, i, rw);
+      assert.ok(toLine(rear, earlier) < 0.001, `record ${i} side ${side}: a straight piece`);
+      const between = g.lines[side].filter(p => p[2] > rear[2] + 1e-6 && p[2] < front[2] - 1e-6);
+      assert.ok(between.length > 30, `record ${i} side ${side}: ${between.length} points between the axles`);
+      for (const p of between) assert.ok(toLine(p, earlier) < 0.005, `record ${i} side ${side}: ${toLine(p, earlier)} m off the front wheel's ground`);
+    });
+  }
+});
+
+test('ground: a slide, the rear wheels 0.75 m beside the front wheels\' tracks: still one unbroken line per side, the two kept apart', () => {
+  // driving along world z, the heading turned 20 degrees from it
+  const c = driven({ h: 20 * Math.PI / 180, travel: [0, 0, 1] }), i = 200;
+  const g = ground(c, i);
+  assert.equal(g.lines.length, 2);
+  SIDES.forEach(([fw, rw], side) => {
+    const line = g.lines[side];
+    assert.ok(toLine(contactIn(c, i, i, fw), line) < 0.003 && toLine(contactIn(c, i, i, rw), line) < 0.003, `side ${side}: both contact points`);
+    assert.ok(largestStep(line) <= 0.06, `side ${side}: a step of ${largestStep(line)} m`);
+  });
+  for (const p of g.lines[0]) assert.ok(toLine(p, g.lines[1]) >= 0.3, `${p} is ${toLine(p, g.lines[1])} m from the right line`);
+});
+
+test('ground: moving backwards the rear wheels lead, so the line never doubles back over the car', () => {
+  const c = driven({ h: 20 * Math.PI / 180, travel: [0, 0, -1] }), i = 200;
+  const g = ground(c, i);
+  SIDES.forEach(([fw, rw], side) => {
+    const line = g.lines[side], front = contactIn(c, i, i, fw), rear = contactIn(c, i, i, rw);
+    assert.ok(toLine(front, line) < 0.003 && toLine(rear, line) < 0.003, `side ${side}: both contact points`);
+    assert.ok(largestStep(line) <= 0.06, `side ${side}: a step of ${largestStep(line)} m`);
+    const f = nearestIndex(front, line), r = nearestIndex(rear, line);
+    const beyondFront = f < r ? line.slice(0, f) : line.slice(f + 1), beyondRear = f < r ? line.slice(r + 1) : line.slice(0, r);
+    assert.ok(beyondFront.length > 20 && beyondRear.length > 20, `side ${side}: a line beyond each wheel`);
+    for (const p of beyondFront) assert.ok(p[2] >= front[2] - 0.05, `side ${side}: beyond the front at z ${p[2]}`);
+    for (const p of beyondRear) assert.ok(p[2] <= rear[2] + 0.05, `side ${side}: beyond the rear at z ${p[2]}`);
+  });
+});
+
+test('ground: cross lines every 0.5 m, from behind the car to ahead of it, their ends on the two lines', () => {
   const g = ground(air, 400);
-  assert.ok(g.cross.length >= 15 && g.cross.length <= 17, `${g.cross.length} cross lines`);
   const mid = ([a, b]) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
   for (let k = 0; k < g.cross.length; k++) {
     const [a, b] = g.cross[k];
-    assert.ok(toLine(a, g.wheels[0]) < 0.01 && toLine(b, g.wheels[1]) < 0.01, `cross ${k} ends on the front lines`);
+    assert.ok(toLine(a, g.lines[0]) < 0.01 && toLine(b, g.lines[1]) < 0.01, `cross ${k} ends on the lines`);
     assert.ok(a[0] > b[0], 'left on +x');
     if (k) near(Math.hypot(...[0, 2].map(q => mid(g.cross[k])[q] - mid(g.cross[k - 1])[q])), 0.5, 0.05, `cross ${k} spacing`);
   }
+  // all along: behind the rear axle, between the axles and ahead of the front one
+  const rearZ = contactIn(air, 400, 400, 2)[2], frontZ = contactIn(air, 400, 400, 0)[2];
+  assert.ok(g.cross.some(c => mid(c)[2] < rearZ - 3) && g.cross.some(c => mid(c)[2] > frontZ + 3), 'behind and ahead');
+  assert.ok(g.cross.filter(c => mid(c)[2] > rearZ + 0.1 && mid(c)[2] < frontZ - 0.1).length >= 3, 'between the axles');
+  const len = (flatLength(g.lines[0]) + flatLength(g.lines[1])) / 2;
+  assert.ok(Math.abs(g.cross.length - len / 0.5) <= 1.5, `${g.cross.length} cross lines over ${len} m`);
+});
+
+test('ground: the first and last records, one record, no records', () => {
+  const first = ground(air, 0), last = ground(air, air.n - 1);
+  SIDES.forEach(([fw, rw], side) => {
+    near(Math.hypot(...[0, 1, 2].map(q => first.lines[side][0][q] - contactIn(air, 0, 0, rw)[q])), 0, 1e-9, `first record, side ${side}: starts at the rear wheel`);
+    assert.ok(first.lines[side].at(-1)[2] > contactIn(air, 0, 0, fw)[2] + 3.5, `first record, side ${side}: ahead`);
+    const n = air.n - 1;
+    near(Math.hypot(...[0, 1, 2].map(q => last.lines[side].at(-1)[q] - contactIn(air, n, n, fw)[q])), 0, 1e-9, `last record, side ${side}: ends at the front wheel`);
+    assert.ok(last.lines[side][0][2] < contactIn(air, n, n, rw)[2] - 3.5, `last record, side ${side}: behind`);
+  });
+  const c = slice(air, 10, 11), one = ground(c, 0);
+  assert.deepEqual(one.lines, SIDES.map(([fw, rw]) => [contactIn(c, 0, 0, rw), contactIn(c, 0, 0, fw)]));
+  assert.deepEqual(ground(slice(air, 0, 0), 0), { lines: [[], []], cross: [] });
 });
 
 test('gearText: the game counts 0 reverse, 1 neutral, 2 first gear', () => {
