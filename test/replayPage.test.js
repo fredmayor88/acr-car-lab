@@ -875,3 +875,21 @@ test('drive round 25 fix: the drag guard, the cursor reset, the clean-ups and th
   assert.match(body('closeReplay'), /RP\.tlDrag = null;/);
   assert.match(body('updateReplayControls'), /if \(RP\.tlDrag && !RP\.tlDrag\.el\.isConnected\) RP\.tlDrag = null;/);
 });
+
+test('drive round 26 fix: the map\'s help button gets the .minihelp look past `.viewctl button`', () => {
+  // `.viewctl button` (specificity 0,1,1) sets the map button's font, padding and radius; `.minihelp` alone (0,1,0) loses to it
+  assert.match(css, /\.viewctl button\{[^}]*padding:4px 8px/);
+  const look = css.match(/\.minihelp,\.viewctl \.minihelp\{([^}]*)\}/);
+  assert.ok(look, 'a rule at least as specific as .viewctl button');
+  assert.match(look[1], /width:18px/);
+  assert.match(look[1], /height:18px/);
+  assert.match(look[1], /border-radius:50%/);
+  assert.match(look[1], /padding:0/);
+  assert.match(look[1], /font:600 11px/);
+  assert.match(look[1], /color:var\(--accent-text\)/);
+  assert.match(look[1], /border:1px solid var\(--accent-edge\)/);
+  const open = css.match(/\.minihelp\[aria-expanded="true"\],\.viewctl \.minihelp\[aria-expanded="true"\]\{([^}]*)\}/);
+  assert.ok(open, 'open look as specific');
+  assert.match(open[1], /background:var\(--accent-wash\)/);
+  assert.ok(css.indexOf('.viewctl .minihelp[aria-expanded') > css.indexOf('.minihelp,.viewctl .minihelp{'), 'open after closed');
+});
