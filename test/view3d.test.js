@@ -283,3 +283,36 @@ test('the view keeps where it looks while a pose is drawn', () => {
   view.set(scene);
   assert.deepEqual(view.target, [0, 0.3, (L.zf + L.zr) / 2]);
 });
+
+test('the direction of travel: an arrow on the ground from the middle of the car, with a pose only', () => {
+  const dir = [Math.sin(0.4), 0, Math.cos(0.4)];
+  const c = Math.cos(0.2), s = Math.sin(0.2);
+  const pose = { R: [[c, s, 0], [-s, c, 0], [0, 0, 1]], t: [0.1, 0.2, 0.3] };
+  const close = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol, `${what}: ${a} vs ${b}`);
+  for (const k of [1, 10]) { // "Angles ×10" leaves it alone
+    const arrow = buildScene({ ...scene, pose, travel: { dir } }, k).filter(x => x.kind === 'travel');
+    assert.equal(arrow.length, 3, 'a shaft and two strokes');
+    for (const x of arrow) { assert.equal(x.width, 2); assert.equal(x.a[1], 0); assert.equal(x.b[1], 0); }
+    const tip = dir.map(v => 1.5 * v);
+    near(arrow[0].a, [0, 0, 0], 1e-12, 'shaft from the origin, not moved by the pose');
+    near(arrow[0].b, tip, 1e-12, 'shaft 1.5 m along dir');
+    const side = [];
+    for (const head of arrow.slice(1)) {
+      near(head.a, tip, 1e-12, 'stroke from the tip');
+      const d = [0, 1, 2].map(q => head.b[q] - head.a[q]);
+      close(Math.hypot(...d), 0.25, 1e-12, 'stroke 0.25 m');
+      close(Math.acos(-(d[0] * dir[0] + d[2] * dir[2]) / 0.25) * 180 / Math.PI, 25, 1e-9, 'stroke 25 degrees off the shaft');
+      side.push(Math.sign(d[0] * dir[2] - d[2] * dir[0]));
+    }
+    assert.deepEqual(side.sort(), [-1, 1], 'one stroke each side');
+  }
+  // none without it, with null, or without a pose
+  assert.equal(buildScene({ ...scene, pose }).filter(x => x.kind === 'travel').length, 0);
+  assert.equal(buildScene({ ...scene, pose, travel: null }).filter(x => x.kind === 'travel').length, 0);
+  assert.equal(buildScene({ ...scene, travel: { dir } }).filter(x => x.kind === 'travel').length, 0);
+  // documented next to scene.ground, drawn in the accent colour
+  const src = readFileSync(new URL('../js/setups/view3d.js', import.meta.url), 'utf8');
+  const doc = src.slice(src.indexOf('The scene as line segments'), src.indexOf('export function buildScene'));
+  assert.match(doc, /scene\.travel \{ dir: \[x, 0, z\] \} \| null/);
+  assert.match(src, /travel: col\('--accent'\)/);
+});

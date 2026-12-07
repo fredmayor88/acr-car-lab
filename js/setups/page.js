@@ -20,7 +20,7 @@ import { connectFailure, createCompanion, permissionState, refusalText, saveChan
   watchPermission } from './companion.js';
 import * as store from './store.js';
 import { RECORD_BYTES, columns, driveLine, drives, followSpan, gearText, ground, join, mapAround, marks, panSpan, playKey,
-  playStep, zoomSpan } from './telemetry.js';
+  playStep, travel, zoomSpan } from './telemetry.js';
 import { buildReplay, checkSetup, levelFrame } from './replay.js';
 import { applyToSetups, compoundForSurface, isGearingParam, onChange as onSharedGearing,
   publish as publishGearing, read as readSharedGearing, readCurrent, recordFromSetups,
@@ -1889,11 +1889,11 @@ function drawMoment() {
   const axles = {}, snap = [], arb = {};
   for (const w of ['front', 'rear']) {
     const M = S.measures[w], ax = S.axles[w], rod = rodOf(w);
-    const states = {}, heights = {}, angles = {}, travel = {};
+    const states = {}, heights = {}, angles = {}, wheelTravel = {};
     for (const wh of mo.wheels.filter(x => x.w === w)) {
       const st = RP.corners[w][wh.side].solve(wh.travel, rod);
       states[wh.side] = st;
-      travel[wh.side] = wh.travel;
+      wheelTravel[wh.side] = wh.travel;
       // the body frame at rest: the pose places it
       heights[wh.side] = M.loadedRadius - M.m.travel;
       angles[wh.side] = {
@@ -1906,23 +1906,24 @@ function drawMoment() {
     }
     axles[w] = { axle: ax, m: M.m, tyre: M.tyre, disc: M.disc, loadedRadius: M.loadedRadius, states, heights, angles };
     // the anti-roll bar, as press and lift works it out: its rate times the two sides' difference
-    arb[w] = setupFor(w).arb * (travel[1] - travel[-1]);
+    arb[w] = setupFor(w).arb * (wheelTravel[1] - wheelTravel[-1]);
   }
   const steer = { front: Object.fromEntries(mo.wheels.filter(x => x.w === 'front').map(x => [x.side, x.steer])) };
   // the ground's height under each loaded wheel, where its tyre is drawn squashed; none in the air
   const under = { front: {}, rear: {} };
   for (const wh of mo.wheels) under[wh.w][wh.side] = wh.airborne ? null : wh.ground[1];
-  view.set({ car: S.game, axles, pose: mo.pose, steer, under, ground: ground(R.cols, mo.index) });
+  // the level frame of the record drawn: the ground, the direction of travel and the map are in it
+  const frame = levelFrame(R.cols, mo.index), motion = travel(R.cols, mo.index, frame);
+  view.set({ car: S.game, axles, pose: mo.pose, steer, under, ground: ground(R.cols, mo.index), travel: motion });
   renderReadout(snap, arb);
-  // gear, speed and revs of the record drawn; the text is set only when it changed
+  // gear, speed, revs and the slide angle of the record drawn; the text is set only when it changed
   const dash = [['gear', gearText(R.cols.gear[mo.index])], ['speed', `${Math.round(R.cols.speedKmh[mo.index])} km/h`],
-    ['revs', `${Math.round(R.cols.rpms[mo.index])} rpm`]];
+    ['revs', `${Math.round(R.cols.rpms[mo.index])} rpm`], ['slide', motion ? `${Math.round(motion.angle)}°` : '–']];
   for (const [name, text] of dash) {
     const v = document.getElementById(`replaydash-${name}`);
     if (v && v.textContent !== text) v.textContent = text;
   }
   // the map of the line driven, around the record drawn
-  const frame = levelFrame(R.cols, mo.index);
   RP.map = mapAround(R.cols, mo.index, frame, { radius: MAP_RADIUS_M });
   drawMap();
 }
@@ -1988,7 +1989,7 @@ function layout() {
               h('div', { class: 'viewctl viewopts' },
                 h('div', { class: 'warnbox', id: 'warnbox', hidden: true, role: 'status' }),
                 h('div', { class: 'replaydash', id: 'replaydash', hidden: true },
-                  ...[['gear', 'Gear'], ['speed', 'Speed'], ['revs', 'Revs']].map(([name, label]) =>
+                  ...[['gear', 'Gear'], ['speed', 'Speed'], ['revs', 'Revs'], ['slide', 'Slide']].map(([name, label]) =>
                     h('div', {}, h('span', {}, label), h('span', { class: 'v', id: `replaydash-${name}` })))),
                 h('div', { class: 'viewrow' },
                   h('label', { class: 'exag weld', id: 'weldbox', hidden: true },

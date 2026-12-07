@@ -170,7 +170,7 @@ export class View3D {
     const col = name => css.getPropertyValue(name).trim();
     const colours = { grid: col('--line'), chassis: col('--muted'), link: col('--data'), stop: col('--fg-strong'), arb: col('--fg-strong'),
       tyre: col('--fg'), box: col('--warn'), crew: col('--muted-text'), disc: col('--warn'), spring: col('--accent'), text: col('--muted-text'), pill: col('--bg'),
-      mark: col('--accent-text'), ground: col('--fg') };
+      mark: col('--accent-text'), ground: col('--fg'), travel: col('--accent') };
     if (!this.scene) return;
     const segs = buildScene(this.scene, this.exaggerate);
     const lines = [];
@@ -511,6 +511,10 @@ export function layout(scene) {
  *   scene.ground { lines: [left, right], cross: [[a, b], ...] }: one polyline per side of the car
  *                and the cross lines between them, in the level frame, drawn as they are (the pose
  *                does not move them).
+ *   scene.travel { dir: [x, 0, z] } | null: with a pose, the car's direction of travel (a level unit
+ *                vector in the level frame): an arrow flat on the ground (y = 0) from the frame's
+ *                origin, 1.5 m long, with a two-stroke head. The pose does not move it, k does not
+ *                scale it. Without a pose it is not used.
  */
 export function buildScene(scene, k = 1) {
   const { car, axles, pose } = scene;
@@ -700,8 +704,19 @@ export function buildScene(scene, k = 1) {
     }
     for (const [a, b] of scene.ground.cross) segs.push({ a, b, kind: 'grid', width: 0.6 });
   }
+  // the direction of travel: an arrow flat on the ground from the middle of the car (with a pose only)
+  if (pose && scene.travel) {
+    const [x, , z] = scene.travel.dir, tip = [TRAVEL_ARROW * x, 0, TRAVEL_ARROW * z];
+    segs.push({ a: [0, 0, 0], b: tip, kind: 'travel', width: 2 });
+    for (const t of [TRAVEL_HEAD_ANGLE, -TRAVEL_HEAD_ANGLE]) {
+      // back along the shaft, turned by t about the vertical
+      const c = Math.cos(t), s = Math.sin(t);
+      segs.push({ a: tip, b: [tip[0] - TRAVEL_HEAD * (x * c + z * s), 0, tip[2] - TRAVEL_HEAD * (z * c - x * s)], kind: 'travel', width: 2 });
+    }
+  }
   return segs;
 }
+const TRAVEL_ARROW = 1.5, TRAVEL_HEAD = 0.25, TRAVEL_HEAD_ANGLE = 25 * Math.PI / 180; // m, m, rad
 
 /** Two unit vectors at right angles to n (a unit vector). */
 function across(n) {

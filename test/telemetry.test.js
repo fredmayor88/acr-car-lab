@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { columns, slice, join, staticNames, drives, driveLine, marks, ground, gearText, playStep, playKey, mapLine, mapAround, zoomSpan, followSpan, panSpan,
+import { columns, slice, join, staticNames, drives, driveLine, marks, ground, gearText, playStep, playKey, travel, mapLine, mapAround, zoomSpan, followSpan, panSpan,
   FIELDS, RECORD_BYTES, PACKET_BYTES } from '../js/setups/telemetry.js';
 import { levelFrame } from '../js/setups/replay.js';
 
@@ -341,12 +341,12 @@ const nearestIndex = (p, line) => line.reduce((best, q, k) => (Math.hypot(...[0,
 const SIDES = [[0, 2], [1, 3]]; // [front, rear] wheel of the left side, then of the right
 /**
  * Columns of a car on flat ground, moving `ds` metres per record along the level unit vector
- * `travel`, its heading h (forward [-sin h, 0, cos h]); wheelbase 2.2 m, track 1.4 m. Only what
- * ground() reads.
+ * `travel`, its heading h (forward [-sin h, 0, cos h]), the speed reported `kmh`; wheelbase 2.2 m,
+ * track 1.4 m. Only what ground() and travel() read.
  */
-const driven = ({ n = 400, h, travel, ds = 0.05 }) => {
+const driven = ({ n = 400, h, travel, ds = 0.05, kmh = 36 }) => {
   const fwd = [-Math.sin(h), 0, Math.cos(h)], left = [Math.cos(h), 0, Math.sin(h)];
-  const cols = { n, heading: new Float32Array(n).fill(h), tyreContactPoint: new Float32Array(n * 12) };
+  const cols = { n, heading: new Float32Array(n).fill(h), speedKmh: new Float32Array(n).fill(kmh), tyreContactPoint: new Float32Array(n * 12) };
   for (let r = 0; r < n; r++) {
     for (const [w, along, across] of [[0, 1.1, 0.7], [1, 1.1, -0.7], [2, -1.1, 0.7], [3, -1.1, -0.7]]) {
       for (const q of [0, 2]) cols.tyreContactPoint[r * 12 + w * 3 + q] = travel[q] * ds * r + fwd[q] * along + left[q] * across;
@@ -572,4 +572,60 @@ test('panSpan: the span moved by some seconds, keeping its width, within the dri
   assert.deepEqual(panSpan({ from: 90, to: 100 }, 5, 0, 100), { from: 90, to: 100 });
   assert.deepEqual(panSpan({ from: 2, to: 12 }, -5, 0, 100), { from: 0, to: 10 });
   assert.equal(panSpan(null, 5, 0, 100), null);
+});
+
+// ------------------------------------------------------------------ the direction of travel
+
+test('travel: straight, 20 degrees to the left and to the right of the nose, reversing', () => {
+  const at = (h, dir, opts = {}) => {
+    const c = driven({ h, travel: dir, ...opts }), i = 200;
+    return travel(c, i, levelFrame(c, i));
+  };
+  const deg = 20 * Math.PI / 180;
+  // straight along the heading (h 0.3: forward [-sin 0.3, 0, cos 0.3])
+  const straight = at(0.3, [-Math.sin(0.3), 0, Math.cos(0.3)]);
+  assert.ok(straight.angle < 0.5, `${straight.angle}`);
+  near(Math.hypot(straight.dir[0], straight.dir[1], straight.dir[2] - 1), 0, 0.01, 'dir');
+  // heading 0: forward +z, the left wheels on +x, so x is the car's left
+  const left = at(0, [Math.sin(deg), 0, Math.cos(deg)]);
+  near(left.angle, 20, 0.5, 'to the left');
+  assert.ok(left.dir[0] > 0);
+  const right = at(0, [-Math.sin(deg), 0, Math.cos(deg)]);
+  near(right.angle, 20, 0.5, 'to the right');
+  assert.ok(right.dir[0] < 0);
+  // reversing straight: measured against the tail, 0 not 180
+  const back = at(0.3, [Math.sin(0.3), 0, -Math.cos(0.3)]);
+  assert.ok(back.angle < 0.5, `${back.angle}`);
+  assert.ok(back.dir[2] < 0);
+  for (const r of [straight, left, right, back]) {
+    near(Math.hypot(...r.dir), 1, 1e-9, 'unit');
+    assert.equal(r.dir[1], 0);
+  }
+});
+
+test('travel: nothing to show while standing or creeping; the first and last records', () => {
+  const c = driven({ h: 0, travel: [0, 0, 1], kmh: 3 });
+  assert.equal(travel(c, 200, levelFrame(c, 200)), null, '3 km/h');
+  const still = driven({ h: 0, travel: [0, 0, 1], ds: 0, kmh: 10 });
+  assert.equal(travel(still, 200, levelFrame(still, 200)), null, 'no displacement');
+  const go = driven({ h: 0, travel: [0, 0, 1] });
+  for (const i of [0, go.n - 1]) {
+    const r = travel(go, i, levelFrame(go, i));
+    assert.ok(r && r.angle < 0.5 && r.dir[2] > 0.99, `record ${i}`);
+  }
+});
+
+test('travel: on the recorded drive, a unit direction and an angle from 0 to 90', () => {
+  const c = fixture('replay-drive.bin');
+  let seen = 0;
+  for (let i = 0; i < c.n; i += 7) {
+    if (c.speedKmh[i] < 20) continue;
+    const r = travel(c, i, levelFrame(c, i));
+    assert.ok(r, `record ${i}`);
+    near(Math.hypot(...r.dir), 1, 1e-9, `record ${i}: unit`);
+    assert.equal(r.dir[1], 0);
+    assert.ok(r.angle >= 0 && r.angle <= 90, `record ${i}: ${r.angle}`);
+    seen++;
+  }
+  assert.ok(seen > 50);
 });

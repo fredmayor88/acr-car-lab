@@ -390,6 +390,27 @@ export function ground(cols, i, { behind = 4, ahead = 4, crossEvery = 0.5 } = {}
   return { lines: sides.map(s => s.line), cross };
 }
 
+// ------------------------------------------------------------------ the direction of travel
+
+const TRAVEL_SPAN = 5; // records each way the direction of travel is taken over
+const TRAVEL_KMH = 5, TRAVEL_M = 0.01; // slower, or moved less: no direction to show
+
+/** Where the car is really going at record i (frame: levelFrame(cols, i)): the level displacement
+ *  of the frame's origin (the mean of the four contact points) from record i - 5 to i + 5, within
+ *  the run. -> { dir: [x, 0, z] (unit, level frame: x to the car's left, z forward), angle } | null.
+ *  angle: the slide angle in degrees, 0 to 90, between the direction of travel and the car's long
+ *  axis (moving backwards, against the tail). null under 5 km/h or a displacement under 1 cm. */
+export function travel(cols, i, frame) {
+  const n = cols.n, P = cols.tyreContactPoint;
+  if (!(cols.speedKmh[i] >= TRAVEL_KMH)) return null;
+  const a = Math.max(0, i - TRAVEL_SPAN) * 12, b = Math.min(n - 1, i + TRAVEL_SPAN) * 12;
+  let dx = 0, dz = 0;
+  for (let w = 0; w < 4; w++) { dx += (P[b + w * 3] - P[a + w * 3]) / 4; dz += (P[b + w * 3 + 2] - P[a + w * 3 + 2]) / 4; }
+  if (Math.hypot(dx, dz) < TRAVEL_M) return null;
+  const x = dx * frame.left[0] + dz * frame.left[2], z = dx * frame.forward[0] + dz * frame.forward[2], l = Math.hypot(x, z);
+  return { dir: [x / l, 0, z / l], angle: Math.atan2(Math.abs(x), Math.abs(z)) * 180 / Math.PI };
+}
+
 // ------------------------------------------------------------------ the map
 
 const MAP_STEP_M = 1; // the map's line keeps one point per this much of the front pair's path (m)

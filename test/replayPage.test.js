@@ -405,3 +405,17 @@ test('drive round 3: the trace of a span, per pixel column, is the largest compr
   for (const v of cols.suspensionTravel) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
   assert.ok(Math.abs(peaks.lo - lo) < 1e-9 && Math.abs(peaks.hi - hi) < 1e-9);
 });
+
+test('drive round 5: the direction of travel to the view, and the slide angle in the box', () => {
+  const d = body('drawMoment');
+  assert.match(d, /const frame = levelFrame\(R\.cols, mo\.index\), motion = travel\(R\.cols, mo\.index, frame\);/);
+  assert.match(d, /view\.set\(\{[^}]*travel: motion \}\)/);
+  assert.match(src, /import \{[^}]*\btravel\b[^}]*\} from '\.\/telemetry\.js'/);
+  // the row, in the box with gear, speed and revs
+  const l = body('layout');
+  const dash = l.slice(l.indexOf("id: 'replaydash'"), l.indexOf("class: 'viewrow'", l.indexOf("id: 'replaydash'")));
+  assert.match(dash, /\['slide', 'Slide'\]/);
+  // the angle as a whole number of degrees, an en dash with no direction; set only when it changed
+  assert.match(d, /\['slide', motion \? `\$\{Math\.round\(motion\.angle\)\}°` : '–'\]/);
+  assert.match(d, /\.textContent !== /);
+});
