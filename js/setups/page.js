@@ -2515,9 +2515,9 @@ function drawMap() {
   // the car: a triangle pointing up, in CSS pixels, so it keeps its size at any zoom
   ctx.fillStyle = col('--accent');
   ctx.beginPath();
-  ctx.moveTo(cx, cy - 14);
-  ctx.lineTo(cx + 8, cy + 9);
-  ctx.lineTo(cx - 8, cy + 9);
+  ctx.moveTo(cx, cy - 11);
+  ctx.lineTo(cx + 6.5, cy + 7);
+  ctx.lineTo(cx - 6.5, cy + 7);
   ctx.closePath();
   ctx.fill();
 }
