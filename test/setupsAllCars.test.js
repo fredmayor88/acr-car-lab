@@ -187,3 +187,22 @@ test('press and lift: every car settles where the static measurement puts it, an
   assert.ok(Math.abs(heave.self + heave.other - rear.force(0.01, 0, false)) < 1e-6);
   assert.ok(roll.self - still.self < 0.8 * (heave.self - still.self), 'softer in roll: the springs sit inboard of the wheels');
 });
+
+// The tyres are picked per stage in the game, next to the brakes in its own screens; the page
+// shows the picker in the same place: under the Brakes section, the last one of every car's setup.
+test('the tyre picker sits under the Brakes section, on every car', () => {
+  for (const slug of cars) {
+    assert.equal(json(`setups-data/${slug}.json`).params.at(-1).section, 'Brakes', slug);
+  }
+  const src = readFileSync('js/setups/page.js', 'utf8');
+  const fn = name => {
+    const at = src.indexOf(`\nfunction ${name}(`);
+    assert.ok(at > 0, name);
+    return src.slice(at, src.indexOf('\n}\n', at) + 2);
+  };
+  assert.doesNotMatch(fn('renderMeasures'), /compound|Tyres fitted/, 'not under the measurements');
+  const ed = fn('renderEditor');
+  const sections = ed.indexOf("h('div', { class: 'psection' }"), picker = ed.indexOf('tyrePicker()');
+  assert.ok(sections > 0 && picker > sections, 'after the setup\'s sections');
+  assert.equal(src.match(/id: 'compound'/g).length, 1, 'one picker on the page');
+});

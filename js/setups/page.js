@@ -2095,12 +2095,16 @@ function renderMeasures() {
     h('div', { class: 'mwrap' },
       h('table', { class: 'mtable' },
         h('thead', {}, h('tr', {}, h('th', {}, ''), h('th', {}, 'Front'), h('th', {}, 'Rear'))),
-        h('tbody', {}, ...measureRows()))),
-    h('div', { class: 'ctl tyrectl' },
-      h('label', { for: 'compound' }, 'Tyres fitted'),
-      h('select', { id: 'compound', onchange: e => { S.compound = e.target.value; rememberCurrent(); shareGearing(); renderAll(); } },
-        ...S.data.compounds.map(c => h('option', { value: c.id, selected: c.id === S.compound }, c.label))),
-      h('span', { class: 'hint' }, 'Picked per stage in the game, not part of the setup.')));
+        h('tbody', {}, ...measureRows()))));
+}
+
+/** The tyres fitted: not a setup value, picked per stage in the game. Shown under the setup's last section, Brakes. */
+function tyrePicker() {
+  return h('div', { class: 'ctl tyrectl' },
+    h('label', { for: 'compound' }, 'Tyres fitted'),
+    h('select', { id: 'compound', onchange: e => { S.compound = e.target.value; rememberCurrent(); shareGearing(); renderAll(); } },
+      ...S.data.compounds.map(c => h('option', { value: c.id, selected: c.id === S.compound }, c.label))),
+    h('span', { class: 'hint' }, 'Picked per stage in the game, not part of the setup.'));
 }
 
 function hintFor(p) {
@@ -2288,7 +2292,8 @@ function renderEditor() {
         ' Type a value or use − and + (Shift for ten steps, arrow keys in a field).'),
       // its own line, always there (empty while nothing changed), so the header keeps its height
       h('p', { class: 'cap changedline' }, diff.size ? `${diff.size} value${diff.size > 1 ? 's' : ''} changed.` : '')),
-    ...sections.map(s => h('div', { class: 'psection' }, h('h3', {}, s.name), ...s.rows)));
+    ...sections.map(s => h('div', { class: 'psection' }, h('h3', {}, s.name), ...s.rows)),
+    tyrePicker());
   if (focused) document.getElementById(focused)?.focus();
 }
 
