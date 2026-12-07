@@ -392,7 +392,7 @@ test('drive round 3: the timeline\'s title, label and the help\'s fifth line exa
   assert.ok(src.includes("'aria-label': 'Timeline. Click or drag to set the time. Scroll to zoom.'"));
   const b = body('renderReplayBar');
   const help = b.slice(b.indexOf("id: 'replay-help'"));
-  assert.ok(help.includes("h('p', {}, 'Scroll over the timeline to zoom in and out. Shift and scroll moves it.')"));
+  assert.ok(help.includes("h('p', {}, 'Scroll over the timeline to zoom in and out. Shift and scroll moves it, and so does a drag with the right mouse button.')"));
   assert.ok(help.indexOf('Scroll over the timeline') > help.indexOf('Along the bottom'), 'the fifth line');
 });
 
@@ -450,7 +450,7 @@ test('drive round 6: the ground lines take the marks\' states, built and set wit
   const r = body('renderReplayBar');
   const bump = r.indexOf("'Along the bottom: a wheel is on its bump stop, with the setup selected here.'");
   const line = r.indexOf("h('p', {}, 'The ground lines under the car have the same colours at those places.')");
-  const scroll = r.indexOf("'Scroll over the timeline to zoom in and out. Shift and scroll moves it.'");
+  const scroll = r.indexOf("'Scroll over the timeline to zoom in and out. Shift and scroll moves it, and so does a drag with the right mouse button.'");
   assert.ok(bump > 0 && line > bump && scroll > line, 'bump stop line, this line, the scroll line');
   assert.ok(!/h\('p'/.test(r.slice(bump, line)), 'directly after');
 });
@@ -551,7 +551,7 @@ test('review: no line of the replay\'s own help is muted, and the README words a
   assert.match(css, /#replay-help p:last-child\{color:var\(--fg\)\}/);
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
   assert.ok(readme.includes('around the car top right (bottom left on a narrow view;'));
-  assert.ok(readme.includes('with Shift to move it left and right;'));
+  assert.ok(readme.includes('with Shift to move it left and right, or drag it with the right mouse button;'));
   assert.ok(!readme.includes('move along'));
 });
 
@@ -560,7 +560,7 @@ test('drive round 8: ggXY goes through ggClamp; the help ends with the line abou
   assert.match(src, /import \{[^}]*\bggClamp\b[^}]*\} from '\.\/telemetry\.js'/);
   const b = body('renderReplayBar');
   const help = b.slice(b.indexOf("id: 'replay-help'"));
-  const scroll = help.indexOf("'Scroll over the timeline to zoom in and out. Shift and scroll moves it.'");
+  const scroll = help.indexOf("'Scroll over the timeline to zoom in and out. Shift and scroll moves it, and so does a drag with the right mouse button.'");
   const clear = help.indexOf("h('p', {}, 'Double-click the G chart to clear the part you have played.')");
   assert.ok(scroll > 0 && clear > scroll, 'after the scrolling line');
   // the map colours line follows it (round 19), and the map click line is the last (round 23)
@@ -788,4 +788,33 @@ test('drive round 24: buttons that jump 5 seconds back and forward, without touc
   assert.match(body('jumpBy'), /R\.playing = false/, 'the arrow keys still pause');
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
   assert.ok(readme.includes('-5 s and +5 s buttons jump 5 seconds'));
+});
+
+test('drive round 25: a drag with the right button moves the zoomed timeline', () => {
+  assert.match(src, /import \{[^}]*\bdragSpan\b[^}]*\} from '\.\/telemetry\.js'/);
+  const bar = body('renderReplayBar');
+  const from = bar.indexOf("const timeline = h('canvas'");
+  const tl = bar.slice(from, bar.indexOf('bar.replaceChildren(', from));
+  const down = tl.slice(tl.indexOf("addEventListener('pointerdown'"), tl.indexOf("addEventListener('pointermove'"));
+  assert.match(down, /e\.button === 2/);
+  assert.match(down, /RP\.tlDrag = \{[^}]*x: e\.clientX[^}]*span: RP\.zoom/);
+  assert.match(down, /setPointerCapture/);
+  assert.match(down, /e\.button !== 0/);
+  const right = down.slice(down.indexOf('e.button === 2'), down.indexOf('e.button !== 0'));
+  assert.doesNotMatch(right, /seekTo/, 'the right button sets no time');
+  assert.match(down, /seekTo\(e\)/, 'the left button still seeks');
+  const move = tl.slice(tl.indexOf("addEventListener('pointermove'"), tl.indexOf("addEventListener('wheel'"));
+  const drag = move.indexOf('dragSpan(RP.tlDrag.span, e.clientX - RP.tlDrag.x');
+  assert.ok(drag > 0 && move.indexOf('seekTo(e)') > drag, 'dragSpan during the right drag, seekTo only otherwise');
+  assert.match(move, /RP\.tlDrag[^]*?else[^]*?seekTo\(e\)/);
+  assert.match(move, /drawTimeline\(\)/);
+  assert.match(tl, /for \(const ev of \['pointerup', 'pointercancel', 'lostpointercapture'\]\) timeline\.addEventListener\(ev, endTimelineDrag\)/);
+  assert.match(body('endTimelineDrag'), /RP\.tlDrag = null/);
+  assert.match(tl, /addEventListener\('contextmenu', e => e\.preventDefault\(\)\)/);
+  assert.match(src, /style\.cursor = 'grabbing'/);
+  const upd = body('updateReplayControls');
+  assert.match(upd, /if \(!RP\.tlDrag\) RP\.zoom = followSpan\(/);
+  assert.match(upd, /RP\.followed = R\.time/);
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
+  assert.ok(readme.includes('with Shift to move it left and right, or drag it with the right mouse button;'));
 });

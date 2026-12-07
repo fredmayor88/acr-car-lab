@@ -19,7 +19,7 @@ import { addSetup, listSetups, parseSave, serializeSave, valuesFromSave } from '
 import { connectFailure, createCompanion, permissionState, refusalText, saveChanged, saveThrough,
   watchPermission } from './companion.js';
 import * as store from './store.js';
-import { RECORD_BYTES, columns, driveLine, drives, followSpan, gAt, gearText, ggClamp, ggPoints, ggScale, ggSpan, ground, join, mapAround, mapPick, marks, keyForReplay, mapZoom, panSpan, playKey,
+import { RECORD_BYTES, columns, driveLine, drives, dragSpan, followSpan, gAt, gearText, ggClamp, ggPoints, ggScale, ggSpan, ground, join, mapAround, mapPick, marks, keyForReplay, mapZoom, panSpan, playKey,
   playStep, speedStep, travel, wheelStates, wheelTurns, zoomSpan } from './telemetry.js';
 import { WHEELS, buildReplay, checkSetup, levelFrame } from './replay.js';
 import { applyToSetups, compoundForSurface, isGearingParam, keptInSaveOnly, onChange as onSharedGearing,
@@ -1187,7 +1187,7 @@ const RL = { state: 'closed', drives: [], stretches: [], progress: null };
 // record and per block of records, for the trace; map: the map's line around the moment drawn (mapAround);
 // gg: the g-g chart's state for the run (ggState).
 const RP = { on: false, frame: 0, last: 0, dirty: false, built: '', pending: '', changedAt: 0, corners: null,
-  forces: new Map(), forcesKey: '', trace: null, failed: null, help: false, zoom: null, followed: null, peaks: null, map: null, mapPointer: null, mapSnap: null, gg: null, mapRadius: storedMapRadius() };
+  forces: new Map(), forcesKey: '', trace: null, failed: null, help: false, zoom: null, followed: null, peaks: null, tlDrag: null, map: null, mapPointer: null, mapSnap: null, gg: null, mapRadius: storedMapRadius() };
 // Counts loads, restores and Close: one that finishes after a newer one started applies nothing.
 let replayRun = 0;
 // The same for opening the list.
@@ -1357,6 +1357,7 @@ function closeReplay() {
   cancelAnimationFrame(RP.frame);
   RP.trace = null; // it holds the run's columns
   RP.peaks = null;
+  RP.tlDrag = null;
   RP.map = null;
   RP.mapPointer = null;
   RP.mapSnap = null;
@@ -1574,13 +1575,30 @@ function renderReplayBar() {
       ...REPLAY_SPEEDS.map(s => h('option', { value: s, selected: s === R.speed }, `${s}×`)));
     const timeline = h('canvas', { id: 'replaytl', tabindex: 0, 'aria-label': 'Timeline. Click or drag to set the time. Scroll to zoom.',
       title: 'Click or drag to set the time. Scroll to zoom.' });
+    // the right button drags the zoomed span; what the drag started from is kept in RP, so a rebuilt bar loses nothing
     timeline.addEventListener('pointerdown', e => {
+      if (RP.tlDrag) return;
+      if (e.button === 2) {
+        timeline.setPointerCapture(e.pointerId);
+        RP.tlDrag = { el: timeline, id: e.pointerId, x: e.clientX, span: RP.zoom };
+        timeline.style.cursor = 'grabbing';
+        return;
+      }
       if (e.button !== 0) return;
       timeline.focus();
       timeline.setPointerCapture(e.pointerId);
       seekTo(e);
     });
-    timeline.addEventListener('pointermove', e => { if (timeline.hasPointerCapture(e.pointerId)) seekTo(e); });
+    timeline.addEventListener('pointermove', e => {
+      if (RP.tlDrag) {
+        const R = S.replay;
+        if (!R?.replay || RP.tlDrag.id !== e.pointerId) return;
+        RP.zoom = dragSpan(RP.tlDrag.span, e.clientX - RP.tlDrag.x, timeline.getBoundingClientRect().width, R.cols.t[0], R.cols.t[R.cols.n - 1]);
+        drawTimeline();
+      } else if (timeline.hasPointerCapture(e.pointerId)) seekTo(e);
+    });
+    for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) timeline.addEventListener(ev, endTimelineDrag);
+    timeline.addEventListener('contextmenu', e => e.preventDefault());
     // not passive: the wheel zooms the timeline, it never scrolls the page
     timeline.addEventListener('wheel', timelineWheel, { passive: false });
     bar.replaceChildren(
@@ -1611,7 +1629,7 @@ function renderReplayBar() {
         h('p', {}, h('span', { class: 'swatch air' }), 'Along the top: a wheel is in the air.'),
         h('p', {}, h('span', { class: 'swatch bump' }), 'Along the bottom: a wheel is on its bump stop, with the setup selected here.'),
         h('p', {}, 'The ground lines under the car have the same colours at those places.'),
-        h('p', {}, 'Scroll over the timeline to zoom in and out. Shift and scroll moves it.'),
+        h('p', {}, 'Scroll over the timeline to zoom in and out. Shift and scroll moves it, and so does a drag with the right mouse button.'),
         h('p', {}, 'Double-click the G chart to clear the part you have played.'),
         h('p', {}, 'Map colours: red where the car slows down, green where it speeds up.'),
         h('p', {}, 'Click the line on the map to jump to that place.')));
@@ -1676,9 +1694,10 @@ function updateReplayControls() {
   const time = document.getElementById('replaytime');
   const duration = R.replay?.duration ?? 0;
   if (time) time.textContent = `${clockText(R.time - R.cols.t[0])} / ${lengthText(duration)}`;
+  if (RP.tlDrag && !RP.tlDrag.el.isConnected) RP.tlDrag = null; // the bar was rebuilt under the drag
   // zoomed in, the visible span follows the time when it moved (not when the span itself was zoomed or moved)
   if (RP.followed !== R.time) {
-    RP.zoom = followSpan(RP.zoom, R.time);
+    if (!RP.tlDrag) RP.zoom = followSpan(RP.zoom, R.time); // not while the span is held in a drag
     RP.followed = R.time;
   }
   drawTimeline();
@@ -1725,6 +1744,13 @@ function stepRecord(dir) {
   R.playing = false;
   RP.dirty = true;
   updateReplayControls();
+}
+
+/** The right-button drag on the timeline is over (release, cancel, lost capture); the cursor is as it was. */
+function endTimelineDrag(e) {
+  if (!RP.tlDrag || (e && e.pointerId !== RP.tlDrag.id)) return;
+  RP.tlDrag.el.style.cursor = '';
+  RP.tlDrag = null;
 }
 
 /** Move the time by `dt` seconds, within the run, and pause. */

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { columns, slice, join, staticNames, drives, driveLine, marks, ground, gearText, playStep, playKey, travel, wheelStates, mapLine, mapAround, zoomSpan, followSpan, panSpan, gAt, ggPoints, ggSpan, ggScale, ggClamp, keyForReplay, mapKinds, mapZoom, mapPick, wheelTurns, speedStep,
+import { columns, slice, join, staticNames, drives, driveLine, marks, ground, gearText, playStep, playKey, travel, wheelStates, mapLine, mapAround, zoomSpan, followSpan, panSpan, gAt, ggPoints, ggSpan, ggScale, ggClamp, keyForReplay, mapKinds, mapZoom, mapPick, dragSpan, wheelTurns, speedStep,
   FIELDS, RECORD_BYTES, PACKET_BYTES } from '../js/setups/telemetry.js';
 import { levelFrame } from '../js/setups/replay.js';
 
@@ -1034,4 +1034,17 @@ test('mapPick: the nearest place on the line within reach, with the drive\'s tim
   assert.equal(mapPick(cols, map, NaN, 5, 3), null);
   assert.equal(mapPick(cols, map, 1, Infinity, 3), null);
   assert.equal(mapPick(cols, map, 1, 5, NaN), null);
+});
+
+test('dragSpan: the picture follows the pointer, within the drive', () => {
+  const d = (s, dx, w) => dragSpan(s, dx, w, 0, 100);
+  assert.deepEqual(d({ from: 10, to: 20 }, 50, 500), { from: 9, to: 19 });
+  assert.deepEqual(d({ from: 10, to: 20 }, -50, 500), { from: 11, to: 21 });
+  assert.deepEqual(d({ from: 2, to: 12 }, 250, 500), { from: 0, to: 10 });
+  assert.deepEqual(d({ from: 85, to: 95 }, -500, 500), { from: 90, to: 100 });
+  assert.equal(d(null, 50, 500), null);
+  const s = { from: 10, to: 20 };
+  for (const w of [0, NaN, -5]) assert.deepEqual(d(s, 50, w), s);
+  assert.deepEqual(d(s, NaN, 500), s);
+  assert.deepEqual(d({ from: 40, to: 50 }, -500, 500), { from: 50, to: 60 });
 });

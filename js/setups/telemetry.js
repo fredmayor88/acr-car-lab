@@ -719,6 +719,14 @@ export function panSpan(span, by, start, end) {
   return { from: a, to: a + width };
 }
 
+/** The span as it was at a press, after a drag of `dx` pixels on a timeline `width` pixels wide: the
+ *  picture follows the pointer, so a drag to the right shows earlier times. Within [start, end]; null
+ *  stays null; a width that is not a positive finite number, or a dx that is not finite, leaves it. */
+export function dragSpan(span, dx, width, start, end) {
+  if (!span || !(width > 0) || !Number.isFinite(width) || !Number.isFinite(dx)) return span;
+  return panSpan(span, -dx / width * (span.to - span.from), start, end);
+}
+
 /** The speed one place slower (dir -1) or faster (dir 1) than `speed` in `speeds` (ascending); at either
  *  end it stays. A speed not in the list counts as the nearest one in it first (the slower on a tie);
  *  not a number counts as the slowest. */
