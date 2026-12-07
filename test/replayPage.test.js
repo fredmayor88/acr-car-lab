@@ -573,3 +573,32 @@ test('drive round 8: the README says how to clear the chart', () => {
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
   assert.ok(readme.includes('(tick **G chart** for a chart of the g over the part played so far; double-click it to clear)'));
 });
+
+test('drive round 9: the replay\'s keys hang on the document, ask keyForReplay, and touch only their own keys', () => {
+  assert.match(src, /document\.addEventListener\('keydown', replayKeys\);/);
+  assert.match(src, /document\.addEventListener\('keyup', replayKeyUp\);/);
+  assert.doesNotMatch(src, /onkeydown: replayKeys|onkeyup: replayKeyUp/);
+  assert.match(src, /import \{[^}]*\bkeyForReplay\b[^}]*\} from '\.\/telemetry\.js'/);
+  const k = body('replayKeys');
+  assert.match(k, /keyForReplay\(\{/);
+  assert.match(k, /closest\?\.\('\.replayctl'\)/);
+  assert.match(k, /matches\?\.\(':focus-visible'\)/);
+  assert.match(k, /try \{[^}]*focus-visible[^}]*\} catch/);
+  assert.match(k, /e\.defaultPrevented/);
+  // no run, or a key that is not its own: returns before anything is prevented or asked
+  const guard = k.indexOf('if (!R'), first = k.indexOf('preventDefault()');
+  assert.ok(guard > 0 && first > guard, 'returns without a run first');
+  assert.ok(k.indexOf("e.key === ' '") > 0 && k.indexOf("e.key === 'ArrowLeft'") > 0);
+  assert.ok(k.indexOf('keyForReplay(') < first, 'the rule is asked before anything is prevented');
+  // Space taken on press: its release is the replay's too, and only then
+  assert.match(k, /spaceTaken = true/);
+  const up = body('replayKeyUp');
+  assert.match(up, /if \(e\.key !== ' ' \|\| !spaceTaken\) return;/);
+  assert.match(up, /spaceTaken = false;\s*e\.preventDefault\(\);/);
+});
+
+test('drive round 9: the README does not say the keys need the focus on the controls', () => {
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
+  assert.ok(!readme.includes('while the controls have focus'));
+  assert.ok(readme.includes('Keys anywhere on the page, except in a field or on a control reached with Tab: Space pauses'));
+});

@@ -96,7 +96,7 @@ running game; what differs on the other cars is listed under "What differs from 
   or click or drag on the timeline: a trace of the largest spring compression of the four wheels,
   with marks where a wheel was in the air (top) and where a bump stop was touched (bottom); scroll
   over it to zoom, with Shift to move it left and right; the ? in the panel's corner says what it shows. Keys
-  while the controls have focus: Space pauses and plays in the direction set, Shift+Space turns the direction around and plays,
+  anywhere on the page, except in a field or on a control reached with Tab: Space pauses and plays in the direction set, Shift+Space turns the direction around and plays,
   Left and Right step, with Shift 0.1 s. Press and lift is off while a drive is loaded; **Close** forgets the drive
   and brings it back. The page keeps the drive loaded last in the browser (IndexedDB,
   `js/setups/store.js`), so it is there after a reload and without the app. The code:

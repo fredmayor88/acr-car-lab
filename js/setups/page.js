@@ -19,7 +19,7 @@ import { addSetup, listSetups, parseSave, serializeSave, valuesFromSave } from '
 import { connectFailure, createCompanion, permissionState, refusalText, saveChanged, saveThrough,
   watchPermission } from './companion.js';
 import * as store from './store.js';
-import { RECORD_BYTES, columns, driveLine, drives, followSpan, gAt, gearText, ggClamp, ggPoints, ggScale, ggSpan, ground, join, mapAround, marks, panSpan, playKey,
+import { RECORD_BYTES, columns, driveLine, drives, followSpan, gAt, gearText, ggClamp, ggPoints, ggScale, ggSpan, ground, join, mapAround, marks, keyForReplay, panSpan, playKey,
   playStep, travel, wheelStates, zoomSpan } from './telemetry.js';
 import { buildReplay, checkSetup, levelFrame } from './replay.js';
 import { applyToSetups, compoundForSurface, isGearingParam, onChange as onSharedGearing,
@@ -1687,29 +1687,44 @@ function seekTo(e) {
 }
 
 /**
- * Keys while the controls have focus: Space pauses while playing, else plays in the direction set;
- * Shift+Space turns the direction around and plays; Left/Right one sample, with Shift 0.1 s.
+ * The replay's keys, from anywhere on the page while a drive is loaded: Space pauses while playing,
+ * else plays in the direction set; Shift+Space turns the direction around and plays; Left/Right one
+ * sample, with Shift 0.1 s. Not where the key belongs to something else (keyForReplay): a field,
+ * a dialog, a control reached with Tab, a browser shortcut.
  */
 function replayKeys(e) {
   const R = S.replay;
-  if (!R || !e.target.closest?.('.replayctl') || e.target.tagName === 'SELECT') return;
-  if (e.key === ' ') {
-    e.preventDefault(); // not also a click on the focused button
+  if (!R || e.defaultPrevented) return;
+  const space = e.key === ' ', arrow = e.key === 'ArrowLeft' || e.key === 'ArrowRight';
+  if (!space && !arrow) return;
+  const t = e.target;
+  let focusVisible = false;
+  try { focusVisible = t.matches?.(':focus-visible') ?? false; } catch { focusVisible = false; } // old browsers
+  if (!keyForReplay({ tag: t.tagName ?? '', type: t.type ?? '', editable: Boolean(t.isContentEditable),
+    inPlayer: Boolean(t.closest?.('.replayctl')), inDialog: Boolean(t.closest?.('dialog[open], [role="dialog"], [aria-modal="true"]')),
+    focusVisible, ctrl: e.ctrlKey, alt: e.altKey, meta: e.metaKey })) return;
+  e.preventDefault(); // not also a click on a focused button, a toggled box or a scroll of the page
+  if (space) {
+    spaceTaken = true; // its release is ours too
     if (e.repeat) return;
     // through the buttons' path: the button of key.dir pauses when that way is playing, else plays it
     const key = playKey(R.playing, e.shiftKey, R.dir);
     togglePlay(key.dir);
-  } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-    e.preventDefault();
+  } else {
     const dir = e.key === 'ArrowRight' ? 1 : -1;
     if (e.shiftKey) jumpBy(dir * 0.1);
     else stepRecord(dir);
   }
 }
-/** A button takes Space on its release: that one is the play key's, not a click. */
+// Space taken on its press: a focused button or box would act on the release, so that is the replay's too.
+let spaceTaken = false;
 function replayKeyUp(e) {
-  if (S.replay && e.key === ' ' && e.target.closest?.('.replayctl') && e.target.tagName === 'BUTTON') e.preventDefault();
+  if (e.key !== ' ' || !spaceTaken) return;
+  spaceTaken = false;
+  e.preventDefault();
 }
+document.addEventListener('keydown', replayKeys);
+document.addEventListener('keyup', replayKeyUp);
 
 /**
  * The run's largest spring compression of the four wheels, per record and per block of
@@ -2188,7 +2203,7 @@ function layout() {
               h('div', { class: 'simhelp', id: 'simhelp', hidden: true }),
               h('button', { type: 'button', class: 'helpbtn', id: 'helpbtn', hidden: true, 'aria-expanded': 'false',
                 'aria-controls': 'simhelp', 'aria-label': 'How the 3D view works', onclick: toggleHelp }, '?')),
-            h('div', { class: 'replaybar', id: 'replaybar', onkeydown: replayKeys, onkeyup: replayKeyUp }),
+            h('div', { class: 'replaybar', id: 'replaybar' }),
             resizeBar())),
         h('section', { class: 'measures', id: 'measures' }),
         h('section', { class: 'editor', id: 'editor' }))));

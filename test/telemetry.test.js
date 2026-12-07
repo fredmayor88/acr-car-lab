@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { columns, slice, join, staticNames, drives, driveLine, marks, ground, gearText, playStep, playKey, travel, wheelStates, mapLine, mapAround, zoomSpan, followSpan, panSpan, gAt, ggPoints, ggSpan, ggScale, ggClamp,
+import { columns, slice, join, staticNames, drives, driveLine, marks, ground, gearText, playStep, playKey, travel, wheelStates, mapLine, mapAround, zoomSpan, followSpan, panSpan, gAt, ggPoints, ggSpan, ggScale, ggClamp, keyForReplay,
   FIELDS, RECORD_BYTES, PACKET_BYTES } from '../js/setups/telemetry.js';
 import { levelFrame } from '../js/setups/replay.js';
 
@@ -843,4 +843,27 @@ test('zoomSpan: eight notches in and eight out is the whole drive again, not a h
   assert.ok(span && span.to - span.from < 20);
   for (let k = 0; k < 8; k++) span = zoomSpan(span, 37.3, 1.25, 0, 100);
   assert.equal(span, null);
+});
+
+test('keyForReplay: the replay takes the key unless the key clearly belongs to something else', () => {
+  const k = o => keyForReplay({ tag: 'BODY', type: '', editable: false, inPlayer: false, inDialog: false, focusVisible: false, ctrl: false, alt: false, meta: false, ...o });
+  assert.equal(k({}), true, 'body');
+  assert.equal(k({ tag: 'HTML' }), true);
+  assert.equal(k({ tag: 'BUTTON' }), true, 'a button clicked with the mouse');
+  assert.equal(k({ tag: 'BUTTON', focusVisible: true }), false, 'a button reached with Tab');
+  assert.equal(k({ tag: 'INPUT', type: 'checkbox' }), true, 'a checkbox clicked with the mouse');
+  assert.equal(k({ tag: 'INPUT', type: 'checkbox', focusVisible: true }), false, 'a checkbox reached with Tab');
+  for (const type of ['radio', 'button', 'submit', 'reset']) assert.equal(k({ tag: 'INPUT', type }), true, type);
+  for (const type of ['number', 'text', 'search', '']) {
+    assert.equal(k({ tag: 'INPUT', type }), false, type);
+    assert.equal(k({ tag: 'INPUT', type, inPlayer: true }), false, `${type} in the player`);
+  }
+  assert.equal(k({ tag: 'SELECT', inPlayer: true }), false);
+  assert.equal(k({ tag: 'SELECT' }), false);
+  assert.equal(k({ tag: 'TEXTAREA' }), false);
+  assert.equal(k({ tag: 'DIV', editable: true }), false);
+  assert.equal(k({ tag: 'BUTTON', inPlayer: true, focusVisible: true }), true, 'a button of the player with the keyboard focus');
+  assert.equal(k({ tag: 'A', focusVisible: true }), false, 'a link reached with Tab');
+  assert.equal(k({ inDialog: true }), false);
+  for (const m of ['ctrl', 'alt', 'meta']) assert.equal(k({ [m]: true }), false, m);
 });
