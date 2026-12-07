@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const src = readFileSync(new URL('../js/setups/page.js', import.meta.url), 'utf8');
+const css = readFileSync(new URL('../app.css', import.meta.url), 'utf8');
 
 /** A top-level function's source, from `function name(` to its closing brace at column 0. */
 function body(name) {
@@ -247,14 +248,31 @@ test('drive round 2: the loop moves the time with playStep, and the direction st
   assert.doesNotMatch(body('keepReplay'), /dir/);
 });
 
-test('drive round 2: Space and Shift+Space pause while playing in either direction, else play forward or backwards, through the one tracked call', () => {
+test('drive round 2: Space and Shift+Space act through playKey with the set direction, and the one tracked call', () => {
   const k = body('replayKeys');
-  assert.match(k, /const key = playKey\(R\.playing, e\.shiftKey\);/);
-  // 'pause': the button of the direction being played, which pauses; else play the way playKey says
-  assert.match(k, /togglePlay\(key === 'pause' \? R\.dir : key\)/);
+  assert.match(k, /const key = playKey\(R\.playing, e\.shiftKey, R\.dir\);/);
+  // the same path the buttons use, with the direction playKey says
+  assert.match(k, /togglePlay\(key\.dir\)/);
   assert.match(src, /import \{[^}]*playKey[^}]*\} from '\.\/telemetry\.js'/);
   assert.equal([...src.matchAll(/trackEvent\('setups-replay-play'\)/g)].length, 1);
   assert.equal([...src.matchAll(/trackEvent\(/g)].length, 12);
+});
+
+test('drive round 7: the five titles of the two play buttons, and the direction set is pressed', () => {
+  for (const t of ['Play (Space)', 'Play backwards (Space)', 'Pause (Space)', 'Play backwards (Shift+Space)', 'Play (Shift+Space)']) {
+    assert.ok(src.includes(`'${t}'`), t);
+  }
+  const u = body('updateReplayControls');
+  // the button of the set direction: Space; the other: Shift+Space
+  assert.match(u, /\['replay-rev', -1, '◀', 'Play backwards \(Space\)', 'Play backwards \(Shift\+Space\)'\]/);
+  assert.match(u, /\['replay-play', 1, '▶', 'Play \(Space\)', 'Play \(Shift\+Space\)'\]/);
+  // aria-pressed follows R.dir, set only when it changed
+  assert.match(u, /const set = R\.dir === dir;/);
+  assert.match(u, /String\(set\)/);
+  assert.match(u, /getAttribute\('aria-pressed'\) !== /);
+  assert.match(u, /setAttribute\('aria-pressed'/);
+  // the pressed look of the page's other push buttons, in the bar too
+  assert.match(css, /\.replaybar \.pushbtn\[aria-pressed="true"\][^{]*\{[^}]*color:var\(--accent-text\);[^}]*border-color:var\(--accent\);[^}]*background:var\(--accent-wash\)/);
 });
 
 test('drive round 2: the help of the timeline, its four lines and its label exactly', () => {
@@ -298,8 +316,6 @@ test('drive round 2: gear, speed and revs in the view', () => {
 });
 
 // ------------------------------------------------------------------ drive round 3
-
-const css = readFileSync(new URL('../app.css', import.meta.url), 'utf8');
 
 test('drive round 3: the map of the driven line, top right under the view buttons, drawn with the moment', () => {
   const l = body('layout');

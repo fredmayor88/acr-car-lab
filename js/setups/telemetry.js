@@ -491,10 +491,11 @@ export function gearText(gear) {
   return gear === 0 ? 'R' : gear === 1 ? 'N' : String(gear - 1);
 }
 
-/** What Space (shift false) or Shift+Space (shift true) does: 'pause' while playing, in either
- *  direction; else play forward (1), or backwards (-1) with Shift. */
-export function playKey(playing, shift) {
-  return playing ? 'pause' : shift ? -1 : 1;
+/** What Space (shift false) or Shift+Space (shift true) does, with the direction set now (dir: 1
+ *  forward, -1 backwards). -> { playing, dir } as they are to be after the key: Shift turns the
+ *  direction around and plays; Space pauses while playing, else plays in the direction set. */
+export function playKey(playing, shift, dir) {
+  return shift ? { playing: true, dir: -dir } : { playing: !playing, dir };
 }
 
 /** The time after `seconds` of playing at `speed`, forward (dir 1) or backwards (dir -1), kept within

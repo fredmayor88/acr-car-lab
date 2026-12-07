@@ -1563,17 +1563,22 @@ function toggleReplayHelp() {
 function updateReplayControls() {
   const R = S.replay;
   if (!R) return;
-  // the button of the direction being played pauses, the other one plays that way
-  for (const [id, dir, arrow, play] of [['replay-rev', -1, '◀', 'Play backwards (Shift+Space)'], ['replay-play', 1, '▶', 'Play (Space)']]) {
+  // the button of the direction set is Space's: it plays, or pauses while playing; the other one
+  // plays that way (Shift+Space). The direction set is the pressed one, also while paused.
+  for (const [id, dir, arrow, play, other] of [['replay-rev', -1, '◀', 'Play backwards (Space)', 'Play backwards (Shift+Space)'],
+    ['replay-play', 1, '▶', 'Play (Space)', 'Play (Shift+Space)']]) {
     const button = document.getElementById(id);
     if (!button) continue;
-    const pause = R.playing && R.dir === dir;
-    const label = pause ? 'Pause (Space)' : play;
+    const set = R.dir === dir;
+    const pause = R.playing && set;
+    const label = pause ? 'Pause (Space)' : set ? play : other;
     if (button.title !== label) {
       button.textContent = pause ? '❚❚' : arrow;
       button.title = label;
       button.setAttribute('aria-label', label);
     }
+    const pressed = String(set);
+    if (button.getAttribute('aria-pressed') !== pressed) button.setAttribute('aria-pressed', pressed);
   }
   const time = document.getElementById('replaytime');
   const duration = R.replay?.duration ?? 0;
@@ -1675,8 +1680,8 @@ function seekTo(e) {
 }
 
 /**
- * Keys while the controls have focus: Space pauses while playing (either way), else plays forward;
- * Shift+Space the same, playing backwards; Left/Right one sample, with Shift 0.1 s.
+ * Keys while the controls have focus: Space pauses while playing, else plays in the direction set;
+ * Shift+Space turns the direction around and plays; Left/Right one sample, with Shift 0.1 s.
  */
 function replayKeys(e) {
   const R = S.replay;
@@ -1684,9 +1689,9 @@ function replayKeys(e) {
   if (e.key === ' ') {
     e.preventDefault(); // not also a click on the focused button
     if (e.repeat) return;
-    const key = playKey(R.playing, e.shiftKey);
-    // pausing: as the button of the direction being played does
-    togglePlay(key === 'pause' ? R.dir : key);
+    // through the buttons' path: the button of key.dir pauses when that way is playing, else plays it
+    const key = playKey(R.playing, e.shiftKey, R.dir);
+    togglePlay(key.dir);
   } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
     e.preventDefault();
     const dir = e.key === 'ArrowRight' ? 1 : -1;

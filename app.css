@@ -614,7 +614,7 @@ body.vresizing,body.vresizing *{cursor:ns-resize !important;user-select:none}
 .replaybar .pushbtn{font:12px -apple-system,"Segoe UI",sans-serif;color:var(--muted-text);background:var(--surface);
   border:1px solid var(--line);border-radius:2px;padding:4px 9px;cursor:pointer;touch-action:manipulation}
 .replaybar .pushbtn:hover{color:var(--accent-text);border-color:var(--accent-edge)}
-.replaybar .pushbtn[aria-expanded="true"]{color:var(--accent-text);border-color:var(--accent);background:var(--accent-wash)}
+.replaybar .pushbtn[aria-pressed="true"],.replaybar .pushbtn[aria-expanded="true"]{color:var(--accent-text);border-color:var(--accent);background:var(--accent-wash)}
 .replaybar .pushbtn:focus-visible,.replaybar select:focus-visible,#replaytl:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .replaybar select{font-size:12px;padding:4px 6px;min-width:0}
 .replaytime{font:12px "SF Mono",Menlo,Consolas,monospace;color:var(--fg-strong);min-width:16ch}

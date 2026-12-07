@@ -456,11 +456,15 @@ test('gearText: the game counts 0 reverse, 1 neutral, 2 first gear', () => {
   assert.equal(gearText(6), '5');
 });
 
-test('playKey: Space and Shift+Space pause while playing, in either direction; else play forward, or backwards with Shift', () => {
-  assert.equal(playKey(true, false), 'pause');
-  assert.equal(playKey(true, true), 'pause');
-  assert.equal(playKey(false, false), 1);
-  assert.equal(playKey(false, true), -1);
+test('playKey: Shift turns the direction and plays; Space pauses, or plays in the set direction', () => {
+  // [playing, shift, dir] -> { playing, dir }
+  const cases = [
+    [true, true, 1, true, -1], [true, true, -1, true, 1], [false, true, 1, true, -1], [false, true, -1, true, 1],
+    [true, false, 1, false, 1], [true, false, -1, false, -1], [false, false, 1, true, 1], [false, false, -1, true, -1],
+  ];
+  for (const [playing, shift, dir, p, d] of cases) {
+    assert.deepEqual(playKey(playing, shift, dir), { playing: p, dir: d }, `playing ${playing}, shift ${shift}, dir ${dir}`);
+  }
 });
 
 test('playStep moves the time by seconds x speed x direction, within the run', () => {
