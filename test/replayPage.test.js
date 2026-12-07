@@ -781,8 +781,7 @@ test('drive round 24: buttons that jump 5 seconds back and forward, without touc
   assert.match(row, /skipButton\(REPLAY_SKIP_S, '\+5 s', 'replay-fwd5', 'Forward 5 seconds'\)/);
   const skip = body('skipBy');
   assert.doesNotMatch(skip, /playing/);
-  assert.match(skip, /R\.cols\.t\[0\]/);
-  assert.match(skip, /R\.cols\.t\[R\.cols\.n - 1\]/);
+  assert.match(skip, /R\.time = Math\.max\(R\.cols\.t\[0\], Math\.min\(R\.cols\.t\[R\.cols\.n - 1\], R\.time \+ dt\)\);/);
   assert.match(skip, /RP\.dirty = true/);
   assert.match(skip, /updateReplayControls\(\)/);
   assert.match(body('skipButton'), /skipBy\(dt\)/);
