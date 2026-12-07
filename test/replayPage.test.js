@@ -1111,3 +1111,25 @@ test('drive round 35: room around the table\'s ? and before the travel bars', ()
   assert.equal(decl('.readrow', 'gap'), '24px');
   assert.match(css, /\.readrow\{display:flex;align-items:stretch;gap:24px\}/);
 });
+
+test('drive round 36: the tyre\'s load and squash each line up, inside the one cell', () => {
+  const b = body('renderReadout');
+  // the cell: in the air as before; otherwise the load and ", " as text, then the squash in its own element
+  assert.match(b, /const tyre = c\.airborne \? \[h\('span', \{ class: 'air' \}, 'in the air'\)\]\s*: \[`\$\{force\(c\.tyre\)\}, `, h\('span', \{ class: 'sq' \}, `\$\{\(c\.squash \* 1000\)\.toFixed\(1\)\} mm`\)\];/);
+  assert.match(b, /h\('td', \{\}, \.\.\.tyre\)/, 'one cell, the fourth');
+  assert.ok(b.indexOf("h('th', {}, name), h('td', {}, travel), h('td', {}, force(c.force)),") > 0, 'the cells before it as they were');
+  assert.ok(b.indexOf('h(\'td\', {}, ...tyre)') < b.indexOf("class: stop ? 'onstop' : 'dim'"), 'Stops stays the fifth');
+  // css: the squash's place is fixed, right-aligned, and holds "50.0 mm" (7 characters)
+  const rules = [...css.replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{}]+)\{([^}]*)\}/g)].map(m => [m[1].trim(), m[2]]);
+  const sq = rules.find(([s]) => s === '.simtable .sq');
+  assert.ok(sq, 'a rule for the squash');
+  assert.match(sq[1], /display:inline-block/);
+  assert.match(sq[1], /text-align:right/);
+  const w = Number(sq[1].match(/width:(\d+)ch/)[1]);
+  assert.ok(w >= '50.0 mm'.length, `${w}ch holds 50.0 mm`);
+  // the longest tyre text, "12.00 kN, " plus the squash's place, fits the column (20ch)
+  const col = Number(src.match(/\['12ch', '19ch', '14ch', '(\d+)ch', '16ch'\]/)[1]);
+  assert.ok('12.00 kN, '.length + w <= col, 'the longest tyre text fits its column');
+  assert.ok(col - ('12.00 kN, '.length + w) >= 0);
+  assert.match(css, /\.simtable \.air\{/, 'in the air keeps its colour rule');
+});

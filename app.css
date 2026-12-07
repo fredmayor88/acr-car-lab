@@ -491,6 +491,8 @@ a.act{text-decoration:none}
 .simtable tbody th{color:var(--muted-text);font-family:-apple-system,"Segoe UI",sans-serif}
 .viewctl .weld[hidden],.viewctl #ggwrap[hidden]{display:none}
 .simtable .air{color:var(--accent-text)}
+/* the tyre's squash: a fixed place 7ch wide ("50.0 mm"), right-aligned, so the loads before it line up */
+.simtable .sq{display:inline-block;width:7ch;text-align:right}
 
 /* the readout of the 3D view: top left, always there once the game files are read. The wrapper is the positioned
    element; the ? and its panel sit beside the table box in it (renderReadout replaces the box's children) */

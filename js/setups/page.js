@@ -1048,8 +1048,11 @@ function renderReadout(snap, arb) {
     const travel = Math.abs(d) < 0.5 ? 'at rest' : `${Math.abs(d).toFixed(0)} mm ${d > 0 ? 'compressed' : 'extended'}`;
     // what the rubber stops carry (under 5 N: not touching, as far as anyone can tell)
     const stop = c.stops?.bump > 5 ? `bump ${kn(c.stops.bump)}` : c.stops?.droop > 5 ? `droop ${kn(c.stops.droop)}` : '';
+    // the squash has its own fixed, right-aligned place, so the loads line up too; the cell's text is as ever "175 kg, 9.4 mm"
+    const tyre = c.airborne ? [h('span', { class: 'air' }, 'in the air')]
+      : [`${force(c.tyre)}, `, h('span', { class: 'sq' }, `${(c.squash * 1000).toFixed(1)} mm`)];
     return h('tr', {}, h('th', {}, name), h('td', {}, travel), h('td', {}, force(c.force)),
-      h('td', {}, c.airborne ? h('span', { class: 'air' }, 'in the air') : `${force(c.tyre)}, ${(c.squash * 1000).toFixed(1)} mm`),
+      h('td', {}, ...tyre),
       h('td', { class: stop ? 'onstop' : 'dim' }, stop || '—'));
   };
   const order = [['front', 1], ['front', -1], ['rear', 1], ['rear', -1]]; // left before right
