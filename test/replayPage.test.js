@@ -77,7 +77,7 @@ test('a rebuild sets the replay, its marks and its check together, or none of th
 });
 
 test('the speeds, and the one a run starts at', () => {
-  assert.match(src, /const REPLAY_SPEEDS = \[0\.05, 0\.1, 0\.25, 0\.5, 1\];/);
+  assert.match(src, /const REPLAY_SPEEDS = \[0\.02, 0\.05, 0\.1, 0\.25, 0\.5, 1\];/);
   assert.match(src, /const REPLAY_FIRST_SPEED = 0\.25;/);
   // remembered once chosen; the first speed while nothing is
   const speed = body('replaySpeed');
@@ -451,4 +451,96 @@ test('drive round 6: the ground lines take the marks\' states, built and set wit
   const scroll = r.indexOf("'Scroll over the timeline to zoom in and out. Shift and scroll moves it.'");
   assert.ok(bump > 0 && line > bump && scroll > line, 'bump stop line, this line, the scroll line');
   assert.ok(!/h\('p'/.test(r.slice(bump, line)), 'directly after');
+});
+
+// ------------------------------------------------------------------ drive round 7: g values and the g-g chart
+
+test('drive round 7: Long g and Lat g rows after Slide, from gAt at the moment\'s record', () => {
+  const l = body('layout');
+  assert.match(l, /\['slide', 'Slide'\], \['long', 'Long g'\], \['lat', 'Lat g'\]\]/);
+  const d = body('drawMoment');
+  assert.match(d, /gAt\(R\.cols, mo\.index\)/);
+  assert.match(d, /\['long', longText\(g\.long\)\], \['lat', latText\(g\.lat\)\]/);
+  // lateral: two decimals and the side, a plain 0.00 under 0.005; longitudinal: signed, no sign for zero
+  const text = new Function('signed', `${body('longText')}
+${body('latText')}
+return { longText, latText };`)(
+    (x, d = 0) => { const r = Number(x.toFixed(d)); return `${r > 0 ? '+' : r < 0 ? '−' : '±'}${Math.abs(r).toFixed(d)}`; });
+  assert.equal(text.longText(0.35), '+0.35');
+  assert.equal(text.longText(-0.9), '−0.90');
+  assert.equal(text.longText(0.0004), '0.00');
+  assert.equal(text.longText(-0.0004), '0.00');
+  assert.equal(text.latText(0.64), '0.64 L');
+  assert.equal(text.latText(-0.64), '0.64 R');
+  assert.equal(text.latText(0.004), '0.00');
+  assert.equal(text.latText(-0.004), '0.00');
+  assert.match(src, /import \{[^}]*\bgAt\b[^}]*\} from '\.\/telemetry\.js'/);
+  assert.match(d, /\.textContent !== /);
+});
+
+test('drive round 7: the chart box is built in layout with its exact titles and labels, hidden at first', () => {
+  const l = body('layout');
+  assert.ok(src.includes("'Sideways g across, forward g up (braking is down). Double-click to clear.'"));
+  assert.ok(src.includes("'G-G chart of the part of the drive played so far'"));
+  assert.ok(src.includes("'Make the chart bigger'"));
+  assert.ok(src.includes("'Make the chart smaller'"));
+  assert.match(l, /h\('div', \{ class: 'replayggbox', id: 'replayggbox', hidden: true \}/);
+  assert.match(l, /id: 'ggwhole'[^]*'Whole drive'/);
+  assert.match(l, /id: 'ggsize'/);
+  assert.match(l, /h\('canvas', \{ class: 'replaygg', id: 'replaygg', role: 'img', title: 'Sideways g across, forward g up \(braking is down\)\. Double-click to clear\.',\s*'aria-label': 'G-G chart of the part of the drive played so far' \}\)/);
+  // header first (checkbox left, button right), the canvas under it; the box is in the stage, not in the column that lets the pointer through
+  assert.ok(l.indexOf("id: 'ggwhole'") < l.indexOf("id: 'ggsize'") && l.indexOf("id: 'ggsize'") < l.indexOf("id: 'replaygg'"));
+  assert.ok(l.indexOf("id: 'replayggbox'") < l.indexOf("class: 'viewctl viewopts'"));
+  assert.match(l, /\$\('#replaygg'\)\.addEventListener\('dblclick', clearGG\);/);
+  assert.match(l, /onThemeChange\(\(\) => \{[^}]*drawGG\(\);[^}]*\}\)/);
+  const size = body('setGGSize');
+  assert.match(size, /'Make the chart bigger'/);
+  assert.match(size, /'Make the chart smaller'/);
+  assert.match(size, /'−'/);
+  assert.match(size, /GG_SIZE_KEY/);
+  // 150 and 300 px, the big one held to the view's width, above the options row, beside the map when narrow
+  assert.match(css, /\.replaygg\{[^}]*width:150px;aspect-ratio:1/);
+  assert.match(css, /\.replayggbox\.big \.replaygg\{width:min\(300px, max\(150px, calc\(100cqw - 180px\)\)\)\}/);
+  assert.match(css, /\.replayggbox\{[^}]*left:10px;bottom:46px/);
+  assert.match(css, /\.replayggbox\[hidden\]\{display:none\}/);
+  assert.match(css, /@container \(max-width:800px\)\{[^@]*\.replayggbox\{left:170px\}/);
+});
+
+test('drive round 7: the G chart checkbox sits in the options row, shown with a run, remembered', () => {
+  const l = body('layout');
+  const opts = l.slice(l.indexOf("class: 'viewctl viewopts'"), l.indexOf("id: 'viewempty'"));
+  assert.match(opts, /id: 'ggwrap', hidden: true[^]*id: 'ggbox'[^]*'G chart'/);
+  for (const k of ['GG_KEY = \'acr-car-lab-ggchart\'', 'GG_WHOLE_KEY = \'acr-car-lab-ggwhole\'', 'GG_SIZE_KEY = \'acr-car-lab-ggsize\'']) {
+    assert.ok(src.includes(`const ${k};`), k);
+  }
+  assert.match(l, /localStorage\.setItem\(GG_KEY/);
+  assert.match(l, /localStorage\.setItem\(GG_WHOLE_KEY/);
+  assert.match(l, /checked: localStorage\.getItem\(GG_KEY\) === 'shown'/);
+  assert.match(l, /checked: localStorage\.getItem\(GG_WHOLE_KEY\) !== 'hidden'/);
+  const r = body('renderAll');
+  assert.match(r, /\$\('#ggwrap'\)\.hidden = !S\.replay;/);
+  assert.match(r, /\$\('#replayggbox'\)\.hidden = !\(S\.replay && \$\('#ggbox'\)\.checked\);/);
+  assert.match(css, /#ggwrap\[hidden\]\{display:none\}/);
+});
+
+test('drive round 7: drawMoment marks the pieces shown with ggSpan, drawn or not; a double-click, Close and a new run clear', () => {
+  const d = body('drawMoment');
+  assert.match(d, /ggSpan\(/);
+  assert.ok(d.indexOf('ggSpan(') < d.indexOf('drawGG()'), 'marked, then drawn');
+  for (const f of ['ggSpan', 'ggPoints', 'ggScale']) assert.ok(new RegExp(String.raw`import \{[^}]*\b${f}\b[^}]*\} from '\./telemetry\.js'`).test(src), f);
+  assert.match(body('clearGG'), /\.seen\.fill\(0\)/);
+  assert.match(body('useReplay'), /RP\.gg = null;/);
+  assert.match(body('closeReplay'), /RP\.gg = null;/);
+  assert.match(src, /\bgg: null\b/);
+  // the scale follows the drive, worked out once with the run's state
+  assert.match(body('ggState'), /ggScale\(/);
+  // the dots live on offscreen canvases; the frame draws them and the dot for now, never every piece
+  const g = body('drawGG');
+  assert.equal([...g.matchAll(/drawImage\(/g)].length, 2, 'cloud and gathered dots');
+  assert.match(g, /gAt\(/);
+  for (const v of ['--accent', '--muted-text', '--line', '--fg-strong']) assert.ok(g.includes(`'${v}'`), v);
+  assert.match(g, /devicePixelRatio/);
+  assert.match(g, /stale/);
+  assert.match(g, /\.checked/); // the cloud only when Whole drive is ticked
+  assert.doesNotMatch(src.slice(src.indexOf('function drawGG'), src.indexOf('function drawGG') + 4000), /for \(let p = 0; p < [^)]*\.n\b[^)]*\) \{\s*if \(g\.seen/);
 });

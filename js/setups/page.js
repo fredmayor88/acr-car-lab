@@ -19,7 +19,7 @@ import { addSetup, listSetups, parseSave, serializeSave, valuesFromSave } from '
 import { connectFailure, createCompanion, permissionState, refusalText, saveChanged, saveThrough,
   watchPermission } from './companion.js';
 import * as store from './store.js';
-import { RECORD_BYTES, columns, driveLine, drives, followSpan, gearText, ground, join, mapAround, marks, panSpan, playKey,
+import { RECORD_BYTES, columns, driveLine, drives, followSpan, gAt, gearText, ggPoints, ggScale, ggSpan, ground, join, mapAround, marks, panSpan, playKey,
   playStep, travel, wheelStates, zoomSpan } from './telemetry.js';
 import { buildReplay, checkSetup, levelFrame } from './replay.js';
 import { applyToSetups, compoundForSurface, isGearingParam, onChange as onSharedGearing,
@@ -1138,10 +1138,13 @@ function stopSim() {
 // drive is loaded. The run loaded last is kept in the browser (store.js, key 'replay'): its columns
 // and its car, stage and start, never the raw records. While a run is loaded press and lift is off.
 
-const REPLAY_SPEEDS = [0.05, 0.1, 0.25, 0.5, 1];
+const REPLAY_SPEEDS = [0.02, 0.05, 0.1, 0.25, 0.5, 1];
 const REPLAY_FIRST_SPEED = 0.25;
 const SPEED_KEY = 'acr-car-lab-replayspeed'; // localStorage: the speed chosen last
 const REPEAT_MS = [400, 60]; // a step button held: the first repeat after, then one every
+const GG_KEY = 'acr-car-lab-ggchart'; // localStorage: 'shown' | 'hidden', the G chart checkbox
+const GG_WHOLE_KEY = 'acr-car-lab-ggwhole'; // 'shown' | 'hidden': the whole drive as a cloud in the chart
+const GG_SIZE_KEY = 'acr-car-lab-ggsize'; // 'big' | 'small'
 const MAP_RADIUS_M = 80; // the map: from the car in the middle to the middle of each edge (m)
 const TRACE_BLOCK = 32; // the timeline's trace: records per block of the per-block largest compression
 // The kept run's format: a kept run of another one (or none) is dropped, never shown.
@@ -1162,9 +1165,10 @@ const RL = { state: 'closed', drives: [], stretches: [], progress: null };
 // the setup (replayKey) a moment could not be built or drawn for, not tried again until it changes.
 // zoom: the timeline's visible span { from, to } (s of the run's time), null for the whole drive;
 // followed: the time the span was last made to follow; peaks: the run's largest compression per
-// record and per block of records, for the trace; map: the map's line around the moment drawn (mapAround).
+// record and per block of records, for the trace; map: the map's line around the moment drawn (mapAround);
+// gg: the g-g chart's state for the run (ggState).
 const RP = { on: false, frame: 0, last: 0, dirty: false, built: '', pending: '', changedAt: 0, corners: null,
-  forces: new Map(), forcesKey: '', trace: null, failed: null, help: false, zoom: null, followed: null, peaks: null, map: null };
+  forces: new Map(), forcesKey: '', trace: null, failed: null, help: false, zoom: null, followed: null, peaks: null, map: null, gg: null };
 // Counts loads, restores and Close: one that finishes after a newer one started applies nothing.
 let replayRun = 0;
 // The same for opening the list.
@@ -1229,6 +1233,7 @@ function useReplay({ cols, drive }) {
   RP.trace = null;
   RP.peaks = null;
   RP.map = null;
+  RP.gg = null;
   RP.zoom = null;
   RP.failed = null;
   RP.help = false;
@@ -1275,6 +1280,7 @@ function closeReplay() {
   RP.trace = null; // it holds the run's columns
   RP.peaks = null;
   RP.map = null;
+  RP.gg = null;
   RP.zoom = null;
   RP.failed = null;
   RP.help = false;
@@ -1895,6 +1901,7 @@ function drawMoment() {
     RP.corners = Object.fromEntries(['front', 'rear'].map(w => [w, { 1: new Corner(S.axles[w].susp), [-1]: new Corner(S.axles[w].susp) }]));
   }
   const deg = r => r * 180 / Math.PI;
+  const g = gAt(R.cols, mo.index); // the g felt over a tenth of a second around the record
   const axles = {}, snap = [], arb = {};
   for (const w of ['front', 'rear']) {
     const M = S.measures[w], ax = S.axles[w], rod = rodOf(w);
@@ -1927,7 +1934,8 @@ function drawMoment() {
   renderReadout(snap, arb);
   // gear, speed, revs and the slide angle of the record drawn; the text is set only when it changed
   const dash = [['gear', gearText(R.cols.gear[mo.index])], ['speed', `${Math.round(R.cols.speedKmh[mo.index])} km/h`],
-    ['revs', `${Math.round(R.cols.rpms[mo.index])} rpm`], ['slide', motion ? `${Math.round(motion.angle)}°` : '–']];
+    ['revs', `${Math.round(R.cols.rpms[mo.index])} rpm`], ['slide', motion ? `${Math.round(motion.angle)}°` : '–'],
+    ['long', longText(g.long)], ['lat', latText(g.lat)]];
   for (const [name, text] of dash) {
     const v = document.getElementById(`replaydash-${name}`);
     if (v && v.textContent !== text) v.textContent = text;
@@ -1935,6 +1943,143 @@ function drawMoment() {
   // the map of the line driven, around the record drawn
   RP.map = mapAround(R.cols, mo.index, frame, { radius: MAP_RADIUS_M });
   drawMap();
+  // the g-g chart: the pieces the time passed since the last moment are marked as shown, drawn or not
+  const gg = ggState(R.cols);
+  const [first, last] = ggSpan(gg.time ?? R.time, R.time, R.cols.t[0], gg.pts.step, gg.pts.lat.length);
+  for (let p = first; p <= last; p++) if (!gg.seen[p]) markGG(gg, p);
+  gg.time = R.time;
+  gg.index = mo.index;
+  drawGG();
+}
+
+/** Longitudinal g as shown: two decimals with a sign, a plain 0.00 for zero. */
+function longText(v) {
+  const r = Number(v.toFixed(2));
+  return r === 0 ? '0.00' : signed(r, 2);
+}
+/** Lateral g as shown: two decimals and the side the car turns to, a plain 0.00 under 0.005. */
+function latText(v) {
+  const c = Math.round(Math.abs(v) * 100);
+  return c === 0 ? '0.00' : `${(c / 100).toFixed(2)} ${v > 0 ? 'L' : 'R'}`;
+}
+
+// ------------------------------------------------------------------ the g-g chart
+//
+// Lateral g across (a left turn on the left), longitudinal g up (braking down), the edge from
+// ggScale of the run. Three layers: the whole drive as a faint cloud, the pieces the playback has
+// passed since the last clear, and the moment now. The first two are drawn onto offscreen canvases
+// when they change (a piece is marked, the size or the theme changes), so a frame draws two images,
+// the rings and one dot.
+
+/** The chart's state for the run: the pieces (ggPoints), the edge, the marks, the offscreen
+ *  canvases and what they are drawn for. Made when the first moment is drawn. */
+function ggState(cols) {
+  if (RP.gg?.cols === cols) return RP.gg;
+  const pts = ggPoints(cols);
+  return RP.gg = { cols, pts, edge: ggScale(pts), seen: new Uint8Array(pts.lat.length), time: null, index: 0,
+    off: null, cloud: null, stale: true, cloudStale: true };
+}
+
+const GG_DOT = 1.5; // the radius of a piece's dot (px)
+/** Where a g value goes on a chart of W x H px with the edge `edge`: [x, y]. */
+const ggXY = (lat, long, W, H, edge) => { const k = Math.min(W, H) / 2 / edge; return [W / 2 - lat * k, H / 2 - long * k]; };
+
+/** Piece p is shown from now on: marked, and added to the offscreen canvas when that is current. */
+function markGG(gg, p) {
+  gg.seen[p] = 1;
+  const c = document.getElementById('replaygg');
+  if (gg.stale || !gg.off || !c || c.offsetParent === null) { gg.stale = true; return; }
+  const ctx = gg.off.getContext('2d');
+  const [x, y] = ggXY(gg.pts.lat[p], gg.pts.long[p], gg.W, gg.H, gg.edge);
+  ctx.beginPath();
+  ctx.arc(x, y, GG_DOT, 0, 2 * Math.PI);
+  ctx.fill();
+}
+
+/** Double-click on the chart: the gathered dots are cleared (the dot for now stays). */
+function clearGG() {
+  if (!RP.gg) return;
+  RP.gg.seen.fill(0);
+  RP.gg.stale = true;
+  drawGG();
+}
+
+/** The chart, at the moment last drawn. Does nothing while the box is hidden. */
+function drawGG() {
+  const c = document.getElementById('replaygg'), gg = RP.gg, R = S.replay;
+  if (!c || !gg || !R || c.offsetParent === null) return;
+  const dpr = window.devicePixelRatio || 1, W = c.clientWidth, H = c.clientHeight;
+  if (!W || !H) return;
+  if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) {
+    c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
+  }
+  const css = getComputedStyle(c), col = name => css.getPropertyValue(name).trim();
+  const { edge, pts } = gg;
+  // the two layers, rebuilt from the marks (or every piece) when stale or of another size
+  const sized = k => gg[k] && gg[k].width === c.width && gg[k].height === c.height;
+  const layer = (k, colour, alpha, each) => {
+    const cv = gg[k] && sized(k) ? gg[k] : (gg[k] = Object.assign(document.createElement('canvas'), { width: c.width, height: c.height }));
+    const x = cv.getContext('2d');
+    x.setTransform(1, 0, 0, 1, 0, 0);
+    x.clearRect(0, 0, cv.width, cv.height);
+    x.setTransform(dpr, 0, 0, dpr, 0, 0);
+    x.fillStyle = colour;
+    x.globalAlpha = alpha;
+    for (let p = 0; p < pts.lat.length; p++) {
+      if (!each(p)) continue;
+      const [px, py] = ggXY(pts.lat[p], pts.long[p], W, H, edge);
+      x.beginPath();
+      x.arc(px, py, GG_DOT, 0, 2 * Math.PI);
+      x.fill();
+    }
+  };
+  const whole = document.getElementById('ggwhole')?.checked;
+  if (whole && (gg.cloudStale || !sized('cloud'))) { layer('cloud', col('--muted-text'), 0.2, () => true); gg.cloudStale = false; }
+  if (gg.stale || !sized('off')) { layer('off', col('--fg-strong'), 0.7, p => gg.seen[p]); gg.stale = false; }
+  gg.W = W; gg.H = H;
+  const ctx = c.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  // the cross and the rings every 0.5 g, with their numbers
+  ctx.strokeStyle = col('--line');
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(W / 2, 0); ctx.lineTo(W / 2, H);
+  ctx.moveTo(0, H / 2); ctx.lineTo(W, H / 2);
+  ctx.stroke();
+  const k = Math.min(W, H) / 2 / edge;
+  ctx.fillStyle = col('--muted-text');
+  ctx.font = '10px -apple-system, "Segoe UI", sans-serif';
+  for (let g = 0.5; g <= edge + 1e-9; g += 0.5) {
+    ctx.beginPath();
+    ctx.arc(W / 2, H / 2, g * k, 0, 2 * Math.PI);
+    ctx.stroke();
+    ctx.fillText(g.toFixed(1), W / 2 + 3, H / 2 - g * k + 10);
+  }
+  // the layers are in device pixels
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (whole && gg.cloud) ctx.drawImage(gg.cloud, 0, 0);
+  if (gg.off) ctx.drawImage(gg.off, 0, 0);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // the moment now
+  const now = gAt(R.cols, gg.index), [x, y] = ggXY(now.lat, now.long, W, H, edge);
+  ctx.fillStyle = col('--accent');
+  ctx.beginPath();
+  ctx.arc(x, y, 3, 0, 2 * Math.PI);
+  ctx.fill();
+}
+
+/** The chart's size, 'big' (300 px) or 'small' (150 px): the box, its button, and the choice kept. */
+function setGGSize(big, keep = true) {
+  const box = document.getElementById('replayggbox'), btn = document.getElementById('ggsize');
+  if (!box || !btn) return;
+  box.classList.toggle('big', big);
+  const label = big ? 'Make the chart smaller' : 'Make the chart bigger';
+  btn.textContent = big ? '−' : '+';
+  btn.title = label;
+  btn.setAttribute('aria-label', label);
+  if (keep) localStorage.setItem(GG_SIZE_KEY, big ? 'big' : 'small');
+  drawGG();
 }
 
 /**
@@ -1995,10 +2140,22 @@ function layout() {
                 h('canvas', { class: 'replaymap', id: 'replaymap', role: 'img', 'aria-label': 'Map of the driven line around the car', hidden: true })),
               // the display and simulation options, bottom right, in one column with what stands
               // above them: the warnings about the setup, then gear, speed and revs while a run is loaded
+              // the g-g chart: a small box in the bottom left corner, a header over the canvas
+              h('div', { class: 'replayggbox', id: 'replayggbox', hidden: true },
+                h('div', { class: 'ggbar' },
+                  h('label', {}, h('input', { type: 'checkbox', id: 'ggwhole', checked: localStorage.getItem(GG_WHOLE_KEY) !== 'hidden',
+                    onchange: e => {
+                      localStorage.setItem(GG_WHOLE_KEY, e.target.checked ? 'shown' : 'hidden');
+                      if (RP.gg) RP.gg.cloudStale = true;
+                      drawGG();
+                    } }), 'Whole drive'),
+                  h('button', { type: 'button', class: 'ggsize', id: 'ggsize', onclick: () => setGGSize(!$('#replayggbox').classList.contains('big')) })),
+                h('canvas', { class: 'replaygg', id: 'replaygg', role: 'img', title: 'Sideways g across, forward g up (braking is down). Double-click to clear.',
+                  'aria-label': 'G-G chart of the part of the drive played so far' })),
               h('div', { class: 'viewctl viewopts' },
                 h('div', { class: 'warnbox', id: 'warnbox', hidden: true, role: 'status' }),
                 h('div', { class: 'replaydash', id: 'replaydash', hidden: true },
-                  ...[['gear', 'Gear'], ['speed', 'Speed'], ['revs', 'Revs'], ['slide', 'Slide']].map(([name, label]) =>
+                  ...[['gear', 'Gear'], ['speed', 'Speed'], ['revs', 'Revs'], ['slide', 'Slide'], ['long', 'Long g'], ['lat', 'Lat g']].map(([name, label]) =>
                     h('div', {}, h('span', {}, label), h('span', { class: 'v', id: `replaydash-${name}` })))),
                 h('div', { class: 'viewrow' },
                   h('label', { class: 'exag weld', id: 'weldbox', hidden: true },
@@ -2009,6 +2166,13 @@ function layout() {
                     h('input', { type: 'checkbox', id: 'units', onchange: () => renderReadout(...lastReadout) }), 'kN'),
                   h('label', { class: 'exag' },
                     h('input', { type: 'checkbox', id: 'tyres', checked: true, onchange: e => { view.showTyres = e.target.checked; view.draw(); } }), 'Tyres'),
+                  h('label', { class: 'exag', id: 'ggwrap', hidden: true },
+                    h('input', { type: 'checkbox', id: 'ggbox', checked: localStorage.getItem(GG_KEY) === 'shown',
+                      onchange: e => {
+                        localStorage.setItem(GG_KEY, e.target.checked ? 'shown' : 'hidden');
+                        $('#replayggbox').hidden = !(S.replay && e.target.checked);
+                        drawGG();
+                      } }), 'G chart'),
                   h('label', { class: 'exag', id: 'dampbox', hidden: true },
                     h('input', { type: 'checkbox', id: 'nodamp', onchange: e => {
                       if (SIM.sim) { SIM.sim.dampers = !e.target.checked; SIM.dirty = true; }
@@ -2031,6 +2195,8 @@ function layout() {
   const listOpen = localStorage.getItem('acr-car-lab-setlist') !== 'closed';
   $('#grid').classList.toggle('collapsed', !listOpen);
   view = new View3D($('#view'));
+  setGGSize(localStorage.getItem(GG_SIZE_KEY) === 'big', false);
+  $('#replaygg').addEventListener('dblclick', clearGG);
   // any click or touch on the 3D view: turning it, moving it, or lifting the car by a handle
   $('#view').addEventListener('pointerdown', () => trackEvent('setups-click-wireframe'));
   view.onGrab = (x, z) => SIM.sim?.grab(x, z);
@@ -2039,7 +2205,11 @@ function layout() {
   view.onRelease = () => SIM.sim?.release();
   view.onSlide = (x, z) => { SIM.sim?.moveGrab(x, z); SIM.dirty = true; };
   if (DEV) window.__setupsView = view; // local testing only: lets a script find the handles
-  onThemeChange(() => { view.draw(); drawTimeline(); drawMap(); });
+  onThemeChange(() => {
+    view.draw(); drawTimeline(); drawMap();
+    if (RP.gg) RP.gg.stale = RP.gg.cloudStale = true; // the dots take the new colours
+    drawGG();
+  });
 }
 let view;
 
@@ -2053,6 +2223,8 @@ function renderAll() {
     for (const id of ['#weldbox', '#dampbox', '#helpbtn']) $(id).hidden = !!S.replay;
     $('#replaydash').hidden = !S.replay;
     $('#replaymap').hidden = !S.replay;
+    $('#ggwrap').hidden = !S.replay;
+    $('#replayggbox').hidden = !(S.replay && $('#ggbox').checked);
     if (S.replay) startReplay();
     else startSim();
   }

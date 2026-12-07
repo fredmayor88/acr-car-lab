@@ -484,6 +484,69 @@ export function mapAround(cols, i, frame, { radius = 80, reach = 3 } = {}) {
   return { behind: behind.reverse(), ahead };
 }
 
+// ------------------------------------------------------------------ g values
+
+const G_WINDOW_S = 0.05; // gAt: records this close in time to record i, each way
+const GG_STEP_S = 0.05; // ggPoints: one point per this much of the drive's time
+const GG_PIECES = new WeakMap(); // cols -> ggPoints
+
+/** The g the car feels at record i: the mean of accG over the records within 0.05 s of its time
+ *  (about 33 of them; fewer at the run's ends), found by walking out from i. accG holds three
+ *  values per record: k = 0 lateral (positive: the path bends to the left), k = 1 vertical (not
+ *  used), k = 2 longitudinal (positive: accelerating). -> { long, lat } in g; lat positive = left. */
+export function gAt(cols, i) {
+  const T = cols.t, A = cols.accG, n = cols.n, t = T[i], eps = 1e-9;
+  let a = i, b = i;
+  while (a > 0 && t - T[a - 1] <= G_WINDOW_S + eps) a--;
+  while (b < n - 1 && T[b + 1] - t <= G_WINDOW_S + eps) b++;
+  let long = 0, lat = 0;
+  for (let j = a; j <= b; j++) { lat += A[j * 3]; long += A[j * 3 + 2]; }
+  const m = b - a + 1;
+  return { long: long / m, lat: lat / m };
+}
+
+/** The drive cut into pieces of 0.05 s of its time, one point per piece: the mean of accG over the
+ *  piece's records (a piece with none repeats the one before). Worked out once per cols.
+ *  -> { step, lat: Float32Array, long: Float32Array } */
+export function ggPoints(cols) {
+  let g = GG_PIECES.get(cols);
+  if (g) return g;
+  const n = cols.n, T = cols.t, A = cols.accG;
+  const count = n ? Math.max(1, Math.ceil((T[n - 1] - T[0]) / GG_STEP_S - 1e-9)) : 0;
+  const lat = new Float32Array(count), long = new Float32Array(count), seen = new Uint32Array(count);
+  const sl = new Float64Array(count), sg = new Float64Array(count);
+  for (let i = 0; i < n; i++) {
+    const p = Math.min(count - 1, Math.floor((T[i] - T[0]) / GG_STEP_S + 1e-9));
+    sl[p] += A[i * 3]; sg[p] += A[i * 3 + 2]; seen[p]++;
+  }
+  for (let p = 0; p < count; p++) {
+    lat[p] = seen[p] ? sl[p] / seen[p] : p ? lat[p - 1] : 0;
+    long[p] = seen[p] ? sg[p] / seen[p] : p ? long[p - 1] : 0;
+  }
+  GG_PIECES.set(cols, g = { step: GG_STEP_S, lat, long });
+  return g;
+}
+
+/** The pieces of ggPoints to mark as shown when the time went from tFrom to tTo (either order):
+ *  all between them when they are at most `most` seconds apart (playing, a step), only the piece at
+ *  tTo when further apart (a seek). t0: the drive's first time, step: the piece length, n: the
+ *  number of pieces. -> [first, last], within 0 … n - 1. */
+export function ggSpan(tFrom, tTo, t0, step, n, most = 0.25) {
+  const at = t => Math.max(0, Math.min(n - 1, Math.floor((t - t0) / step + 1e-9)));
+  const to = at(tTo);
+  if (Math.abs(tTo - tFrom) > most + 1e-9) return [to, to];
+  const from = at(tFrom);
+  return [Math.min(from, to), Math.max(from, to)];
+}
+
+/** The chart's edge in g, on both axes: the largest |lat| or |long| of the drive's points, rounded
+ *  up to the next 0.5, from 1.5 to 4. */
+export function ggScale(points) {
+  let top = 0;
+  for (const a of [points.lat, points.long]) for (let k = 0; k < a.length; k++) top = Math.max(top, Math.abs(a[k]));
+  return Math.min(4, Math.max(1.5, Math.ceil(top / 0.5 - 1e-9) * 0.5));
+}
+
 // ------------------------------------------------------------------ playing
 
 /** The gear as shown: the game counts 0 reverse, 1 neutral, 2 first gear, 3 second, and so on. */

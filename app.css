@@ -483,7 +483,7 @@ a.act{text-decoration:none}
 .simtable th,.simtable td{padding:1px 8px 1px 0;text-align:left;font-weight:400;white-space:nowrap;overflow:hidden}
 .simtable thead th{color:var(--muted-text)}
 .simtable tbody th{color:var(--muted-text);font-family:-apple-system,"Segoe UI",sans-serif}
-.viewctl .weld[hidden]{display:none}
+.viewctl .weld[hidden],.viewctl #ggwrap[hidden]{display:none}
 .simtable .air{color:var(--accent-text)}
 
 /* the readout of the 3D view: top left, always there once the game files are read */
@@ -642,9 +642,25 @@ body.vresizing,body.vresizing *{cursor:ns-resize !important;user-select:none}
 .replaymap{display:block;width:150px;height:150px;box-sizing:border-box;background:var(--surface);
   border:1px solid var(--line);border-radius:2px;pointer-events:none}
 .replaymap[hidden]{display:none}
+/* the g-g chart: a small box with a header over the canvas, bottom left, above the row of options (so a
+   big chart never covers it); big, it is held to the view's width less the gear, speed and revs box's room */
+.replayggbox{position:absolute;left:10px;bottom:46px;box-sizing:border-box;background:var(--surface);
+  border:1px solid var(--line);border-radius:2px}
+.replayggbox[hidden]{display:none}
+.ggbar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 6px;font-size:11.5px;
+  color:var(--muted-text);border-bottom:1px solid var(--line)}
+.ggbar label{display:flex;align-items:center;gap:4px;cursor:pointer}
+.ggbar .ggsize{font:12px -apple-system,"Segoe UI",sans-serif;color:var(--muted-text);background:var(--surface);
+  border:1px solid var(--line);border-radius:2px;min-width:22px;padding:0 5px;cursor:pointer}
+.ggbar .ggsize:hover{color:var(--accent-text);border-color:var(--accent-edge)}
+.ggbar .ggsize:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.replaygg{display:block;width:150px;aspect-ratio:1;touch-action:manipulation}
+.replayggbox.big .replaygg{width:min(300px, max(150px, calc(100cqw - 180px)))}
 @container (max-width:800px){
   .viewctl:not(.viewopts){bottom:10px}
   .replaymap{position:absolute;bottom:0;right:calc(100cqw - 172px)}
+  .replayggbox{left:170px}
+  .replayggbox.big .replaygg{width:min(300px, max(150px, calc(100cqw - 340px)))}
 }
 #replaytl{display:block;width:100%;height:34px;margin:8px 0 2px;cursor:pointer;touch-action:none}
 .replayline{margin:6px 0 0;color:var(--fg);line-height:1.45}

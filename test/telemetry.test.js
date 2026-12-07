@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { columns, slice, join, staticNames, drives, driveLine, marks, ground, gearText, playStep, playKey, travel, wheelStates, mapLine, mapAround, zoomSpan, followSpan, panSpan,
+import { columns, slice, join, staticNames, drives, driveLine, marks, ground, gearText, playStep, playKey, travel, wheelStates, mapLine, mapAround, zoomSpan, followSpan, panSpan, gAt, ggPoints, ggSpan, ggScale,
   FIELDS, RECORD_BYTES, PACKET_BYTES } from '../js/setups/telemetry.js';
 import { levelFrame } from '../js/setups/replay.js';
 
@@ -705,4 +705,85 @@ test('ground with states between the axles: the trailing wheel\'s state for u < 
   const b = none();
   b[1].fill(2, 0, i + 1);
   for (const [u, k] of between(b, 1, 1, 3)) assert.equal(k, u < 0.5 - 0.02 ? 0 : u >= 0.5 + 0.02 ? 2 : k, `u ${u}`);
+});
+
+// ------------------------------------------------------------------ g values and the g-g chart
+
+/** Columns with n records `dt` apart; long(i), lat(i) give the values (vertical 9, to be ignored). */
+const gCols = (n, dt, long, lat = () => 0) => {
+  const accG = new Float32Array(n * 3), t = new Float64Array(n);
+  for (let i = 0; i < n; i++) { t[i] = i * dt; accG[i * 3] = lat(i); accG[i * 3 + 1] = 9; accG[i * 3 + 2] = long(i); }
+  return { n, t, accG };
+};
+
+test('gAt: the mean of accG over the records within 0.05 s, longitudinal from k = 2, lateral from k = 0', () => {
+  const c = gCols(200, 0.003, () => 0.5, () => -0.25);
+  for (const i of [0, 1, 100, 199]) {
+    const g = gAt(c, i);
+    assert.ok(Math.abs(g.long - 0.5) < 1e-6 && Math.abs(g.lat + 0.25) < 1e-6, `constant at ${i}`);
+  }
+  // a step: records 0..99 are 1, records 100.. are 0; at record 100 the window is records 84..116 (0.048 s)
+  const s = gCols(200, 0.003, i => (i < 100 ? 1 : 0));
+  assert.ok(Math.abs(gAt(s, 100).long - 16 / 33) < 1e-6);
+  assert.ok(Math.abs(gAt(s, 99).long - 17 / 33) < 1e-6);
+  // at the ends only the records there are
+  const e = gCols(200, 0.003, i => i);
+  assert.ok(Math.abs(gAt(e, 0).long - 8) < 1e-6, 'records 0..16');
+  assert.ok(Math.abs(gAt(e, 199).long - 191) < 1e-6, 'records 183..199');
+  assert.doesNotThrow(() => gAt(gCols(1, 0.003, () => 1), 0));
+  // a window that is not a whole number of records: exactly 0.05 s away is in
+  const w = gCols(41, 0.0125, i => i);
+  assert.ok(Math.abs(gAt(w, 20).long - 20) < 1e-6);
+  // it never walks all the records: a column that throws when read far away
+  const far = gCols(100000, 0.003, () => 1);
+  const guard = new Proxy(far.accG, { get: (a, k) => (typeof k === 'string' && /^\d+$/.test(k) && Math.abs(Math.floor(k / 3) - 50000) > 20 ? (() => { throw new Error('far'); })() : a[k]) });
+  assert.doesNotThrow(() => gAt({ ...far, accG: guard }, 50000));
+});
+
+test('ggPoints: one point per 0.05 s of the drive, the mean of its records, cached per columns', () => {
+  const c = gCols(334, 0.003, i => (i < 167 ? 1 : -1), i => (i < 167 ? 0.5 : -0.5)); // 0.999 s: 20 pieces
+  const g = ggPoints(c);
+  assert.equal(g.step, 0.05);
+  assert.equal(g.long.length, Math.ceil(c.t[333] / 0.05 - 1e-9));
+  assert.equal(g.lat.length, g.long.length);
+  assert.ok(g.long instanceof Float32Array && g.lat instanceof Float32Array);
+  assert.ok(Math.abs(g.long[0] - 1) < 1e-6 && Math.abs(g.lat[0] - 0.5) < 1e-6);
+  assert.ok(Math.abs(g.long.at(-1) + 1) < 1e-6 && Math.abs(g.lat.at(-1) + 0.5) < 1e-6);
+  assert.strictEqual(ggPoints(c), g);
+  // a piece holds the records from its time to the next one's: records 0..16 (0 to 0.048 s) are piece 0
+  const r = gCols(100, 0.003, i => i);
+  const m = ggPoints(r);
+  assert.ok(Math.abs(m.long[0] - 8) < 1e-6);
+  assert.ok(Math.abs(m.long[1] - 25) < 1e-6, 'records 17..33');
+  // a piece with no records repeats the one before
+  const gap = gCols(3, 0.3, i => [1, 2, 3][i]);
+  const p = ggPoints(gap);
+  assert.equal(p.long.length, 12);
+  assert.deepEqual(Array.from(p.long.slice(0, 7)), [1, 1, 1, 1, 1, 1, 2]);
+});
+
+test('ggSpan: the pieces between two times when close, only the new one after a seek, kept inside the drive', () => {
+  const args = (a, b, n = 100, most) => ggSpan(a, b, 10, 0.05, n, most);
+  assert.deepEqual(args(10.02, 10.17), [0, 3]);
+  assert.deepEqual(args(10.17, 10.02), [0, 3], 'backwards');
+  assert.deepEqual(args(10.1, 10.1), [2, 2]);
+  assert.deepEqual(args(10.0, 10.25), [0, 5], 'exactly most apart: all between');
+  assert.deepEqual(args(10.0, 10.5), [10, 10], 'further: the piece at tTo only');
+  assert.deepEqual(args(10.5, 10.02), [0, 0], 'a seek backwards');
+  assert.deepEqual(args(9.0, 9.1), [0, 0], 'before the start');
+  assert.deepEqual(args(100, 200, 100), [99, 99], 'past the end');
+  assert.deepEqual(args(14.9, 15.0, 100), [98, 99], 'clamped at the end');
+  assert.deepEqual(args(10, 12, 100, 5), [0, 40], 'another most');
+});
+
+test('ggScale: the largest g of the drive rounded up to the next 0.5, from 1.5 to 4', () => {
+  const pts = (lat, long) => ({ step: 0.05, lat: Float32Array.from(lat), long: Float32Array.from(long) });
+  assert.equal(ggScale(pts([0.3, -1.2], [0.9, -1.4])), 1.5);
+  assert.equal(ggScale(pts([0], [0])), 1.5);
+  assert.equal(ggScale(pts([0.1], [1.51])), 2);
+  assert.equal(ggScale(pts([2.0], [0])), 2);
+  assert.equal(ggScale(pts([0], [-2.2])), 2.5, 'negative peaks count by size');
+  assert.equal(ggScale(pts([-3.9], [0])), 4);
+  assert.equal(ggScale(pts([5], [0])), 4);
+  assert.equal(ggScale(pts([], [])), 1.5);
 });
