@@ -154,3 +154,23 @@ test('a connection made on load does not replace a setup changed since the page 
   assert.match(load, /S\.current === shown\.current && S\.current\.values === shown\.values && S\.compound === shown\.compound/);
   assert.match(load, /restoreCurrent\(kept\);/);
 });
+
+test('both ways of saving call showSaved once the new file is in use; it is not pick()', () => {
+  for (const name of ['saveToGame', 'saveDirect']) {
+    const b = body(name);
+    const use = b.lastIndexOf('useSave(bytes,');
+    const show = b.indexOf('showSaved(name);');
+    assert.ok(use > 0 && show > use && b.indexOf('S.saved = `') > show, `${name} calls showSaved after useSave, before the message`);
+  }
+  // not pick(): the edits are in the saved setup, so there is nothing to confirm, and the message
+  // about the save stays. (That the page then shows the setup is checked in a browser.)
+  const s = body('showSaved');
+  assert.doesNotMatch(s, /\bpick\(|confirm\(|S\.saved\b/);
+  // by its place in the file, not by name or time
+  assert.match(s, /b\.index > a\.index/);
+  assert.match(s, /if \(!s \|\| s\.name !== name\) return;/);
+  assert.match(s, /base: \{ \.\.\.own\.values \}/);
+  // the save is done: a failed switch is not a failed save
+  assert.match(s, /function showSaved\(name\) \{\n  try \{/);
+  assert.match(s, /\} catch \(e\) \{\n    console\.warn\(/);
+});

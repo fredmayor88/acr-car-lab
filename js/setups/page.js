@@ -360,6 +360,7 @@ async function saveToGame({ name, track, surface }, msg) {
     const file = { name: SAVE_FILE, time: new Date(), downloaded: true };
     useSave(bytes, file);
     keepSave(bytes, file);
+    showSaved(name);
     S.saved = `Downloaded ${SAVE_FILE} with "${name}" added. With the game closed: move the old ${SAVE_FILE} out of ${SAVES_PATH} into a folder of your own (that is your backup), then copy the downloaded one in.`;
     renderAll();
     return true;
@@ -696,6 +697,7 @@ async function saveDirect({ name, track, surface, params }, msg) {
     S.comp.hasSave = true;
     S.comp.etag = etag;
     useSave(bytes, { name: SAVE_FILE, time: new Date(), fromGame: true });
+    showSaved(name);
     trackEvent('setups-save-direct');
     S.saved = `Saved "${name}" into the game. Start the game to use it. The companion app kept the file from before as a backup.`;
     renderAll();
@@ -795,6 +797,29 @@ function pick(src, { boot = false } = {}) {
     shareGearing();
   }
   return true;
+}
+
+/**
+ * After a save: the setup on screen becomes the one just saved, as it is in the file, so its
+ * values are no longer unsaved changes and the list marks it. Nothing to confirm: the edits are
+ * in it. Found by its place, not its name or time: addSetup puts it last in its car's list, and
+ * the game may hold another setup of that name with a later time. The save is done by now, so
+ * a switch that fails must not read as a failed save: it only leaves the setup as it was.
+ */
+function showSaved(name) {
+  try {
+    const s = S.mine.reduce((a, b) => (!a || b.index > a.index ? b : a), null);
+    if (!s || s.name !== name) return;
+    const src = { kind: 'save', key: s.time.getTime() + s.name };
+    const own = setupOf(src);
+    if (own.surface !== S.current.surface) S.compound = compoundFor(own.surface);
+    S.current = { ...src, ...own, base: { ...own.values } };
+    S.notes = {}; S.errors = {}; S.saveName = null;
+    rememberCurrent();
+    shareGearing();
+  } catch (e) {
+    console.warn('The saved setup could not be shown:', e);
+  }
 }
 
 function setValue(id, v) {
