@@ -39,7 +39,7 @@ test('time comes from packet numbers: a lost packet leaves a gap, a late clock d
   assert.equal(c.n, 299);
   assert.ok(Math.abs((c.t[10] - c.t[9]) - 2 * c.step) < 1e-9);
   assert.ok(Math.abs(c.t[19] / c.step - 20) < 1e-9); // record 20 is now at index 19: still 20 packets in, whatever its clock says
-  assert.ok(c.clock[19] > base.clock[20]);
+  assert.ok(Math.abs(c.clock[19] - columns(still()).clock[20] - 0.0004) < 1e-9); // the late clock is kept as read
 });
 
 test('a repeated packet number is dropped', () => {
