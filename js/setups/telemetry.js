@@ -493,6 +493,9 @@ export function mapKinds(cols) {
   return k;
 }
 
+// Pixel turns count a fifth more: the small events of a trackpad felt a little slow. A full mouse notch (100 px)
+// is still exactly one step, because one event never turns more than one notch.
+const MAP_PIXEL_BOOST = 1.2;
 /** The map's radius after a wheel event: zoomed by 1.25 for a full notch (deltaY 100 pixels, 3 lines, or
  *  1 page, towards the reader: out; away: in), by a part of that for a smaller turn (a trackpad sends
  *  many small ones), never by more than one notch an event. deltaMode: 0 pixels, 1 lines, 2 pages (any
@@ -500,7 +503,7 @@ export function mapKinds(cols) {
  *  that is not a finite positive number counts as 80. */
 export function mapZoom(radius, deltaY, deltaMode = 0) {
   const r = Number.isFinite(radius) && radius > 0 ? radius : 80;
-  const turn = Number.isFinite(deltaY) ? Math.max(-1, Math.min(1, deltaY / ([100, 3, 1][deltaMode] ?? 100))) : 0;
+  const turn = Number.isFinite(deltaY) ? Math.max(-1, Math.min(1, deltaMode === 1 ? deltaY / 3 : deltaMode === 2 ? deltaY : deltaY / 100 * MAP_PIXEL_BOOST)) : 0;
   return Math.max(25, Math.min(400, r * 1.25 ** turn));
 }
 
