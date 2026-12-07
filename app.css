@@ -544,9 +544,10 @@ body.scrubbing,body.scrubbing *{cursor:ew-resize !important;user-select:none}
 /* why the page cannot save (no companion app): a notice, not small print */
 .saveas .savemsg.need{text-align:left;font-size:13.5px;line-height:1.45;color:var(--fg-strong);
   background:var(--accent-wash);border:1px solid var(--accent-edge);border-left:3px solid var(--accent);
-  border-radius:2px;padding:10px 14px;margin-top:4px;animation:needin .9s ease-out}
+  border-radius:2px;padding:10px 14px;margin-top:4px}
+.saveas .savemsg.need.flash{animation:needin .9s ease-out}
 @keyframes needin{from{background:var(--accent-edge)}to{background:var(--accent-wash)}}
-@media (prefers-reduced-motion:reduce){.saveas .savemsg.need{animation:none}}
+@media (prefers-reduced-motion:reduce){.saveas .savemsg.need.flash{animation:none}}
 /* the save dialog: name, stage and surface */
 .savedlg{border:1px solid var(--line);border-radius:3px;background:var(--bg);color:var(--fg);
   padding:22px 24px 18px;width:min(460px,92vw);font-size:13px}

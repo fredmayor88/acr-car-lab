@@ -351,6 +351,7 @@ function saveClicked() {
   if (!(COMPANION && S.comp.state === 'connected')) {
     S.saved = needsApp();
     renderStatus();
+    $('#save-msg')?.classList.add('flash'); // on the click only, not on every later render
     return;
   }
   openSaveDialog();
@@ -507,6 +508,7 @@ async function connectCompanion({ click }) {
     return;
   }
   S.comp.state = 'connecting';
+  S.saved = ''; // a reason for not saving was for the state before this attempt
   renderStatus();
   let got;
   try {
