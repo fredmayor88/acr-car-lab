@@ -707,3 +707,22 @@ test('drive round 21: drawMoment hands each wheel\'s turn to the view; the view 
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
   assert.ok(readme.includes("The wheels turn with each wheel's own recorded speed, so a spinning or a locked wheel shows."));
 });
+
+test('drive round 22: the - and + keys step the speed through one function the select shares', () => {
+  const k = body('replayKeys');
+  for (const key of ["'-'", "'_'", "'+'", "'='"]) assert.ok(k.includes(key), key);
+  assert.match(k, /speedStep\(REPLAY_SPEEDS, R\.speed, /);
+  assert.ok(k.indexOf('keyForReplay(') < k.indexOf('speedStep('), 'the check comes before the step');
+  assert.ok(k.indexOf('keyForReplay(') < k.indexOf('e.preventDefault()'));
+  const set = body('setReplaySpeed');
+  assert.match(set, /R\.speed = /);
+  assert.match(set, /localStorage\.setItem\(SPEED_KEY/);
+  assert.match(set, /getElementById\('replay-speed'\)/);
+  assert.match(body('renderReplayBar'), /onchange: e => setReplaySpeed\(Number\(e\.target\.value\)\)/);
+  assert.match(k, /setReplaySpeed\(/);
+  assert.ok(src.includes("title: 'Speed (- slower, + faster)'"));
+  assert.ok(src.includes("'aria-label': 'Speed'"));
+  assert.match(src, /import \{[^}]*\bspeedStep\b[^}]*\} from '\.\/telemetry\.js'/);
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
+  assert.ok(readme.includes('Left and Right step, with Shift 0.1 s, - and + make it slower and faster.'));
+});

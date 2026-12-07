@@ -20,7 +20,7 @@ import { connectFailure, createCompanion, permissionState, refusalText, saveChan
   watchPermission } from './companion.js';
 import * as store from './store.js';
 import { RECORD_BYTES, columns, driveLine, drives, followSpan, gAt, gearText, ggClamp, ggPoints, ggScale, ggSpan, ground, join, mapAround, marks, keyForReplay, mapZoom, panSpan, playKey,
-  playStep, travel, wheelStates, wheelTurns, zoomSpan } from './telemetry.js';
+  playStep, speedStep, travel, wheelStates, wheelTurns, zoomSpan } from './telemetry.js';
 import { WHEELS, buildReplay, checkSetup, levelFrame } from './replay.js';
 import { applyToSetups, compoundForSurface, isGearingParam, keptInSaveOnly, onChange as onSharedGearing,
   publish as publishGearing, read as readSharedGearing, readCurrent, recordFromSetups,
@@ -1527,8 +1527,8 @@ function renderReplayBar() {
       : h('p', { class: 'replayline hint' }, 'Replay a drive: needs the companion app connected.'),
     ...[connected && replayList()].filter(Boolean));
   } else {
-    const speed = h('select', { id: 'replay-speed', 'aria-label': 'Speed', title: 'Speed',
-      onchange: e => { R.speed = Number(e.target.value); localStorage.setItem(SPEED_KEY, String(R.speed)); } },
+    const speed = h('select', { id: 'replay-speed', 'aria-label': 'Speed', title: 'Speed (- slower, + faster)',
+      onchange: e => setReplaySpeed(Number(e.target.value)) },
       ...REPLAY_SPEEDS.map(s => h('option', { value: s, selected: s === R.speed }, `${s}×`)));
     const timeline = h('canvas', { id: 'replaytl', tabindex: 0, 'aria-label': 'Timeline. Click or drag to set the time. Scroll to zoom.',
       title: 'Click or drag to set the time. Scroll to zoom.' });
@@ -1727,23 +1727,36 @@ function seekTo(e) {
   updateReplayControls();
 }
 
+/** A new speed, from the select or from the keys: kept on the run, stored, and shown in the select. */
+function setReplaySpeed(speed) {
+  const R = S.replay;
+  if (!R || !Number.isFinite(speed)) return;
+  R.speed = speed;
+  localStorage.setItem(SPEED_KEY, String(speed));
+  const sel = document.getElementById('replay-speed');
+  if (sel) sel.value = String(speed);
+}
+
 /**
  * The replay's keys, from anywhere on the page while a drive is loaded: Space pauses while playing,
  * else plays in the direction set; Shift+Space turns the direction around and plays; Left/Right one
- * sample, with Shift 0.1 s. Not where the key belongs to something else (keyForReplay): a field,
+ * sample, with Shift 0.1 s; - and + one step slower and faster. Not where the key belongs to something else (keyForReplay): a field,
  * a dialog, a control reached with Tab, a browser shortcut.
  */
 function replayKeys(e) {
   const R = S.replay;
   if (!R || e.defaultPrevented) return;
   const space = e.key === ' ', arrow = e.key === 'ArrowLeft' || e.key === 'ArrowRight';
-  if (!space && !arrow) return;
+  const slower = e.key === '-' || e.key === '_', faster = e.key === '+' || e.key === '=';
+  if (!space && !arrow && !slower && !faster) return;
   const t = e.target;
   if (!keyForReplay({ tag: t.tagName ?? '', type: t.type ?? '', editable: Boolean(t.isContentEditable),
     inPlayer: Boolean(t.closest?.('.replayctl')), inDialog: Boolean(t.closest?.('dialog[open], [role="dialog"], [aria-modal="true"]')),
     byKeyboard: focusByKeyboard, ctrl: e.ctrlKey, alt: e.altKey, meta: e.metaKey })) return;
   e.preventDefault(); // not also a click on a focused button, a toggled box or a scroll of the page
-  if (space) {
+  if (slower || faster) {
+    setReplaySpeed(speedStep(REPLAY_SPEEDS, R.speed, faster ? 1 : -1));
+  } else if (space) {
     spaceTaken = true; // its release is ours too
     if (e.repeat) return;
     // through the buttons' path: the button of key.dir pauses when that way is playing, else plays it

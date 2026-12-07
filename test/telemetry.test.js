@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { columns, slice, join, staticNames, drives, driveLine, marks, ground, gearText, playStep, playKey, travel, wheelStates, mapLine, mapAround, zoomSpan, followSpan, panSpan, gAt, ggPoints, ggSpan, ggScale, ggClamp, keyForReplay, mapKinds, mapZoom, wheelTurns,
+import { columns, slice, join, staticNames, drives, driveLine, marks, ground, gearText, playStep, playKey, travel, wheelStates, mapLine, mapAround, zoomSpan, followSpan, panSpan, gAt, ggPoints, ggSpan, ggScale, ggClamp, keyForReplay, mapKinds, mapZoom, wheelTurns, speedStep,
   FIELDS, RECORD_BYTES, PACKET_BYTES } from '../js/setups/telemetry.js';
 import { levelFrame } from '../js/setups/replay.js';
 
@@ -982,4 +982,21 @@ test('wheelTurns: the angle each wheel has turned since the first record, from i
   const long = wheelTurns({ n, t, wheelAngularSpeed: sp });
   const want = (130 * 0.003 * (n - 1)) % (2 * Math.PI);
   near1(long[(n - 1) * 4], want, 1e-3, 'a long drive');
+});
+
+test('speedStep: one place slower or faster in the list, staying at the ends', () => {
+  const S = [0.02, 0.05, 0.1, 0.25, 0.5, 1];
+  assert.equal(speedStep(S, 0.25, 1), 0.5);
+  assert.equal(speedStep(S, 0.25, -1), 0.1);
+  assert.equal(speedStep(S, 1, 1), 1);
+  assert.equal(speedStep(S, 0.02, -1), 0.02);
+  let v = 0.02;
+  for (let k = 0; k < 6; k++) v = speedStep(S, v, 1);
+  assert.equal(v, 1);
+  for (let k = 0; k < 6; k++) v = speedStep(S, v, -1);
+  assert.equal(v, 0.02);
+  assert.equal(speedStep(S, 0.3, 1), 0.5, '0.3 counts as 0.25');
+  assert.equal(speedStep(S, 0.3, -1), 0.1);
+  assert.ok(S.includes(speedStep(S, NaN, 1)), 'not a number: a speed of the list');
+  assert.equal(speedStep(S, NaN, -1), 0.02, 'NaN counts as the slowest');
 });

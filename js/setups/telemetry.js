@@ -692,3 +692,14 @@ export function panSpan(span, by, start, end) {
   const width = span.to - span.from, a = Math.max(start, Math.min(end - width, span.from + by));
   return { from: a, to: a + width };
 }
+
+/** The speed one place slower (dir -1) or faster (dir 1) than `speed` in `speeds` (ascending); at either
+ *  end it stays. A speed not in the list counts as the nearest one in it first (the slower on a tie);
+ *  not a number counts as the slowest. */
+export function speedStep(speeds, speed, dir) {
+  let at = 0;
+  if (Number.isFinite(speed)) {
+    for (let k = 1; k < speeds.length; k++) if (Math.abs(speeds[k] - speed) < Math.abs(speeds[at] - speed)) at = k;
+  }
+  return speeds[Math.max(0, Math.min(speeds.length - 1, at + (dir < 0 ? -1 : 1)))];
+}
