@@ -1157,7 +1157,8 @@ function showHelp(on) {
     h('p', {}, 'Drag to turn the view, right-drag to move it, scroll to zoom, double-click to reset.'),
     h('p', {}, 'The car weighs what it does in the game, with 46 litres of fuel and the driver and co-driver aboard '
       + '(drawn where they sit), so it rests as low as it does there: heavier and lower than the car\'s own data says.'),
-    h('p', {}, 'Grab a dot over a wheel, or anywhere on the dashed centre line, and drag to move the suspension.'),
+    // press and lift is off in a replay, so there is no dot to grab
+    ...(S.replay ? [] : [h('p', {}, 'Grab a dot over a wheel, or anywhere on the dashed centre line, and drag to move the suspension.')]),
     h('p', {}, 'The bold white U across each axle is its anti-roll bar.'));
 }
 
@@ -1256,7 +1257,7 @@ function pointInMap(e) {
   const box = document.getElementById('replaymapbox');
   if (!S.replay || !box || box.hidden) return false;
   const inside = r => e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
-  const out = ['mapcolwrap', 'map-helpbtn'].map(id => document.getElementById(id)); // the label and the ? take the pointer
+  const out = ['mapcolwrap', 'map-helpbtn', 'helpbtn', 'simhelp'].map(id => document.getElementById(id)); // the label and the ? take the pointer
   return inside(box.getBoundingClientRect()) && !out.some(el => el && inside(el.getBoundingClientRect()));
 }
 
@@ -1413,6 +1414,7 @@ function useReplay({ cols, drive }) {
   RP.mapDrag = null;
   setMapDragCursor(false);
   closeBoxHelps();
+  showHelp(false); // another drive: the 3D view's help closes too, its stored choice stays
   compute();
   if (S.measures) rebuildReplay();
   renderAll();
@@ -2076,7 +2078,7 @@ function drawTimeline() {
 function startReplay() {
   if (RP.on || !S.measures || !S.replay) return;
   stopSim();
-  $('#simhelp').hidden = true;
+  showHelp(false); // it would lie over the G chart; the stored choice is kept
   RP.on = true;
   RP.last = 0;
   RP.dirty = true;
@@ -2552,8 +2554,9 @@ function renderAll() {
   renderStatus(); renderList(); renderMeasures(); renderEditor(); renderWarnings(); renderView(); renderReplayBar();
   if (!simCurrent() && !S.replay) renderReadout();
   if (S.measures) {
-    // the welding, the dampers and the help are press and lift's: off while a run is loaded
-    for (const id of ['#weldbox', '#dampbox', '#helpbtn']) $(id).hidden = !!S.replay;
+    // the welding and the dampers are press and lift's: off while a run is loaded; the 3D view's help is there in both
+    for (const id of ['#weldbox', '#dampbox']) $(id).hidden = !!S.replay;
+    $('#helpbtn').hidden = false;
     $('#replaydash').hidden = !S.replay;
     $('#replaymapbox').hidden = !S.replay;
     $('#ggwrap').hidden = !S.replay;

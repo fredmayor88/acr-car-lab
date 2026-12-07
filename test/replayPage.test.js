@@ -1133,3 +1133,31 @@ test('drive round 36: the tyre\'s load and squash each line up, inside the one c
   assert.ok(col - ('12.00 kN, '.length + w) >= 0);
   assert.match(css, /\.simtable \.air\{/, 'in the air keeps its colour rule');
 });
+
+test('drive round 37: the 3D view\'s help is there in a replay too, without the line about grabbing a dot', () => {
+  const r = body('renderAll');
+  assert.match(r, /for \(const id of \['#weldbox', '#dampbox'\]\) \$\(id\)\.hidden = !!S\.replay;/);
+  assert.match(r, /\$\('#helpbtn'\)\.hidden = false;/);
+  assert.ok(!/'#helpbtn'\]\)/.test(r), 'a loaded drive does not hide the button');
+  // the lines: today's four, or the three without the grab line, each sentence once
+  const sh = body('showHelp');
+  const line1 = "'Drag to turn the view, right-drag to move it, scroll to zoom, double-click to reset.'";
+  const grab = "'Grab a dot over a wheel, or anywhere on the dashed centre line, and drag to move the suspension.'";
+  const u = "'The bold white U across each axle is its anti-roll bar.'";
+  assert.ok(sh.indexOf(line1) > 0 && sh.indexOf(grab) > sh.indexOf("'(drawn where they sit), so it rests as low as it does there") && sh.indexOf(u) > sh.indexOf(grab), 'today\'s order');
+  assert.match(sh, /\.\.\.\(S\.replay \? \[\] : \[h\('p', \{\}, 'Grab a dot over a wheel, or anywhere on the dashed centre line, and drag to move the suspension\.'\)\]\)/);
+  for (const s of [line1, grab, u, "'The car weighs what it does in the game, with 46 litres of fuel and the driver and co-driver aboard '"]) assert.equal(src.split(s).length, 2, s);
+  assert.ok(!sh.includes('localStorage'), 'showHelp stores nothing');
+  assert.match(sh, /setAttribute\('aria-expanded', String\(on\)\)/);
+  // loading a drive closes the panel (and says so), keeping the stored choice
+  const rp = body('startReplay');
+  assert.match(rp, /showHelp\(false\);/);
+  assert.ok(!rp.includes("$('#simhelp').hidden = true"));
+  assert.ok(!rp.includes('localStorage'));
+  assert.match(body('useReplay'), /showHelp\(false\);/);
+  // closing a drive: the sim starts again and shows the help as the stored choice says (as before)
+  assert.match(body('startSim'), /showHelp\(localStorage\.getItem\('acr-car-lab-pushhelp'\) === 'shown'\)/);
+  // a press on the button or the panel is not the map's
+  assert.match(body('pointInMap'), /\['mapcolwrap', 'map-helpbtn', 'helpbtn', 'simhelp'\]/);
+  assert.match(css, /#simhelp\{[^}]*z-index:6/);
+});
