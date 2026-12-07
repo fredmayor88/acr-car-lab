@@ -693,7 +693,7 @@ test('drive round 14: the scroll wheel zooms the map, caught on the stage before
   // the canvas keeps letting the pointer through
   assert.match(css, /\.replaymap\{[^}]*pointer-events:none/);
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
-  assert.ok(readme.includes('scroll over it to zoom it, drag with the right mouse button to move it; its line is red where'));
+  assert.ok(readme.includes('scroll over it to zoom it, drag with the right mouse button to move it, double-click an empty place to put the car back in the middle; its line is red where'));
 });
 
 test('drive round 21: drawMoment hands each wheel\'s turn to the view; the view draws spokes in the rim circle\'s colour', () => {
@@ -830,12 +830,13 @@ test('drive round 26: the map and the G chart have their own help panels', () =>
   assert.ok(mapSrc.includes("id: 'map-helpbtn'") && mapSrc.includes("id: 'map-help'"));
   assert.ok(mapSrc.includes("'aria-controls': 'map-help'") && mapSrc.includes("'aria-label': 'What the map shows'") && mapSrc.includes("'aria-expanded': 'false'"));
   const mapPanel = mapSrc.slice(mapSrc.indexOf("id: 'map-help'"));
-  assert.equal([...mapPanel.matchAll(/h\('p', \{\}/g)].length, 4); // round 30: a fourth line
+  assert.equal([...mapPanel.matchAll(/h\('p', \{\}/g)].length, 5); // round 31: a fifth line
   const m1 = mapPanel.indexOf("'Map colours: red where the car slows down, green where it speeds up.'");
   const m2 = mapPanel.indexOf("'Click the line on the map to jump to that place.'");
   const m3 = mapPanel.indexOf("'Scroll over the map to zoom in and out.'");
   const m4 = mapPanel.indexOf("'Drag with the right mouse button to move the map.'");
-  assert.ok(m1 > 0 && m2 > m1 && m3 > m2 && m4 > m3, 'four lines in order, the drag line last');
+  const m5 = mapPanel.indexOf("'Double-click an empty place on the map to put the car back in the middle.'");
+  assert.ok(m1 > 0 && m2 > m1 && m3 > m2 && m4 > m3 && m5 > m4, 'five lines in order, the double-click line last');
   // the map's pointer rules leave out the button as they do the Colours label
   const pm = body('pointInMap');
   assert.match(pm, /map-helpbtn/);
@@ -958,4 +959,16 @@ test('drive round 30 fix: the grabbing cursor is set on the element that holds t
   assert.match(set, /document\.getElementById\('view'\)/, 'and the view under it keeps it too');
   assert.match(set, /style\.cursor = on \? 'grabbing' : ''/);
   assert.doesNotMatch(body('drawMap'), /viewstage/, 'drawMap leaves the stage alone');
+});
+
+test('drive round 31: a double-click on an empty place of the map centres the car again', () => {
+  assert.match(src, /\$\('\.viewstage'\)\.addEventListener\('dblclick', mapDoubleClick, \{ capture: true \}\)/);
+  const dbl = body('mapDoubleClick');
+  const branch = dbl.match(/if \(R\?\.replay && pointInMap\(e\) && !RP\.mapSnap\) \{([^]*?)\n  \}/);
+  assert.ok(branch, 'a drive, over the map, off the line');
+  assert.match(branch[1], /RP\.mapPan = \{ x: 0, y: 0 \};/);
+  assert.match(branch[1], /RP\.dirty = true;/);
+  assert.match(branch[1], /e\.preventDefault\(\);/);
+  assert.match(branch[1], /e\.stopPropagation\(\);/);
+  assert.ok(!/preventDefault|stopPropagation|RP\.mapPan|RP\.dirty/.test(dbl.replace(branch[0], '')), 'nothing outside that branch');
 });

@@ -1261,6 +1261,18 @@ function mapDragDown(e) {
     setMapDragCursor(true);
   }
 }
+/** A double-click on an empty place of the map (not on the line, the label or the ?) puts the car back in the
+ *  middle, and what is under the map does not see it. Any other double-click is left alone. */
+function mapDoubleClick(e) {
+  const R = S.replay;
+  if (R?.replay && pointInMap(e) && !RP.mapSnap) {
+    RP.mapPan = { x: 0, y: 0 };
+    RP.dirty = true;
+    e.preventDefault();
+    e.stopPropagation();
+  }
+}
+
 /** The grabbing cursor while the map is dragged: on the stage, which holds the pointer capture (the browser draws
  *  the capturing element's cursor), and on the view under the map. Back to the style sheet's when it is over. */
 function setMapDragCursor(on) {
@@ -2405,7 +2417,8 @@ function layout() {
                     h('p', {}, 'Map colours: red where the car slows down, green where it speeds up.'),
                     h('p', {}, 'Click the line on the map to jump to that place.'),
                     h('p', {}, 'Scroll over the map to zoom in and out.'),
-                    h('p', {}, 'Drag with the right mouse button to move the map.')))),
+                    h('p', {}, 'Drag with the right mouse button to move the map.'),
+                    h('p', {}, 'Double-click an empty place on the map to put the car back in the middle.')))),
               // the display and simulation options, bottom right, in one column with what stands
               // above them: the warnings about the setup, then gear, speed and revs while a run is loaded
               // the g-g chart: a small box in the bottom left corner, a header over the canvas
@@ -2475,6 +2488,7 @@ function layout() {
   $('.viewstage').addEventListener('pointerdown', mapPointerDown, { capture: true });
   $('.viewstage').addEventListener('pointerleave', mapPointerLeave);
   $('.viewstage').addEventListener('pointerdown', mapDragDown, { capture: true });
+  $('.viewstage').addEventListener('dblclick', mapDoubleClick, { capture: true });
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) $('.viewstage').addEventListener(ev, endMapDrag);
   setGGSize(localStorage.getItem(GG_SIZE_KEY) === 'big', false);
   $('#replaygg').addEventListener('dblclick', clearGG);
