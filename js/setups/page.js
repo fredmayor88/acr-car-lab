@@ -2362,7 +2362,8 @@ function layout() {
                     'aria-controls': 'map-help', 'aria-label': 'What the map shows', onclick: () => toggleBoxHelp('map-helpbtn', 'map-help') }, '?'),
                   h('div', { class: 'boxhelp', id: 'map-help', hidden: true },
                     h('p', {}, 'Map colours: red where the car slows down, green where it speeds up.'),
-                    h('p', {}, 'Click the line on the map to jump to that place.')))),
+                    h('p', {}, 'Click the line on the map to jump to that place.'),
+                    h('p', {}, 'Scroll over the map to zoom in and out.')))),
               // the display and simulation options, bottom right, in one column with what stands
               // above them: the warnings about the setup, then gear, speed and revs while a run is loaded
               // the g-g chart: a small box in the bottom left corner, a header over the canvas

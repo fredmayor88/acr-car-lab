@@ -830,10 +830,11 @@ test('drive round 26: the map and the G chart have their own help panels', () =>
   assert.ok(mapSrc.includes("id: 'map-helpbtn'") && mapSrc.includes("id: 'map-help'"));
   assert.ok(mapSrc.includes("'aria-controls': 'map-help'") && mapSrc.includes("'aria-label': 'What the map shows'") && mapSrc.includes("'aria-expanded': 'false'"));
   const mapPanel = mapSrc.slice(mapSrc.indexOf("id: 'map-help'"));
-  assert.equal([...mapPanel.matchAll(/h\('p', \{\}/g)].length, 2);
+  assert.equal([...mapPanel.matchAll(/h\('p', \{\}/g)].length, 3); // round 29: a third line
   const m1 = mapPanel.indexOf("'Map colours: red where the car slows down, green where it speeds up.'");
   const m2 = mapPanel.indexOf("'Click the line on the map to jump to that place.'");
-  assert.ok(m1 > 0 && m2 > m1, 'two lines in order');
+  const m3 = mapPanel.indexOf("'Scroll over the map to zoom in and out.'");
+  assert.ok(m1 > 0 && m2 > m1 && m3 > m2, 'three lines in order');
   // the map's pointer rules leave out the button as they do the Colours label
   const pm = body('pointInMap');
   assert.match(pm, /map-helpbtn/);
