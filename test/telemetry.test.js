@@ -927,10 +927,10 @@ test('mapZoom: a wheel notch changes the map radius by 1.25, kept within 25 m an
 
 test('mapZoom: the zoom follows how far the wheel was turned, one notch at most per event', () => {
   const close = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-9, `${what}: ${a} vs ${b}`);
-  close(mapZoom(80, -50), 80 / 1.25 ** 0.78, 'half a notch in, counted 56% more');
-  close(mapZoom(80, 10), 80 * 1.25 ** 0.156, 'a tenth out, counted 56% more');
-  close(mapZoom(80, -65), 64, '65 px already counts as a full notch');
-  close(mapZoom(80, -64), 80 / 1.25 ** 0.9984, '64 px does not quite');
+  close(mapZoom(80, -25), 80 / 1.25 ** 0.5, 'a quarter of a notch of pixels is half a step');
+  close(mapZoom(80, 10), 80 * 1.25 ** 0.2, 'a tenth out counts double');
+  close(mapZoom(80, -50), 64, '50 px is a full notch');
+  close(mapZoom(80, -49), 80 / 1.25 ** 0.98, '49 px does not quite');
   close(mapZoom(80, -240), 64, 'never more than one notch');
   close(mapZoom(80, 1000), 100, 'never more than one notch, out');
   close(mapZoom(80, 3, 1), 100, 'three lines');
@@ -940,5 +940,5 @@ test('mapZoom: the zoom follows how far the wheel was turned, one notch at most 
   close(mapZoom(80, -100, 7), 64, 'an unknown mode counts as pixels');
   let r = 80;
   for (let k = 0; k < 25; k++) r = mapZoom(r, -4);
-  close(r, 80 / 1.25 ** 1.56, 'a slow trackpad scroll of 100 px is 1.56 notches');
+  close(r, 80 / 1.25 ** 2, 'a slow trackpad scroll of 100 px is 2 notches');
 });

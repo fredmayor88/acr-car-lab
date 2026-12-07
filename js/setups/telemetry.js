@@ -493,9 +493,9 @@ export function mapKinds(cols) {
   return k;
 }
 
-// Pixel turns count 56% more (1.2, then another 30%): the small events of a trackpad felt slow. A full mouse
-// notch (100 px) is still exactly one step, because one event never turns more than one notch.
-const MAP_PIXEL_BOOST = 1.56;
+// Small pixel turns (a trackpad) count double. A full mouse notch (100 px) is still exactly one step,
+// because one event never turns more than one notch.
+const MAP_PIXEL_BOOST = 2;
 /** The map's radius after a wheel event: zoomed by 1.25 for a full notch (deltaY 100 pixels, 3 lines, or
  *  1 page, towards the reader: out; away: in), by a part of that for a smaller turn (a trackpad sends
  *  many small ones), never by more than one notch an event. deltaMode: 0 pixels, 1 lines, 2 pages (any
