@@ -63,20 +63,22 @@ test('calling flush() twice sends each event once', () => {
 });
 
 // The Setups page counts what the player does with it, each once per page view: the way from
-// opening the save file to downloading it with a setup added, and whether the 3D view is touched. The names are what the GoatCounter
+// opening the save file to downloading it with a setup added (or saving it through the companion
+// app), and whether the 3D view is touched. The names are what the GoatCounter
 // dashboard lists, so a rename here starts a new line there and ends the old one.
-test('the Setups page sends its seven events, and the README names them', () => {
+test('the Setups page sends its nine events, and the README names them', () => {
   const src = readFileSync(new URL('../js/setups/page.js', import.meta.url), 'utf8');
   const sent = new Set([...src.matchAll(/'(setups-[a-z-]+)'/g)].map(m => m[1]));
   const names = ['setups-open-save', 'setups-open-save-error', 'setups-pick-default',
-    'setups-pick-own', 'setups-edit-value', 'setups-click-wireframe', 'setups-save'];
+    'setups-pick-own', 'setups-edit-value', 'setups-click-wireframe', 'setups-save',
+    'setups-companion-connect', 'setups-save-direct'];
   assert.deepEqual([...sent].sort(), [...names].sort());
   // `track` is a setup's stage in that file, and a parameter of that name hides the import:
   // the save function once called the stage's name and saving failed. So the import has
   // another name there, and nothing calls a bare track().
   assert.match(src, /import \{ track as trackEvent \} from '\.\.\/tracking\.js';/);
   assert.doesNotMatch(src, /(?<![.\w])track\(/);
-  assert.equal([...src.matchAll(/trackEvent\(/g)].length, 7);
+  assert.equal([...src.matchAll(/trackEvent\(/g)].length, 9);
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
   for (const n of names) assert.ok(readme.includes('`' + n + '`'), n);
 });

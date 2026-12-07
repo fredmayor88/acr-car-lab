@@ -121,12 +121,37 @@ How the numbers are made:
 ### What the page counts
 
 Like every page it is counted once per load (GoatCounter, under its own path
-`/<slug>/setups/`). It also sends seven events through `js/tracking.js`, each at most once per page
+`/<slug>/setups/`). It also sends nine events through `js/tracking.js`, each at most once per page
 view: `setups-open-save` (a save file opened), `setups-open-save-error` (the file picked was not
 the setups file, or could not be read), `setups-pick-default` and `setups-pick-own` (a setup
 picked from the list), `setups-edit-value` (a value changed), `setups-click-wireframe` (a click
-or touch on the 3D view), `setups-save` (the save file downloaded with a setup added). No value,
-name or file content is sent, only the event's name.
+or touch on the 3D view), `setups-save` (the save file downloaded with a setup added),
+`setups-companion-connect` (a click on **Connect** that reached the companion app) and
+`setups-save-direct` (a setup saved into the game through the companion app). No value, name or
+file content is sent, only the event's name.
+
+### Companion app
+
+A small Windows program that reads and writes the game's save file for the page, over HTTP on
+`127.0.0.1` (ports 48620 to 48622), so a setup goes straight into the game: no file picker, no
+download to swap in by hand. The app keeps a backup of the file before each write and refuses to
+write while the game runs. Its repository is
+[fredmayor88/acr-car-lab-companion](https://github.com/fredmayor88/acr-car-lab-companion); the
+page's client is `js/setups/companion.js`, the wiring the "companion app" section of
+`js/setups/page.js`.
+
+For now the page shows it only with `?companion` in the address
+(`/lancia-stratos/setups/?companion`); without it the page is unchanged. The line above the
+setups list then offers **Connect** (the first contact is always a click, as the browser may ask
+for permission to reach apps on this PC) and **Get the app**. Once connected, the list of your
+setups comes from the game's own file, re-read whenever the window regains focus and before each
+save, and **Save setup…** writes into it. The page remembers the connection (localStorage,
+`acr-car-lab-companion`) and on later visits connects on load when the browser has already
+granted the permission; **Disconnect** forgets it. If the app stops answering, the page goes back
+to the file picker and the download. Development mode (`?dev`) never shows it.
+
+To try it locally: start the app with `--dev` (it then also answers `http://localhost`), then
+`node tools/devserver.mjs` and `http://localhost:8123/lancia-stratos/setups/?companion`.
 
 ### Gearing shared with the Gearing tab
 
