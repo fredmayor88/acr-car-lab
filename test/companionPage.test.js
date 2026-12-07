@@ -218,5 +218,8 @@ test('not connected, the companion line offers Get the app first and Connect sec
   const connect = b.indexOf("h('button', { type: 'button', class: 'linkbtn', disabled: state === 'connecting',", dot);
   assert.ok(get > 0 && dot > get && connect > dot, 'Get the app, then ·, then Connect');
   assert.match(b.slice(connect), /^[^\n]*\n\s*onclick: \(\) => connectCompanion\(\{ click: true \}\) \}, 'Connect'\)/);
-  assert.match(readFileSync(new URL('../app.css', import.meta.url), 'utf8'), /a\.act\{text-decoration:none\}/);
+  const css = readFileSync(new URL('../app.css', import.meta.url), 'utf8');
+  assert.match(css, /a\.act\{text-decoration:none\}/);
+  // Connect is disabled while an attempt runs: it must look it, like the page's other disabled buttons
+  assert.match(css, /\.linkbtn:disabled\{opacity:\.4;cursor:default\}/);
 });
