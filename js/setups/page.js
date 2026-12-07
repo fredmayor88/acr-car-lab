@@ -1004,7 +1004,7 @@ const READOUT_HELP_COMMON = [
   "Suspension: how far the wheel has moved from where it rests.",
   "Spring force: the force of the spring at the wheel. The suspension's levers are taken into account: it is the force in the spring itself × the motion ratio.",
   "Tyre: the load on the tyre, and how far that load squashes it.",
-  "Stops: the force of a rubber bump stop or droop stop at the wheel, with the levers taken into account in the same way.",
+  "Stops: the force of a rubber bump stop or droop stop at the wheel. The levers are taken into account as for the spring force.",
   "Anti-roll bars: what each bar pushes with. It comes from the difference between the left and the right wheel.",
   "Bars on the right: where each wheel is in its travel, bump stop at the top and droop stop at the bottom. The line is the wheel now.",
   "kg is the weight of that many kilograms. Tick kN for kilonewtons.",

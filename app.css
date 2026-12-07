@@ -486,6 +486,8 @@ a.act{text-decoration:none}
 .simtable td:nth-child(n+2),.simtable thead th:nth-child(n+2){text-align:right;padding-right:0}
 .simtable th:first-child{text-align:left}
 .simtable thead th{color:var(--muted-text)}
+/* the head row is 30 px high: the 18 px ? button centred on it has 6 px free above and below (round 35) */
+.simtable thead th{height:30px;padding-top:0;padding-bottom:0;vertical-align:middle}
 .simtable tbody th{color:var(--muted-text);font-family:-apple-system,"Segoe UI",sans-serif}
 .viewctl .weld[hidden],.viewctl #ggwrap[hidden]{display:none}
 .simtable .air{color:var(--accent-text)}
@@ -508,8 +510,8 @@ a.act{text-decoration:none}
 /* the ? of the table of values: over the empty first head cell (lower when the warning line is above the table), and
    its panel under the box. The wrapper lets the pointer through, so both ask for it. No older rule reaches them: they
    are not inside .readout, .simtable or .viewctl; .minihelp has the look */
-#readout-helpbtn{position:absolute;left:10px;top:6px;pointer-events:auto}
-.readout.offsetup ~ #readout-helpbtn{top:28px}
+#readout-helpbtn{position:absolute;left:10px;top:13px;pointer-events:auto}
+.readout.offsetup ~ #readout-helpbtn{top:34.8px}
 #readout-help{left:0;top:100%;margin-top:6px;width:360px;pointer-events:auto}
 .readout[hidden] ~ .minihelp,.readout[hidden] ~ .boxhelp{display:none}
 /* push and pull help: behind the ? in the bottom left */
@@ -620,7 +622,7 @@ body.vresizing,body.vresizing *{cursor:ns-resize !important;user-select:none}
 .phint .onstop{color:var(--warn-text);font-weight:600}
 
 /* the readout's travel bars: each wheel's place between its droop stop (bottom) and bump stop (top) */
-.readrow{display:flex;align-items:stretch;gap:10px}
+.readrow{display:flex;align-items:stretch;gap:24px}
 .tbars{display:grid;grid-template-columns:repeat(2,14px);grid-template-rows:1fr 1fr;gap:4px;padding:2px 0} /* as the wheels sit: fronts, then rears */
 .tbar{position:relative;width:14px;min-height:0;background:var(--line);border-radius:2px;overflow:hidden}
 .tzone{position:absolute;left:0;right:0}

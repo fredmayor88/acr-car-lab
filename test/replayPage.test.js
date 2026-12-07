@@ -1030,7 +1030,7 @@ test('drive round 33: the table of values has its own help, kept apart from the 
   assert.deepEqual(common, ['Suspension: how far the wheel has moved from where it rests.',
     "Spring force: the force of the spring at the wheel. The suspension's levers are taken into account: it is the force in the spring itself × the motion ratio.",
     'Tyre: the load on the tyre, and how far that load squashes it.',
-    'Stops: the force of a rubber bump stop or droop stop at the wheel, with the levers taken into account in the same way.',
+    'Stops: the force of a rubber bump stop or droop stop at the wheel. The levers are taken into account as for the spring force.',
     'Anti-roll bars: what each bar pushes with. It comes from the difference between the left and the right wheel.',
     'Bars on the right: where each wheel is in its travel, bump stop at the top and droop stop at the bottom. The line is the wheel now.',
     'kg is the weight of that many kilograms. Tick kN for kilonewtons.',
@@ -1045,8 +1045,8 @@ test('drive round 33: the table of values has its own help, kept apart from the 
   // css
   assert.match(css, /#readout-helpbtn\{[^}]*pointer-events:auto/);
   // centred on the head row (measured: head cell centre 15 px, or 36.8 px under the warning line; the button is 18 px high)
-  assert.match(css, /#readout-helpbtn\{[^}]*top:6px/);
-  assert.match(css, /\.readout\.offsetup ~ #readout-helpbtn\{top:28px\}/);
+  assert.match(css, /#readout-helpbtn\{[^}]*top:13px/); // round 35: the head row is 30 px high now
+  assert.match(css, /\.readout\.offsetup ~ #readout-helpbtn\{top:34\.8px\}/);
   assert.match(css, /#readout-help\{[^}]*pointer-events:auto/);
   assert.match(css, /#readout-help\{[^}]*width:360px/);
   assert.match(css, /#readout-help\{[^}]*top:100%/);
@@ -1087,4 +1087,27 @@ test('drive round 34: the table of values is right-aligned in its four value col
   assert.deepEqual(longest, [17, 12, 18, 14]);
   longest.forEach((len, k) => assert.ok((widths[k + 1] - len) * 6 >= 12, `column ${k + 2}: ${widths[k + 1]}ch for ${len} characters`));
   assert.match(src, /h\('colgroup', \{\}, \.\.\.\['12ch', '19ch', '14ch', '20ch', '16ch'\]/);
+});
+
+test('drive round 35: room around the table\'s ? and before the travel bars', () => {
+  const rules = [...css.replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{}]+)\{([^}]*)\}/g)].map(m => [m[1].trim(), m[2]]);
+  const decl = (sel, prop) => {
+    const r = rules.filter(([s]) => s.split(',').map(x => x.trim()).includes(sel)).map(([, b]) => b.match(new RegExp(`(?:^|;)${prop}:([^;]+)`))).find(Boolean);
+    return r && r[1].trim();
+  };
+  // the head row: 30 px (the button's 18 px and 6 px free above and below), cells centred, no vertical padding
+  const head = Number.parseFloat(decl('.simtable thead th', 'height'));
+  assert.equal(head, 30);
+  assert.equal(decl('.simtable thead th', 'padding-top'), '0');
+  assert.equal(decl('.simtable thead th', 'padding-bottom'), '0');
+  assert.equal(decl('.simtable thead th', 'vertical-align'), 'middle');
+  const button = Number.parseFloat(decl('.minihelp', 'height'));
+  assert.equal(button, 18);
+  assert.equal((head - button) / 2, 6, 'six px free above and below the button');
+  // measured: the head row starts at 7 px (box border 1 + padding 6), or 28.8 px under the warning line; the button is centred on it
+  assert.equal(Number.parseFloat(decl('#readout-helpbtn', 'top')), 7 + 6);
+  assert.equal(Number.parseFloat(decl('.readout.offsetup ~ #readout-helpbtn', 'top')), 28.8 + 6);
+  // the bars are 24 px from the Stops column (was 10)
+  assert.equal(decl('.readrow', 'gap'), '24px');
+  assert.match(css, /\.readrow\{display:flex;align-items:stretch;gap:24px\}/);
 });
