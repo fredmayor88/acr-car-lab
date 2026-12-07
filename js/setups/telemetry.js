@@ -567,7 +567,7 @@ export function ggSpan(tFrom, tTo, t0, step, n, most = 0.25) {
   return [Math.min(from, to), Math.max(from, to)];
 }
 
-/** The chart's edge in g, on both axes: the distance from the middle that 99.5% of the drive's
+/** The chart's edge in g, on both axes: the distance from the middle that 99% of the drive's
  *  points are within (so a few single peaks are ignored), rounded up to the next 0.5, from 1 to 4.
  *  A point that is not a number is left out; none left: 1. */
 export function ggScale(points) {
@@ -578,7 +578,7 @@ export function ggScale(points) {
   }
   if (!d.length) return 1;
   d.sort((a, b) => a - b);
-  const top = d[Math.max(0, Math.min(d.length - 1, Math.ceil(0.995 * d.length) - 1))];
+  const top = d[Math.max(0, Math.min(d.length - 1, Math.ceil(0.99 * d.length) - 1))];
   return Math.min(4, Math.max(1, Math.ceil(top / 0.5 - 1e-9) * 0.5));
 }
 

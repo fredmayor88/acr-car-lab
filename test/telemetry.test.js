@@ -842,12 +842,13 @@ test('ggSpan: the pieces between two times when close, only the new one after a 
   assert.deepEqual(args(10, 12, 100, 5), [0, 40], 'another most');
 });
 
-test('ggScale: the 99.5% level of the distance from the middle, rounded up to the next 0.5, from 1 to 4', () => {
+test('ggScale: the 99% level of the distance from the middle, rounded up to the next 0.5, from 1 to 4', () => {
   // n pieces: `many` at distance d1 along lat, then `few` at distance d2 along long
   const mix = (many, d1, few, d2) => ({ step: 0.05, lat: Float32Array.from([...Array(many).fill(d1), ...Array(few).fill(0)]),
     long: Float32Array.from([...Array(many).fill(0), ...Array(few).fill(d2)]) });
   assert.equal(ggScale(mix(1000, 0.9, 3, 1.9)), 1, 'three peaks are ignored');
-  assert.equal(ggScale(mix(1000, 0.9, 10, 1.9)), 2, '1% is not ignored');
+  assert.equal(ggScale(mix(1000, 0.9, 10, 1.9)), 1, 'ten of 1010 is under 1%: ignored');
+  assert.equal(ggScale(mix(1000, 0.9, 20, 1.9)), 2, 'more than 1% is not ignored');
   assert.equal(ggScale(mix(1000, 1.2, 0, 0)), 1.5);
   assert.equal(ggScale(mix(1000, 0.3, 0, 0)), 1);
   assert.equal(ggScale(mix(1000, 6, 0, 0)), 4);
