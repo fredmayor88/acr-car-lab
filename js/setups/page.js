@@ -994,12 +994,39 @@ function simFrame(ts) {
  */
 let lastReadout = []; // what the readout showed last, to show again in the other unit
 
+// the panel of the table of values: its first lines depend on whether a drive is loaded, the rest is the same
+const READOUT_HELP_FIRST = {
+  rest: ["These values are worked out from the car's data and the setup selected here, for the car at rest or as you drag its suspension."],
+  drive: ["In a replay the game recorded two of these values: how far each spring is compressed, and the load on each tyre.",
+    "The rest is worked out from them with the setup selected here: the travel from rest, the spring force, the stops and the anti-roll bars. They are right only with the setup you drove."],
+};
+const READOUT_HELP_COMMON = [
+  "Suspension: how far the wheel has moved from where it rests.",
+  "Spring force: what the spring pushes with, measured at the wheel.",
+  "Tyre: the load on the tyre, and how far that load squashes it.",
+  "Stops: what a rubber bump stop or droop stop pushes with, measured at the wheel.",
+  "Anti-roll bars: what each bar pushes with. It comes from the difference between the left and the right wheel.",
+  "Bars on the right: where each wheel is in its travel, bump stop at the top and droop stop at the bottom. The line is the wheel now.",
+  "kg is the weight of that many kilograms. Tick kN for kilonewtons.",
+  "The dampers' forces are not shown.",
+];
+let readoutHelpMode = null;
+/** The panel's lines for the mode now (a drive loaded or not). Only the panel's lines are replaced, and only when
+ *  the mode changed; the ? button and the panel are never rebuilt by the redraw of the numbers. */
+function syncReadoutHelp() {
+  const mode = S.replay ? 'drive' : 'rest';
+  if (readoutHelpMode === mode) return;
+  readoutHelpMode = mode;
+  $('#readout-help').replaceChildren(...[...READOUT_HELP_FIRST[mode], ...READOUT_HELP_COMMON].map(t => h('p', {}, t)));
+}
+
 function renderReadout(snap, arb) {
   const box = $('#readout');
   if (!box) return;
   lastReadout = [snap, arb];
   if (!S.measures) { box.hidden = true; return; }
   box.hidden = false;
+  syncReadoutHelp();
   if (!snap) {
     snap = [];
     for (const w of ['front', 'rear']) for (const side of [1, -1]) {
@@ -2470,7 +2497,12 @@ function layout() {
                     h('input', { type: 'checkbox', id: 'float', checked: true,
                       onchange: e => setFloat(e.target.checked) }), 'Float on top'))),
               h('div', { class: 'viewempty', id: 'viewempty' }),
-              h('div', { class: 'readout', id: 'readout', hidden: true }),
+              // the table of values; its ? and panel are beside it, not in it, because renderReadout replaces its children at every drawn moment
+              h('div', { class: 'readoutwrap', id: 'readoutwrap' },
+                h('div', { class: 'readout', id: 'readout', hidden: true }),
+                h('button', { type: 'button', class: 'minihelp', id: 'readout-helpbtn', 'aria-expanded': 'false',
+                  'aria-controls': 'readout-help', 'aria-label': 'What the table shows', onclick: () => toggleBoxHelp('readout-helpbtn', 'readout-help') }, '?'),
+                h('div', { class: 'boxhelp', id: 'readout-help', hidden: true })),
               h('div', { class: 'simhelp', id: 'simhelp', hidden: true }),
               h('button', { type: 'button', class: 'helpbtn', id: 'helpbtn', hidden: true, 'aria-expanded': 'false',
                 'aria-controls': 'simhelp', 'aria-label': 'How the 3D view works', onclick: toggleHelp }, '?')),

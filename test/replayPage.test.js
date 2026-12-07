@@ -1001,3 +1001,57 @@ test('drive round 32: the table of values says when the setup is not the one dri
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
   assert.ok(readme.includes('the table of values says it too and greys the values worked out from the setup.'));
 });
+
+test('drive round 33: the table of values has its own help, kept apart from the redrawn numbers', () => {
+  const lay = body('layout');
+  // the wrapper holds the table box and, beside it (not in it), the button and the panel
+  const wrap = lay.slice(lay.indexOf("class: 'readoutwrap', id: 'readoutwrap'"));
+  const box = wrap.indexOf("class: 'readout', id: 'readout', hidden: true }),");
+  const btn = wrap.indexOf("id: 'readout-helpbtn'");
+  const panel = wrap.indexOf("id: 'readout-help'");
+  assert.ok(box > 0 && btn > box && panel > btn, 'readout, then the button, then the panel, as siblings');
+  assert.match(wrap, /class: 'minihelp', id: 'readout-helpbtn', 'aria-expanded': 'false',\s*'aria-controls': 'readout-help', 'aria-label': 'What the table shows', onclick: \(\) => toggleBoxHelp\('readout-helpbtn', 'readout-help'\) \}, '\?'\)/);
+  assert.match(wrap, /h\('div', \{ class: 'boxhelp', id: 'readout-help', hidden: true \}\)/);
+  assert.ok(!/class: '[^']*simhelp[^']*', id: 'readout-help'/.test(wrap), 'not .simhelp');
+  // the redraw works on #readout only, and builds neither
+  const r = body('renderReadout');
+  assert.match(r, /const box = \$\('#readout'\);/);
+  assert.ok(!r.includes('readout-helpbtn') && !r.includes("class: 'minihelp'") && !r.includes("class: 'boxhelp'"), 'the redraw builds neither');
+  assert.match(r, /syncReadoutHelp\(\);/);
+  assert.ok(r.indexOf('syncReadoutHelp();') < r.indexOf('box.replaceChildren('));
+  // the panel's lines
+  const first = src.match(/const READOUT_HELP_FIRST = \{([^]*?)\n\};/)[1];
+  const rest = first.match(/rest: \[([^]*?)\],\n/)[1].match(/"([^"]+)"/g).map(s => s.slice(1, -1));
+  const drive = first.match(/drive: \[([^]*?)\],?\n?\s*$/)[1].match(/"([^"]+)"/g).map(s => s.slice(1, -1));
+  const common = src.match(/const READOUT_HELP_COMMON = \[([^]*?)\n\];/)[1].match(/"([^"]+)"/g).map(s => s.slice(1, -1));
+  assert.deepEqual(rest, ["These values are worked out from the car's data and the setup selected here, for the car at rest or as you drag its suspension."]);
+  assert.deepEqual(drive, ['In a replay the game recorded two of these values: how far each spring is compressed, and the load on each tyre.',
+    'The rest is worked out from them with the setup selected here: the travel from rest, the spring force, the stops and the anti-roll bars. They are right only with the setup you drove.']);
+  assert.deepEqual(common, ['Suspension: how far the wheel has moved from where it rests.',
+    'Spring force: what the spring pushes with, measured at the wheel.',
+    'Tyre: the load on the tyre, and how far that load squashes it.',
+    'Stops: what a rubber bump stop or droop stop pushes with, measured at the wheel.',
+    'Anti-roll bars: what each bar pushes with. It comes from the difference between the left and the right wheel.',
+    'Bars on the right: where each wheel is in its travel, bump stop at the top and droop stop at the bottom. The line is the wheel now.',
+    'kg is the weight of that many kilograms. Tick kN for kilonewtons.',
+    "The dampers' forces are not shown."]);
+  for (const s of [...rest, ...drive, ...common]) assert.equal(src.split(s).length, 2, `once: ${s}`);
+  const sync = body('syncReadoutHelp');
+  assert.match(sync, /const mode = S\.replay \? 'drive' : 'rest';/);
+  assert.match(sync, /\.\.\.READOUT_HELP_FIRST\[mode\], \.\.\.READOUT_HELP_COMMON/);
+  assert.match(sync, /readoutHelpMode === mode/);
+  assert.match(sync, /\$\('#readout-help'\)\.replaceChildren\(/);
+  assert.ok(!body('closeBoxHelps').includes('readout-help'), 'a drive loaded or closed leaves it as it is');
+  // css
+  assert.match(css, /#readout-helpbtn\{[^}]*pointer-events:auto/);
+  assert.match(css, /#readout-help\{[^}]*pointer-events:auto/);
+  assert.match(css, /#readout-help\{[^}]*width:360px/);
+  assert.match(css, /#readout-help\{[^}]*top:100%/);
+  assert.match(css, /#readout-help\{[^}]*left:0/);
+  assert.match(css, /\.readout\[hidden\] ~ \.minihelp,\.readout\[hidden\] ~ \.boxhelp\{display:none\}/);
+  assert.match(css, /\.readout\{position:static;/, 'the wrapper is the positioned one');
+  assert.match(css, /\.readoutwrap\{position:absolute;left:10px;top:10px;pointer-events:none\}/);
+  assert.match(css, /\.readout\.offsetup ~ #readout-helpbtn\{top:/);
+  // #simhelp's lines are as they were
+  assert.equal(src.split("h('div', { class: 'simhelp', id: 'simhelp', hidden: true })").length, 2);
+});
