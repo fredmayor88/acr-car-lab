@@ -425,7 +425,7 @@ test('drive round 3: the trace of a span, per pixel column, is the largest compr
 test('drive round 5: the direction of travel to the view; the slide angle is at the arrow, not in the box', () => {
   const d = body('drawMoment');
   assert.match(d, /const frame = levelFrame\(R\.cols, mo\.index\), motion = travel\(R\.cols, mo\.index, frame\);/);
-  assert.match(d, /view\.set\(\{[^;]*travel: motion \}\);/); // [^;]: the call has { states } inside since round 6
+  assert.match(d, /view\.set\(\{[^;]*travel: motion[,} ][^;]*\}\);/); // [^;]: the call has { states } inside since round 6
   assert.match(src, /import \{[^}]*\btravel\b[^}]*\} from '\.\/telemetry\.js'/);
   // motion is { dir, angle }: the view gets both, and draws the angle
   const tel = readFileSync(new URL('../js/setups/telemetry.js', import.meta.url), 'utf8');
@@ -608,4 +608,10 @@ test('drive round 9 fix: the page tracks whether the focus was last moved with T
   assert.match(src, /document\.addEventListener\('keydown', e => \{ if \(e\.key === 'Tab'\) focusByKeyboard = true; \}, true\);/);
   assert.match(body('replayKeys'), /byKeyboard: focusByKeyboard/);
   assert.doesNotMatch(body('replayKeys'), /focusVisible/);
+});
+
+test('drive round 10: the g the rows show is handed to the view as accel, from the one gAt call', () => {
+  const d = body('drawMoment');
+  assert.equal([...d.matchAll(/gAt\(/g)].length, 1);
+  assert.match(d, /view\.set\(\{[^;]*accel: g[ ,}]/);
 });

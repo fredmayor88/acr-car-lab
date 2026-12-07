@@ -170,7 +170,7 @@ export class View3D {
     const col = name => css.getPropertyValue(name).trim();
     const colours = { grid: col('--line'), chassis: col('--muted'), link: col('--data'), stop: col('--fg-strong'), arb: col('--fg-strong'),
       tyre: col('--fg'), box: col('--warn'), crew: col('--muted-text'), disc: col('--warn'), spring: col('--accent'), text: col('--muted-text'), pill: col('--bg'),
-      mark: col('--accent-text'), ground: col('--fg'), travel: col('--accent'),
+      mark: col('--accent-text'), ground: col('--fg'), travel: col('--accent'), accel: col('--fg-strong'),
       air: col('--accent'), bump: col('--warn') };
     if (!this.scene) return;
     const segs = buildScene(this.scene, this.exaggerate);
@@ -529,6 +529,10 @@ export function layout(scene) {
  *                does not move them). kinds (optional): per line one value per point, 0 plain, 1 a
  *                wheel in the air (accent), 2 on its bump stop (warn); a segment takes its second
  *                point's, and a coloured one is drawn 2 wide.
+ *   scene.accel { lat, long } | null: with a pose, the g the car feels (what gAt gives: lat positive to the
+ *                car's left, long positive accelerating): an arrow flat on the ground from the frame's
+ *                origin, 1.5 m per g (x to the left, z forward), with a two-stroke head; none under 0.05 g
+ *                or for values that are not numbers. Not moved by the pose nor scaled by k.
  *   scene.travel { dir: [x, 0, z], angle } | null: with a pose, the car's direction of travel (a level unit
  *                vector in the level frame): an arrow flat on the ground (y = 0) from the frame's
  *                origin, 1.5 m long, with a two-stroke head. The pose does not move it, k does not
@@ -738,8 +742,22 @@ export function buildScene(scene, k = 1) {
       segs.push({ a: tip, b: [tip[0] - TRAVEL_HEAD * (x * c + z * s), 0, tip[2] - TRAVEL_HEAD * (z * c - x * s)], kind: 'travel', width: 2 });
     }
   }
+  // the g: an arrow flat on the ground, 1.5 m per g, where the tyres push the car (with a pose only)
+  if (pose && scene.accel) {
+    const { lat, long } = scene.accel, len = Math.hypot(lat, long) * ACCEL_M_PER_G;
+    if (Number.isFinite(len) && len >= ACCEL_MIN_G * ACCEL_M_PER_G) {
+      const x = lat * ACCEL_M_PER_G / len, z = long * ACCEL_M_PER_G / len, tip = [lat * ACCEL_M_PER_G, 0, long * ACCEL_M_PER_G];
+      const head = len < 2 * ACCEL_HEAD ? len / 2 : ACCEL_HEAD;
+      segs.push({ a: [0, 0, 0], b: tip, kind: 'accel', width: 1.5 });
+      for (const t of [TRAVEL_HEAD_ANGLE, -TRAVEL_HEAD_ANGLE]) {
+        const c = Math.cos(t), s = Math.sin(t);
+        segs.push({ a: tip, b: [tip[0] - head * (x * c + z * s), 0, tip[2] - head * (z * c - x * s)], kind: 'accel', width: 1.5 });
+      }
+    }
+  }
   return segs;
 }
+const ACCEL_M_PER_G = 1.5, ACCEL_MIN_G = 0.05, ACCEL_HEAD = 0.2; // m per g, g, m
 const TRAVEL_ARROW = 1.5, TRAVEL_HEAD = 0.25, TRAVEL_HEAD_ANGLE = 25 * Math.PI / 180; // m, m, rad
 const TRAVEL_LABEL = 0.15; // the slide angle's label sits this far beyond the arrow's tip (m)
 

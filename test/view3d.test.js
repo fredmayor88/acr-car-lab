@@ -360,3 +360,42 @@ test('ground lines coloured by kind: 0 as before, 1 in the air, 2 on the bump st
   const doc = src.slice(src.indexOf('The scene as line segments'), src.indexOf('export function buildScene'));
   assert.match(doc, /kinds/);
 });
+
+test('the g arrow: flat on the ground from the middle of the car, 1.5 m per g, with a pose and a usable value only', () => {
+  const pose = { R: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], t: [0.1, 0.2, 0.3] };
+  const arrow = (accel, k = 1, sc = { ...scene, pose }) => buildScene({ ...sc, accel }, k).filter(x => x.kind === 'accel');
+  const close = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol, `${what}: ${a} vs ${b}`);
+  // braking at 0.6 g: the shaft runs back, 0.9 m
+  let a = arrow({ lat: 0, long: -0.6 });
+  assert.equal(a.length, 3, 'a shaft and two strokes');
+  for (const x of a) { assert.equal(x.width, 1.5); assert.equal(x.a[1], 0); assert.equal(x.b[1], 0); }
+  near(a[0].a, [0, 0, 0], 1e-12, 'from the origin, not moved by the pose');
+  near(a[0].b, [0, 0, -0.9], 1e-12, 'shaft');
+  const tip = a[0].b, sides = [];
+  for (const head of a.slice(1)) {
+    near(head.a, tip, 1e-12, 'stroke from the tip');
+    const d = [0, 1, 2].map(q => head.b[q] - head.a[q]);
+    close(Math.hypot(...d), 0.2, 1e-12, 'stroke 0.2 m');
+    close(Math.acos((d[0] * 0 + d[2] * 1) / 0.2) * 180 / Math.PI, 25, 1e-9, '25 degrees off the shaft, back along it');
+    sides.push(Math.sign(d[0]));
+  }
+  assert.deepEqual(sides.sort(), [-1, 1]);
+  // a left turn at 0.4 g: to the left (x), 0.6 m
+  near(arrow({ lat: 0.4, long: 0 })[0].b, [0.6, 0, 0], 1e-12, 'lateral');
+  // a short arrow (0.21 m): strokes half its length
+  a = arrow({ lat: 0.1, long: 0.1 });
+  close(Math.hypot(a[1].b[0] - a[1].a[0], a[1].b[2] - a[1].a[2]), Math.hypot(0.15, 0.15) / 2, 1e-12, 'half the arrow');
+  // nothing: under 0.05 g, null, not a number, no pose
+  assert.equal(arrow({ lat: 0.03, long: 0.03 }).length, 0);
+  assert.equal(arrow(null).length, 0);
+  assert.equal(arrow({ lat: NaN, long: 0.5 }).length, 0);
+  assert.equal(arrow({ lat: 0, long: Infinity }).length, 0);
+  assert.equal(arrow({ lat: 0, long: -0.6 }, 1, scene).length, 0, 'no pose');
+  // Angles x10 leaves it alone
+  assert.deepEqual(arrow({ lat: 0.2, long: -0.6 }, 10), arrow({ lat: 0.2, long: -0.6 }, 1));
+  // drawn in --fg-strong, documented with the travel arrow
+  const src = readFileSync(new URL('../js/setups/view3d.js', import.meta.url), 'utf8');
+  assert.match(src, /accel: col\('--fg-strong'\)/);
+  const doc = src.slice(src.indexOf('The scene as line segments'), src.indexOf('export function buildScene'));
+  assert.match(doc, /scene\.accel \{ lat, long \} \| null/);
+});
