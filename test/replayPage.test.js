@@ -563,7 +563,11 @@ test('drive round 8: ggXY goes through ggClamp; the help ends with the line abou
   const scroll = help.indexOf("'Scroll over the timeline to zoom in and out. Shift and scroll moves it.'");
   const clear = help.indexOf("h('p', {}, 'Double-click the G chart to clear the part you have played.')");
   assert.ok(scroll > 0 && clear > scroll, 'after the scrolling line');
-  assert.ok(!help.slice(clear + 10).includes("h('p'"), 'the last line');
+  // the map colours line follows it (round 19), and is the last line
+  const colours = help.indexOf("h('p', {}, 'Map colours: red where the car slows down, green where it speeds up.')");
+  assert.ok(colours > clear, 'after the G chart line');
+  assert.ok(!help.slice(colours + 10).includes("h('p'"), 'the last line');
+  assert.equal([...help.matchAll(/h\('p', \{\}/g)].length, 8, 'eight lines in all');
   // only the last line has a colour rule, and it is the normal one, so the scrolling line is normal too
   assert.match(css, /#replay-help p:last-child\{color:var\(--fg\)\}/);
   assert.doesNotMatch(css, /#replay-help p:(?!last-child)[^{]*\{[^}]*muted/);

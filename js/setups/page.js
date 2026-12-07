@@ -1568,7 +1568,8 @@ function renderReplayBar() {
         h('p', {}, h('span', { class: 'swatch bump' }), 'Along the bottom: a wheel is on its bump stop, with the setup selected here.'),
         h('p', {}, 'The ground lines under the car have the same colours at those places.'),
         h('p', {}, 'Scroll over the timeline to zoom in and out. Shift and scroll moves it.'),
-        h('p', {}, 'Double-click the G chart to clear the part you have played.')));
+        h('p', {}, 'Double-click the G chart to clear the part you have played.'),
+        h('p', {}, 'Map colours: red where the car slows down, green where it speeds up.')));
     updateReplayControls();
   }
   if (focused) document.getElementById(focused)?.focus();
