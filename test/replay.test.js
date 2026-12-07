@@ -112,16 +112,16 @@ test('driving, the whole drive thinned to every 20th record: 95% of the loaded-w
   assert.ok(quantile(res, 0.95) < 0.005, `95th percentile ${quantile(res, 0.95)}`);
 });
 
-// Measured on these two pieces: 95th percentile 8.1 mm (air) and 6.8 mm (bump). Two causes found:
-// the recorded pitch and roll are right to about 0.3 degrees, which is about 4 mm over half the
-// track; and at impacts the recorded tyre load includes the tyre's damping force, so load / stiffness
-// overstates the squash. The simple tyre model stays; these limits are the ruling for these pieces.
-test('the hardest pieces (landings, the largest compression): 95% of the loaded-wheel residuals are under 10 mm and half of them under 3 mm', () => {
+// Measured on these two pieces with the tyre's damping in its squash: 95th percentile 6.8 mm (air)
+// and 6.0 mm (bump), half under 1.7 and 1.4 mm (without it: 8.1 and 6.8 mm). What is left: the recorded pitch and roll are right to about 0.15 to 0.3 degrees, which is 2 to
+// 4 mm over half the track. The rest is not explained by the ground's slope under the tyre, the
+// wheel's lean or another tyre stiffness. These limits are the ruling for these pieces.
+test('the hardest pieces (landings, the largest compression): 95% of the loaded-wheel residuals are under 8 mm and half of them under 2.5 mm', () => {
   for (const c of [air, bump]) {
     const res = loadedResiduals(c);
     assert.ok(res.length > 500);
-    assert.ok(quantile(res, 0.95) < 0.010, `95th percentile ${quantile(res, 0.95)}`);
-    assert.ok(quantile(res, 0.5) < 0.003, `median ${quantile(res, 0.5)}`);
+    assert.ok(quantile(res, 0.95) < 0.008, `95th percentile ${quantile(res, 0.95)}`);
+    assert.ok(quantile(res, 0.5) < 0.0025, `median ${quantile(res, 0.5)}`);
   }
 });
 
@@ -138,6 +138,43 @@ test('travel inverts the page model: forces(travel).x equals the recorded spring
     });
   }
   assert.equal(r.held, 0);
+});
+
+/** The tyre's vertical stiffness (N/m) of wheel k at record i, at its recorded pressure. */
+const tyreK = (c, i, k) => { const t = given.tyres[k < 2 ? 'front' : 'rear']; return t.stiffnessDeflated + t.stiffnessPerPsi * c.wheelsPressure[i * 4 + k]; };
+
+test('tyre damping: at a landing the squash lags the load', () => {
+  // Air fixture, front left (wheel 0), record 78: the first record with load after 5 records in
+  // the air; load 3,945 N, which is 20.4 mm of squash by load / k. The tyre lands round, and in
+  // the one record (3 ms) since, with c / k about 2.6 ms, its squash has reached
+  // 1 - exp(-dt k / c) of load / k: 14.0 mm, 6.4 mm short.
+  const i = 78, k = 0, tyre = given.tyres.front;
+  assert.ok(air.wheelLoad[(i - 1) * 4 + k] <= 0 && air.wheelLoad[i * 4 + k] > 0);
+  const kt = tyreK(air, i, k), load = air.wheelLoad[i * 4 + k], still = load / kt;
+  assert.ok(still > 0.003);
+  const w = buildReplay(air, given).at(air.t[i]).wheels[k];
+  const lagged = still * (1 - Math.exp(-(air.t[i] - air.t[i - 1]) * kt / tyre.damping));
+  assert.ok(Math.abs((tyre.radius - w.radius) - lagged) < 1e-6, `squash ${tyre.radius - w.radius}`);
+  assert.ok(still - lagged > 0.003);
+  // without damping the squash is load / k at once
+  const undamped = { ...given, tyres: { front: { ...given.tyres.front, damping: 0 }, rear: { ...given.tyres.rear, damping: 0 } } };
+  const u = buildReplay(air, undamped).at(air.t[i]).wheels[k];
+  assert.ok(Math.abs(u.radius - (tyre.radius - still)) < 1e-6);
+});
+
+test('tyre damping: at standstill the squash is load / k', () => {
+  const r = buildReplay(still, given);
+  let seen = 0;
+  for (let i = 0; i < still.n && still.t[i] < 0.9; i++) {
+    if (still.t[i] < 0.1) continue;
+    const m = r.at(still.t[i]);
+    m.wheels.forEach((w, k) => {
+      const expected = given.tyres[w.w].radius - still.wheelLoad[i * 4 + k] / tyreK(still, i, k);
+      assert.ok(Math.abs(w.radius - expected) < 5e-5, `record ${i}, wheel ${k}: ${w.radius - expected}`);
+    });
+    seen++;
+  }
+  assert.ok(seen > 200);
 });
 
 test('a wheel without load is airborne and its residual is NaN', () => {

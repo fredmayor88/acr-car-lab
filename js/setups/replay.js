@@ -13,6 +13,12 @@
 //   unit vector pointing backwards along the tyre).
 // - The body's pitch and roll are recorded; its height is not. It is fitted so the loaded wheels'
 //   centres sit their tyres' loaded radius above their contact points.
+// - The tyre's load (`wheelLoad`, N) is recorded; its squash is not. The game's tyre is a spring
+//   with damping, and the recorded load is both: k s + c ds/dt = load, with k its stiffness at the
+//   recorded pressure and c its damping (the car data's `damping`, N s/m). The squash s is
+//   stepped from record to record by that equation, so at an impact it lags the load. The loaded
+//   radius is the tyre's radius less s. A wheel without load has no squash, so a landing starts
+//   from a round tyre. Without damping in the data, s = load / k.
 //
 // The conventions, found on the recording of the Stratos (ACR 0.7) against the contact points:
 // - `heading` = atan2(-forward.x, forward.z), forward being the car's direction on the level: the
@@ -42,6 +48,10 @@ export const FIT_MM = 3, HELD_SHARE = 0.01;
 const STEP = 0.001; // table step, m of wheel travel
 const REACH = 0.15; // on an axle without stops, the travel looked at each way (m)
 const STILL_KMH = 0.5, STILL_S = 0.5; // a standstill: under this speed for at least this long
+// Records further apart than this (a lost stretch): the tyre's squash starts again at load / k, as
+// at the first record. A recording thinned to every 20th record (test/fixtures/replay-drive.bin,
+// 0.06 s apart) is so at every record: its squash is load / k throughout, on purpose.
+const SQUASH_RESTART_S = 0.05;
 const WHEELS = [['front', 1], ['front', -1], ['rear', 1], ['rear', -1]]; // [axle, side]; side 1 = left
 
 /**
@@ -215,9 +225,16 @@ export function buildReplay(cols, given) {
     const [w, side] = WHEELS[k], F = frame[w], { c } = geometryAt(geo[w], t);
     return [side * (F.half - c[0]), F.yc + c[1], F.z + c[2]];
   };
-  const loadedRadius = (k, load, psi) => {
-    const tyre = given.tyres[WHEELS[k][0]];
-    return load > 0 ? tyre.radius - load / (tyre.stiffnessDeflated + (tyre.stiffnessPerPsi || 0) * psi) : tyre.radius;
+  // the tyre's squash of each wheel, stepped record to record (see the top of the file)
+  const squash = new Float64Array(4);
+  const squashStep = (i, k, load) => {
+    const tyre = given.tyres[WHEELS[k][0]], c = tyre.damping || 0;
+    const kt = tyre.stiffnessDeflated + (tyre.stiffnessPerPsi || 0) * cols.wheelsPressure[i * 4 + k];
+    const dt = i ? cols.t[i] - cols.t[i - 1] : Infinity;
+    if (load <= 0) squash[k] = 0;
+    else if (!c || dt > SQUASH_RESTART_S) squash[k] = load / kt;
+    else squash[k] += (load / kt - squash[k]) * (1 - Math.exp(-dt * kt / c));
+    return load > 0 ? tyre.radius - squash[k] : tyre.radius;
   };
 
   // every record: steering, loaded radius, ground (its own level frame), pose
@@ -238,7 +255,7 @@ export function buildReplay(cols, given) {
       const g = [d[0] * f.left[0] + d[2] * f.left[2], d[1], d[0] * f.forward[0] + d[2] * f.forward[2]];
       ground.set(g, q);
       const load = cols.wheelLoad[i * 4 + k];
-      radius[i * 4 + k] = loadedRadius(k, load, cols.wheelsPressure[i * 4 + k]);
+      radius[i * 4 + k] = squashStep(i, k, load);
       if (w === 'front') {
         // the tyre's direction on the level, against the car's forward (left +), less the toe the
         // geometry gives at this travel (toe-in turns a left wheel to the right)
