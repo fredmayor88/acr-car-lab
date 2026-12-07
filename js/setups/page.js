@@ -1616,6 +1616,8 @@ async function openDriveFile() {
   if (!file) return;
   const run = ++replayRun;
   listRun++; // a list still being made is not wanted now
+  RL.progress = null; // a drive being loaded from the app is dropped, with its line
+  if (RL.state === 'loading') RL.state = 'closed';
   DF.error = '';
   DF.loading = run;
   renderReplayBar();
@@ -1637,7 +1639,11 @@ async function openDriveFile() {
     DF.error = e instanceof DriveFileError && e.code === 'newer'
       ? 'This file was saved by a newer version of this page. Reload the page, then open the file again.'
       : 'This file is not a saved drive.';
-    renderReplayBar();
+    if (S.replay) { // a drive that cannot be shown: nothing of it stays
+      S.replay = null;
+      store.remove('replay').catch(() => {});
+      renderAll();
+    } else renderReplayBar();
   }
 }
 

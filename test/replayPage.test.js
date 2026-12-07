@@ -1231,3 +1231,24 @@ test('drive round 39: the car triangle on the map is 16 px wide and 23 px high, 
   assert.ok(/ctx\.moveTo\(cx, cy - 14\);\s+ctx\.lineTo\(cx \+ 8, cy \+ 9\);\s+ctx\.lineTo\(cx - 8, cy \+ 9\);\s+ctx\.closePath\(\);\s+ctx\.fill\(\);/.test(draw), 'the three points');
   assert.ok(!/small triangle/.test(draw), 'the comment does not say small');
 });
+
+test('drive round 38 fix 1: a chosen file takes over cleanly, a drive that cannot be shown is a refused file, the lines look right', () => {
+  const open = body('openDriveFile');
+  const take = open.slice(open.indexOf('++replayRun'));
+  // B: what the file cancels leaves nothing behind, and only once a file is chosen
+  assert.ok(open.indexOf('pickFiles(') < open.indexOf('RL.progress = null'), 'nothing is cancelled before a file is chosen');
+  assert.match(take, /listRun\+\+;[\s\S]*RL\.progress = null;/);
+  assert.match(take, /if \(RL\.state === 'loading'\) RL\.state = 'closed';/);
+  assert.ok(take.indexOf('RL.progress = null') < take.indexOf('renderReplayBar()'), 'before the first draw');
+  // C: useReplay throwing ends as a refused file
+  const caught = open.slice(open.indexOf('} catch (e) {'));
+  assert.match(caught, /if \(S\.replay\) \{[\s\S]*?S\.replay = null;[\s\S]*?store\.remove\('replay'\)[\s\S]*?renderAll\(\);[\s\S]*?\} else renderReplayBar\(\);/);
+  assert.ok(caught.indexOf('DF.error =') < caught.indexOf('renderAll()'), 'the line is set before the page is drawn again');
+  assert.ok(open.indexOf('useReplay(') < open.indexOf('keepReplay()'), 'kept only after it was shown');
+  // E and F
+  assert.match(css, /\.replayline\.bad\{[^}]*color:var\(--warn-text\)/);
+  assert.ok(css.indexOf('.replayline{') < css.indexOf('.replayline.bad{'), 'after .replayline');
+  assert.match(css, /\.replayline\.hint\{margin:0\}/);
+  assert.match(css, /\.replayrow \+ \.replayline\.hint\{margin:6px 0 0\}/);
+  assert.ok(css.indexOf('.replayline.hint{margin:0}') < css.indexOf('.replayrow + .replayline.hint{'), 'the row rule comes later');
+});

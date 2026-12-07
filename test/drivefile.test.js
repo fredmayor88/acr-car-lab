@@ -218,3 +218,43 @@ test('not-a-drive: a column named twice', () => {
   const h = goodHeader(); h.columns = [...h.columns, { name: 'gear', type: 'i32', per: 1 }];
   refused(header(h, new Uint8Array(goodBody().length + 4)), 'not-a-drive');
 });
+
+test('not-a-drive: a column type that is not a string, even one that turns into a good name', () => {
+  for (const type of [{ toString: 1 }, ['f64'], 5, null, true]) {
+    const h = goodHeader(); h.columns = [...h.columns, { name: 'x', type, per: 1 }];
+    refused(header(h, new Uint8Array(goodBody().length + 8)), 'not-a-drive');
+  }
+  const own = goodHeader(); own.columns[0] = { name: 'clock', type: ['f64'], per: 1 };
+  refused(header(own, goodBody()), 'not-a-drive');
+});
+
+// a file of two records whose time column is t0, t1
+const withTimes = (t0, t1) => {
+  const h = goodHeader({ n: 2 });
+  const per = Object.values(FIELDS).reduce((a, { n }) => a + 4 * n, 0);
+  const body = new Uint8Array(2 * (16 + per));
+  const dv = new DataView(body.buffer);
+  dv.setFloat64(16, t0, true); // the clock column is 16 bytes (2 x f64), then t
+  dv.setFloat64(24, t1, true);
+  return header(h, body);
+};
+
+test('the time column: finite, never going back, equal neighbours allowed, at most 6 hours', () => {
+  assert.equal(decodeDrive(withTimes(0, 1)).cols.t[1], 1);
+  assert.equal(decodeDrive(withTimes(5, 5)).cols.t[1], 5);
+  assert.equal(decodeDrive(withTimes(0, 21600)).cols.t[1], 21600);
+  refused(withTimes(0, 21600.001), 'not-a-drive');
+  refused(withTimes(0, 1e9), 'not-a-drive');
+  refused(withTimes(1, 0), 'not-a-drive');
+  refused(withTimes(0, NaN), 'not-a-drive');
+  refused(withTimes(NaN, 1), 'not-a-drive');
+  refused(withTimes(0, Infinity), 'not-a-drive');
+  refused(withTimes(-Infinity, 0), 'not-a-drive');
+});
+
+test('started must give a valid date', () => {
+  for (const s of [1e300, 8.64e15 + 1, -8.64e15 - 1]) {
+    refused(header(goodHeader({ started: s }), goodBody()), 'not-a-drive');
+  }
+  assert.equal(decodeDrive(header(goodHeader({ started: 8.64e15 }), goodBody())).started.getTime(), 8.64e15);
+});

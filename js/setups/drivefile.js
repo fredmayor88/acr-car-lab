@@ -14,6 +14,8 @@ export const DRIVE_FILE_EXT = '.acrdrive';
 const MAGIC = 'ACRDRIVE';
 const TYPES = { f64: Float64Array, f32: Float32Array, i32: Int32Array };
 const NAME_MAX = 100;
+// the longest drive a file may hold, in seconds (the app keeps 15 minutes today); stops a made-up time span from asking the page for gigabytes
+const MAX_SPAN_S = 6 * 3600;
 const LITTLE = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1; // the machine's own byte order
 
 /** code: 'not-a-drive' (not a drive file, or damaged) | 'newer' (saved by a newer version of the page) */
@@ -72,7 +74,7 @@ export function decodeDrive(bytes) {
   if (head.version > DRIVE_FILE_VERSION) throw new DriveFileError('newer', 'saved by a newer version');
   if (!whole(head.n) || head.n < 1) throw bad('n');
   if (typeof head.step !== 'number' || !Number.isFinite(head.step) || head.step < 0) throw bad('step');
-  if (typeof head.started !== 'number' || !Number.isFinite(head.started)) throw bad('started');
+  if (typeof head.started !== 'number' || !Number.isFinite(new Date(head.started).getTime())) throw bad('started');
   if (typeof head.carModel !== 'string' || typeof head.track !== 'string') throw bad('names');
   if (!Array.isArray(head.columns)) throw bad('columns');
   // the sizes against the real length, before any array is made
@@ -80,7 +82,7 @@ export function decodeDrive(bytes) {
   let total = 0;
   const seen = new Map();
   for (const c of head.columns) {
-    if (!c || typeof c.name !== 'string' || !Object.hasOwn(TYPES, c.type) || !whole(c.per) || c.per < 1) throw bad('a column');
+    if (!c || typeof c.name !== 'string' || typeof c.type !== 'string' || !Object.hasOwn(TYPES, c.type) || !whole(c.per) || c.per < 1) throw bad('a column');
     if (seen.has(c.name)) throw bad('a column twice');
     total += head.n * c.per * TYPES[c.type].BYTES_PER_ELEMENT;
     if (!Number.isFinite(total) || total > rest) throw bad('the columns are longer than the file');
@@ -107,6 +109,10 @@ export function decodeDrive(bytes) {
     }
     at += bytes;
   }
+  // the time: finite, never going back, and not longer than a drive can be
+  const t = cols.t;
+  for (let k = 0; k < t.length; k++) if (!Number.isFinite(t[k]) || (k > 0 && t[k] < t[k - 1])) throw bad('the time');
+  if (t[t.length - 1] - t[0] > MAX_SPAN_S) throw bad('the time is too long');
   return { cols, carModel: head.carModel.slice(0, NAME_MAX), track: head.track.slice(0, NAME_MAX), started: new Date(head.started) };
 }
 
