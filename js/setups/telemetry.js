@@ -493,13 +493,15 @@ export function mapKinds(cols) {
   return k;
 }
 
-/** The map's radius after one wheel notch (deltaY): zoomed in by 1.25 for deltaY < 0, out for deltaY > 0,
- *  unchanged for 0 or a value that is not a number; kept within 25 m and 400 m. A radius that is not a
- *  finite positive number counts as 80. */
-export function mapZoom(radius, deltaY) {
-  let r = Number.isFinite(radius) && radius > 0 ? radius : 80;
-  if (Number.isFinite(deltaY)) r = deltaY < 0 ? r / 1.25 : deltaY > 0 ? r * 1.25 : r;
-  return Math.max(25, Math.min(400, r));
+/** The map's radius after a wheel event: zoomed by 1.25 for a full notch (deltaY 100 pixels, 3 lines, or
+ *  1 page, towards the reader: out; away: in), by a part of that for a smaller turn (a trackpad sends
+ *  many small ones), never by more than one notch an event. deltaMode: 0 pixels, 1 lines, 2 pages (any
+ *  other counts as 0). Unchanged for deltaY 0 or not a number; kept within 25 m and 400 m. A radius
+ *  that is not a finite positive number counts as 80. */
+export function mapZoom(radius, deltaY, deltaMode = 0) {
+  const r = Number.isFinite(radius) && radius > 0 ? radius : 80;
+  const turn = Number.isFinite(deltaY) ? Math.max(-1, Math.min(1, deltaY / ([100, 3, 1][deltaMode] ?? 100))) : 0;
+  return Math.max(25, Math.min(400, r * 1.25 ** turn));
 }
 
 /** The map's line around record i, in the car's frame of that record (frame: levelFrame(cols, i)):

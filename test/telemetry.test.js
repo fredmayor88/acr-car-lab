@@ -919,8 +919,24 @@ test('mapZoom: a wheel notch changes the map radius by 1.25, kept within 25 m an
   close(mapZoom(-5, -100), 64, 'negative counts as 80');
   let r = 80;
   // four notches each way (eight in from 80 would run into the 25 m limit: 80 / 1.25^8 is 13)
-  for (let k = 0; k < 4; k++) r = mapZoom(r, -1);
-  for (let k = 0; k < 4; k++) r = mapZoom(r, 1);
+  for (let k = 0; k < 4; k++) r = mapZoom(r, -100);
+  for (let k = 0; k < 4; k++) r = mapZoom(r, 100);
   close(r, 80, 'four in, four out');
-  assert.equal(mapZoom(mapZoom(mapZoom(mapZoom(mapZoom(mapZoom(mapZoom(mapZoom(80, -1), -1), -1), -1), -1), -1), -1), -1), 25, 'eight in stops at 25');
+  assert.equal(mapZoom(mapZoom(mapZoom(mapZoom(mapZoom(mapZoom(mapZoom(mapZoom(80, -100), -100), -100), -100), -100), -100), -100), -100), 25, 'eight in stops at 25');
+});
+
+test('mapZoom: the zoom follows how far the wheel was turned, one notch at most per event', () => {
+  const close = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-9, `${what}: ${a} vs ${b}`);
+  close(mapZoom(80, -50), 80 / 1.25 ** 0.5, 'half a notch in');
+  close(mapZoom(80, 10), 80 * 1.25 ** 0.1, 'a tenth out');
+  close(mapZoom(80, -240), 64, 'never more than one notch');
+  close(mapZoom(80, 1000), 100, 'never more than one notch, out');
+  close(mapZoom(80, 3, 1), 100, 'three lines');
+  close(mapZoom(80, -3, 1), 64, 'three lines in');
+  close(mapZoom(80, 1, 1), 80 * 1.25 ** (1 / 3), 'one line');
+  close(mapZoom(80, 1, 2), 100, 'a page');
+  close(mapZoom(80, -100, 7), 64, 'an unknown mode counts as pixels');
+  let r = 80;
+  for (let k = 0; k < 25; k++) r = mapZoom(r, -4);
+  close(r, 80 / 1.25, 'a slow trackpad scroll of 100 px is one notch');
 });

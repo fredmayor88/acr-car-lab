@@ -683,9 +683,11 @@ test('drive round 14: the scroll wheel zooms the map, caught on the stage before
   const guardRun = w.indexOf('!S.replay'), rect = w.indexOf('getBoundingClientRect()'), prevent = w.indexOf('e.preventDefault()'), stop = w.indexOf('e.stopPropagation()');
   assert.ok(guardRun > 0 && rect > guardRun && prevent > rect && stop > rect, 'run and rectangle are checked before anything is prevented');
   assert.match(w, /replaymapbox/);
-  assert.match(w, /mapZoom\(RP\.mapRadius, e\.deltaY\)/);
-  assert.match(w, /localStorage\.setItem\(MAPRADIUS_KEY/);
-  assert.match(w, /RP\.dirty = true/);
+  assert.match(w, /mapZoom\(RP\.mapRadius, e\.deltaY, e\.deltaMode\)/);
+  // stored and redrawn only when the radius changed
+  const changed = w.indexOf('!== RP.mapRadius') > 0 ? w.indexOf('!== RP.mapRadius') : w.indexOf('=== RP.mapRadius');
+  assert.ok(changed > w.indexOf('e.stopPropagation()'), 'checked after the event is taken');
+  assert.ok(w.indexOf('localStorage.setItem(MAPRADIUS_KEY') > changed && w.indexOf('RP.dirty = true') > changed, 'stored and redrawn after the check');
   // the canvas keeps letting the pointer through
   assert.match(css, /\.replaymap\{[^}]*pointer-events:none/);
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');

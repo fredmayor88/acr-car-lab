@@ -1191,8 +1191,10 @@ function mapWheel(e) {
   if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return;
   e.preventDefault();
   e.stopPropagation();
-  RP.mapRadius = mapZoom(RP.mapRadius, e.deltaY);
-  localStorage.setItem(MAPRADIUS_KEY, String(RP.mapRadius));
+  const radius = mapZoom(RP.mapRadius, e.deltaY, e.deltaMode);
+  if (radius === RP.mapRadius) return; // a sideways scroll, or the limit: nothing to store or draw
+  RP.mapRadius = radius;
+  localStorage.setItem(MAPRADIUS_KEY, String(radius));
   RP.dirty = true; // the next frame draws the map again, also while paused
 }
 
