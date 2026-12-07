@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { columns, slice, join, staticNames, drives, driveLine, marks, ground, gearText, playStep, playKey, travel, mapLine, mapAround, zoomSpan, followSpan, panSpan,
+import { columns, slice, join, staticNames, drives, driveLine, marks, ground, gearText, playStep, playKey, travel, wheelStates, mapLine, mapAround, zoomSpan, followSpan, panSpan,
   FIELDS, RECORD_BYTES, PACKET_BYTES } from '../js/setups/telemetry.js';
 import { levelFrame } from '../js/setups/replay.js';
 
@@ -446,7 +446,7 @@ test('ground: the first and last records, one record, no records', () => {
   });
   const c = slice(air, 10, 11), one = ground(c, 0);
   assert.deepEqual(one.lines, SIDES.map(([fw, rw]) => [contactIn(c, 0, 0, rw), contactIn(c, 0, 0, fw)]));
-  assert.deepEqual(ground(slice(air, 0, 0), 0), { lines: [[], []], cross: [] });
+  assert.deepEqual(ground(slice(air, 0, 0), 0), { lines: [[], []], cross: [], kinds: null });
 });
 
 test('gearText: the game counts 0 reverse, 1 neutral, 2 first gear', () => {
@@ -628,4 +628,77 @@ test('travel: on the recorded drive, a unit direction and an angle from 0 to 90'
     seen++;
   }
   assert.ok(seen > 50);
+});
+
+// ------------------------------------------------------------------ the ground's colours
+
+test('wheelStates: per record and wheel, 1 in the air, 2 on the bump stop, from the marks; the air wins', () => {
+  const n = 100, c = { n, t: Float64Array.from({ length: n }, (_, r) => r * 0.003) };
+  const t = c.t;
+  const s = wheelStates(c, [
+    { kind: 'air', wheel: 2, from: t[10], to: t[20] },
+    { kind: 'bump', wheel: 2, from: t[15], to: t[30] },
+    { kind: 'bump', wheel: 1, from: t[40], to: t[50] },
+    { kind: 'air', wheel: 3, from: t[99], to: t[99] }, // a run of the last record alone
+  ]);
+  assert.equal(s.length, 4);
+  for (const a of s) assert.ok(a instanceof Uint8Array && a.length === n);
+  const want = [0, 1, 2, 3].map(() => new Uint8Array(n));
+  for (let r = 10; r < 20; r++) want[2][r] = 1; // the air mark: from its first record up to the first record after it
+  for (let r = 20; r < 30; r++) want[2][r] = 2; // the bump mark, where the air mark does not cover it
+  for (let r = 40; r < 50; r++) want[1][r] = 2;
+  want[3][99] = 1;
+  assert.deepEqual(s, want);
+  assert.deepEqual(wheelStates(c, []), [0, 1, 2, 3].map(() => new Uint8Array(n)));
+});
+
+test('wheelStates on the air fixture agrees with its air marks within one record per wheel', () => {
+  const mk = marks(air, new Float32Array(air.n * 4), null), s = wheelStates(air, mk);
+  for (let w = 0; w < 4; w++) {
+    const on = s[w].reduce((k, v) => k + (v === 1), 0) * air.step;
+    const long = mk.filter(m => m.wheel === w).reduce((k, m) => k + m.to - m.from, 0);
+    assert.ok(Math.abs(on - long) <= air.step * 1.01, `wheel ${w}: ${on} s marked, ${long} s of marks`);
+  }
+});
+
+test('ground with states: ahead the front wheel\'s state, behind the rear wheel\'s, one kind per point', () => {
+  const s = wheelStates(air, marks(air, new Float32Array(air.n * 4), null));
+  // the front left is in the air from record 162 on; the rear left from 245 to 256
+  assert.equal(s[0][161], 0); assert.equal(s[0][162], 1); assert.equal(s[2][244], 0); assert.equal(s[2][250], 1); assert.equal(s[2][256], 0);
+  const before = ground(air, 150, { states: s });
+  const left = before.lines[0], kinds = before.kinds[0];
+  assert.equal(before.kinds.length, 2);
+  before.kinds.forEach((k, side) => { assert.ok(k instanceof Uint8Array); assert.equal(k.length, before.lines[side].length); });
+  const frontZ = contactIn(air, 150, 150, 0)[2], rearZ = contactIn(air, 150, 150, 2)[2];
+  assert.ok(left.some((p, k) => p[2] > frontZ + 0.1 && kinds[k] === 1), 'ahead: the front left will be in the air');
+  assert.ok(left.every((p, k) => !(p[2] < rearZ - 0.01) || kinds[k] === 0), 'behind: the rear left was not');
+  const after = ground(air, 268, { states: s });
+  const rear = contactIn(air, 268, 268, 2), rz = rear[2];
+  assert.ok(after.lines[0].some((p, k) => p[2] < rz - 0.1 && after.kinds[0][k] === 1), 'behind: the rear left was in the air');
+  assert.equal(after.kinds[0][nearestIndex(rear, after.lines[0])], 0, 'not at the contact point');
+  // without states: no kinds, and the same lines and cross lines
+  const plain = ground(air, 268);
+  assert.equal(plain.kinds, null);
+  assert.deepEqual(plain.lines, after.lines);
+  assert.deepEqual(plain.cross, after.cross);
+});
+
+test('ground with states between the axles: the trailing wheel\'s state for u < 0.5, the leading wheel\'s from 0.5 on', () => {
+  const c = driven({ h: 0, travel: [0, 0, 1] }), i = 200, n = c.n; // 5 cm a record, wheelbase 2.2 m
+  const none = () => [0, 1, 2, 3].map(() => new Uint8Array(n));
+  const between = (states, side, fw, rw) => {
+    const g = ground(c, i, { states });
+    const zr = contactIn(c, i, i, rw)[2], zf = contactIn(c, i, i, fw)[2];
+    return g.lines[side].map((p, k) => [(p[2] - zr) / (zf - zr), g.kinds[side][k]]).filter(([u]) => u > 0.01 && u < 0.99);
+  };
+  // the rear left in the air from now on: the first half between the axles (its track ahead of it) shows it
+  const a = none();
+  a[2].fill(1, i);
+  const ua = between(a, 0, 0, 2);
+  assert.ok(ua.length > 30);
+  for (const [u, k] of ua) assert.equal(k, u < 0.5 - 0.02 ? 1 : u >= 0.5 + 0.02 ? 0 : k, `u ${u}`);
+  // the front right on its bump stop until now: the second half (its track behind it) shows it
+  const b = none();
+  b[1].fill(2, 0, i + 1);
+  for (const [u, k] of between(b, 1, 1, 3)) assert.equal(k, u < 0.5 - 0.02 ? 0 : u >= 0.5 + 0.02 ? 2 : k, `u ${u}`);
 });

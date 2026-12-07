@@ -20,7 +20,7 @@ import { connectFailure, createCompanion, permissionState, refusalText, saveChan
   watchPermission } from './companion.js';
 import * as store from './store.js';
 import { RECORD_BYTES, columns, driveLine, drives, followSpan, gearText, ground, join, mapAround, marks, panSpan, playKey,
-  playStep, travel, zoomSpan } from './telemetry.js';
+  playStep, travel, wheelStates, zoomSpan } from './telemetry.js';
 import { buildReplay, checkSetup, levelFrame } from './replay.js';
 import { applyToSetups, compoundForSurface, isGearingParam, onChange as onSharedGearing,
   publish as publishGearing, read as readSharedGearing, readCurrent, recordFromSetups,
@@ -1203,24 +1203,27 @@ function replayGiven() {
 }
 
 /**
- * The replay, its timeline marks and the setup check, for the setup on screen: all three built
- * before any is set, so a failure leaves the run as it was built for RP.built.
+ * The replay, its timeline marks, the wheels' states from them (for the ground lines) and the setup
+ * check, for the setup on screen: all four built before any is set, so a failure leaves the run as
+ * it was built for RP.built.
  */
 function rebuildReplay() {
   const R = S.replay, given = replayGiven();
   const replay = buildReplay(R.cols, given);
   const mk = marks(R.cols, replay.travel, { front: S.axles.front.stopTravels().bump, rear: S.axles.rear.stopTravels().bump });
   const check = checkSetup(R.cols, given);
+  const states = wheelStates(R.cols, mk);
   R.replay = replay;
   R.marks = mk;
   R.check = check;
+  R.states = states;
   RP.built = RP.pending = replayKey();
   RP.dirty = true;
 }
 
 /** A run onto the page: { cols, drive: { track, started } }. Starts paused, at its start. */
 function useReplay({ cols, drive }) {
-  S.replay = { cols, drive, replay: null, marks: [], check: null, time: cols.t[0] ?? 0, playing: false, dir: 1, speed: replaySpeed() };
+  S.replay = { cols, drive, replay: null, marks: [], check: null, states: null, time: cols.t[0] ?? 0, playing: false, dir: 1, speed: replaySpeed() };
   RL.state = 'closed';
   RL.progress = null;
   RP.trace = null;
@@ -1517,6 +1520,7 @@ function renderReplayBar() {
         h('p', {}, 'Grey shape: how far the suspension is pressed in, for the wheel that is pressed in the most. Higher means further in.'),
         h('p', {}, h('span', { class: 'swatch air' }), 'Along the top: a wheel is in the air.'),
         h('p', {}, h('span', { class: 'swatch bump' }), 'Along the bottom: a wheel is on its bump stop, with the setup selected here.'),
+        h('p', {}, 'The ground lines under the car have the same colours at those places.'),
         h('p', {}, 'Scroll over the timeline to zoom in and out. Shift and scroll moves it.')));
     updateReplayControls();
   }
@@ -1914,7 +1918,7 @@ function drawMoment() {
   for (const wh of mo.wheels) under[wh.w][wh.side] = wh.airborne ? null : wh.ground[1];
   // the level frame of the record drawn: the ground, the direction of travel and the map are in it
   const frame = levelFrame(R.cols, mo.index), motion = travel(R.cols, mo.index, frame);
-  view.set({ car: S.game, axles, pose: mo.pose, steer, under, ground: ground(R.cols, mo.index), travel: motion });
+  view.set({ car: S.game, axles, pose: mo.pose, steer, under, ground: ground(R.cols, mo.index, { states: R.states }), travel: motion });
   renderReadout(snap, arb);
   // gear, speed, revs and the slide angle of the record drawn; the text is set only when it changed
   const dash = [['gear', gearText(R.cols.gear[mo.index])], ['speed', `${Math.round(R.cols.speedKmh[mo.index])} km/h`],

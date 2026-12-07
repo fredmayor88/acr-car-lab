@@ -316,10 +316,14 @@ function lastAtMost(A, v, lo, hi) {
  * path, both contact points always included.
  * Cross lines every `crossEvery` metres of the leading pair's mean path: ahead between the two
  * leading tracks, between the axles between the two blends, behind between the two trailing tracks.
+ * With `states` (wheelStates): `kinds`, one Uint8Array per line, the state of each point: that of
+ * the wheel whose track it comes from, at the point's record (behind the trailing wheel, ahead the
+ * leading one, between the axles the trailing wheel's at A(u) for u < 0.5, else the leading
+ * wheel's at B(u)). Without: `kinds` null.
  */
-export function ground(cols, i, { behind = 4, ahead = 4, crossEvery = 0.5 } = {}) {
+export function ground(cols, i, { behind = 4, ahead = 4, crossEvery = 0.5, states = null } = {}) {
   const n = cols.n;
-  if (!n) return { lines: [[], []], cross: [] };
+  if (!n) return { lines: [[], []], cross: [], kinds: states ? [new Uint8Array(0), new Uint8Array(0)] : null };
   i = Math.max(0, Math.min(n - 1, i));
   const f = levelFrame(cols, i), P = cols.tyreContactPoint;
   const { wheel, front, rear } = paths(cols);
@@ -336,7 +340,8 @@ export function ground(cols, i, { behind = 4, ahead = 4, crossEvery = 0.5 } = {}
     for (let k = 0; k < 3; k++) d[k] = (u ? P[q + k] + (P[q + 12 + k] - P[q + k]) * u : P[q + k]) - f.origin[k];
     return [d[0] * f.left[0] + d[2] * f.left[2], d[1], d[0] * f.forward[0] + d[2] * f.forward[2]];
   };
-  const track = (w, s) => point(recordAt(wheel[w], s), w);
+  // the state of wheel w at record x (with a fraction): that of the record the point is in
+  const state = (x, w) => (states ? states[w][Math.floor(x)] : 0);
   const meanAt = (M, x) => { const r = Math.floor(x), u = x - r; return u ? M[r] + (M[r + 1] - M[r]) * u : M[r]; };
 
   // backwards: the level displacement of the frame's origin from record i - 1 to i + 1 against forward
@@ -349,21 +354,30 @@ export function ground(cols, i, { behind = 4, ahead = 4, crossEvery = 0.5 } = {}
   const sides = [[0, 2], [1, 3]].map(([fw, rw]) => {
     const lead = back ? rw : fw, trail = back ? fw : rw, SA = wheel[trail], SB = wheel[lead];
     const q = i * 12, L = Math.hypot(P[q + lead * 3] - P[q + trail * 3], P[q + lead * 3 + 2] - P[q + trail * 3 + 2]);
-    const blend = u => {
-      const A = track(trail, SA[i] + u * L), B = track(lead, SB[i] - (1 - u) * L);
-      return [0, 1, 2].map(k => (1 - u) * A[k] + u * B[k]);
+    // P(u), and the state of the point: the trailing wheel's at A(u) for u < 0.5, else the leading one's at B(u)
+    const blendAt = u => {
+      const xa = recordAt(SA, SA[i] + u * L), xb = recordAt(SB, SB[i] - (1 - u) * L);
+      const A = point(xa, trail), B = point(xb, lead);
+      return [[0, 1, 2].map(k => (1 - u) * A[k] + u * B[k]), u < 0.5 ? state(xa, trail) : state(xb, lead)];
     };
+    const blend = u => blendAt(u)[0];
     const far = Math.min(behind, SA[i] - SA[0]), end = Math.min(ahead, SB[n - 1] - SB[i]); // what the run has
-    const line = [];
-    if (n === 1) return { lead, trail, L, far, end, blend, line: [point(0, trail), point(0, lead)] };
-    if (far > steps(far) * POINT_M + 1e-6) line.push(track(trail, SA[i] - far));
-    for (let k = steps(far); k > 0; k--) line.push(track(trail, SA[i] - k * POINT_M));
-    line.push(point(i, trail));
-    for (let k = 1; k * POINT_M < L - 1e-6; k++) line.push(blend(k * POINT_M / L));
-    line.push(point(i, lead));
-    for (let k = 1; k <= steps(end); k++) line.push(track(lead, SB[i] + k * POINT_M));
-    if (end > steps(end) * POINT_M + 1e-6) line.push(track(lead, SB[i] + end));
-    return { lead, trail, L, far, end, blend, line };
+    const line = [], kind = [];
+    const add = (p, k) => { line.push(p); kind.push(k); };
+    const on = (w, x) => add(point(x, w), state(x, w)); // wheel w's own track, at record x
+    if (n === 1) {
+      on(trail, 0);
+      on(lead, 0);
+    } else {
+      if (far > steps(far) * POINT_M + 1e-6) on(trail, recordAt(SA, SA[i] - far));
+      for (let k = steps(far); k > 0; k--) on(trail, recordAt(SA, SA[i] - k * POINT_M));
+      on(trail, i);
+      for (let k = 1; k * POINT_M < L - 1e-6; k++) add(...blendAt(k * POINT_M / L));
+      on(lead, i);
+      for (let k = 1; k <= steps(end); k++) on(lead, recordAt(SB, SB[i] + k * POINT_M));
+      if (end > steps(end) * POINT_M + 1e-6) on(lead, recordAt(SB, SB[i] + end));
+    }
+    return { lead, trail, L, far, end, blend, line, kind };
   });
 
   // cross lines only where both lines are
@@ -387,7 +401,22 @@ export function ground(cols, i, { behind = 4, ahead = 4, crossEvery = 0.5 } = {}
       }
     }
   }
-  return { lines: sides.map(s => s.line), cross };
+  return { lines: sides.map(s => s.line), cross, kinds: states ? sides.map(s => Uint8Array.from(s.kind)) : null };
+}
+
+/** Per record and wheel, what the timeline's marks say: -> [4 Uint8Array(n)], 0 nothing, 1 in the air,
+ *  2 on the bump stop (1 where both are). A mark covers the records from its first (time `from`) up
+ *  to, not including, the record at its `to`, as marks() counts its run; a mark with `to` equal to
+ *  `from` (a run of the run's last record alone) covers that record. */
+export function wheelStates(cols, marks) {
+  const n = cols.n, T = cols.t, out = [0, 1, 2, 3].map(() => new Uint8Array(n));
+  for (const m of marks) {
+    const s = out[m.wheel], v = m.kind === 'air' ? 1 : 2;
+    let lo = 0, hi = n;
+    while (lo < hi) { const k = (lo + hi) >> 1; if (T[k] < m.from) lo = k + 1; else hi = k; }
+    for (let r = lo; r < n && (T[r] < m.to || (r === lo && m.to === m.from)); r++) if (s[r] !== 1) s[r] = v;
+  }
+  return out;
 }
 
 // ------------------------------------------------------------------ the direction of travel

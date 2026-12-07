@@ -316,3 +316,29 @@ test('the direction of travel: an arrow on the ground from the middle of the car
   assert.match(doc, /scene\.travel \{ dir: \[x, 0, z\] \} \| null/);
   assert.match(src, /travel: col\('--accent'\)/);
 });
+
+test('ground lines coloured by kind: 0 as before, 1 in the air, 2 on the bump stop, 2 wide; cross lines as they were', () => {
+  const line = (x, y0) => Array.from({ length: 5 }, (_, i) => [x, y0 + 0.01 * i, -2 + i]);
+  const lines = [line(0.7, 0.01), line(-0.7, -0.02)];
+  const cross = [[[0.7, 0.01, 0], [-0.7, -0.02, 0]]];
+  const kinds = [Uint8Array.from([1, 0, 1, 2, 0]), Uint8Array.from([0, 0, 0, 0, 2])];
+  const segs = buildScene({ ...scene, pose: IDENTITY, ground: { lines, cross, kinds } });
+  const style = { 0: ['ground', 1.4], 1: ['air', 2], 2: ['bump', 2] };
+  const want = lines.flatMap((pts, side) => pts.slice(1).map((b, i) => {
+    const [kind, width] = style[kinds[side][i + 1]]; // a segment takes the kind of its second point
+    return { a: pts[i], b, kind, width };
+  }));
+  assert.deepEqual(segs.filter(s => ['ground', 'air', 'bump'].includes(s.kind)), want);
+  assert.deepEqual(segs.filter(s => s.kind === 'grid'), cross.map(([a, b]) => ({ a, b, kind: 'grid', width: 0.6 })));
+  // without kinds (or null): every segment plain
+  for (const g of [{ lines, cross }, { lines, cross, kinds: null }]) {
+    const plain = buildScene({ ...scene, pose: IDENTITY, ground: g });
+    assert.ok(!plain.some(s => s.kind === 'air' || s.kind === 'bump'));
+    assert.equal(plain.filter(s => s.kind === 'ground').length, 8);
+  }
+  const src = readFileSync(new URL('../js/setups/view3d.js', import.meta.url), 'utf8');
+  assert.match(src, /air: col\('--accent'\)/);
+  assert.match(src, /bump: col\('--warn'\)/);
+  const doc = src.slice(src.indexOf('The scene as line segments'), src.indexOf('export function buildScene'));
+  assert.match(doc, /kinds/);
+});

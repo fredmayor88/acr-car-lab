@@ -170,7 +170,8 @@ export class View3D {
     const col = name => css.getPropertyValue(name).trim();
     const colours = { grid: col('--line'), chassis: col('--muted'), link: col('--data'), stop: col('--fg-strong'), arb: col('--fg-strong'),
       tyre: col('--fg'), box: col('--warn'), crew: col('--muted-text'), disc: col('--warn'), spring: col('--accent'), text: col('--muted-text'), pill: col('--bg'),
-      mark: col('--accent-text'), ground: col('--fg'), travel: col('--accent') };
+      mark: col('--accent-text'), ground: col('--fg'), travel: col('--accent'),
+      air: col('--accent'), bump: col('--warn') };
     if (!this.scene) return;
     const segs = buildScene(this.scene, this.exaggerate);
     const lines = [];
@@ -508,9 +509,11 @@ export function layout(scene) {
  *   scene.steer  { front: { 1: rad, [-1]: rad } }: each front hub, and everything on it, turned about
  *                its steering axis (SteerRefBottom to SteerRefUpper), positive to the left. Never
  *                scaled by k.
- *   scene.ground { lines: [left, right], cross: [[a, b], ...] }: one polyline per side of the car
- *                and the cross lines between them, in the level frame, drawn as they are (the pose
- *                does not move them).
+ *   scene.ground { lines: [left, right], cross: [[a, b], ...], kinds }: one polyline per side of the
+ *                car and the cross lines between them, in the level frame, drawn as they are (the pose
+ *                does not move them). kinds (optional): per line one value per point, 0 plain, 1 a
+ *                wheel in the air (accent), 2 on its bump stop (warn); a segment takes its second
+ *                point's, and a coloured one is drawn 2 wide.
  *   scene.travel { dir: [x, 0, z] } | null: with a pose, the car's direction of travel (a level unit
  *                vector in the level frame): an arrow flat on the ground (y = 0) from the frame's
  *                origin, 1.5 m long, with a two-stroke head. The pose does not move it, k does not
@@ -699,9 +702,14 @@ export function buildScene(scene, k = 1) {
   }
   // the ground the wheels ran on, already in the level frame
   if (scene.ground) {
-    for (const pts of scene.ground.lines) {
-      for (let i = 1; i < pts.length; i++) segs.push({ a: pts[i - 1], b: pts[i], kind: 'ground', width: 1.4 });
-    }
+    scene.ground.lines.forEach((pts, side) => {
+      const kinds = scene.ground.kinds?.[side];
+      for (let i = 1; i < pts.length; i++) {
+        // a segment takes the state of its second point: a wheel in the air, or on its bump stop
+        const k = kinds ? kinds[i] : 0;
+        segs.push(k ? { a: pts[i - 1], b: pts[i], kind: k === 1 ? 'air' : 'bump', width: 2 } : { a: pts[i - 1], b: pts[i], kind: 'ground', width: 1.4 });
+      }
+    });
     for (const [a, b] of scene.ground.cross) segs.push({ a, b, kind: 'grid', width: 0.6 });
   }
   // the direction of travel: an arrow flat on the ground from the middle of the car (with a pose only)

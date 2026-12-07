@@ -409,7 +409,7 @@ test('drive round 3: the trace of a span, per pixel column, is the largest compr
 test('drive round 5: the direction of travel to the view, and the slide angle in the box', () => {
   const d = body('drawMoment');
   assert.match(d, /const frame = levelFrame\(R\.cols, mo\.index\), motion = travel\(R\.cols, mo\.index, frame\);/);
-  assert.match(d, /view\.set\(\{[^}]*travel: motion \}\)/);
+  assert.match(d, /view\.set\(\{[^;]*travel: motion \}\);/); // [^;]: the call has { states } inside since round 6
   assert.match(src, /import \{[^}]*\btravel\b[^}]*\} from '\.\/telemetry\.js'/);
   // the row, in the box with gear, speed and revs
   const l = body('layout');
@@ -418,4 +418,21 @@ test('drive round 5: the direction of travel to the view, and the slide angle in
   // the angle as a whole number of degrees, an en dash with no direction; set only when it changed
   assert.match(d, /\['slide', motion \? `\$\{Math\.round\(motion\.angle\)\}°` : '–'\]/);
   assert.match(d, /\.textContent !== /);
+});
+
+test('drive round 6: the ground lines take the marks\' states, built and set with the replay', () => {
+  const b = body('rebuildReplay');
+  const states = b.indexOf('wheelStates('), assign = b.indexOf('R.replay =');
+  assert.ok(states > 0 && assign > states, 'built before any is set');
+  assert.match(b, /const states = wheelStates\(R\.cols, mk\);/);
+  assert.match(b, /R\.replay = replay;\s*R\.marks = mk;\s*R\.check = check;\s*R\.states = states;/);
+  assert.match(src, /import \{[^}]*wheelStates[^}]*\} from '\.\/telemetry\.js'/);
+  assert.match(body('drawMoment'), /ground: ground\(R\.cols, mo\.index, \{ states: R\.states \}\)/);
+  // the help line, directly after the bump stop's
+  const r = body('renderReplayBar');
+  const bump = r.indexOf("'Along the bottom: a wheel is on its bump stop, with the setup selected here.'");
+  const line = r.indexOf("h('p', {}, 'The ground lines under the car have the same colours at those places.')");
+  const scroll = r.indexOf("'Scroll over the timeline to zoom in and out. Shift and scroll moves it.'");
+  assert.ok(bump > 0 && line > bump && scroll > line, 'bump stop line, this line, the scroll line');
+  assert.ok(!/h\('p'/.test(r.slice(bump, line)), 'directly after');
 });
