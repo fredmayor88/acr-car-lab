@@ -581,14 +581,14 @@ export function playKey(playing, shift, dir) {
 
 /** Whether the replay takes a key (Space, Left, Right) pressed with this target. Facts: tag (upper
  *  case), type (of an INPUT), editable (content-editable), inPlayer (inside the player's controls),
- *  inDialog (inside an open dialog), focusVisible (the browser shows the focus: keyboard focus),
+ *  inDialog (inside an open dialog), byKeyboard (the focus was last moved with Tab, not with a pointer),
  *  ctrl, alt, meta. Yes, unless a browser shortcut, a dialog, a field one types or picks in, or a
  *  control outside the player that the keyboard focused (a reader who tabbed there keeps Space). */
-export function keyForReplay({ tag, type, editable, inPlayer, inDialog, focusVisible, ctrl, alt, meta }) {
+export function keyForReplay({ tag, type, editable, inPlayer, inDialog, byKeyboard, ctrl, alt, meta }) {
   if (ctrl || alt || meta || inDialog || editable) return false;
   if (tag === 'SELECT' || tag === 'TEXTAREA') return false;
   if (tag === 'INPUT' && !['checkbox', 'radio', 'button', 'submit', 'reset'].includes(type)) return false;
-  if (!inPlayer && focusVisible && tag !== 'BODY' && tag !== 'HTML') return false;
+  if (!inPlayer && byKeyboard && tag !== 'BODY' && tag !== 'HTML') return false;
   return true;
 }
 

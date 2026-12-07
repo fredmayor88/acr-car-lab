@@ -1698,11 +1698,9 @@ function replayKeys(e) {
   const space = e.key === ' ', arrow = e.key === 'ArrowLeft' || e.key === 'ArrowRight';
   if (!space && !arrow) return;
   const t = e.target;
-  let focusVisible = false;
-  try { focusVisible = t.matches?.(':focus-visible') ?? false; } catch { focusVisible = false; } // old browsers
   if (!keyForReplay({ tag: t.tagName ?? '', type: t.type ?? '', editable: Boolean(t.isContentEditable),
     inPlayer: Boolean(t.closest?.('.replayctl')), inDialog: Boolean(t.closest?.('dialog[open], [role="dialog"], [aria-modal="true"]')),
-    focusVisible, ctrl: e.ctrlKey, alt: e.altKey, meta: e.metaKey })) return;
+    byKeyboard: focusByKeyboard, ctrl: e.ctrlKey, alt: e.altKey, meta: e.metaKey })) return;
   e.preventDefault(); // not also a click on a focused button, a toggled box or a scroll of the page
   if (space) {
     spaceTaken = true; // its release is ours too
@@ -1723,6 +1721,11 @@ function replayKeyUp(e) {
   spaceTaken = false;
   e.preventDefault();
 }
+// How the focus got where it is: a pointer press puts it there by the mouse, Tab by the keyboard. (The
+// browser's :focus-visible turns on at the very key press, so it cannot tell the two apart here.)
+let focusByKeyboard = false;
+document.addEventListener('pointerdown', () => { focusByKeyboard = false; }, true);
+document.addEventListener('keydown', e => { if (e.key === 'Tab') focusByKeyboard = true; }, true);
 document.addEventListener('keydown', replayKeys);
 document.addEventListener('keyup', replayKeyUp);
 

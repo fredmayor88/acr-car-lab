@@ -582,8 +582,6 @@ test('drive round 9: the replay\'s keys hang on the document, ask keyForReplay, 
   const k = body('replayKeys');
   assert.match(k, /keyForReplay\(\{/);
   assert.match(k, /closest\?\.\('\.replayctl'\)/);
-  assert.match(k, /matches\?\.\(':focus-visible'\)/);
-  assert.match(k, /try \{[^}]*focus-visible[^}]*\} catch/);
   assert.match(k, /e\.defaultPrevented/);
   // no run, or a key that is not its own: returns before anything is prevented or asked
   const guard = k.indexOf('if (!R'), first = k.indexOf('preventDefault()');
@@ -601,4 +599,13 @@ test('drive round 9: the README does not say the keys need the focus on the cont
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
   assert.ok(!readme.includes('while the controls have focus'));
   assert.ok(readme.includes('Keys anywhere on the page, except in a field or on a control reached with Tab: Space pauses'));
+});
+
+test('drive round 9 fix: the page tracks whether the focus was last moved with Tab, and passes it as byKeyboard', () => {
+  assert.doesNotMatch(src, /focus-visible/);
+  assert.match(src, /\nlet focusByKeyboard = false;/);
+  assert.match(src, /document\.addEventListener\('pointerdown', \(\) => \{ focusByKeyboard = false; \}, true\);/);
+  assert.match(src, /document\.addEventListener\('keydown', e => \{ if \(e\.key === 'Tab'\) focusByKeyboard = true; \}, true\);/);
+  assert.match(body('replayKeys'), /byKeyboard: focusByKeyboard/);
+  assert.doesNotMatch(body('replayKeys'), /focusVisible/);
 });
