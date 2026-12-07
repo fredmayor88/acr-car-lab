@@ -554,3 +554,22 @@ test('review: no line of the replay\'s own help is muted, and the README words a
   assert.ok(readme.includes('with Shift to move it left and right;'));
   assert.ok(!readme.includes('move along'));
 });
+
+test('drive round 8: ggXY goes through ggClamp; the help ends with the line about clearing the chart', () => {
+  assert.match(src, /const ggXY = [^]*?ggClamp\(lat, long, edge\)/);
+  assert.match(src, /import \{[^}]*\bggClamp\b[^}]*\} from '\.\/telemetry\.js'/);
+  const b = body('renderReplayBar');
+  const help = b.slice(b.indexOf("id: 'replay-help'"));
+  const scroll = help.indexOf("'Scroll over the timeline to zoom in and out. Shift and scroll moves it.'");
+  const clear = help.indexOf("h('p', {}, 'Double-click the G chart to clear the part you have played.')");
+  assert.ok(scroll > 0 && clear > scroll, 'after the scrolling line');
+  assert.ok(!help.slice(clear + 10).includes("h('p'"), 'the last line');
+  // only the last line has a colour rule, and it is the normal one, so the scrolling line is normal too
+  assert.match(css, /#replay-help p:last-child\{color:var\(--fg\)\}/);
+  assert.doesNotMatch(css, /#replay-help p:(?!last-child)[^{]*\{[^}]*muted/);
+});
+
+test('drive round 8: the README says how to clear the chart', () => {
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
+  assert.ok(readme.includes('(tick **G chart** for a chart of the g over the part played so far; double-click it to clear)'));
+});

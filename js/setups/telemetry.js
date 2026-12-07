@@ -542,12 +542,27 @@ export function ggSpan(tFrom, tTo, t0, step, n, most = 0.25) {
   return [Math.min(from, to), Math.max(from, to)];
 }
 
-/** The chart's edge in g, on both axes: the largest |lat| or |long| of the drive's points, rounded
- *  up to the next 0.5, from 1.5 to 4. */
+/** The chart's edge in g, on both axes: the distance from the middle that 99.5% of the drive's
+ *  points are within (so a few single peaks are ignored), rounded up to the next 0.5, from 1 to 4.
+ *  A point that is not a number is left out; none left: 1. */
 export function ggScale(points) {
-  let top = 0;
-  for (const a of [points.lat, points.long]) for (let k = 0; k < a.length; k++) top = Math.max(top, Math.abs(a[k]));
-  return Math.min(4, Math.max(1.5, Math.ceil(top / 0.5 - 1e-9) * 0.5));
+  const d = [];
+  for (let k = 0; k < points.lat.length; k++) {
+    const r = Math.hypot(points.lat[k], points.long[k]);
+    if (Number.isFinite(r)) d.push(r);
+  }
+  if (!d.length) return 1;
+  d.sort((a, b) => a - b);
+  const top = d[Math.max(0, Math.min(d.length - 1, Math.ceil(0.995 * d.length) - 1))];
+  return Math.min(4, Math.max(1, Math.ceil(top / 0.5 - 1e-9) * 0.5));
+}
+
+/** A point of the chart kept within the edge: unchanged inside it, on the edge in the same direction
+ *  beyond it, [0, 0] for values that are not numbers. -> [lat, long] */
+export function ggClamp(lat, long, edge) {
+  if (!Number.isFinite(lat) || !Number.isFinite(long)) return [0, 0];
+  const d = Math.hypot(lat, long);
+  return d > edge ? [lat * edge / d, long * edge / d] : [lat, long];
 }
 
 // ------------------------------------------------------------------ playing

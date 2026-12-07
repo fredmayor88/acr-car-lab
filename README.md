@@ -87,8 +87,8 @@ running game; what differs on the other cars is listed under "What differs from 
   body's pitch and roll, the ground each wheel ran on (coloured where a wheel was in the air or on
   its bump stop), an arrow for the direction of travel with the slide angle at its tip, and the
   numbers in the top left at that moment (the tyre's load as recorded), the gear, speed, revs and
-  longitudinal and lateral g in a box bottom right (tick **G chart** for those g over the part played
-  so far), and a map of the line driven around the car top right (bottom left on a narrow view). The recording holds how far each spring is
+  longitudinal and lateral g in a box bottom right (tick **G chart** for a chart of the g over the part
+  played so far; double-click it to clear), and a map of the line driven around the car top right (bottom left on a narrow view). The recording holds how far each spring is
   compressed, not the setup, so the drive is drawn with the setup and tyres selected on the page,
   and a line under it warns when that is most likely not the setup that was driven (the check sees
   the adjuster ring and the spring rate only). A changed setup draws the same recorded motion with

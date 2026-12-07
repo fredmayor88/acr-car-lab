@@ -19,7 +19,7 @@ import { addSetup, listSetups, parseSave, serializeSave, valuesFromSave } from '
 import { connectFailure, createCompanion, permissionState, refusalText, saveChanged, saveThrough,
   watchPermission } from './companion.js';
 import * as store from './store.js';
-import { RECORD_BYTES, columns, driveLine, drives, followSpan, gAt, gearText, ggPoints, ggScale, ggSpan, ground, join, mapAround, marks, panSpan, playKey,
+import { RECORD_BYTES, columns, driveLine, drives, followSpan, gAt, gearText, ggClamp, ggPoints, ggScale, ggSpan, ground, join, mapAround, marks, panSpan, playKey,
   playStep, travel, wheelStates, zoomSpan } from './telemetry.js';
 import { buildReplay, checkSetup, levelFrame } from './replay.js';
 import { applyToSetups, compoundForSurface, isGearingParam, onChange as onSharedGearing,
@@ -1527,7 +1527,8 @@ function renderReplayBar() {
         h('p', {}, h('span', { class: 'swatch air' }), 'Along the top: a wheel is in the air.'),
         h('p', {}, h('span', { class: 'swatch bump' }), 'Along the bottom: a wheel is on its bump stop, with the setup selected here.'),
         h('p', {}, 'The ground lines under the car have the same colours at those places.'),
-        h('p', {}, 'Scroll over the timeline to zoom in and out. Shift and scroll moves it.')));
+        h('p', {}, 'Scroll over the timeline to zoom in and out. Shift and scroll moves it.'),
+        h('p', {}, 'Double-click the G chart to clear the part you have played.')));
     updateReplayControls();
   }
   if (focused) document.getElementById(focused)?.focus();
@@ -1981,7 +1982,10 @@ function ggState(cols) {
 
 const GG_DOT = 1.5; // the radius of a piece's dot (px)
 /** Where a g value goes on a chart of W x H px with the edge `edge`: [x, y]. */
-const ggXY = (lat, long, W, H, edge) => { const k = Math.min(W, H) / 2 / edge; return [W / 2 - lat * k, H / 2 - long * k]; };
+const ggXY = (lat, long, W, H, edge) => {
+  const k = Math.min(W, H) / 2 / edge, [a, b] = ggClamp(lat, long, edge); // beyond the edge: on it
+  return [W / 2 - a * k, H / 2 - b * k];
+};
 
 /** Piece p is shown from now on: marked, and added to the offscreen canvas when that is current. */
 function markGG(gg, p) {

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { columns, slice, join, staticNames, drives, driveLine, marks, ground, gearText, playStep, playKey, travel, wheelStates, mapLine, mapAround, zoomSpan, followSpan, panSpan, gAt, ggPoints, ggSpan, ggScale,
+import { columns, slice, join, staticNames, drives, driveLine, marks, ground, gearText, playStep, playKey, travel, wheelStates, mapLine, mapAround, zoomSpan, followSpan, panSpan, gAt, ggPoints, ggSpan, ggScale, ggClamp,
   FIELDS, RECORD_BYTES, PACKET_BYTES } from '../js/setups/telemetry.js';
 import { levelFrame } from '../js/setups/replay.js';
 
@@ -806,16 +806,35 @@ test('ggSpan: the pieces between two times when close, only the new one after a 
   assert.deepEqual(args(10, 12, 100, 5), [0, 40], 'another most');
 });
 
-test('ggScale: the largest g of the drive rounded up to the next 0.5, from 1.5 to 4', () => {
-  const pts = (lat, long) => ({ step: 0.05, lat: Float32Array.from(lat), long: Float32Array.from(long) });
-  assert.equal(ggScale(pts([0.3, -1.2], [0.9, -1.4])), 1.5);
-  assert.equal(ggScale(pts([0], [0])), 1.5);
-  assert.equal(ggScale(pts([0.1], [1.51])), 2);
-  assert.equal(ggScale(pts([2.0], [0])), 2);
-  assert.equal(ggScale(pts([0], [-2.2])), 2.5, 'negative peaks count by size');
-  assert.equal(ggScale(pts([-3.9], [0])), 4);
-  assert.equal(ggScale(pts([5], [0])), 4);
-  assert.equal(ggScale(pts([], [])), 1.5);
+test('ggScale: the 99.5% level of the distance from the middle, rounded up to the next 0.5, from 1 to 4', () => {
+  // n pieces: `many` at distance d1 along lat, then `few` at distance d2 along long
+  const mix = (many, d1, few, d2) => ({ step: 0.05, lat: Float32Array.from([...Array(many).fill(d1), ...Array(few).fill(0)]),
+    long: Float32Array.from([...Array(many).fill(0), ...Array(few).fill(d2)]) });
+  assert.equal(ggScale(mix(1000, 0.9, 3, 1.9)), 1, 'three peaks are ignored');
+  assert.equal(ggScale(mix(1000, 0.9, 10, 1.9)), 2, '1% is not ignored');
+  assert.equal(ggScale(mix(1000, 1.2, 0, 0)), 1.5);
+  assert.equal(ggScale(mix(1000, 0.3, 0, 0)), 1);
+  assert.equal(ggScale(mix(1000, 6, 0, 0)), 4);
+  assert.equal(ggScale({ step: 0.05, lat: new Float32Array(0), long: new Float32Array(0) }), 1, 'no pieces');
+  const diag = { step: 0.05, lat: new Float32Array(1000).fill(0.8), long: new Float32Array(1000).fill(0.8) };
+  assert.equal(ggScale(diag), 1.5, '0.8 and 0.8 is a distance of 1.13');
+  // a piece that is not a number is left out
+  const good = mix(1000, 0.9, 10, 1.9), bad = { step: 0.05, lat: Float32Array.from([...good.lat, NaN]), long: Float32Array.from([...good.long, 0]) };
+  assert.equal(ggScale(bad), ggScale(good));
+  const allBad = { step: 0.05, lat: Float32Array.from([NaN]), long: Float32Array.from([0]) };
+  assert.equal(ggScale(allBad), 1);
+  assert.equal(ggScale(mix(1000, 0.5, 0, 0)), 1, 'exactly 0.5 rounds to 0.5, held to the least edge 1');
+  assert.equal(ggScale(mix(1000, 1.5, 0, 0)), 1.5, 'exactly on a step stays');
+});
+
+test('ggClamp: a point beyond the edge goes on the edge in the same direction; NaN to the middle', () => {
+  assert.deepEqual(ggClamp(0.3, -0.4, 1), [0.3, -0.4]);
+  const c = ggClamp(3, 4, 2);
+  assert.ok(Math.abs(c[0] - 1.2) < 1e-12 && Math.abs(c[1] - 1.6) < 1e-12);
+  assert.deepEqual(ggClamp(0.6, 0.8, 1), [0.6, 0.8], 'exactly on the edge');
+  assert.deepEqual(ggClamp(0, 0, 1), [0, 0]);
+  assert.deepEqual(ggClamp(NaN, 1, 1), [0, 0]);
+  assert.deepEqual(ggClamp(1, Infinity, 1), [0, 0]);
 });
 
 test('zoomSpan: eight notches in and eight out is the whole drive again, not a hair under it', () => {
