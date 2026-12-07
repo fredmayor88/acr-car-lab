@@ -144,8 +144,8 @@ For now the page shows it only with `?companion` in the address
 (`/lancia-stratos/setups/?companion`); without it the page is unchanged. The line above the
 setups list then offers **Connect** (the first contact is always a click, as the browser may ask
 for permission to reach apps on this PC) and **Get the app**. Once connected, the list of your
-setups comes from the game's own file, re-read whenever the window regains focus and before each
-save, and **Save setup…** writes into it. The page remembers the connection (localStorage,
+setups comes from the game's own file, read again when the window regains focus and the file has
+changed, and before each save, and **Save setup…** writes into it. The page remembers the connection (localStorage,
 `acr-car-lab-companion`) and on later visits connects on load when the browser has already
 granted the permission; **Disconnect** forgets it. If the app stops answering, the page goes back
 to the file picker and the download. Development mode (`?dev`) never shows it.

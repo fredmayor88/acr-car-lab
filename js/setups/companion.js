@@ -12,15 +12,22 @@ export const APP_NAME = 'acr-car-lab-companion';
 /** Reads and writes are not the search for the app, so they get a generous fixed limit. */
 const TRANSFER_TIMEOUT_MS = 10000;
 
-/** The refusals of PUT /v1/save, by status. Anything else (428 included) is 'failed'. */
-const REFUSALS = { 423: 'game-running', 409: 'changed', 404: 'no-save', 400: 'not-a-setups-save' };
+/** The refusals of PUT /v1/save, by status. Anything else is 'failed'. */
+const REFUSALS = { 423: 'game-running', 409: 'changed', 428: 'no-if-match', 404: 'no-save', 400: 'not-a-setups-save' };
 
-/** code: 'unreachable' | 'too-old' | 'game-running' | 'changed' | 'no-save' | 'not-a-setups-save' | 'failed' */
+/** The browser permission a page needs to reach apps on this PC (Chrome's Local Network Access). */
+const PERMISSION = 'loopback-network';
+
+/**
+ * code: 'unreachable' | 'too-old' | 'game-running' | 'changed' | 'no-if-match' | 'no-save' |
+ * 'not-a-setups-save' | 'failed'. reason: for 'failed', what the app said went wrong, when it said.
+ */
 export class CompanionError extends Error {
-  constructor(code, message) {
+  constructor(code, message, reason) {
     super(message ?? code);
     this.name = 'CompanionError';
     this.code = code;
+    this.reason = reason;
   }
 }
 
@@ -50,6 +57,14 @@ async function call(fetch, port, path, init, ms) {
 
 function parseJson(bytes) {
   try { return JSON.parse(new TextDecoder().decode(bytes)); } catch { return null; }
+}
+
+/** The app's own failure (500 `{ "error": "failed", "reason": … }`), as an error; else null. */
+function appFailure(res, message) {
+  const body = res.status === 500 ? parseJson(res.bytes) : null;
+  if (!body || body.error !== 'failed') return null;
+  const reason = typeof body.reason === 'string' && body.reason ? body.reason : undefined;
+  return new CompanionError('failed', reason ? `${message}: ${reason}` : message, reason);
 }
 
 /** The status JSON when this answer is the app's, else null. */
@@ -87,6 +102,11 @@ export function createCompanion({ fetch, timeoutMs = 1000 }) {
         continue;
       }
       const status = appStatus(res);
+      const failure = appFailure(res, 'The companion app could not report its status');
+      if (failure) {
+        port = candidate; // it is the app: it answered, and can be asked again
+        throw failure;
+      }
       if (!status) continue; // another program, or an app that does not accept this page
       if (!(status.protocol >= PROTOCOL)) {
         throw new CompanionError('too-old', 'The companion app is too old for this page');
@@ -98,15 +118,20 @@ export function createCompanion({ fetch, timeoutMs = 1000 }) {
   }
 
   async function status() {
-    const body = appStatus(await request('/v1/status', {}, timeoutMs));
-    if (!body) throw new CompanionError('unreachable', 'Not the companion app');
-    return body;
+    const res = await request('/v1/status', {}, timeoutMs);
+    const body = appStatus(res);
+    if (body) return body;
+    throw appFailure(res, 'The companion app could not report its status')
+      ?? new CompanionError('unreachable', 'Not the companion app');
   }
 
   async function readSave() {
     const res = await request('/v1/save', {}, TRANSFER_TIMEOUT_MS);
     if (res.status === 404) throw new CompanionError('no-save', 'There is no save file');
-    if (res.status !== 200 || !res.etag) throw new CompanionError('failed', `Unexpected answer ${res.status}`);
+    if (res.status !== 200 || !res.etag) {
+      throw appFailure(res, 'The companion app could not read the save')
+        ?? new CompanionError('failed', `Unexpected answer ${res.status}`);
+    }
     return { bytes: res.bytes, etag: res.etag };
   }
 
@@ -118,8 +143,8 @@ export function createCompanion({ fetch, timeoutMs = 1000 }) {
     }
     const refusal = REFUSALS[res.status];
     if (refusal) throw new CompanionError(refusal);
-    const reason = body?.reason ? `: ${body.reason}` : '';
-    throw new CompanionError('failed', `The companion app could not write the save${reason}`);
+    throw appFailure(res, 'The companion app could not write the save')
+      ?? new CompanionError('failed', 'The companion app could not write the save');
   }
 
   return { find, status, readSave, writeSave, get port() { return port; } };
@@ -147,12 +172,69 @@ export async function saveThrough(companion, add) {
   }
 }
 
+const known = state => (state === 'granted' || state === 'prompt' || state === 'denied' ? state : 'unknown');
+
 /** permissions: navigator.permissions (may be undefined). -> 'granted' | 'prompt' | 'denied' | 'unknown' */
 export async function permissionState(permissions) {
   try {
-    const { state } = await permissions.query({ name: 'loopback-network' });
-    return state === 'granted' || state === 'prompt' || state === 'denied' ? state : 'unknown';
+    return known((await permissions.query({ name: PERMISSION })).state);
   } catch {
     return 'unknown'; // no Permissions API, or this browser does not know the name
   }
+}
+
+/**
+ * Call onChange(state) each time the browser's answer for the same permission changes (the
+ * visitor answers the prompt, or changes it in the site settings). -> a function that stops
+ * listening, or null when the browser does not know the permission.
+ */
+export async function watchPermission(permissions, onChange) {
+  let status;
+  try {
+    status = await permissions.query({ name: PERMISSION });
+  } catch {
+    return null;
+  }
+  if (typeof status?.addEventListener !== 'function') return null;
+  const listener = () => onChange(known(status.state));
+  status.addEventListener('change', listener);
+  return () => status.removeEventListener('change', listener);
+}
+
+/**
+ * What a Connect that ended 'unreachable' or 'too-old' means. before, after: permissionState
+ * before the search and after it (after: read only for a click). Chrome asks on the first request
+ * and holds or fails it while its prompt is open, so an open prompt looks like no app.
+ * -> 'old' | 'idle' (on load, nothing is said) | 'blocked' | 'asking' (the prompt is still open)
+ *  | 'retry' (Allow was pressed during the search) | 'missing'
+ */
+export function connectFailure({ code, click, before, after }) {
+  if (code === 'too-old') return 'old';
+  if (!click) return 'idle';
+  if (after === 'denied') return 'blocked';
+  if (after === 'granted' && before === 'prompt') return 'retry';
+  if (after === 'prompt') return 'asking';
+  return 'missing';
+}
+
+/**
+ * Whether the app's status names another save file than the one last read. etag: the last read
+ * file's, null when there was none, undefined when nothing was read.
+ */
+export function saveChanged(status, etag) {
+  return (status.save?.found ? status.save.etag : null) !== etag;
+}
+
+/** The page's message for a save that did not happen (not for 'unreachable': the app is gone). */
+export function refusalText(e) {
+  if (!(e instanceof CompanionError)) return `Not saved: ${e.message}`;
+  const text = {
+    'game-running': 'Not saved: the game is running. Close the game and press Save again.',
+    changed: 'Not saved: the game\'s setups file changed twice while saving. Press Save again.',
+    'no-save': 'Not saved: the game has no setups file yet. Save one setup in the game first.',
+    'not-a-setups-save': 'Not saved: the app did not accept the file as a setups save.',
+  }[e.code];
+  if (text) return text;
+  if (e.code === 'failed' && e.reason) return `Not saved: ${e.reason}`;
+  return `Not saved: ${e.code}`;
 }

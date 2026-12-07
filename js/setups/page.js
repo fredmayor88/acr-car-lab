@@ -16,7 +16,8 @@ import { AxleSim, BodySim } from './dynamics.js';
 import { Corner } from './kinematics.js';
 import { changed, check, decimals, format, isNumeric, options, parse, problems, settle, step } from './model.js';
 import { addSetup, listSetups, parseSave, serializeSave, valuesFromSave } from './savefile.js';
-import { createCompanion, permissionState, saveThrough } from './companion.js';
+import { connectFailure, createCompanion, permissionState, refusalText, saveChanged, saveThrough,
+  watchPermission } from './companion.js';
 import * as store from './store.js';
 import { applyToSetups, compoundForSurface, isGearingParam, onChange as onSharedGearing,
   publish as publishGearing, read as readSharedGearing, readCurrent, recordFromSetups,
@@ -41,8 +42,10 @@ const S = {
   pinMeasures: true, // the measurements beside the setup values (on at first)
   saveName: null, // what is typed in the save dialog's name box; null: the default name for the setup shown
   // the companion app (only behind ?companion): state is 'idle' | 'connecting' | 'connected' |
-  // 'missing' | 'blocked' | 'lost' | 'old'; the other two as the app last reported them
-  comp: { state: 'idle', gameRunning: false, hasSave: true },
+  // 'asking' | 'missing' | 'blocked' | 'lost' | 'old'; gameRunning and hasSave as the app last
+  // reported them; problem: while connected, why the game's file is not listed ('' when it is);
+  // etag: the game's file last read (null: there was none; undefined: none read)
+  comp: { state: 'idle', gameRunning: false, hasSave: true, problem: '', etag: undefined },
 };
 
 const h = (tag, attrs = {}, ...kids) => {
@@ -91,12 +94,6 @@ async function boot() {
   } else {
     store.clearOld();
     await restoreSave();
-    // the app is looked for on load only after a Connect click worked on an earlier visit, and
-    // never where the browser would ask first: that prompt belongs to a click
-    if (COMPANION && localStorage.getItem(COMPANION_KEY) === '1'
-        && ['granted', 'unknown'].includes(await permissionState(navigator.permissions))) {
-      await connectCompanion({ click: false });
-    }
     // back from the game (or anywhere): the file and the game's state as they are now
     if (COMPANION) window.addEventListener('focus', refreshOnFocus);
   }
@@ -110,6 +107,9 @@ async function boot() {
   onSharedGearing(slug, takeGearing);
   // Back or Forward from the bfcache does not boot again
   window.addEventListener('pageshow', e => { if (e.persisted) takeGearing(readSharedGearing(slug)); });
+  // the app is looked for on load only after a Connect click worked on an earlier visit; in the
+  // background, so the page shows at once with what the browser has
+  if (COMPANION && localStorage.getItem(COMPANION_KEY) === '1') connectOnLoad(kept).catch(e => console.error(e));
 }
 
 // ------------------------------------------------------------------ shared with the Gearing tab
@@ -318,14 +318,18 @@ async function openSaveFile() {
   renderAll();
 }
 
-/** Stop using the save file, and stop keeping it in the browser. */
+/**
+ * Stop using the save file, and stop keeping it in the browser. The game's copy (from the companion
+ * app, kept after it stopped answering) is not the file kept in the browser: that one stays.
+ */
 function closeSaveFile() {
   if (S.current?.kind === 'save') {
     pick({ kind: 'default', key: S.data.setups[0].name });
     if (S.current.kind === 'save') return; // the player kept their unsaved changes
   }
+  const fromGame = !!S.saveFile?.fromGame;
   S.save = null; S.mine = []; S.saveFile = null; S.saveStatus = 'idle'; S.saved = '';
-  store.remove('save').catch(() => {});
+  if (!fromGame) store.remove('save').catch(() => {});
   renderAll();
 }
 
@@ -350,9 +354,7 @@ async function saveToGame({ name, track, surface }, msg) {
   if (COMPANION && S.comp.state === 'connected') return saveDirect({ name, track, surface, params }, msg);
   try {
     const base = S.save;
-    const template = S.current.kind === 'save'
-      ? base.cars.find(c => (c.id.s ?? c.id) === S.data.saveId)?.setups[S.current.index] : undefined;
-    const bytes = withSetup(base, template, { name, track, surface, params });
+    const bytes = withSetup(base, templateIn(base), { name, track, surface, params });
     download(bytes, SAVE_FILE);
     trackEvent('setups-save');
     const file = { name: SAVE_FILE, time: new Date(), downloaded: true };
@@ -419,10 +421,17 @@ function openSaveDialog() {
   const err = h('p', { class: 'savemsg', role: 'status' });
   // through the companion app nothing is downloaded or swapped by hand
   const direct = COMPANION && S.comp.state === 'connected';
+  const submit = h('button', { type: 'submit', class: 'act' }, direct ? 'Save' : 'Save and download');
   const dlg = h('dialog', { class: 'savedlg', 'aria-labelledby': 'savedlg-title' },
     h('form', { onsubmit: async e => {
       e.preventDefault();
-      if (await saveToGame({ name: name.value.trim(), track: stageSel.value, surface: surfSel.value }, err)) dlg.close();
+      if (submit.disabled) return; // a save is under way: a second click must not add the setup twice
+      submit.disabled = true;
+      try {
+        if (await saveToGame({ name: name.value.trim(), track: stageSel.value, surface: surfSel.value }, err)) dlg.close();
+      } finally {
+        submit.disabled = false;
+      }
     } },
       h('h2', { id: 'savedlg-title' }, 'Save setup'),
       h('label', {}, h('span', {}, 'Name'), name),
@@ -433,7 +442,7 @@ function openSaveDialog() {
       err,
       h('div', { class: 'dlgbtns' },
         h('button', { type: 'button', class: 'linkbtn', onclick: () => dlg.close() }, 'Cancel'),
-        h('button', { type: 'submit', class: 'act' }, direct ? 'Save' : 'Save and download'))));
+        submit)));
   dlg.addEventListener('close', () => dlg.remove());
   document.body.append(dlg);
   dlg.showModal();
@@ -477,78 +486,196 @@ const STOPPED = 'The companion app stopped answering. Start it again, or downloa
 
 const companion = COMPANION ? createCompanion({ fetch: (url, init) => fetch(url, init) }) : null;
 
+// Counts connects, refreshes, saves, losses and disconnects: one that finishes after a newer one
+// has started applies nothing.
+let compRun = 0;
+// While the state is 'asking': stops listening for the visitor's answer to the browser's prompt.
+let stopAsking = null;
+
+function unwatch() {
+  stopAsking?.();
+  stopAsking = null;
+}
+
 /**
  * Look for the app and read the game's file through it. The browser's own refusal is known
  * without a request. On load (no click) an app that does not answer is simply not mentioned.
  */
 async function connectCompanion({ click }) {
-  if (await permissionState(navigator.permissions) === 'denied') {
+  const run = ++compRun;
+  unwatch();
+  const before = await permissionState(navigator.permissions);
+  if (run !== compRun) return;
+  if (before === 'denied') {
     S.comp.state = 'blocked';
     renderAll();
     return;
   }
   S.comp.state = 'connecting';
   renderStatus();
+  let got;
   try {
     await companion.find();
-    await refreshCompanion();
-    S.comp.state = 'connected';
-    S.saved = '';
-    localStorage.setItem(COMPANION_KEY, '1');
-    if (click) trackEvent('setups-companion-connect');
+    got = await readCompanion(undefined);
   } catch (e) {
-    // the browser asks on the click's first request, and a Block there looks like no answer:
-    // the permission, read again now, tells the two apart
-    const denied = click && e.code === 'unreachable' && await permissionState(navigator.permissions) === 'denied';
-    S.comp.state = e.code === 'too-old' ? 'old' : denied ? 'blocked' : click ? 'missing' : 'idle';
+    if (e.code === 'unreachable' || e.code === 'too-old') {
+      // the browser asks on the click's first request and holds or fails it while it waits: the
+      // permission, read again now, tells an open prompt, a Block and a missing app apart
+      const after = click && e.code === 'unreachable' ? await permissionState(navigator.permissions) : null;
+      if (run !== compRun) return;
+      const next = connectFailure({ code: e.code, click, before, after });
+      if (next === 'retry') return connectCompanion({ click });
+      S.comp.state = next;
+      if (next === 'asking') watchAsking(run);
+      renderAll();
+      return;
+    }
+    got = { failed: e }; // the app answered, and said what went wrong
   }
+  if (run !== compRun) return;
+  S.comp.state = 'connected';
+  S.comp.etag = undefined;
+  applyCompanion(got);
+  S.saved = '';
+  localStorage.setItem(COMPANION_KEY, '1');
+  if (click) trackEvent('setups-companion-connect');
+  // a dialog opened before was built for the download; the next one saves into the game
+  document.querySelector('dialog.savedlg')?.close();
   renderAll();
 }
 
 /**
- * The game's state and file, from the app into the page. Not kept in the browser: the file kept
- * there from the file picker stays as it was. Throws while connecting, for connectCompanion to
- * say why; once connected a failure means the app is gone.
+ * While the browser's prompt is open: the visitor's Allow connects without a second click, and
+ * Block shows the blocked text.
  */
-async function refreshCompanion() {
-  try {
-    const status = await companion.status();
-    const bytes = status.save?.found ? (await companion.readSave()).bytes : null;
-    S.comp.gameRunning = !!status.game?.running;
-    S.comp.hasSave = !!bytes;
-    if (bytes) useSave(bytes, { name: SAVE_FILE, time: new Date(status.save.modified), fromGame: true });
-    else { S.save = null; S.mine = []; S.saveFile = null; S.saveStatus = 'idle'; }
-  } catch (e) {
-    if (S.comp.state !== 'connected') throw e;
-    await loseCompanion();
-  }
+async function watchAsking(run) {
+  const stop = await watchPermission(navigator.permissions, state => {
+    if (run !== compRun || S.comp.state !== 'asking') return;
+    if (state === 'granted') { unwatch(); connectCompanion({ click: true }); }
+    else if (state === 'denied') { unwatch(); S.comp.state = 'blocked'; renderAll(); }
+  });
+  if (run === compRun && S.comp.state === 'asking') stopAsking = stop;
+  else stop?.();
 }
 
+/**
+ * On load, after a Connect worked on an earlier visit, and never where the browser would ask
+ * first: that prompt belongs to a click. The page is already shown; the setup kept from last time
+ * may be in the game's file only, and is shown then, unless the player changed what is on screen.
+ */
+async function connectOnLoad(kept) {
+  const shown = { current: S.current, values: S.current?.values, compound: S.compound };
+  if (!['granted', 'unknown'].includes(await permissionState(navigator.permissions))) return;
+  await connectCompanion({ click: false });
+  if (S.comp.state !== 'connected' || !kept || !S.current) return;
+  const untouched = S.current === shown.current && S.current.values === shown.values && S.compound === shown.compound;
+  if (!untouched || (S.current.kind === kept.kind && S.current.key === kept.key)) return;
+  restoreCurrent(kept);
+  if (S.current === shown.current) return; // not in the game's file either
+  applyGearing(readSharedGearing(slug));
+  rememberCurrent();
+  shareGearing();
+  renderAll();
+}
+
+/**
+ * The game's state from the app, and its file when it is not the one last read (`etag`, as in
+ * S.comp.etag). Changes nothing on the page. -> { status, file }: file undefined when unchanged,
+ * null when there is none, else { bytes, etag }.
+ */
+async function readCompanion(etag) {
+  const status = await companion.status();
+  if (!saveChanged(status, etag)) return { status };
+  let file = null;
+  if (status.save?.found) {
+    try {
+      file = await companion.readSave();
+    } catch (e) {
+      if (e.code !== 'no-save') throw e; // gone since the status: none
+    }
+  }
+  return { status, file };
+}
+
+/**
+ * What readCompanion found, onto the page (or `{ failed }`: the app's own error). Not kept in the
+ * browser: the file kept there from the file picker stays as it was. A file the app could not
+ * read or this page cannot parse is not listed, and nothing can be saved into it; the companion
+ * line says why. -> whether the file part changed (a full render is needed).
+ */
+function applyCompanion(got) {
+  const noFile = () => { S.save = null; S.mine = []; S.saveFile = null; S.saveStatus = 'idle'; };
+  if (got.failed) {
+    S.comp.etag = undefined;
+    S.comp.problem = `Companion app connected, but it reported a problem: ${got.failed.reason ?? got.failed.message}`;
+    noFile();
+    return true;
+  }
+  S.comp.gameRunning = !!got.status.game?.running;
+  if (got.file === undefined) return false;
+  S.comp.problem = '';
+  S.comp.etag = got.file ? got.file.etag : null;
+  S.comp.hasSave = !!got.file;
+  if (!got.file) { noFile(); return true; }
+  try {
+    useSave(got.file.bytes, { name: SAVE_FILE, time: new Date(got.status.save.modified), fromGame: true });
+  } catch (e) {
+    S.comp.problem = `Companion app connected, but this page cannot read the game's setups file: ${e.message}`;
+    noFile();
+  }
+  return true;
+}
+
+/** Back from the game: its state and file as they are now; the file is read only when it changed. */
 async function refreshOnFocus() {
   if (S.comp.state !== 'connected') return;
-  await refreshCompanion();
-  renderAll();
+  const run = ++compRun;
+  const running = S.comp.gameRunning;
+  let got;
+  try {
+    got = await readCompanion(S.comp.etag);
+  } catch (e) {
+    if (run !== compRun) return;
+    if (e.code === 'unreachable') { await loseCompanion(); renderAll(); return; }
+    got = { failed: e };
+  }
+  if (run !== compRun || S.comp.state !== 'connected') return;
+  if (applyCompanion(got)) renderAll();
+  else if (S.comp.gameRunning !== running) renderStatus(); // the status line only: an open select stays open
 }
 
 /**
  * The app stopped answering. The game's file as last read stays the page's save: it is the newest
  * copy there is (a file picked earlier may be weeks older, and a download made from that would
- * drop every setup saved in the game since), and the list's indexes point into it. Only when no
- * game file was read, the picked file kept in the browser. An open save dialog was built for
- * saving into the game, so it closes; the next one is built for the download. The status line
- * says the app stopped answering.
+ * drop every setup saved in the game since). Only when no game file was read, the picked file
+ * kept in the browser. An open save dialog was built for saving into the game, so it closes; the
+ * next one is built for the download. The status line says the app stopped answering.
  */
 async function loseCompanion() {
+  compRun++;
   S.comp.state = 'lost';
+  S.comp.problem = '';
+  S.comp.etag = undefined;
   S.saved = '';
   document.querySelector('dialog.savedlg')?.close();
   if (!S.saveFile?.fromGame) await restoreSave();
 }
 
-/** Stop using the app, and stop looking for it on load: the picked file from before, or none. */
+/**
+ * Stop using the app, and stop looking for it on load: the picked file from before, or none. A
+ * setup of the game's file on screen goes first, as with Close.
+ */
 async function disconnectCompanion() {
+  if (S.current?.kind === 'save') {
+    pick({ kind: 'default', key: S.data.setups[0].name });
+    if (S.current.kind === 'save') return; // the player kept their unsaved changes
+  }
+  compRun++;
+  unwatch();
   localStorage.removeItem(COMPANION_KEY);
   S.comp.state = 'idle';
+  S.comp.problem = '';
+  S.comp.etag = undefined;
   S.save = null; S.mine = []; S.saveFile = null; S.saveStatus = 'idle'; S.saved = '';
   await restoreSave();
   renderAll();
@@ -560,36 +687,40 @@ async function disconnectCompanion() {
  */
 async function saveDirect({ name, track, surface, params }, msg) {
   try {
-    const { bytes } = await saveThrough(companion, fresh => {
+    const { bytes, etag } = await saveThrough(companion, fresh => {
       const base = parseSave(fresh);
       return withSetup(base, templateIn(base), { name, track, surface, params });
     });
+    compRun++; // a refresh still under way read the file from before
     S.comp.gameRunning = false;
     S.comp.hasSave = true;
+    S.comp.etag = etag;
     useSave(bytes, { name: SAVE_FILE, time: new Date(), fromGame: true });
     trackEvent('setups-save-direct');
     S.saved = `Saved "${name}" into the game. Start the game to use it. The companion app kept the file from before as a backup.`;
     renderAll();
     return true;
   } catch (e) {
+    if (e.code === 'unreachable') {
+      await loseCompanion(); // closes the dialog: the status line says it
+      renderAll();
+      return false;
+    }
+    // refused, or the app failed (it says why): the connection stays
     if (e.code === 'game-running') {
       S.comp.gameRunning = true;
       renderStatus();
-      say(msg, 'Not saved: the game is running. Close the game and press Save again.', true);
-    } else if (e.code === 'unreachable' || e.code === 'failed') {
-      await loseCompanion(); // closes the dialog: the status line says it
-      renderAll();
-    } else {
-      say(msg, `Not saved: ${e.message}`, true);
     }
+    say(msg, refusalText(e), true);
     return false;
   }
 }
 
 /**
  * The save setup the edited one came from, in `save`, found by its time and name rather than its
- * place in the list: the game may have added or removed setups since the page read the file.
- * None when it is gone (addSetup then copies the newest).
+ * place in the list: the game may have added or removed setups since the page read the file, and
+ * the download may start from another file than the one the setup was picked in. None when it is
+ * gone (addSetup then copies the newest).
  */
 function templateIn(save) {
   if (S.current.kind !== 'save') return undefined;
@@ -600,11 +731,12 @@ function templateIn(save) {
 
 /** The companion line of the status bar. `saveAs`: Save setup… and its message, while connected. */
 function companionLine(saveAs) {
-  const { state, gameRunning, hasSave } = S.comp;
+  const { state, gameRunning, hasSave, problem } = S.comp;
   if (state === 'connected') {
-    const text = !hasSave ? 'Companion app connected, but the game has no setups file yet. Save one setup in the game first.'
-      : gameRunning ? 'Companion app connected. The game is running: close it before you save a setup.'
-        : 'Companion app connected. Setups are read from the game and saved into it.';
+    const text = problem ? h('span', { class: 'bad' }, problem)
+      : !hasSave ? 'Companion app connected, but the game has no setups file yet. Save one setup in the game first.'
+        : gameRunning ? 'Companion app connected. The game is running: close it before you save a setup.'
+          : 'Companion app connected. Setups are read from the game and saved into it.';
     return h('div', { class: 'conn' }, h('span', { class: 'ok' }, '●'), text,
       h('button', { type: 'button', class: 'linkbtn', onclick: disconnectCompanion }, 'Disconnect'), saveAs);
   }
@@ -612,13 +744,14 @@ function companionLine(saveAs) {
   const text = {
     idle: intro,
     connecting: intro,
+    asking: 'Your browser is asking if this page may reach apps on this PC. Allow it, then press Connect again.',
     missing: 'The companion app did not answer. Start acr-car-lab-companion.exe, then press Connect again.',
     blocked: 'Your browser is blocking this page from reaching apps on this PC. Allow it in the site settings (the icon left of the address), then press Connect again.',
     lost: STOPPED,
     old: 'This companion app is too old for this page. Get the current one.',
   }[state];
   return h('div', { class: 'conn' },
-    h('span', { class: state === 'idle' || state === 'connecting' ? null : 'bad' }, text),
+    h('span', { class: state === 'idle' || state === 'connecting' || state === 'asking' ? null : 'bad' }, text),
     h('button', { type: 'button', class: 'act', disabled: state === 'connecting',
       onclick: () => connectCompanion({ click: true }) }, 'Connect'),
     h('span', { class: 'hint' }, '·'),
@@ -1082,7 +1215,8 @@ function renderList() {
       h('h3', {}, 'Your setups'),
       S.saveStatus === 'ready' ? (mine.length ? h('ul', {}, ...mine) : h('p', { class: 'hint' }, 'None for this car yet.'))
         // connected with no setups file in the game: there is nothing to open
-        : COMPANION && S.comp.state === 'connected' ? h('p', { class: 'hint' }, 'None for this car yet.')
+        : COMPANION && S.comp.state === 'connected' ? h('p', { class: 'hint' },
+          S.comp.problem ? 'Not listed: see the line at the top.' : 'None for this car yet.')
           : h('p', { class: 'hint' }, COMPANION ? 'Connect the companion app, or open your save file above, to list them.'
             : 'Open your save file above to list them.')));
 }

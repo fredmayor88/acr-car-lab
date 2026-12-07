@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   PORTS, PROTOCOL, APP_NAME, CompanionError, createCompanion, saveThrough, permissionState,
+  watchPermission, connectFailure, saveChanged, refusalText,
 } from '../js/setups/companion.js';
 
 const ETAG = '"' + 'a'.repeat(64) + '"';
@@ -165,9 +166,43 @@ test('writeSave maps each refusal to its code', async () => {
   }
   const c500 = await connected(fakeApp({ onPut: () => json(500, { error: 'failed', reason: 'disk is full' }) }));
   await assert.rejects(c500.writeSave(new Uint8Array(1), ETAG),
-    (e) => e.code === 'failed' && e.message.includes('disk is full'));
+    (e) => e.code === 'failed' && e.message.includes('disk is full') && e.reason === 'disk is full');
   const c428 = await connected(fakeApp({ onPut: () => json(428, { error: 'no-if-match' }) }));
-  await assert.rejects(c428.writeSave(new Uint8Array(1), ETAG), code('failed'));
+  await assert.rejects(c428.writeSave(new Uint8Array(1), ETAG), code('no-if-match'));
+  // an answer that is none of these: failed, with no reason
+  const c502 = await connected(fakeApp({ onPut: () => new Response('bad gateway', { status: 502 }) }));
+  await assert.rejects(c502.writeSave(new Uint8Array(1), ETAG), (e) => e.code === 'failed' && e.reason === undefined);
+});
+
+test('the app\'s 500 carries its reason on every request', async () => {
+  const failed = (reason) => json(500, { error: 'failed', reason });
+  // readSave
+  let up = true;
+  const base = fakeApp();
+  const c = createCompanion({
+    fetch: (u, i) => (up || !u.endsWith('/v1/save') ? base.fetch(u, i) : Promise.resolve(failed('Access is denied.'))),
+    timeoutMs: 50,
+  });
+  await c.find();
+  up = false;
+  await assert.rejects(c.readSave(), (e) => e.code === 'failed' && e.reason === 'Access is denied.');
+  // status, once connected
+  let statusFails = false;
+  const s = createCompanion({
+    fetch: (u, i) => (statusFails ? Promise.resolve(failed('cannot list processes')) : base.fetch(u, i)),
+    timeoutMs: 50,
+  });
+  await s.find();
+  statusFails = true;
+  await assert.rejects(s.status(), (e) => e.code === 'failed' && e.reason === 'cannot list processes');
+  // find: the app answered, so its port is kept
+  const f = createCompanion({ fetch: async () => failed('cannot list processes'), timeoutMs: 50 });
+  await assert.rejects(f.find(), (e) => e.code === 'failed' && e.reason === 'cannot list processes');
+  assert.equal(f.port, 48620);
+  // a 500 that is not the app's: not the app
+  const other = createCompanion({ fetch: async () => new Response('oops', { status: 500 }), timeoutMs: 50 });
+  await assert.rejects(other.find(), code('unreachable'));
+  assert.equal(other.port, null);
 });
 
 test('writeSave throws unreachable when the network fails', async () => {
@@ -239,6 +274,74 @@ test('permissionState', async () => {
   assert.equal(await permissionState({ query: async () => ({ state: 'denied' }) }), 'denied');
   assert.equal(await permissionState({ query: async () => { throw new TypeError('unknown name'); } }), 'unknown');
   assert.equal(await permissionState(undefined), 'unknown');
+});
+
+/** A PermissionStatus whose state the test sets and whose change event it fires. */
+function fakePermission(state) {
+  const status = new EventTarget();
+  status.state = state;
+  const asked = [];
+  const permissions = { query: async (d) => { asked.push(d); return status; } };
+  const to = (next) => { status.state = next; status.dispatchEvent(new Event('change')); };
+  return { permissions, to, asked, status };
+}
+
+test('watchPermission reports each change of the permission until stopped', async () => {
+  const p = fakePermission('prompt');
+  const seen = [];
+  const stop = await watchPermission(p.permissions, (s) => seen.push(s));
+  assert.deepEqual(p.asked, [{ name: 'loopback-network' }]);
+  p.to('granted');
+  p.to('denied');
+  p.to('something-new');
+  stop();
+  p.to('granted');
+  assert.deepEqual(seen, ['granted', 'denied', 'unknown']);
+  // a browser that does not know the permission: nothing to watch
+  assert.equal(await watchPermission({ query: async () => { throw new TypeError('unknown name'); } }, () => {}), null);
+  assert.equal(await watchPermission(undefined, () => {}), null);
+  // an answer that cannot be listened to
+  assert.equal(await watchPermission({ query: async () => ({ state: 'prompt' }) }, () => {}), null);
+});
+
+test('connectFailure: what a failed Connect means', () => {
+  const f = (code, before, after, click = true) => connectFailure({ code, click, before, after });
+  assert.equal(f('too-old', 'granted', null), 'old');
+  assert.equal(f('too-old', 'granted', null, false), 'old');
+  // on load nothing is said
+  assert.equal(f('unreachable', 'granted', 'granted', false), 'idle');
+  // the browser's prompt still open after the search gave up: asking, not a missing app
+  assert.equal(f('unreachable', 'prompt', 'prompt'), 'asking');
+  // Block or Allow answered while the search ran
+  assert.equal(f('unreachable', 'prompt', 'denied'), 'blocked');
+  assert.equal(f('unreachable', 'prompt', 'granted'), 'retry');
+  // allowed before, or a browser without the permission: the app did not answer
+  assert.equal(f('unreachable', 'granted', 'granted'), 'missing');
+  assert.equal(f('unreachable', 'unknown', 'unknown'), 'missing');
+});
+
+test('saveChanged: the file named by the status is not the one last read', () => {
+  const st = (found, etag) => goodStatus({ save: found ? { found: true, etag } : { found: false } });
+  assert.equal(saveChanged(st(true, ETAG), ETAG), false);
+  assert.equal(saveChanged(st(true, ETAG2), ETAG), true);
+  assert.equal(saveChanged(st(false), null), false); // still no file
+  assert.equal(saveChanged(st(false), ETAG), true); // the file is gone
+  assert.equal(saveChanged(st(true, ETAG), null), true); // a file now
+  assert.equal(saveChanged(st(true, ETAG), undefined), true); // nothing read yet
+  assert.equal(saveChanged(st(false), undefined), true);
+});
+
+test('refusalText: a sentence for each refusal', () => {
+  const t = (c, reason) => refusalText(new CompanionError(c, undefined, reason));
+  assert.equal(t('game-running'), 'Not saved: the game is running. Close the game and press Save again.');
+  assert.equal(t('changed'), 'Not saved: the game\'s setups file changed twice while saving. Press Save again.');
+  assert.equal(t('no-save'), 'Not saved: the game has no setups file yet. Save one setup in the game first.');
+  assert.equal(t('not-a-setups-save'), 'Not saved: the app did not accept the file as a setups save.');
+  assert.equal(t('failed', 'Access is denied.'), 'Not saved: Access is denied.');
+  assert.equal(t('failed'), 'Not saved: failed');
+  assert.equal(t('no-if-match'), 'Not saved: no-if-match');
+  // not the app's refusal (the page's own check of the file): its message
+  assert.equal(refusalText(new Error('the file is damaged')), 'Not saved: the file is damaged');
 });
 
 test('PORTS, PROTOCOL and APP_NAME', () => {

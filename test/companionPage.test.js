@@ -21,7 +21,7 @@ function section() {
 }
 
 /** Anything that touches the companion: its state, its functions, the client. */
-const USE = /S\.comp\b|\b(?:connectCompanion|refreshCompanion|disconnectCompanion|companionLine|saveDirect)\(|\bcompanion\.(?:find|status|readSave|writeSave)\(|\bsaveThrough\(/;
+const USE = /S\.comp\b|\b(?:connectCompanion|connectOnLoad|refreshOnFocus|disconnectCompanion|companionLine|saveDirect)\(|\bcompanion\.(?:find|status|readSave|writeSave)\(|\bsaveThrough\(/;
 const SWITCH = /\bCOMPANION\b/;
 
 const GATED = ['boot', 'renderStatus', 'saveToGame', 'openSaveDialog', 'renderList'];
@@ -45,12 +45,72 @@ test('the companion line exists only behind ?companion', () => {
   assert.doesNotMatch(rest, USE);
 });
 
-test('a Block on the browser prompt during Connect reads as blocked, not as a missing app', () => {
-  // the prompt shows on the click's first request, so the permission is known only after find()
+test('a Connect that meets the browser\'s prompt reads the permission again and waits for the answer', () => {
+  // the prompt shows on the click's first request, so the permission is known only after find();
+  // connectFailure (tested in companion.test.js) turns it into the state
   const b = body('connectCompanion');
   const caught = b.slice(b.indexOf('} catch (e) {'));
-  assert.match(caught, /click && e\.code === 'unreachable' && await permissionState\(navigator\.permissions\) === 'denied'/);
-  assert.match(caught, /\? 'blocked'/);
+  assert.match(caught, /click && e\.code === 'unreachable' \? await permissionState\(navigator\.permissions\)/);
+  assert.match(caught, /connectFailure\(\{ code: e\.code, click, before, after \}\)/);
+  assert.match(caught, /if \(next === 'asking'\) watchAsking\(run\);/);
+  // while asking, the permission's change event connects (granted) or blocks (denied)
+  const w = body('watchAsking');
+  assert.match(w, /watchPermission\(navigator\.permissions,/);
+  assert.match(w, /state === 'granted'\) \{ unwatch\(\); connectCompanion\(\{ click: true \}\); \}/);
+  assert.match(w, /state === 'denied'\) \{ unwatch\(\); S\.comp\.state = 'blocked';/);
+  // and the listener goes when the state leaves 'asking': a new Connect, or Disconnect
+  assert.match(b, /const run = \+\+compRun;\n  unwatch\(\);/);
+  assert.match(body('disconnectCompanion'), /unwatch\(\);/);
+});
+
+test('only an app that does not answer is missing or lost', () => {
+  // the app's own failures and a file the page cannot read are shown while connected
+  const apply = body('applyCompanion');
+  assert.match(apply, /this page cannot read the game's setups file/);
+  assert.match(apply, /got\.failed/);
+  for (const name of ['connectCompanion', 'refreshOnFocus']) {
+    const caught = body(name).slice(body(name).indexOf('} catch (e) {'));
+    assert.match(caught, /e\.code === 'unreachable'/, `${name} tells unreachable apart`);
+    assert.match(caught, /\{ failed: e \}/, `${name} keeps the app's failure`);
+  }
+  assert.match(body('refreshOnFocus'), /if \(e\.code === 'unreachable'\) \{ await loseCompanion\(\);/);
+  // on save, only unreachable drops the connection; every refusal gets its sentence
+  const save = body('saveDirect').slice(body('saveDirect').indexOf('} catch (e) {'));
+  assert.equal([...save.matchAll(/loseCompanion\(/g)].length, 1);
+  assert.match(save, /if \(e\.code === 'unreachable'\) \{/);
+  assert.match(save, /say\(msg, refusalText\(e\), true\);/);
+});
+
+test('a refresh that finishes after Disconnect, a save or a newer refresh applies nothing', () => {
+  for (const name of ['connectCompanion', 'refreshOnFocus']) {
+    assert.match(body(name), /const run = \+\+compRun;/);
+    assert.match(body(name), /if \(run !== compRun/);
+  }
+  for (const name of ['disconnectCompanion', 'loseCompanion', 'saveDirect']) assert.match(body(name), /compRun\+\+;/);
+  // a focus with the file unchanged reads nothing and re-renders nothing (an open select stays open)
+  assert.match(body('readCompanion'), /if \(!saveChanged\(status, etag\)\) return \{ status \};/);
+  assert.match(body('refreshOnFocus'), /readCompanion\(S\.comp\.etag\)/);
+});
+
+test('the download takes its template by identity, and Close keeps the picked file when closing the game\'s copy', () => {
+  const b = body('saveToGame');
+  assert.match(b, /withSetup\(base, templateIn\(base\),/);
+  assert.doesNotMatch(src, /S\.current\.index/);
+  assert.match(body('closeSaveFile'), /if \(!fromGame\) store\.remove\('save'\)/);
+});
+
+test('the save dialog sends one save at a time', () => {
+  const b = body('openSaveDialog');
+  assert.match(b, /if \(submit\.disabled\) return;/);
+  assert.match(b, /submit\.disabled = true;/);
+  assert.match(b, /finally \{\n?\s*submit\.disabled = false;/);
+});
+
+test('Disconnect leaves a setup of the game\'s file the way Close does', () => {
+  const b = body('disconnectCompanion');
+  const pickAt = b.indexOf("pick({ kind: 'default', key: S.data.setups[0].name });");
+  assert.ok(pickAt > 0 && pickAt < b.indexOf('localStorage.removeItem(COMPANION_KEY)'));
+  assert.match(b, /if \(S\.current\.kind === 'save'\) return;/);
 });
 
 test('a lost connection keeps the game file as last read and closes the save dialog', () => {
@@ -67,16 +127,30 @@ test('a lost connection keeps the game file as last read and closes the save dia
 test('the page never contacts the app on load unless it connected before and the permission is granted', () => {
   assert.match(src, /const COMPANION_KEY = 'acr-car-lab-companion';/);
   const b = body('boot');
-  const connect = b.indexOf('connectCompanion(');
+  const connect = b.indexOf('connectOnLoad(kept)');
   assert.ok(connect > 0, 'boot connects');
-  assert.match(b, /connectCompanion\(\{ click: false \}\)/);
   const remembered = b.indexOf("localStorage.getItem(COMPANION_KEY) === '1'");
   assert.ok(remembered > 0 && remembered < connect, 'boot reads the remembered connection first');
+  // in the background, after the first render: the page never waits for the app to show
+  assert.ok(b.lastIndexOf('renderAll();') < connect, 'boot renders before it connects');
+  assert.doesNotMatch(b, /await connectOnLoad/);
+  const load = body('connectOnLoad');
+  const at = load.indexOf('connectCompanion({ click: false })');
+  assert.ok(at > 0);
   // 'prompt' is never asked on load: Chrome advises against prompting without a click
-  const asked = b.search(/\['granted', 'unknown'\]\.includes\(await permissionState\(navigator\.permissions\)\)/);
-  assert.ok(asked > 0 && asked < connect, 'boot checks the permission first');
-  // the other way in is a click on Connect
+  const asked = load.search(/\['granted', 'unknown'\]\.includes\(await permissionState\(navigator\.permissions\)\)/);
+  assert.ok(asked > 0 && asked < at, 'connectOnLoad checks the permission first');
+  // the other ways in: a click on Connect, and the visitor's Allow on the prompt that click opened
   const clicks = [...src.matchAll(/connectCompanion\(\{ click: true \}\)/g)];
-  assert.equal(clicks.length, 1);
+  assert.equal(clicks.length, 2);
   assert.match(src, /onclick: \(\) => connectCompanion\(\{ click: true \}\)/);
+  assert.match(body('watchAsking'), /connectCompanion\(\{ click: true \}\)/);
+});
+
+test('a connection made on load does not replace a setup changed since the page showed', () => {
+  const load = body('connectOnLoad');
+  const shown = load.indexOf('const shown = { current: S.current, values: S.current?.values, compound: S.compound };');
+  assert.ok(shown > 0 && shown < load.indexOf('await '), 'what was shown is noted before anything is awaited');
+  assert.match(load, /S\.current === shown\.current && S\.current\.values === shown\.values && S\.compound === shown\.compound/);
+  assert.match(load, /restoreCurrent\(kept\);/);
 });
