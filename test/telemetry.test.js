@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { columns, slice, join, staticNames, drives, driveLine, marks, ground, gearText, playStep, playKey, travel, wheelStates, mapLine, mapAround, zoomSpan, followSpan, panSpan, gAt, ggPoints, ggSpan, ggScale, ggClamp, slideAt, slidePoints, slideScale, sidewaysScore, keyForReplay, mapKinds, mapZoom, mapPick, mapPan, dragSpan, wheelTurns, speedStep,
+import { columns, slice, join, staticNames, drives, driveLine, marks, ground, gearText, playStep, playKey, travel, wheelStates, mapLine, mapAround, zoomSpan, followSpan, panSpan, gAt, ggPoints, ggSpan, ggScale, ggClamp, slideAt, slidePoints, slideScale, sidewaysScore, slides, mapSlides, keyForReplay, mapKinds, mapZoom, mapPick, mapPan, dragSpan, wheelTurns, speedStep,
   FIELDS, RECORD_BYTES, PACKET_BYTES } from '../js/setups/telemetry.js';
 import { levelFrame } from '../js/setups/replay.js';
 
@@ -1180,4 +1180,108 @@ test('mapPan: the picture follows the pointer, the car stays within the radius',
   const out = mapPan(p, 0, 0, 2, 80);
   assert.notEqual(out, p);
   assert.deepEqual(p, { x: 10, y: 20 });
+});
+
+// ------------------------------------------------------------------ the drive's best slides
+
+/** A drive of 36 km/h, heading 0, 20 records per piece of 0.05 s (dt 0.0025), one angle in degrees per piece
+ *  (to the left, 0 = straight on): the path turns with the angle, the nose does not. */
+const slideDrive = (angles, exact = false) => {
+  const n = angles.length * 20, cols = { n, heading: new Float32Array(n), speedKmh: new Float32Array(n).fill(36),
+    tyreContactPoint: new (exact ? Float64Array : Float32Array)(n * 12), accG: new Float32Array(n * 3), t: Float64Array.from({ length: n }, (_, i) => i * 0.0025) };
+  let x = 0, z = 0;
+  for (let r = 0; r < n; r++) {
+    const a = angles[Math.floor(r / 20)] * DEG;
+    for (const [w, along, across] of [[0, 1.1, 0.7], [1, 1.1, -0.7], [2, -1.1, 0.7], [3, -1.1, -0.7]]) {
+      cols.tyreContactPoint[r * 12 + w * 3] = x + across;
+      cols.tyreContactPoint[r * 12 + w * 3 + 2] = z + along;
+    }
+    if (exact) { x += a ? 0.015625 : 0; z += a ? 0.0234375 : 0.03125; } // sums of powers of two, so equal runs score exactly equal
+    else { x += Math.sin(a) * 0.025; z += Math.cos(a) * 0.025; }
+  }
+  return cols;
+};
+/** pieces: [straight pieces, slide pieces, angle] runs, then straight pieces. */
+const slideRuns = (...runs) => runs.flatMap(([gap, len, deg]) => [...Array(gap).fill(0), ...Array(len).fill(deg)]).concat(Array(10).fill(0));
+
+test('slides: straight driving has none, nothing driven has none', () => {
+  assert.deepEqual(slides(slideDrive(Array(60).fill(0))), []);
+  assert.deepEqual(slides(slideDrive([])), []);
+});
+
+test('slides: one slide has the first record of its first piece, the last of its last, the metres it moved to its side and its peak angle', () => {
+  const c = slideDrive(slideRuns([10, 20, 30])); // pieces 10 to 29 at 30 degrees
+  const r = slides(c);
+  assert.equal(r.length, 1);
+  assert.equal(r[0].from, 200, 'the first record of piece 10');
+  assert.equal(r[0].to, 599, 'the last record of piece 29');
+  near(r[0].score, 20 * 0.25 * 1, 0.4, '20 pieces x 18 km/h / 3.6 x 0.05 s = 5 m');
+  near(r[0].peak, 30, 0.5, 'peak');
+  const sp = slidePoints(c);
+  let sum = 0;
+  for (let p = 10; p < 30; p++) sum += Math.abs(sp.side[p]) / 3.6 * sp.step;
+  near(r[0].score, sum, 1e-6, 'the sum over its pieces');
+  assert.deepEqual(slides(c), r, 'the same again');
+});
+
+test('slides: 5 pieces (0.25 s) are not a slide, 6 (0.3 s) are; 9 degrees are not, 11 are', () => {
+  assert.equal(slides(slideDrive(slideRuns([10, 5, 30]))).length, 0);
+  assert.equal(slides(slideDrive(slideRuns([10, 6, 30]))).length, 1);
+  assert.equal(slides(slideDrive(slideRuns([10, 20, 9]))).length, 0);
+  assert.equal(slides(slideDrive(slideRuns([10, 20, 11]))).length, 1);
+});
+
+test('slides: a slide to the right counts the same, backwards driving is not a slide, a piece of 0 and 0 breaks a run', () => {
+  assert.equal(slides(slideDrive(slideRuns([10, 20, -30]))).length, 1);
+  const c = slideDrive(slideRuns([10, 20, 30]));
+  c.speedKmh.fill(2); // creeping: no direction of travel, side and ahead 0
+  assert.equal(slides(c).length, 0);
+});
+
+test('slides: seven slides give the best five, the largest score first, and `most` cuts it shorter', () => {
+  // lengths in pieces, in drive order: 8, 14, 7, 20, 11, 6, 17
+  const lens = [8, 14, 7, 20, 11, 6, 17];
+  const c = slideDrive(slideRuns(...lens.map(len => [12, len, 30])));
+  const five = slides(c);
+  assert.equal(five.length, 5);
+  assert.deepEqual(five.map(s => Math.round((s.to - s.from + 1) / 20)), [20, 17, 14, 11, 8]);
+  for (let k = 1; k < five.length; k++) assert.ok(five[k - 1].score > five[k].score);
+  assert.deepEqual(slides(c, 3).map(s => s.from), five.slice(0, 3).map(s => s.from));
+  assert.equal(slides(c, 10).length, 7);
+});
+
+test('slides: equal scores, the earlier one first', () => {
+  const r = slides(slideDrive(slideRuns([10, 10, 30], [10, 10, 30]), true));
+  assert.equal(r.length, 2);
+  assert.equal(r[0].score, r[1].score, 'the same score');
+  assert.ok(r[0].from < r[1].from);
+});
+
+test('mapSlides: 1 for the points of the line inside a slide, 0 for the others; one per point; cached', () => {
+  const c = slideDrive(slideRuns([10, 20, 30]));
+  const m = mapLine(c), k = mapSlides(c), [s] = slides(c);
+  assert.ok(k instanceof Uint8Array);
+  assert.equal(k.length, m.record.length);
+  m.record.forEach((r, j) => assert.equal(k[j], r >= s.from && r <= s.to ? 1 : 0, `point ${j} at record ${r}`));
+  assert.ok(k.includes(1) && k.includes(0));
+  assert.strictEqual(mapSlides(c), k);
+  assert.ok(mapSlides(slideDrive(Array(40).fill(0))).every(v => v === 0));
+});
+
+test('mapAround: a slide mark per point, the own point of the car from its record', () => {
+  const c = slideDrive(slideRuns([30, 40, 30])), [s] = slides(c);
+  const inside = Math.floor((s.from + s.to) / 2), outside = 100;
+  const a = mapAround(c, inside, levelFrame(c, inside), { radius: 80 });
+  assert.equal(a.behindSlides.length, a.behind.length);
+  assert.equal(a.aheadSlides.length, a.ahead.length);
+  assert.equal(a.behindSlides.at(-1), 1, 'the car is in the slide');
+  assert.equal(a.aheadSlides[0], 1);
+  a.aheadRecords.forEach((r, j) => j && assert.equal(a.aheadSlides[j], r >= s.from && r <= s.to ? 1 : 0, `ahead ${j}`));
+  a.behindRecords.forEach((r, j) => j < a.behindRecords.length - 1 && assert.equal(a.behindSlides[j], r >= s.from && r <= s.to ? 1 : 0, `behind ${j}`));
+  for (const [i, want] of [[s.from - 1, 0], [s.from, 1], [s.to, 1], [s.to + 1, 0]]) {
+    assert.equal(mapAround(c, i, levelFrame(c, i), { radius: 80 }).aheadSlides[0], want, `the car at record ${i}`);
+  }
+  const b = mapAround(c, outside, levelFrame(c, outside), { radius: 80 });
+  assert.equal(b.behindSlides.at(-1), 0, 'the car is not');
+  assert.ok(b.aheadSlides.includes(1), 'the slide is ahead');
 });

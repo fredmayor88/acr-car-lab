@@ -1198,6 +1198,7 @@ const REPLAY_FIRST_SPEED = 0.25;
 const SPEED_KEY = 'acr-car-lab-replayspeed'; // localStorage: the speed chosen last
 const REPEAT_MS = [400, 60]; // a step button held: the first repeat after, then one every
 const MAPCOL_KEY = 'acr-car-lab-mapcolours'; // localStorage: '0' = the map's line without colours
+const MAPSLIDES_KEY = 'acr-car-lab-mapslides'; // localStorage: '0' = the map without the band on the best slides
 const GG_KEY = 'acr-car-lab-ggchart'; // localStorage: 'shown' | 'hidden', the G chart checkbox
 const GG_WHOLE_KEY = 'acr-car-lab-ggwhole'; // 'shown' | 'hidden': the whole drive as a cloud in the chart
 const GG_SIZE_KEY = 'acr-car-lab-ggsize'; // 'big' | 'small'
@@ -1264,7 +1265,7 @@ function pointInMap(e) {
   const box = document.getElementById('replaymapbox');
   if (!S.replay || !box || box.hidden) return false;
   const inside = r => e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
-  const out = ['mapcolwrap', 'map-helpbtn', 'helpbtn', 'simhelp'].map(id => document.getElementById(id)); // the label and the ? take the pointer
+  const out = ['mapcolwrap', 'mapslidewrap', 'map-helpbtn', 'helpbtn', 'simhelp'].map(id => document.getElementById(id)); // the label and the ? take the pointer
   return inside(box.getBoundingClientRect()) && !out.some(el => el && inside(el.getBoundingClientRect()));
 }
 
@@ -2625,6 +2626,24 @@ function drawMap() {
   const css = getComputedStyle(c), col = name => css.getPropertyValue(name).trim();
   const scale = Math.min(W, H) / 2 / RP.mapRadius; // px per metre
   const cx = W / 2 - RP.mapPan.x * scale, cy = H / 2 + RP.mapPan.y * scale; // where the car is: the middle, less the pan
+  // the best slides: a band under the line, one path per part (a segment takes its second point's mark),
+  // quieter on the part already driven; the line, its colours and the car are drawn over it
+  if (document.getElementById('mapslides')?.checked) {
+    ctx.lineWidth = 7.5;
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = col('--accent');
+    for (const part of ['behind', 'ahead']) {
+      const pts = RP.map[part], marks = RP.map[`${part}Slides`], band = new Path2D();
+      for (let k = 1; k < pts.length; k++) {
+        if (!marks[k]) continue;
+        band.moveTo(cx + pts[k - 1][0] * scale, cy - pts[k - 1][1] * scale);
+        band.lineTo(cx + pts[k][0] * scale, cy - pts[k][1] * scale);
+      }
+      ctx.globalAlpha = part === 'behind' ? 0.3 : 0.5;
+      ctx.stroke(band);
+    }
+    ctx.globalAlpha = 1;
+  }
   ctx.lineWidth = 1.5;
   ctx.lineJoin = 'round';
   const coloured = document.getElementById('mapcol')?.checked;
@@ -2700,13 +2719,18 @@ function layout() {
                 // the map of the line driven around the car, while a run is loaded
                 h('div', { class: 'replaymapbox', id: 'replaymapbox', hidden: true },
                   h('canvas', { class: 'replaymap', id: 'replaymap', role: 'img', 'aria-label': 'Map of the driven line around the car' }),
-                  h('label', { class: 'mapcolwrap', id: 'mapcolwrap', title: 'Red: the car slows down. Green: it speeds up.' },
-                    h('input', { type: 'checkbox', id: 'mapcol', checked: localStorage.getItem(MAPCOL_KEY) !== '0',
-                      onchange: e => { localStorage.setItem(MAPCOL_KEY, e.target.checked ? '1' : '0'); drawMap(); } }), 'Colours'),
+                  h('div', { class: 'mapchecks' },
+                    h('label', { class: 'mapcolwrap', id: 'mapcolwrap', title: 'Red: the car slows down. Green: it speeds up.' },
+                      h('input', { type: 'checkbox', id: 'mapcol', checked: localStorage.getItem(MAPCOL_KEY) !== '0',
+                        onchange: e => { localStorage.setItem(MAPCOL_KEY, e.target.checked ? '1' : '0'); drawMap(); } }), 'Colours'),
+                    h('label', { class: 'mapcolwrap', id: 'mapslidewrap', title: 'Blue edge: the 5 parts of the drive where the car moved sideways the most.' },
+                      h('input', { type: 'checkbox', id: 'mapslides', checked: localStorage.getItem(MAPSLIDES_KEY) !== '0',
+                        onchange: e => { localStorage.setItem(MAPSLIDES_KEY, e.target.checked ? '1' : '0'); drawMap(); } }), 'Slides')),
                   h('button', { type: 'button', class: 'minihelp', id: 'map-helpbtn', 'aria-expanded': 'false',
                     'aria-controls': 'map-help', 'aria-label': 'What the map shows', onclick: () => toggleBoxHelp('map-helpbtn', 'map-help') }, '?'),
                   h('div', { class: 'boxhelp', id: 'map-help', hidden: true },
                     h('p', {}, 'Map colours: red where the car slows down, green where it speeds up.'),
+                    h('p', {}, 'Blue edge on the line: the 5 parts of the drive where the car moved sideways the most.'),
                     h('p', {}, 'Click the line on the map to jump to that place.'),
                     h('p', {}, 'Scroll over the map to zoom in and out.'),
                     h('p', {}, 'Drag with the right mouse button to move the map.'),

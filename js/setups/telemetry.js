@@ -524,7 +524,8 @@ export function mapZoom(radius, deltaY, deltaMode = 0) {
  *  [x, y] with x metres to the car's right and y metres forward. The points of mapLine within
  *  reach x radius metres of the front pair's path before record i (`behind`, ending with the car's
  *  own point [0, 0]) and after it (`ahead`, starting with it). `behindKinds` and `aheadKinds`: the
- *  mapKinds value of each of those points (the car's own point: that of record i). `behindRecords` and
+ *  mapKinds value of each of those points (the car's own point: that of record i). `behindSlides` and
+ *  `aheadSlides`: the same for mapSlides (the car's own point: 1 when record i lies within a slide). `behindRecords` and
  *  `aheadRecords`: the record each point belongs to (the car's own point: record i). */
 export function mapAround(cols, i, frame, { radius = 80, reach = 3 } = {}) {
   const m = mapLine(cols), { front } = paths(cols), R = m.record, far = reach * radius;
@@ -534,10 +535,12 @@ export function mapAround(cols, i, frame, { radius = 80, reach = 3 } = {}) {
   };
   const k = lastAtMost(R, i, 0, R.length - 1); // the last point at or before record i
   const kinds = mapKinds(cols), own = ggPoints(cols).long.length ? kindAt(cols, ggPoints(cols), i) : 0;
+  const sl = mapSlides(cols), ownSlide = inSlide(slides(cols), i);
   const behind = [[0, 0]], ahead = [[0, 0]], behindKinds = [own], aheadKinds = [own], behindRecords = [i], aheadRecords = [i];
-  for (let j = R[k] === i ? k - 1 : k; j >= 0 && front[R[j]] >= front[i] - far; j--) { behind.push(at(j)); behindKinds.push(kinds[j]); behindRecords.push(R[j]); }
-  for (let j = k + 1; j < R.length && front[R[j]] <= front[i] + far; j++) { ahead.push(at(j)); aheadKinds.push(kinds[j]); aheadRecords.push(R[j]); }
-  return { behind: behind.reverse(), ahead, behindKinds: behindKinds.reverse(), aheadKinds,
+  const behindSlides = [ownSlide], aheadSlides = [ownSlide];
+  for (let j = R[k] === i ? k - 1 : k; j >= 0 && front[R[j]] >= front[i] - far; j--) { behind.push(at(j)); behindKinds.push(kinds[j]); behindSlides.push(sl[j]); behindRecords.push(R[j]); }
+  for (let j = k + 1; j < R.length && front[R[j]] <= front[i] + far; j++) { ahead.push(at(j)); aheadKinds.push(kinds[j]); aheadSlides.push(sl[j]); aheadRecords.push(R[j]); }
+  return { behind: behind.reverse(), ahead, behindKinds: behindKinds.reverse(), aheadKinds, behindSlides: behindSlides.reverse(), aheadSlides,
     behindRecords: behindRecords.reverse(), aheadRecords };
 }
 
@@ -711,6 +714,64 @@ export function sidewaysScore(cols) {
   const r = distance < SLIDE_MIN_M ? null : { score: Math.round(1000 * sideways / distance), sideways, distance };
   SLIDE_SCORES.set(cols, r);
   return r;
+}
+
+const SLIDE_LISTS = new WeakMap(); // cols -> every slide, best first
+const MAP_SLIDES = new WeakMap(); // cols -> mapSlides
+const SLIDE_MIN_DEG = 10; // slides: the slide angle from which a piece counts as sliding
+const SLIDE_MIN_PIECES = 6; // slides: at least this many neighbouring pieces (0.3 s)
+
+/** The parts of the drive where the car slid the most, best first, at most `most`:
+ *  [{ from, to, score, peak }]. A slide is a run of neighbouring pieces of slidePoints whose slide angle
+ *  atan2(|side|, |ahead|) is at least 10 degrees, at least 6 pieces (0.3 s) long. from: the first record
+ *  of its first piece, to: the last record of its last piece (a record belongs to the piece slidePoints
+ *  puts it in; a run whose pieces hold no record is no slide). score: the metres the car moved to its
+ *  side in it, the sum over its pieces of |side| / 3.6 * step. peak: its largest angle in degrees.
+ *  Equal scores: the earlier one first. Worked out once per cols. */
+export function slides(cols, most = 5) {
+  let all = SLIDE_LISTS.get(cols);
+  if (!all) {
+    all = [];
+    const sp = slidePoints(cols), count = sp.side.length, T = cols.t;
+    const first = new Int32Array(count).fill(-1), last = new Int32Array(count).fill(-1);
+    for (let i = 0; i < cols.n; i++) {
+      const p = Math.min(count - 1, Math.floor((T[i] - T[0]) / GG_STEP_S + 1e-9));
+      if (first[p] < 0) first[p] = i;
+      last[p] = i;
+    }
+    const angle = p => Math.atan2(Math.abs(sp.side[p]), Math.abs(sp.ahead[p])) * 180 / Math.PI;
+    for (let a = 0; a < count;) {
+      if (!(angle(a) >= SLIDE_MIN_DEG - 1e-6)) { a++; continue; }
+      let b = a, score = 0, peak = 0, from = -1, to = -1;
+      for (; b < count && angle(b) >= SLIDE_MIN_DEG - 1e-6; b++) {
+        score += Math.abs(sp.side[b]) / 3.6 * sp.step;
+        peak = Math.max(peak, angle(b));
+        if (first[b] >= 0) { if (from < 0) from = first[b]; to = last[b]; }
+      }
+      if (b - a >= SLIDE_MIN_PIECES && from >= 0) all.push({ from, to, score, peak });
+      a = b;
+    }
+    all.sort((x, y) => y.score - x.score || x.from - y.from);
+    SLIDE_LISTS.set(cols, all);
+  }
+  return all.slice(0, most).map(s => ({ ...s }));
+}
+
+/** One value per point of mapLine(cols): 1 where the point's record lies within from … to of one of
+ *  slides(cols), else 0. -> Uint8Array. Worked out once per cols. */
+export function mapSlides(cols) {
+  let k = MAP_SLIDES.get(cols);
+  if (k) return k;
+  const rec = mapLine(cols).record, list = slides(cols);
+  k = new Uint8Array(rec.length);
+  for (let j = 0; j < rec.length; j++) k[j] = inSlide(list, rec[j]);
+  MAP_SLIDES.set(cols, k);
+  return k;
+}
+
+/** 1 when record i lies within from … to of one of the slides, else 0. */
+function inSlide(list, i) {
+  return list.some(s => i >= s.from && i <= s.to) ? 1 : 0;
 }
 
 // ------------------------------------------------------------------ playing

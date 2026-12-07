@@ -675,7 +675,8 @@ body.vresizing,body.vresizing *{cursor:ns-resize !important;user-select:none}
   border:1px solid var(--line);border-radius:2px;pointer-events:none}
 /* the checkbox over the map's bottom left corner, on the map's own background so it reads; the column it sits in
    lets the pointer through, the label takes it */
-.mapcolwrap{position:absolute;left:1px;bottom:1px;display:flex;align-items:center;gap:3px;padding:1px 5px 1px 3px;
+.mapchecks{position:absolute;left:1px;bottom:1px;display:flex;pointer-events:none}
+.mapcolwrap{display:flex;align-items:center;gap:3px;padding:1px 5px 1px 3px;
   font-size:11px;color:var(--muted-text);background:var(--surface);border-radius:0 2px 0 0;cursor:pointer;pointer-events:auto}
 .mapcolwrap input{margin:0}
 /* the g-g chart: a small box with a header over the canvas, bottom left, above the row of options (so a

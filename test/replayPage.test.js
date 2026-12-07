@@ -831,8 +831,10 @@ test('drive round 26: the map and the G chart have their own help panels', () =>
   assert.ok(mapSrc.includes("id: 'map-helpbtn'") && mapSrc.includes("id: 'map-help'"));
   assert.ok(mapSrc.includes("'aria-controls': 'map-help'") && mapSrc.includes("'aria-label': 'What the map shows'") && mapSrc.includes("'aria-expanded': 'false'"));
   const mapPanel = mapSrc.slice(mapSrc.indexOf("id: 'map-help'"));
-  assert.equal([...mapPanel.matchAll(/h\('p', \{\}/g)].length, 5); // round 31: a fifth line
+  assert.equal([...mapPanel.matchAll(/h\('p', \{\}/g)].length, 6); // round 31: a fifth line, round 43: a sixth
   const m1 = mapPanel.indexOf("'Map colours: red where the car slows down, green where it speeds up.'");
+  const m1b = mapPanel.indexOf("'Blue edge on the line: the 5 parts of the drive where the car moved sideways the most.'");
+  assert.ok(m1b > m1 && m1b < mapPanel.indexOf("'Click the line"), 'round 43: the slides line straight after the colours line');
   const m2 = mapPanel.indexOf("'Click the line on the map to jump to that place.'");
   const m3 = mapPanel.indexOf("'Scroll over the map to zoom in and out.'");
   const m4 = mapPanel.indexOf("'Drag with the right mouse button to move the map.'");
@@ -1159,7 +1161,7 @@ test('drive round 37: the 3D view\'s help is there in a replay too, without the 
   // closing a drive: the sim starts again and shows the help as the stored choice says (as before)
   assert.match(body('startSim'), /showHelp\(localStorage\.getItem\('acr-car-lab-pushhelp'\) === 'shown'\)/);
   // a press on the button or the panel is not the map's
-  assert.match(body('pointInMap'), /\['mapcolwrap', 'map-helpbtn', 'helpbtn', 'simhelp'\]/);
+  assert.match(body('pointInMap'), /\['mapcolwrap', 'mapslidewrap', 'map-helpbtn', 'helpbtn', 'simhelp'\]/);
   assert.match(css, /#simhelp\{[^}]*z-index:6/);
 });
 
@@ -1402,4 +1404,39 @@ test('drive round 42 fix 1: the row of boxes lets the pointer through; the two b
   const l = body('layout');
   const row = l.slice(l.indexOf("class: 'replayboxes'"), l.indexOf("class: 'viewctl viewopts'"));
   for (const id of ['ggwhole', 'gg-helpbtn', 'ggsize', 'replaygg', 'gg-help', 'slidewhole', 'slide-helpbtn', 'slidesize', 'replayslide', 'slide-help']) assert.ok(row.includes(`id: '${id}'`), id);
+});
+
+test('drive round 43: the best slides are a band under the line of the map, with a Slides checkbox beside Colours and a line in the help', () => {
+  const l = body('layout');
+  // the checkbox: directly after Colours, the same look, its key and its title
+  assert.match(l, /h\('label', \{ class: 'mapcolwrap', id: 'mapslidewrap', title: 'Blue edge: the 5 parts of the drive where the car moved sideways the most\.' \},\s*h\('input', \{ type: 'checkbox', id: 'mapslides'[^]*'Slides'\)/);
+  assert.ok(l.indexOf("id: 'mapslidewrap'") > l.indexOf("'Colours'") && l.indexOf("id: 'mapslidewrap'") < l.indexOf("id: 'map-helpbtn'"), 'between Colours and the ?');
+  assert.ok(src.includes("const MAPSLIDES_KEY = 'acr-car-lab-mapslides';"));
+  assert.match(l, /checked: localStorage\.getItem\(MAPSLIDES_KEY\) !== '0'/);
+  assert.match(l, /localStorage\.setItem\(MAPSLIDES_KEY, e\.target\.checked \? '1' : '0'\)/);
+  // the help: one more paragraph straight after the colours one
+  const mapSrc = l.slice(l.indexOf("id: 'replaymapbox'"), l.indexOf("id: 'replayggbox'"));
+  const panel = mapSrc.slice(mapSrc.indexOf("id: 'map-help'"));
+  assert.match(panel, /'Map colours: red where the car slows down, green where it speeds up\.'\),\s*h\('p', \{\}, 'Blue edge on the line: the 5 parts of the drive where the car moved sideways the most\.'\),\s*h\('p', \{\}, 'Click the line/);
+  // the drawing: before the line, one path per part, the accent, 7.5 px, round joins, 0.5 ahead and 0.3 behind
+  const m = body('drawMap');
+  assert.match(m, /getElementById\('mapslides'\)\?\.checked/);
+  assert.match(m, /RP\.map\[`\$\{part\}Slides`\]/);
+  assert.match(m, /lineWidth = 7\.5/);
+  assert.match(m, /part === 'behind' \? 0\.3 : 0\.5/);
+  assert.match(m, /strokeStyle = col\('--accent'\)/);
+  assert.ok(m.indexOf('lineWidth = 7.5') > 0 && m.indexOf('lineWidth = 7.5') < m.indexOf("['behind', '--muted-text']"), 'the band is drawn before the line');
+  const band = m.slice(m.indexOf('lineWidth = 7.5'), m.indexOf("for (const [part, colour]"));
+  assert.doesNotMatch(band, /forEach\([^\n]*stroke\(\)/);
+  assert.doesNotMatch(band, /for \([^\n]*\) [^\n]*stroke\(\)/);
+  assert.equal([...band.matchAll(/\.stroke\(/g)].length, 1, 'one stroke per part');
+  assert.match(band, /lineJoin = 'round'/);
+  assert.match(band, /if \(!marks\[k\]\) continue;/, 'only the marked segments');
+  assert.match(m.slice(m.indexOf('lineWidth = 7.5')), /globalAlpha = 1;[^]*lineWidth = 1\.5/);
+  // the pointer rules leave the label out as they do Colours
+  assert.match(body('pointInMap'), /\['mapcolwrap', 'mapslidewrap', 'map-helpbtn', 'helpbtn', 'simhelp'\]/);
+  // the css: the two labels in one row on the map's bottom edge, the row lets the pointer through, the ? stays right
+  assert.match(css, /\.mapchecks\{[^}]*position:absolute[^}]*left:1px[^}]*bottom:1px[^}]*display:flex[^}]*pointer-events:none/);
+  assert.match(css, /#map-helpbtn\{position:absolute;right:1px;bottom:1px/);
+  assert.match(l, /h\('div', \{ class: 'mapchecks' \},\s*h\('label', \{ class: 'mapcolwrap', id: 'mapcolwrap'/);
 });
