@@ -266,6 +266,23 @@ export async function permissionState(permissions) {
   }
 }
 
+/** Is the page served from this PC: localhost, a name under .localhost, a 127.x.x.x address, or ::1? There the
+ *  browser reaches the app without asking, so the permission stays 'prompt' for ever. */
+export function servedFromThisPc(hostname) {
+  if (typeof hostname !== 'string') return false;
+  const h = hostname.toLowerCase();
+  return h === 'localhost' || h.endsWith('.localhost') || h === '[::1]' || h === '::1' ||
+    /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(h);
+}
+
+/** May a page that connected before look for the app on load, without a click? `state` is permissionState's
+ *  result. Granted or unknown: yes. Prompt: only when served from this PC (elsewhere a request would open the
+ *  browser's question without a click). Denied or anything else: no. */
+export function connectsOnLoad(state, hostname) {
+  if (state === 'granted' || state === 'unknown') return true;
+  return state === 'prompt' && servedFromThisPc(hostname);
+}
+
 /**
  * Call onChange(state) each time the browser's answer for the same permission changes (the
  * visitor answers the prompt, or changes it in the site settings). -> a function that stops

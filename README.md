@@ -184,7 +184,7 @@ setups of a picked file and cannot save. Once connected, the list of your
 setups comes from the game's own file, read again when the window regains focus and the file has
 changed, and before each save, and **Save setup…** writes into it. The page remembers the connection (localStorage,
 `acr-car-lab-companion`) and on later visits connects on load when the browser has already
-granted the permission; **Disconnect** forgets it. If the app stops answering, the setups read
+granted the permission (a copy served from this PC, where the browser never asks, connects on load too); **Disconnect** forgets it. If the app stops answering, the setups read
 from the game stay listed, and saving waits for the next **Connect**. Development mode (`?dev`)
 never shows it.
 

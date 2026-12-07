@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   PORTS, PROTOCOL, APP_NAME, CompanionError, createCompanion, saveThrough, permissionState,
+  servedFromThisPc, connectsOnLoad,
   watchPermission, connectFailure, saveChanged, refusalText,
 } from '../js/setups/companion.js';
 
@@ -414,4 +415,20 @@ test('PORTS, PROTOCOL and APP_NAME', () => {
   assert.deepEqual(PORTS, [48620, 48621, 48622]);
   assert.equal(PROTOCOL, 1);
   assert.equal(APP_NAME, 'acr-car-lab-companion');
+});
+
+test('servedFromThisPc: only names of this computer', () => {
+  for (const h of ['localhost', 'LOCALHOST', 'app.localhost', '127.0.0.1', '127.1.2.3', '[::1]', '::1']) assert.equal(servedFromThisPc(h), true, h);
+  for (const h of [undefined, null, '', 'example.com', 'localhost.example.com', '127.example.com', '127.0.0.1.example.com', '192.168.1.5', '10.0.0.1', 'acr-car-lab.example']) assert.equal(servedFromThisPc(h), false, String(h));
+});
+
+test('connectsOnLoad: a granted or unknown permission, and a prompt only where the browser never asks', () => {
+  assert.equal(connectsOnLoad('granted', 'example.com'), true);
+  assert.equal(connectsOnLoad('unknown', 'example.com'), true);
+  assert.equal(connectsOnLoad('prompt', 'example.com'), false);
+  assert.equal(connectsOnLoad('prompt', 'localhost'), true);
+  assert.equal(connectsOnLoad('prompt', '127.0.0.1'), true);
+  assert.equal(connectsOnLoad('denied', 'localhost'), false);
+  assert.equal(connectsOnLoad('denied', 'example.com'), false);
+  assert.equal(connectsOnLoad(undefined, 'localhost'), false);
 });

@@ -17,7 +17,7 @@ import { Corner } from './kinematics.js';
 import { changed, check, decimals, format, isNumeric, options, parse, problems, settle, step } from './model.js';
 import { addSetup, listSetups, parseSave, serializeSave, valuesFromSave } from './savefile.js';
 import { connectFailure, createCompanion, permissionState, refusalText, saveChanged, saveThrough,
-  watchPermission } from './companion.js';
+  connectsOnLoad, watchPermission } from './companion.js';
 import * as store from './store.js';
 import { RECORD_BYTES, columns, driveLine, drives, dragSpan, followSpan, gAt, gearText, ggClamp, ggPoints, ggScale, ggSpan, ground, join, mapAround, mapPick, marks, keyForReplay, mapZoom, panSpan, playKey,
   playStep, speedStep, travel, wheelStates, wheelTurns, zoomSpan } from './telemetry.js';
@@ -579,7 +579,7 @@ async function watchAsking(run) {
  */
 async function connectOnLoad(kept) {
   const shown = { current: S.current, values: S.current?.values, compound: S.compound };
-  if (!['granted', 'unknown'].includes(await permissionState(navigator.permissions))) return;
+  if (!connectsOnLoad(await permissionState(navigator.permissions), location.hostname)) return;
   await connectCompanion({ click: false });
   if (S.comp.state !== 'connected' || !kept || !S.current) return;
   const untouched = S.current === shown.current && S.current.values === shown.values && S.compound === shown.compound;

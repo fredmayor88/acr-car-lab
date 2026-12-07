@@ -140,8 +140,10 @@ test('the page never contacts the app on load unless it connected before and the
   const load = body('connectOnLoad');
   const at = load.indexOf('connectCompanion({ click: false })');
   assert.ok(at > 0);
-  // 'prompt' is never asked on load: Chrome advises against prompting without a click
-  const asked = load.search(/\['granted', 'unknown'\]\.includes\(await permissionState\(navigator\.permissions\)\)/);
+  // 'prompt' is never asked on load, except where the browser never asks anyway (served from this PC): connectsOnLoad
+  assert.ok(load.includes('if (!connectsOnLoad(await permissionState(navigator.permissions), location.hostname)) return;'));
+  assert.ok(!load.includes("['granted', 'unknown'].includes("));
+  const asked = load.indexOf('connectsOnLoad(await permissionState(navigator.permissions), location.hostname)');
   assert.ok(asked > 0 && asked < at, 'connectOnLoad checks the permission first');
   // the other ways in: a click on Connect, and the visitor's Allow on the prompt that click opened
   const clicks = [...src.matchAll(/connectCompanion\(\{ click: true \}\)/g)];
