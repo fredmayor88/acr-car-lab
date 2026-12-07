@@ -1258,14 +1258,19 @@ function mapDragDown(e) {
     e.stopPropagation();
     e.currentTarget.setPointerCapture(e.pointerId);
     RP.mapDrag = { id: e.pointerId, x: e.clientX, y: e.clientY, pan: RP.mapPan };
-    document.getElementById('view').style.cursor = 'grabbing';
+    setMapDragCursor(true);
   }
+}
+/** The grabbing cursor while the map is dragged: on the stage, which holds the pointer capture (the browser draws
+ *  the capturing element's cursor), and on the view under the map. Back to the style sheet's when it is over. */
+function setMapDragCursor(on) {
+  for (const el of [document.querySelector('.viewstage'), document.getElementById('view')]) if (el) el.style.cursor = on ? 'grabbing' : '';
 }
 /** The drag of the map is over (release, cancel, lost capture of its pointer). */
 function endMapDrag(e) {
   if (!RP.mapDrag || (e && e.pointerId !== RP.mapDrag.id)) return;
   RP.mapDrag = null;
-  document.getElementById('view').style.cursor = '';
+  setMapDragCursor(false);
   RP.dirty = true;
 }
 
@@ -1361,6 +1366,7 @@ function useReplay({ cols, drive }) {
   RP.help = false;
   RP.mapPan = { x: 0, y: 0 };
   RP.mapDrag = null;
+  setMapDragCursor(false);
   closeBoxHelps();
   compute();
   if (S.measures) rebuildReplay();
@@ -1410,6 +1416,7 @@ function closeReplay() {
   RP.mapSnap = null;
   RP.mapPan = { x: 0, y: 0 };
   RP.mapDrag = null;
+  setMapDragCursor(false);
   const viewCanvas = document.getElementById('view');
   if (viewCanvas) viewCanvas.style.cursor = '';
   RP.gg = null;

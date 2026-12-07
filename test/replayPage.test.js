@@ -923,7 +923,7 @@ test('drive round 30: a drag with the right button moves the map', () => {
   assert.match(branch[1], /e\.stopPropagation\(\)/);
   assert.match(branch[1], /e\.currentTarget\.setPointerCapture\(e\.pointerId\)/);
   assert.match(branch[1], /RP\.mapDrag = \{ id: e\.pointerId, x: e\.clientX, y: e\.clientY, pan: RP\.mapPan \}/);
-  assert.match(branch[1], /style\.cursor = 'grabbing'/);
+  assert.match(branch[1], /setMapDragCursor\(true\)/);
   assert.ok(!/preventDefault|stopPropagation/.test(down.replace(branch[0], '')), 'nothing is stopped outside that branch');
   assert.doesNotMatch(down, /if \(RP\.mapDrag\)[^\n]*return/, 'a stale drag blocks nothing');
   assert.match(src, /\$\('\.viewstage'\)\.addEventListener\('pointerdown', mapDragDown, \{ capture: true \}\)/);
@@ -940,12 +940,22 @@ test('drive round 30: a drag with the right button moves the map', () => {
   const end = body('endMapDrag');
   assert.match(end, /e\.pointerId !== RP\.mapDrag\.id/);
   assert.match(end, /RP\.mapDrag = null/);
-  assert.match(end, /style\.cursor = ''/);
+  assert.match(end, /setMapDragCursor\(false\)/);
+  assert.ok(end.indexOf('RP.mapDrag = null') < end.indexOf('setMapDragCursor(false)'));
   // zoom keeps the pan inside, close and load reset
   assert.match(body('mapWheel'), /RP\.mapRadius = radius;\s*RP\.mapPan = mapPan\(RP\.mapPan, 0, 0, 1, radius\)/);
   for (const name of ['closeReplay', 'useReplay']) {
     assert.match(body(name), /RP\.mapPan = \{ x: 0, y: 0 \};/, name);
     assert.match(body(name), /RP\.mapDrag = null;/, name);
+    assert.match(body(name), /setMapDragCursor\(false\);/, `${name} resets the drag cursor`);
   }
   assert.match(css, /\.replaymap\{[^}]*pointer-events:none/);
+});
+
+test('drive round 30 fix: the grabbing cursor is set on the element that holds the pointer, and on the view', () => {
+  const set = body('setMapDragCursor');
+  assert.match(set, /document\.querySelector\('\.viewstage'\)/, 'the stage holds the capture');
+  assert.match(set, /document\.getElementById\('view'\)/, 'and the view under it keeps it too');
+  assert.match(set, /style\.cursor = on \? 'grabbing' : ''/);
+  assert.doesNotMatch(body('drawMap'), /viewstage/, 'drawMap leaves the stage alone');
 });
