@@ -641,9 +641,15 @@ body.vresizing,body.vresizing *{cursor:ns-resize !important;user-select:none}
    (top left, 77ch wide) would reach under it, so there it sits in the bottom left corner, which is free
    while a run is loaded (the push and pull help is off) */
 .viewstage{container-type:inline-size}
-.replaymap{display:block;width:150px;height:150px;box-sizing:border-box;background:var(--surface);
+.replaymapbox{position:relative;width:150px;height:150px}
+.replaymapbox[hidden]{display:none}
+.replaymap{display:block;width:100%;height:100%;box-sizing:border-box;background:var(--surface);
   border:1px solid var(--line);border-radius:2px;pointer-events:none}
-.replaymap[hidden]{display:none}
+/* the checkbox over the map's bottom left corner, on the map's own background so it reads; the column it sits in
+   lets the pointer through, the label takes it */
+.mapcolwrap{position:absolute;left:1px;bottom:1px;display:flex;align-items:center;gap:3px;padding:1px 5px 1px 3px;
+  font-size:11px;color:var(--muted-text);background:var(--surface);border-radius:0 2px 0 0;cursor:pointer;pointer-events:auto}
+.mapcolwrap input{margin:0}
 /* the g-g chart: a small box with a header over the canvas, bottom left, above the row of options (so a
    big chart never covers it); big, it is held to the view's width less the gear, speed and revs box's room */
 .replayggbox{position:absolute;left:10px;bottom:46px;box-sizing:border-box;background:var(--surface);
@@ -660,7 +666,7 @@ body.vresizing,body.vresizing *{cursor:ns-resize !important;user-select:none}
 .replayggbox.big .replaygg{width:min(300px, max(150px, calc(100cqw - 180px)))}
 @container (max-width:800px){
   .viewctl:not(.viewopts){bottom:10px}
-  .replaymap{position:absolute;bottom:0;right:calc(100cqw - 172px)}
+  .replaymapbox{position:absolute;bottom:0;right:calc(100cqw - 172px)}
   .replayggbox{left:170px}
   .replayggbox.big .replaygg{width:min(300px, max(150px, calc(100cqw - 340px)))}
 }

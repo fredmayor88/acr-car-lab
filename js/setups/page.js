@@ -1142,6 +1142,7 @@ const REPLAY_SPEEDS = [0.02, 0.05, 0.1, 0.25, 0.5, 1];
 const REPLAY_FIRST_SPEED = 0.25;
 const SPEED_KEY = 'acr-car-lab-replayspeed'; // localStorage: the speed chosen last
 const REPEAT_MS = [400, 60]; // a step button held: the first repeat after, then one every
+const MAPCOL_KEY = 'acr-car-lab-mapcolours'; // localStorage: '0' = the map's line without colours
 const GG_KEY = 'acr-car-lab-ggchart'; // localStorage: 'shown' | 'hidden', the G chart checkbox
 const GG_WHOLE_KEY = 'acr-car-lab-ggwhole'; // 'shown' | 'hidden': the whole drive as a cloud in the chart
 const GG_SIZE_KEY = 'acr-car-lab-ggsize'; // 'big' | 'small'
@@ -2123,11 +2124,29 @@ function drawMap() {
   const cx = W / 2, cy = H / 2, scale = Math.min(W, H) / 2 / MAP_RADIUS_M; // px per metre
   ctx.lineWidth = 1.5;
   ctx.lineJoin = 'round';
+  const coloured = document.getElementById('mapcol')?.checked;
   for (const [part, colour] of [['behind', '--muted-text'], ['ahead', '--fg-strong']]) {
-    ctx.strokeStyle = col(colour);
-    ctx.beginPath();
-    RP.map[part].forEach(([x, y], k) => (k ? ctx.lineTo(cx + x * scale, cy - y * scale) : ctx.moveTo(cx + x * scale, cy - y * scale)));
-    ctx.stroke();
+    const pts = RP.map[part], kinds = RP.map[`${part}Kinds`];
+    if (!coloured) {
+      ctx.strokeStyle = col(colour);
+      ctx.beginPath();
+      pts.forEach(([x, y], k) => (k ? ctx.lineTo(cx + x * scale, cy - y * scale) : ctx.moveTo(cx + x * scale, cy - y * scale)));
+      ctx.stroke();
+      continue;
+    }
+    // a segment takes its second point's colour; one path per colour, so three strokes at most
+    const paths = new Map([[0, new Path2D()], [-1, new Path2D()], [1, new Path2D()]]);
+    for (let k = 1; k < pts.length; k++) {
+      const path = paths.get(kinds[k]) ?? paths.get(0);
+      path.moveTo(cx + pts[k - 1][0] * scale, cy - pts[k - 1][1] * scale);
+      path.lineTo(cx + pts[k][0] * scale, cy - pts[k][1] * scale);
+    }
+    for (const [kind, path] of paths) {
+      ctx.strokeStyle = col(kind < 0 ? '--brake' : kind > 0 ? '--ok' : colour);
+      ctx.globalAlpha = kind && part === 'behind' ? 0.55 : 1; // the part driven stays the quieter one
+      ctx.stroke(path);
+    }
+    ctx.globalAlpha = 1;
   }
   // the car: a small triangle pointing up
   ctx.fillStyle = col('--accent');
@@ -2158,7 +2177,11 @@ function layout() {
                     { three: '3D', front: 'Front', side: 'Side', top: 'Top' }[v])),
                   h('label', { class: 'exag' }, h('input', { type: 'checkbox', id: 'exag', onchange: e => { view.exaggerate = e.target.checked ? 10 : 1; view.draw(); } }), 'Angles ×10')),
                 // the map of the line driven around the car, while a run is loaded
-                h('canvas', { class: 'replaymap', id: 'replaymap', role: 'img', 'aria-label': 'Map of the driven line around the car', hidden: true })),
+                h('div', { class: 'replaymapbox', id: 'replaymapbox', hidden: true },
+                  h('canvas', { class: 'replaymap', id: 'replaymap', role: 'img', 'aria-label': 'Map of the driven line around the car' }),
+                  h('label', { class: 'mapcolwrap', id: 'mapcolwrap', title: 'Red: the car slows down. Green: it speeds up.' },
+                    h('input', { type: 'checkbox', id: 'mapcol', checked: localStorage.getItem(MAPCOL_KEY) !== '0',
+                      onchange: e => { localStorage.setItem(MAPCOL_KEY, e.target.checked ? '1' : '0'); drawMap(); } }), 'Colours'))),
               // the display and simulation options, bottom right, in one column with what stands
               // above them: the warnings about the setup, then gear, speed and revs while a run is loaded
               // the g-g chart: a small box in the bottom left corner, a header over the canvas
@@ -2243,7 +2266,7 @@ function renderAll() {
     // the welding, the dampers and the help are press and lift's: off while a run is loaded
     for (const id of ['#weldbox', '#dampbox', '#helpbtn']) $(id).hidden = !!S.replay;
     $('#replaydash').hidden = !S.replay;
-    $('#replaymap').hidden = !S.replay;
+    $('#replaymapbox').hidden = !S.replay;
     $('#ggwrap').hidden = !S.replay;
     $('#replayggbox').hidden = !(S.replay && $('#ggbox').checked);
     if (S.replay) startReplay();

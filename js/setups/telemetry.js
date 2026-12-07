@@ -470,10 +470,34 @@ export function mapLine(cols) {
   return m;
 }
 
+const MAP_KINDS = new WeakMap(); // cols -> mapKinds
+const KIND_G = 0.1; // the longitudinal g (smoothed over a piece) from which the map's line is coloured
+
+/** The map's colour at record i: -1 slowing down, 1 speeding up, 0 between, from the longitudinal g of
+ *  the ggPoints piece the record falls in. (pts: ggPoints(cols)) */
+function kindAt(cols, pts, i) {
+  const p = Math.max(0, Math.min(pts.long.length - 1, Math.floor((cols.t[i] - cols.t[0]) / pts.step + 1e-9)));
+  const g = pts.long[p];
+  return g <= -KIND_G + 1e-6 ? -1 : g >= KIND_G - 1e-6 ? 1 : 0;
+}
+
+/** One value per point of mapLine(cols): -1 where the car slows down (the smoothed longitudinal g is
+ *  at most -0.1), 1 where it speeds up (at least 0.1), else 0. -> Int8Array. Worked out once per cols. */
+export function mapKinds(cols) {
+  let k = MAP_KINDS.get(cols);
+  if (k) return k;
+  const rec = mapLine(cols).record, pts = ggPoints(cols);
+  k = new Int8Array(rec.length);
+  if (pts.long.length) for (let j = 0; j < rec.length; j++) k[j] = kindAt(cols, pts, rec[j]);
+  MAP_KINDS.set(cols, k);
+  return k;
+}
+
 /** The map's line around record i, in the car's frame of that record (frame: levelFrame(cols, i)):
  *  [x, y] with x metres to the car's right and y metres forward. The points of mapLine within
  *  reach x radius metres of the front pair's path before record i (`behind`, ending with the car's
- *  own point [0, 0]) and after it (`ahead`, starting with it). */
+ *  own point [0, 0]) and after it (`ahead`, starting with it). `behindKinds` and `aheadKinds`: the
+ *  mapKinds value of each of those points (the car's own point: that of record i). */
 export function mapAround(cols, i, frame, { radius = 80, reach = 3 } = {}) {
   const m = mapLine(cols), { front } = paths(cols), R = m.record, far = reach * radius;
   const at = k => {
@@ -481,10 +505,11 @@ export function mapAround(cols, i, frame, { radius = 80, reach = 3 } = {}) {
     return [-(dx * frame.left[0] + dz * frame.left[2]), dx * frame.forward[0] + dz * frame.forward[2]];
   };
   const k = lastAtMost(R, i, 0, R.length - 1); // the last point at or before record i
-  const behind = [[0, 0]], ahead = [[0, 0]];
-  for (let j = R[k] === i ? k - 1 : k; j >= 0 && front[R[j]] >= front[i] - far; j--) behind.push(at(j));
-  for (let j = k + 1; j < R.length && front[R[j]] <= front[i] + far; j++) ahead.push(at(j));
-  return { behind: behind.reverse(), ahead };
+  const kinds = mapKinds(cols), own = ggPoints(cols).long.length ? kindAt(cols, ggPoints(cols), i) : 0;
+  const behind = [[0, 0]], ahead = [[0, 0]], behindKinds = [own], aheadKinds = [own];
+  for (let j = R[k] === i ? k - 1 : k; j >= 0 && front[R[j]] >= front[i] - far; j--) { behind.push(at(j)); behindKinds.push(kinds[j]); }
+  for (let j = k + 1; j < R.length && front[R[j]] <= front[i] + far; j++) { ahead.push(at(j)); aheadKinds.push(kinds[j]); }
+  return { behind: behind.reverse(), ahead, behindKinds: behindKinds.reverse(), aheadKinds };
 }
 
 // ------------------------------------------------------------------ g values

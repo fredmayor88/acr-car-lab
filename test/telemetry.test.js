@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { columns, slice, join, staticNames, drives, driveLine, marks, ground, gearText, playStep, playKey, travel, wheelStates, mapLine, mapAround, zoomSpan, followSpan, panSpan, gAt, ggPoints, ggSpan, ggScale, ggClamp, keyForReplay,
+import { columns, slice, join, staticNames, drives, driveLine, marks, ground, gearText, playStep, playKey, travel, wheelStates, mapLine, mapAround, zoomSpan, followSpan, panSpan, gAt, ggPoints, ggSpan, ggScale, ggClamp, keyForReplay, mapKinds,
   FIELDS, RECORD_BYTES, PACKET_BYTES } from '../js/setups/telemetry.js';
 import { levelFrame } from '../js/setups/replay.js';
 
@@ -575,6 +575,42 @@ test('mapAround: the line around a moving car in its own frame, nose up, left on
   const wide = mapAround(c, i, frame);
   assert.ok(wide.behind.length > behind.length && wide.ahead.length > ahead.length);
   assert.ok([...wide.behind, ...wide.ahead].every(p => Math.hypot(p[0], p[1]) <= 240 + 1e-6));
+});
+
+// the map's colours: a car on a straight line, 400 records 10 ms apart (5 cm each), that accelerates at +0.3 g
+// for records 0..129, coasts for 130..259 and brakes at -0.5 g from 260 on
+const longDrive = (long = i => (i < 130 ? 0.3 : i < 260 ? 0 : -0.5)) => {
+  const c = driven({ h: 0, travel: [0, 0, 1] });
+  c.t = Float64Array.from({ length: c.n }, (_, i) => i * 0.01);
+  c.accG = new Float32Array(c.n * 3);
+  for (let i = 0; i < c.n; i++) c.accG[i * 3 + 2] = long(i);
+  return c;
+};
+
+test('mapKinds: -1 where the car slows down, 1 where it speeds up, 0 between; ±0.1 g counts, ±0.09 does not; cached', () => {
+  const c = longDrive(), m = mapLine(c), kinds = mapKinds(c);
+  assert.ok(kinds instanceof Int8Array);
+  assert.equal(kinds.length, m.record.length);
+  m.record.forEach((r, k) => assert.equal(kinds[k], r < 130 ? 1 : r < 260 ? 0 : -1, `point ${k} at record ${r}`));
+  assert.ok(new Set(kinds).size === 3);
+  assert.equal(mapKinds(c), kinds);
+  for (const [g, want] of [[0.1, 1], [-0.1, -1], [0.09, 0], [-0.09, 0]]) {
+    const k = mapKinds(longDrive(() => g));
+    assert.ok(k.every(v => v === want), `${g}: ${[...k]}`);
+  }
+});
+
+test('mapAround: a kind per point, the car\'s own point from its record; the points themselves are unchanged', () => {
+  const c = longDrive(), i = 240, frame = levelFrame(c, i);
+  const { behind, ahead, behindKinds, aheadKinds } = mapAround(c, i, frame, { radius: 80 });
+  assert.equal(behindKinds.length, behind.length);
+  assert.equal(aheadKinds.length, ahead.length);
+  assert.ok(aheadKinds.includes(-1), 'the braking is ahead');
+  assert.ok(!behindKinds.includes(-1), 'and not behind');
+  assert.ok(behindKinds.includes(1));
+  assert.equal(behindKinds.at(-1), 0, 'the car\'s own point: coasting at record 240');
+  assert.equal(aheadKinds[0], 0);
+  assert.equal(mapAround(longDrive(), 300, levelFrame(c, 300)).aheadKinds[0], -1, 'braking at record 300');
 });
 
 // ------------------------------------------------------------------ the timeline's zoom

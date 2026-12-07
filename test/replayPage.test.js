@@ -320,7 +320,7 @@ test('drive round 2: gear, speed and revs in the view', () => {
 test('drive round 3: the map of the driven line, top right under the view buttons, drawn with the moment', () => {
   const l = body('layout');
   assert.ok(src.includes("'aria-label': 'Map of the driven line around the car'"));
-  assert.match(l, /h\('canvas', \{ class: 'replaymap', id: 'replaymap', role: 'img', 'aria-label': 'Map of the driven line around the car', hidden: true \}\)/);
+  assert.match(l, /h\('canvas', \{ class: 'replaymap', id: 'replaymap', role: 'img', 'aria-label': 'Map of the driven line around the car' \}\)/);
   // in the first .viewctl, after its row of buttons
   const top = l.slice(l.indexOf("h('div', { class: 'viewctl' }"), l.indexOf("class: 'viewctl viewopts'"));
   assert.ok(top.indexOf("id: 'replaymap'") > top.indexOf("class: 'viewrow'"), 'under the buttons');
@@ -336,13 +336,13 @@ test('drive round 3: the map of the driven line, top right under the view button
   for (const v of ['--fg-strong', '--muted-text', '--accent']) assert.ok(m.includes(`'${v}'`), v);
   assert.ok(m.indexOf('behind') < m.indexOf('ahead'), 'the driven part first');
   // shown only with a run, redrawn with the theme, no pointer events
-  assert.match(body('renderAll'), /\$\('#replaymap'\)\.hidden = !S\.replay;/);
+  assert.match(body('renderAll'), /\$\('#replaymapbox'\)\.hidden = !S\.replay;/);
   assert.match(l, /onThemeChange\(\(\) => \{[^}]*drawMap\(\);[^}]*\}\)/);
   assert.match(css, /\.replaymap\{[^}]*pointer-events:none/);
-  assert.match(css, /\.replaymap\{[^}]*width:150px;height:150px/);
+  assert.match(css, /\.replaymapbox\{[^}]*width:150px;height:150px/);
   // on a narrow view, where the readout would reach under it: the bottom left corner
   assert.ok(css.includes('.viewstage{container-type:inline-size}'));
-  assert.ok(css.includes('.replaymap{position:absolute;bottom:0;right:calc(100cqw - 172px)}'));
+  assert.ok(css.includes('.replaymapbox{position:absolute;bottom:0;right:calc(100cqw - 172px)}'));
   assert.match(src, /import \{[^}]*mapAround[^}]*\} from '\.\/telemetry\.js'/);
 });
 
@@ -624,4 +624,29 @@ test('drive round 10: the recorded brake goes to the view, and --brake is in eve
   assert.ok(css.includes('--brake:#D0321F;') && css.includes('--brake:#FF4A36;'));
   // each --brake sits in the same block as a --warn
   for (const block of css.split('}')) if (block.includes('--warn:#')) assert.ok(block.includes('--brake:#'), block.slice(0, 60));
+});
+
+test('drive round 10: the map is in a box with a Colours checkbox; red where the car slows down, green where it speeds up', () => {
+  const l = body('layout');
+  assert.match(l, /h\('div', \{ class: 'replaymapbox', id: 'replaymapbox', hidden: true \},\s*h\('canvas', \{ class: 'replaymap', id: 'replaymap'/);
+  assert.match(l, /h\('label', \{ class: 'mapcolwrap', id: 'mapcolwrap', title: 'Red: the car slows down\. Green: it speeds up\.' \},\s*h\('input', \{ type: 'checkbox', id: 'mapcol'[^]*'Colours'\)/);
+  assert.ok(src.includes("const MAPCOL_KEY = 'acr-car-lab-mapcolours';"));
+  assert.match(l, /checked: localStorage\.getItem\(MAPCOL_KEY\) !== '0'/);
+  assert.match(l, /localStorage\.setItem\(MAPCOL_KEY, e\.target\.checked \? '1' : '0'\)/);
+  const m = body('drawMap');
+  assert.ok(m.includes("'--brake'") && m.includes("'--ok'"));
+  assert.match(m, /getElementById\('mapcol'\)\?\.checked/);
+  assert.match(m, /RP\.map\[`\$\{part\}Kinds`\]/); // behindKinds, aheadKinds
+  assert.match(m, /globalAlpha = [^;]*0\.55/);
+  assert.doesNotMatch(m, /forEach\([^\n]*stroke\(\)/);
+  assert.doesNotMatch(m, /for \([^\n]*\) [^\n]*stroke\(\)/);
+  assert.match(css, /\.replaymapbox\[hidden\]\{display:none\}/);
+  assert.match(css, /\.mapcolwrap\{[^}]*font-size:11px[^}]*background:var\(--surface\)/);
+});
+
+test('drive round 10: the README names the g arrow, the brake lights and the map colours', () => {
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
+  for (const phrase of ['a second arrow for the g on the car', 'red brake lights on the rear of the body', 'red where the car slows down and green where it speeds up, and the **Colours** box on the map turns that off']) {
+    assert.ok(readme.includes(phrase), phrase);
+  }
 });
