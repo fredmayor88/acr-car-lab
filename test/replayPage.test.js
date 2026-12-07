@@ -756,7 +756,7 @@ test('drive round 23: a click on the map\'s line jumps there, with a snap point'
   assert.match(draw, /RP\.mapSnap = null/);
   assert.match(draw, /var\(--accent\)|col\('--accent'\)/);
   assert.match(draw, /style\.cursor = /);
-  assert.ok(draw.indexOf('mapPick(') < draw.indexOf('ctx.moveTo(cx, cy - 5.5)'), 'the car triangle is drawn after the snap');
+  assert.ok(draw.indexOf('mapPick(') < draw.indexOf('ctx.moveTo(cx, cy - 14)'), 'the car triangle is drawn after the snap');
   assert.match(body('closeReplay'), /RP\.mapSnap = null/);
   assert.match(body('closeReplay'), /RP\.mapPointer = null/);
   assert.match(css, /\.replaymap\{[^}]*pointer-events:none/);
@@ -1224,4 +1224,10 @@ test('drive round 38: a drive is saved to a file and opened again, all in the pa
   assert.ok(!css.includes('#replay-close{margin-left:auto}'));
   // the section's comment says what is new
   assert.match(src, /A loaded drive can also be saved to a file the player chooses/);
+});
+
+test('drive round 39: the car triangle on the map is 16 px wide and 23 px high, nose up', () => {
+  const draw = body('drawMap');
+  assert.ok(/ctx\.moveTo\(cx, cy - 14\);\s+ctx\.lineTo\(cx \+ 8, cy \+ 9\);\s+ctx\.lineTo\(cx - 8, cy \+ 9\);\s+ctx\.closePath\(\);\s+ctx\.fill\(\);/.test(draw), 'the three points');
+  assert.ok(!/small triangle/.test(draw), 'the comment does not say small');
 });

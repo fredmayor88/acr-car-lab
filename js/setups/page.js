@@ -2506,12 +2506,12 @@ function drawMap() {
     ctx.strokeStyle = col('--surface');
     ctx.stroke();
   }
-  // the car: a small triangle pointing up
+  // the car: a triangle pointing up, in CSS pixels, so it keeps its size at any zoom
   ctx.fillStyle = col('--accent');
   ctx.beginPath();
-  ctx.moveTo(cx, cy - 5.5);
-  ctx.lineTo(cx + 3.5, cy + 3.5);
-  ctx.lineTo(cx - 3.5, cy + 3.5);
+  ctx.moveTo(cx, cy - 14);
+  ctx.lineTo(cx + 8, cy + 9);
+  ctx.lineTo(cx - 8, cy + 9);
   ctx.closePath();
   ctx.fill();
 }
