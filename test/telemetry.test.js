@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { columns, slice, FIELDS, RECORD_BYTES, PACKET_BYTES } from '../js/setups/telemetry.js';
+import { columns, slice, join, staticNames, drives, driveLine, marks, ground, FIELDS, RECORD_BYTES, PACKET_BYTES } from '../js/setups/telemetry.js';
+import { levelFrame } from '../js/setups/replay.js';
 
 const still = () => readFileSync(new URL('./fixtures/replay-still.bin', import.meta.url));
 // The records of the still fixture as separate copies, so a test can drop, repeat or change one.
@@ -9,7 +10,7 @@ const records = () => {
   const b = still();
   return Array.from({ length: b.length / RECORD_BYTES }, (_, i) => Uint8Array.from(b.subarray(i * RECORD_BYTES, (i + 1) * RECORD_BYTES)));
 };
-const join = recs => {
+const glue = recs => {
   const out = new Uint8Array(recs.length * RECORD_BYTES);
   recs.forEach((r, i) => out.set(r, i * RECORD_BYTES));
   return out;
@@ -35,7 +36,7 @@ test('time comes from packet numbers: a lost packet leaves a gap, a late clock d
   const dv = new DataView(recs[20].buffer);
   dv.setBigInt64(0, dv.getBigInt64(0, true) + 400n, true);
   recs.splice(10, 1);
-  const c = columns(join(recs));
+  const c = columns(glue(recs));
   assert.equal(c.n, 449);
   assert.ok(Math.abs((c.t[10] - c.t[9]) - 2 * c.step) < 1e-9);
   assert.ok(Math.abs(c.t[19] / c.step - 20) < 1e-9); // record 20 is now at index 19: still 20 packets in, whatever its clock says
@@ -45,7 +46,7 @@ test('time comes from packet numbers: a lost packet leaves a gap, a late clock d
 test('a repeated packet number is dropped', () => {
   const recs = records();
   recs[6] = recs[5]; // record 6 arrives as a second copy of record 5
-  const c = columns(join(recs));
+  const c = columns(glue(recs));
   assert.equal(c.n, 449);
   assert.equal(c.packetId[5] - c.packetId[4], 1);
   assert.equal(c.packetId[6] - c.packetId[5], 2); // the number 6 never arrived
@@ -88,4 +89,282 @@ test('FIELDS is the spec table', () => {
   at('tyreContactPoint', 420, 12); at('tyreContactNormal', 468, 12); at('tyreContactHeading', 516, 12);
   at('localVelocity', 568, 3);
   assert.equal(Object.keys(FIELDS).length, 22);
+});
+
+// ------------------------------------------------------------------ the stage names
+
+const CAR = 'Lancia Stratos HF', GREECE = 'Greece Loutraki - Aghii Theodori', ALSACE = 'Alsace Obersteigen';
+/** The first 200 bytes of a static page: car at byte 68, stage at 134 (UTF-16, ended by a zero), 0x55 elsewhere. */
+const staticBytes = (car, track) => {
+  const b = new Uint8Array(200).fill(0x55);
+  const put = (s, at) => {
+    for (let k = 0; k < s.length; k++) { b[at + 2 * k] = s.charCodeAt(k) & 255; b[at + 2 * k + 1] = s.charCodeAt(k) >> 8; }
+    b[at + 2 * s.length] = 0; b[at + 2 * s.length + 1] = 0;
+  };
+  put(car, 68); put(track, 134);
+  return b;
+};
+
+test('staticNames reads car and stage', () => {
+  assert.deepEqual(staticNames(staticBytes(CAR, GREECE)), { carModel: CAR, track: GREECE });
+  assert.deepEqual(staticNames(staticBytes(CAR, ALSACE).buffer), { carModel: CAR, track: ALSACE });
+});
+
+// ------------------------------------------------------------------ drives
+
+// A stretch as the app's index gives it, with a made-up overview: records 3 ms apart, every 100th
+// of them sampled (the first is), the car running along `dir` from `at` at the sampled speed.
+const REC_US = 3000, EVERY = 100, SAMPLE_S = EVERY * REC_US / 1e6;
+function stretch({ id, records, first, packet = 1000, at = [0, 0, 0], dir = [1, 0, 0], speed = 72, track = GREECE, jump = null }) {
+  const n = Math.ceil(records / EVERY);
+  const ov = { n, step: SAMPLE_S, t: new Float64Array(n), clock: new Float64Array(n), packetId: new Int32Array(n),
+    speedKmh: new Float32Array(n), tyreContactPoint: new Float32Array(n * 12) };
+  const p = [...at];
+  for (let k = 0; k < n; k++) {
+    if (k) for (let q = 0; q < 3; q++) p[q] += dir[q] * ov.speedKmh[k - 1] / 3.6 * SAMPLE_S;
+    if (jump && k === jump.at) for (let q = 0; q < 3; q++) p[q] += jump.by[q];
+    ov.t[k] = k * SAMPLE_S;
+    ov.clock[k] = (first + k * EVERY * REC_US) / 1e6;
+    ov.packetId[k] = packet + k * EVERY;
+    ov.speedKmh[k] = typeof speed === 'function' ? speed(k) : speed;
+    for (let w = 0; w < 4; w++) for (let q = 0; q < 3; q++) ov.tyreContactPoint[k * 12 + w * 3 + q] = p[q];
+  }
+  return { id, firstTime: first, lastTime: first + (records - 1) * REC_US, records, startedAt: '2026-12-07T13:30:00Z',
+    static: Buffer.from(staticBytes(CAR, track)).toString('base64'), overview: ov, dir };
+}
+/** Where the car of a stretch really is at its last record: its last sample moved on at that sample's speed. */
+const endOf = s => {
+  const ov = s.overview, k = ov.n - 1, d = ov.speedKmh[k] / 3.6 * (s.lastTime / 1e6 - ov.clock[k]);
+  return [0, 1, 2].map(q => ov.tyreContactPoint[k * 12 + q] + s.dir[q] * d);
+};
+const lastPacket = s => s.overview.packetId[s.overview.n - 1] + (s.records - 1) % EVERY;
+const on = (p, m, dir = [1, 0, 0]) => p.map((v, q) => v + dir[q] * m);
+const CLOCK_NOW = Date.UTC(2026, 11, 7, 13, 40, 0);
+const near = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol, `${what}: ${a} is not ${b}`);
+const ids = d => d.parts.map(p => p.stretch);
+
+test('one stretch, one drive: start time, seconds, km', () => {
+  const s = stretch({ id: 7, records: 20001, first: 5e6, speed: 72 }); // 60 s at 72 km/h
+  const now = s.lastTime + 90e6;
+  const list = drives([s], false, now, CLOCK_NOW);
+  assert.equal(list.length, 1);
+  const d = list[0];
+  assert.deepEqual(d.parts, [{ stretch: 7, from: s.firstTime, to: s.lastTime }]);
+  assert.equal(d.carModel, CAR);
+  assert.equal(d.track, GREECE);
+  assert.ok(d.started instanceof Date);
+  assert.equal(d.started.getTime(), CLOCK_NOW - (now - s.firstTime) / 1000);
+  near(d.seconds, 60, 1e-9, 'seconds');
+  near(d.km, 1.2, 1e-6, 'km');
+  assert.equal(d.live, false);
+});
+
+test('a pause joins: the second stretch starts 11,811 packet numbers later and 0.05 m on', () => {
+  const a = stretch({ id: 1, records: 2001, first: 1e6, packet: 100, speed: 60 }); // 6 s
+  const b = stretch({ id: 2, records: 3001, first: a.lastTime + 15e6, packet: lastPacket(a) + 11811, at: on(endOf(a), 0.05), speed: 60 }); // 9 s
+  const list = drives([a, b], false, b.lastTime, CLOCK_NOW);
+  assert.equal(list.length, 1);
+  assert.deepEqual(list[0].parts, [{ stretch: 1, from: a.firstTime, to: a.lastTime }, { stretch: 2, from: b.firstTime, to: b.lastTime }]);
+  near(list[0].seconds, 15, 1e-9, 'seconds');
+  near(list[0].km, 0.25, 1e-6, 'km');
+  assert.equal(list[0].started.getTime(), CLOCK_NOW - (b.lastTime - a.firstTime) / 1000);
+});
+
+test('a pause joins at speed: the first stretch ends 60 records after its last overview sample at 120 km/h', () => {
+  const a = stretch({ id: 1, records: 2061, first: 1e6, speed: 120 });
+  const b = stretch({ id: 2, records: 3001, first: a.lastTime + 4e6, packet: lastPacket(a) + 3000, at: on(endOf(a), 0.05), speed: 120 });
+  const last = a.overview.n - 1;
+  near(Math.abs(b.overview.tyreContactPoint[0] - a.overview.tyreContactPoint[last * 12]), 6.05, 1e-3, 'from the last sample'); // more than 5 m
+  const list = drives([a, b], false, b.lastTime, CLOCK_NOW);
+  assert.equal(list.length, 1);
+  assert.deepEqual(ids(list[0]), [1, 2]);
+});
+
+test('a restart cuts: the next stretch starts 962 m away at speed 0', () => {
+  const a = stretch({ id: 1, records: 3001, first: 1e6, speed: 60 });
+  const b = stretch({ id: 2, records: 3001, first: a.lastTime + 2e6, packet: lastPacket(a) + 500, at: on(endOf(a), -962), speed: k => (k ? 40 : 0) });
+  const list = drives([a, b], false, b.lastTime, CLOCK_NOW);
+  assert.deepEqual(list.map(ids), [[2], [1]]);
+});
+
+test('the few packets between a pause and a restart join the drive before them and the restart still cuts', () => {
+  const a = stretch({ id: 4, records: 5312, first: 1e6, speed: 50 });
+  const b = stretch({ id: 5, records: 11, first: a.lastTime + 20e6, packet: lastPacket(a) + 2400, at: on(endOf(a), 0.03), speed: 50 });
+  const c = stretch({ id: 6, records: 15536, first: b.lastTime + 400e3, packet: lastPacket(b) + 100, at: on(endOf(b), -962), speed: k => (k ? 40 : 0) });
+  const list = drives([a, b, c], false, c.lastTime, CLOCK_NOW);
+  assert.deepEqual(list.map(ids), [[6], [4, 5]]);
+});
+
+test('a packet number that starts again is another drive even at the same place', () => {
+  const a = stretch({ id: 1, records: 3001, first: 1e6, packet: 500, speed: 60 });
+  const b = stretch({ id: 2, records: 3001, first: a.lastTime + 30e6, packet: 1, at: on(endOf(a), 0.05), speed: 60 });
+  assert.deepEqual(drives([a, b], false, b.lastTime, CLOCK_NOW).map(ids), [[2], [1]]);
+});
+
+test('another stage is another drive even at the same place', () => {
+  const a = stretch({ id: 1, records: 3001, first: 1e6, speed: 60 });
+  const b = stretch({ id: 2, records: 3001, first: a.lastTime + 30e6, packet: lastPacket(a) + 100, at: on(endOf(a), 0.05), speed: 60, track: ALSACE });
+  const list = drives([a, b], false, b.lastTime, CLOCK_NOW);
+  assert.deepEqual(list.map(ids), [[2], [1]]);
+  assert.deepEqual(list.map(d => d.track), [ALSACE, GREECE]);
+});
+
+test('safeguard: inside one stretch the position jumps 300 m between two overview samples 0.3 s apart', () => {
+  const s = stretch({ id: 3, records: 20001, first: 1e6, speed: 60, jump: { at: 100, by: [300, 0, 0] } });
+  const list = drives([s], false, s.lastTime, CLOCK_NOW);
+  const sample = k => s.firstTime + k * EVERY * REC_US;
+  assert.deepEqual(list.map(d => d.parts), [
+    [{ stretch: 3, from: sample(100), to: s.lastTime }],
+    [{ stretch: 3, from: s.firstTime, to: sample(99) }],
+  ]);
+  near(list[1].seconds, 99 * SAMPLE_S, 1e-9, 'seconds before the jump');
+});
+
+test('fast driving does not cut: 14 m between overview samples at 172 km/h', () => {
+  const s = stretch({ id: 1, records: 10001, first: 1e6, speed: 172 });
+  near(s.overview.tyreContactPoint[12] - s.overview.tyreContactPoint[0], 14.33, 0.01, 'between samples');
+  assert.deepEqual(drives([s], false, s.lastTime, CLOCK_NOW).map(ids), [[1]]);
+});
+
+test('under 5 s above 5 km/h is not listed; 3 s + 3 s over two joined parts is', () => {
+  const short = stretch({ id: 1, records: 1335, first: 1e6, speed: 60 }); // 4 s
+  assert.deepEqual(drives([short], false, short.lastTime, CLOCK_NOW), []);
+  const slow = stretch({ id: 1, records: 20001, first: 1e6, speed: 4 }); // 60 s at walking pace
+  assert.deepEqual(drives([slow], false, slow.lastTime, CLOCK_NOW), []);
+  const a = stretch({ id: 1, records: 1001, first: 1e6, speed: 60 }); // 3 s
+  const b = stretch({ id: 2, records: 1001, first: a.lastTime + 10e6, packet: lastPacket(a) + 5000, at: on(endOf(a), 0.05), speed: 60 });
+  const list = drives([a, b], false, b.lastTime, CLOCK_NOW);
+  assert.deepEqual(list.map(ids), [[1, 2]]);
+  near(list[0].seconds, 6, 1e-9, 'seconds');
+});
+
+test('live: the last part is the newest stretch and recording is true; with recording false it is not', () => {
+  const a = stretch({ id: 1, records: 3001, first: 1e6, speed: 60 });
+  assert.equal(drives([a], true, a.lastTime, CLOCK_NOW)[0].live, true);
+  assert.equal(drives([a], false, a.lastTime, CLOCK_NOW)[0].live, false);
+  const b = stretch({ id: 2, records: 3001, first: a.lastTime + 2e6, packet: lastPacket(a) + 500, at: on(endOf(a), -962), speed: k => (k ? 40 : 0) });
+  assert.deepEqual(drives([a, b], true, b.lastTime, CLOCK_NOW).map(d => [ids(d), d.live]), [[[2], true], [[1], false]]);
+  // a stretch of one record, newest, does not throw and is not listed; the drive before it is not live
+  const one = stretch({ id: 3, records: 1, first: b.lastTime + 1e6, packet: 1 });
+  assert.deepEqual(drives([a, b, one], true, one.lastTime, CLOCK_NOW).map(d => [ids(d), d.live]), [[[2], false], [[1], false]]);
+});
+
+// ------------------------------------------------------------------ joining the columns of parts
+
+const fixture = name => columns(readFileSync(new URL(`./fixtures/${name}`, import.meta.url)));
+const air = fixture('replay-air.bin'), bump = fixture('replay-bump.bin');
+
+test('join: two parts of 300 and 200 records give n 500, t rising by one step over the join, every field 500 long', () => {
+  const a = slice(columns(still()), 0, 300), b = slice(air, 0, 200);
+  const j = join([a, b]);
+  assert.equal(j.n, 500);
+  near(j.step, (a.step * 300 + b.step * 200) / 500, 1e-15, 'step');
+  for (let i = 0; i < 300; i++) assert.equal(j.t[i], a.t[i]);
+  near(j.t[300] - j.t[299], j.step, 1e-12, 'over the join');
+  for (let i = 1; i < 200; i++) near(j.t[300 + i] - j.t[300], b.t[i], 1e-12, `record ${300 + i}`);
+  assert.equal(j.clock.length, 500);
+  assert.equal(j.clock[299], a.clock[299]);
+  assert.equal(j.clock[300], b.clock[0]);
+  assert.equal(j.packetId[300], b.packetId[0]);
+  for (const [name, { n: per }] of Object.entries(FIELDS)) {
+    assert.equal(j[name].length, 500 * per, name);
+    assert.equal(j[name].constructor, a[name].constructor, name);
+    assert.equal(j[name][300 * per + per - 1], b[name][per - 1], name);
+  }
+});
+
+test('join of one part is that part', () => {
+  const a = slice(air, 0, 300);
+  assert.equal(join([a]), a);
+});
+
+// ------------------------------------------------------------------ the list line
+
+test('driveLine', () => {
+  const d = { started: new Date(2026, 11, 7, 14, 5, 9), seconds: 82, km: 1.33, live: false };
+  assert.equal(driveLine(d, new Date(2026, 11, 7, 14, 11, 30), () => '14:05'), 'started 14:05 (6 min ago) · 1:22 · 1.3 km');
+  assert.equal(driveLine({ ...d, live: true }, new Date(2026, 11, 7, 14, 5, 40), () => '14:05'), 'started 14:05 (just now) · still driving · 1.3 km');
+  assert.equal(driveLine({ ...d, km: null }, new Date(2026, 11, 7, 15, 30, 9), () => '14:05'), 'started 14:05 (1 h 25 min ago) · 1:22');
+});
+
+// ------------------------------------------------------------------ marks
+
+test('marks: a wheel without load for 30 ms or more is an air mark; shorter is none', () => {
+  const m = marks(air, new Float32Array(air.n * 4), null);
+  assert.ok(m.filter(x => x.kind === 'air').length >= 3);
+  assert.ok(m.every(x => x.kind === 'air'));
+  for (const x of m) assert.ok(x.to - x.from >= 0.03 - 1e-9, `${x.to - x.from}`);
+  // front left: no load from record 162 to 257, load again at 258; 56 to 61 is 18 ms
+  assert.ok(m.some(x => x.wheel === 0 && x.from === air.t[162] && x.to === air.t[258]));
+  assert.ok(!m.some(x => x.wheel === 0 && x.from === air.t[56]));
+  for (let i = 1; i < m.length; i++) assert.ok(m[i].from >= m[i - 1].from, 'in time order');
+});
+
+test('marks: travel past the bump stop is a bump mark', () => {
+  const travel = new Float32Array(bump.n * 4).fill(0.01);
+  for (let i = 50; i < 60; i++) travel[i * 4 + 2] = 0.06; // rear left
+  travel[10 * 4 + 0] = 0.045; // front left, short of its stop
+  const bumps = b => marks(bump, travel, b).filter(x => x.kind === 'bump');
+  assert.deepEqual(bumps({ front: 0.05, rear: 0.05 }), [{ kind: 'bump', wheel: 2, from: bump.t[50], to: bump.t[60] }]);
+  assert.deepEqual(bumps({ front: 0.04, rear: null }), [{ kind: 'bump', wheel: 0, from: bump.t[10], to: bump.t[11] }]);
+  assert.deepEqual(bumps(null), []);
+});
+
+// ------------------------------------------------------------------ the ground
+
+/** The contact point of wheel w at record r, in the level frame of record i. */
+const contactIn = (c, i, r, w) => {
+  const f = levelFrame(c, i), q = r * 12 + w * 3, P = c.tyreContactPoint;
+  const d = [P[q] - f.origin[0], P[q + 1] - f.origin[1], P[q + 2] - f.origin[2]];
+  return [d[0] * f.left[0] + d[2] * f.left[2], d[1], d[0] * f.forward[0] + d[2] * f.forward[2]];
+};
+/** The shortest distance from p to a polyline. */
+const toLine = (p, line) => {
+  let best = line.length ? Math.hypot(p[0] - line[0][0], p[1] - line[0][1], p[2] - line[0][2]) : Infinity;
+  for (let k = 1; k < line.length; k++) {
+    const a = line[k - 1], b = line[k], ab = [0, 1, 2].map(q => b[q] - a[q]), ap = [0, 1, 2].map(q => p[q] - a[q]);
+    const ll = ab[0] ** 2 + ab[1] ** 2 + ab[2] ** 2;
+    const u = ll ? Math.max(0, Math.min(1, (ap[0] * ab[0] + ap[1] * ab[1] + ap[2] * ab[2]) / ll)) : 0;
+    best = Math.min(best, Math.hypot(ap[0] - u * ab[0], ap[1] - u * ab[1], ap[2] - u * ab[2]));
+  }
+  return best;
+};
+const flatLength = line => line.reduce((s, p, k) => (k ? s + Math.hypot(p[0] - line[k - 1][0], p[2] - line[k - 1][2]) : 0), 0);
+
+test('ground: on the air fixture each wheel line passes within 3 mm of its own contact point at x, z of the wheel, spans about 8 m of path, and is in front and behind', () => {
+  for (const i of [200, 400, 600]) {
+    const g = ground(air, i);
+    assert.equal(g.wheels.length, 4);
+    for (let w = 0; w < 4; w++) {
+      const line = g.wheels[w], own = contactIn(air, i, i, w);
+      assert.ok(toLine(own, line) < 0.003, `record ${i} wheel ${w}`);
+      const len = flatLength(line);
+      assert.ok(len > 7.8 && len < 8.01, `record ${i} wheel ${w}: ${len} m`);
+      assert.ok(line[0][2] < own[2] - 3.5 && line.at(-1)[2] > own[2] + 3.5, `record ${i} wheel ${w}: behind and ahead`);
+      for (let k = 1; k < line.length; k++) assert.ok(Math.hypot(line[k][0] - line[k - 1][0], line[k][2] - line[k - 1][2]) >= 0.05 - 1e-6, 'thinned to 5 cm');
+    }
+  }
+});
+
+test('ground: at the first record there is no line behind, and nothing throws', () => {
+  const g = ground(air, 0);
+  for (let w = 0; w < 4; w++) {
+    assert.deepEqual(g.wheels[w][0], contactIn(air, 0, 0, w));
+    assert.ok(g.wheels[w].at(-1)[2] > g.wheels[w][0][2] + 3.5);
+  }
+  assert.doesNotThrow(() => ground(air, air.n - 1));
+  const one = ground(slice(air, 10, 11), 0);
+  assert.deepEqual(one.wheels.map(l => l.length), [1, 1, 1, 1]);
+});
+
+test('ground: cross lines join the two front lines every 0.5 m', () => {
+  const g = ground(air, 400);
+  assert.ok(g.cross.length >= 15 && g.cross.length <= 17, `${g.cross.length} cross lines`);
+  const mid = ([a, b]) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
+  for (let k = 0; k < g.cross.length; k++) {
+    const [a, b] = g.cross[k];
+    assert.ok(toLine(a, g.wheels[0]) < 0.01 && toLine(b, g.wheels[1]) < 0.01, `cross ${k} ends on the front lines`);
+    assert.ok(a[0] > b[0], 'left on +x');
+    if (k) near(Math.hypot(...[0, 2].map(q => mid(g.cross[k])[q] - mid(g.cross[k - 1])[q])), 0.5, 0.05, `cross ${k} spacing`);
+  }
 });
