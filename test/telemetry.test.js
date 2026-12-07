@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { columns, slice, join, staticNames, drives, driveLine, marks, ground, gearText, playStep, playKey, travel, wheelStates, mapLine, mapAround, zoomSpan, followSpan, panSpan, gAt, ggPoints, ggSpan, ggScale, ggClamp, keyForReplay, mapKinds, mapZoom, mapPick, mapPan, dragSpan, wheelTurns, speedStep,
+import { columns, slice, join, staticNames, drives, driveLine, marks, ground, gearText, playStep, playKey, travel, wheelStates, mapLine, mapAround, zoomSpan, followSpan, panSpan, gAt, ggPoints, ggSpan, ggScale, ggClamp, slideAt, slidePoints, slideScale, sidewaysScore, keyForReplay, mapKinds, mapZoom, mapPick, mapPan, dragSpan, wheelTurns, speedStep,
   FIELDS, RECORD_BYTES, PACKET_BYTES } from '../js/setups/telemetry.js';
 import { levelFrame } from '../js/setups/replay.js';
 
@@ -862,6 +862,119 @@ test('ggScale: the 99% level of the distance from the middle, rounded up to the 
   assert.equal(ggScale(allBad), 1);
   assert.equal(ggScale(mix(1000, 0.5, 0, 0)), 1, 'exactly 0.5 rounds to 0.5, held to the least edge 1');
   assert.equal(ggScale(mix(1000, 1.5, 0, 0)), 1.5, 'exactly on a step stays');
+});
+
+// ------------------------------------------------------------------ the sideways chart
+
+/** driven() with a time column: `dt` seconds between records. */
+const slideDriven = ({ dt = 0.05, ...opts }) => {
+  const c = driven(opts);
+  c.t = Float64Array.from({ length: c.n }, (_, i) => i * dt);
+  return c;
+};
+const DEG = Math.PI / 180;
+
+test('slideAt: straight driving has no side, a slide to the left or right has the side of its angle, backwards has a negative ahead', () => {
+  const at = (dir, h = 0, kmh = 36) => { const c = slideDriven({ h, travel: dir, kmh }); return slideAt(c, 200); };
+  const straight = at([0, 0, 1]);
+  near(straight.side, 0, 1e-6, 'side');
+  near(straight.ahead, 36, 1e-6, 'ahead');
+  const left = at([Math.sin(30 * DEG), 0, Math.cos(30 * DEG)]);
+  near(left.side, 18, 1e-3, 'left: 36 sin 30');
+  near(left.ahead, 36 * Math.cos(30 * DEG), 1e-3, 'left: ahead');
+  const right = at([-Math.sin(30 * DEG), 0, Math.cos(30 * DEG)]);
+  near(right.side, -18, 1e-3, 'right');
+  near(right.ahead, 36 * Math.cos(30 * DEG), 1e-3, 'right: ahead');
+  const back = at([0, 0, -1]);
+  near(back.side, 0, 1e-6, 'backwards: side');
+  near(back.ahead, -36, 1e-6, 'backwards: ahead');
+  // the heading turns the car, not the direction: 20 degrees of heading against a path along z
+  const turned = at([0, 0, 1], 20 * DEG);
+  near(Math.abs(turned.side), 36 * Math.sin(20 * DEG), 1e-3, 'a nose turned from the path');
+});
+
+test('slideAt: standing or creeping, and a speed that is not a number, are 0 and 0', () => {
+  const slow = slideDriven({ h: 0, travel: [0, 0, 1], kmh: 3 });
+  assert.deepEqual(slideAt(slow, 200), { side: 0, ahead: 0 });
+  const still = slideDriven({ h: 0, travel: [0, 0, 1], ds: 0, kmh: 10 });
+  assert.deepEqual(slideAt(still, 200), { side: 0, ahead: 0 });
+  const nan = slideDriven({ h: 0, travel: [0, 0, 1] });
+  nan.speedKmh[200] = NaN;
+  assert.deepEqual(slideAt(nan, 200), { side: 0, ahead: 0 });
+});
+
+test('slidePoints: the same pieces as ggPoints, the mean of slideAt, a piece without records repeats, cached', () => {
+  const c = slideDriven({ h: 0, travel: [Math.sin(30 * DEG), 0, Math.cos(30 * DEG)], dt: 0.003, n: 334 });
+  const s = slidePoints(c), g = ggPoints({ ...c, accG: new Float32Array(c.n * 3) });
+  assert.equal(s.step, 0.05);
+  assert.equal(s.side.length, g.lat.length);
+  assert.equal(s.ahead.length, s.side.length);
+  assert.ok(s.side instanceof Float32Array && s.ahead instanceof Float32Array);
+  near(s.side[3], 18, 1e-3, 'side');
+  near(s.ahead[3], 36 * Math.cos(30 * DEG), 1e-3, 'ahead');
+  assert.strictEqual(slidePoints(c), s);
+  // the mean of the records of a piece: record 100 of 5 m/s then 36 km/h
+  const m = slideDriven({ h: 0, travel: [Math.sin(30 * DEG), 0, Math.cos(30 * DEG)], dt: 0.003, n: 334 });
+  for (let i = 0; i < 17; i++) m.speedKmh[i] = i < 8 ? 40 : 20; // records 0..16 are piece 0
+  const first = slidePoints(m).side[0], expect = (8 * 40 + 9 * 20) / 17 * Math.sin(30 * DEG);
+  near(first, expect, 0.05, 'the mean over piece 0');
+  // a piece with no records repeats the one before: records 0.3 s apart
+  const gap = slideDriven({ h: 0, travel: [0, 0, 1], dt: 0.3, n: 3 });
+  gap.speedKmh.set([10, 20, 30]);
+  const p = slidePoints(gap);
+  assert.equal(p.ahead.length, 12);
+  near(p.ahead[0], 10, 1e-4);
+  near(p.ahead[5], 10, 1e-4, 'repeats');
+  near(p.ahead[6], 20, 1e-4);
+});
+
+test('slideScale: the largest distance from the car, up to the next 50, at least 50, numbers only', () => {
+  const pts = (side, ahead) => ({ step: 0.05, side: Float32Array.from(side), ahead: Float32Array.from(ahead) });
+  assert.equal(slideScale(pts([0], [10])), 50, 'the floor');
+  assert.equal(slideScale(pts([], [])), 50, 'no pieces');
+  assert.equal(slideScale(pts([0], [50])), 50, 'exactly on a step stays');
+  assert.equal(slideScale(pts([0], [50.5])), 100);
+  assert.equal(slideScale(pts([60], [80])), 100, 'hypot 100');
+  assert.equal(slideScale(pts([-30, 5], [10, 147])), 150, 'the top of a drive at 147 km/h');
+  assert.equal(slideScale(pts([NaN, 0], [0, 40])), 50, 'a point that is not a number is left out');
+  assert.equal(slideScale(pts([0, 0], [120, NaN])), 150);
+});
+
+test('sidewaysScore: 0 straight, 500 at 30 degrees, left or right the same, null under 100 m, holes and bad speeds left out', () => {
+  const score = opts => sidewaysScore(slideDriven({ h: 0, ...opts }));
+  const s0 = score({ travel: [0, 0, 1] }); // 399 records of 0.5 m: 199.5 m
+  near(s0.distance, 199.5, 1e-6, 'distance');
+  near(s0.sideways, 0, 1e-6);
+  assert.equal(s0.score, 0);
+  const s30 = score({ travel: [Math.sin(30 * DEG), 0, Math.cos(30 * DEG)] });
+  assert.equal(s30.score, 500);
+  near(s30.sideways, 99.75, 0.01, 'sideways');
+  assert.equal(score({ travel: [-Math.sin(30 * DEG), 0, Math.cos(30 * DEG)] }).score, 500, 'to the right');
+  assert.equal(score({ travel: [0, 0, -1] }).score, 0, 'backwards, nose first');
+  assert.equal(score({ travel: [0, 0, 1], n: 40 }), null, '19.5 m');
+  assert.equal(score({ travel: [0, 0, 1], kmh: 3 }), null, 'creeping: 59.85 m');
+  // cached
+  const c = slideDriven({ h: 0, travel: [0, 0, 1] });
+  assert.strictEqual(sidewaysScore(c), sidewaysScore(c));
+  // a hole of 0.5 s in the time is left out of both sums
+  const hole = slideDriven({ h: 0, travel: [Math.sin(30 * DEG), 0, Math.cos(30 * DEG)] });
+  for (let i = 200; i < hole.n; i++) hole.t[i] += 0.5;
+  const h = sidewaysScore(hole);
+  near(h.distance, 199.5 - 0.5, 1e-6, 'the record after the hole is not counted');
+  assert.equal(h.score, 500);
+  // a speed that is not a number is left out too
+  const bad = slideDriven({ h: 0, travel: [0, 0, 1] });
+  bad.speedKmh[100] = NaN;
+  near(sidewaysScore(bad).distance, 199.5 - 0.5, 1e-6);
+});
+
+test('slidePoints and sidewaysScore on the recorded drive: finite, and a score between 0 and 1000', () => {
+  const c = fixture('replay-drive.bin');
+  const s = slidePoints(c);
+  for (let p = 0; p < s.side.length; p++) assert.ok(Number.isFinite(s.side[p]) && Number.isFinite(s.ahead[p]), `piece ${p}`);
+  assert.ok(slideScale(s) >= 50);
+  const r = sidewaysScore(c);
+  if (r) assert.ok(r.score >= 0 && r.score <= 1000, `${r.score}`);
 });
 
 test('ggClamp: a point beyond the edge goes on the edge in the same direction; NaN to the middle', () => {

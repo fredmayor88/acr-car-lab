@@ -503,9 +503,10 @@ test('drive round 7: the chart box is built in layout with its exact titles and 
   // 150 and 300 px, the big one held to the view's width, above the options row, beside the map when narrow
   assert.match(css, /\.replaygg\{[^}]*width:150px;aspect-ratio:1/);
   assert.match(css, /\.replayggbox\.big \.replaygg\{width:min\(300px, max\(150px, calc\(100cqw - 180px\)\)\)\}/);
-  assert.match(css, /\.replayggbox\{[^}]*left:10px;bottom:46px/);
+  // round 42: both chart boxes stand in one row, which holds the place the G chart's box held alone
+  assert.match(css, /\.replayboxes\{[^}]*left:10px;bottom:46px/);
   assert.match(css, /\.replayggbox\[hidden\]\{display:none\}/);
-  assert.match(css, /@container \(max-width:800px\)\{[^@]*\.replayggbox\{left:170px\}/);
+  assert.match(css, /@container \(max-width:800px\)\{[^@]*\.replayboxes\{left:170px\}/);
 });
 
 test('drive round 7: the G chart checkbox sits in the options row, shown with a run, remembered', () => {
@@ -818,7 +819,7 @@ test('drive round 25: a drag with the right button moves the zoomed timeline', (
 test('drive round 26: the map and the G chart have their own help panels', () => {
   const layoutSrc = body('layout');
   // the timeline's help lost the three lines (see the round-8 rule, adapted)
-  const gg = layoutSrc.slice(layoutSrc.indexOf("id: 'replayggbox'"), layoutSrc.indexOf("class: 'viewctl viewopts'"));
+  const gg = layoutSrc.slice(layoutSrc.indexOf("id: 'replayggbox'"), layoutSrc.indexOf("id: 'replayslidebox'"));
   const bar = gg.slice(gg.indexOf("class: 'ggbar'"), gg.indexOf("h('canvas', { class: 'replaygg'"));
   assert.ok(bar.indexOf("id: 'gg-helpbtn'") > 0 && bar.indexOf("id: 'gg-helpbtn'") < bar.indexOf("id: 'ggsize'"), 'before the size button, in the bar');
   assert.ok(bar.includes("'aria-controls': 'gg-help'") && bar.includes("'aria-label': 'What the G chart shows'") && bar.includes("'aria-expanded': 'false'"));
@@ -844,7 +845,7 @@ test('drive round 26: the map and the G chart have their own help panels', () =>
   // toggles, and closing or loading a drive closes both
   assert.match(body('toggleBoxHelp'), /aria-expanded/);
   const shut = body('closeBoxHelps');
-  for (const id of ['gg-help', 'map-help', 'gg-helpbtn', 'map-helpbtn']) assert.ok(shut.includes(id), id);
+  for (const id of ['gg-help', 'map-help', 'gg-helpbtn', 'map-helpbtn', 'slide-help', 'slide-helpbtn']) assert.ok(shut.includes(id), id);
   assert.match(shut, /hidden = true/);
   assert.match(shut, /'aria-expanded', 'false'/);
   assert.match(body('closeReplay'), /closeBoxHelps\(\)/);
@@ -1251,4 +1252,128 @@ test('drive round 38 fix 1: a chosen file takes over cleanly, a drive that canno
   assert.match(css, /\.replayline\.hint\{margin:0\}/);
   assert.match(css, /\.replayrow \+ \.replayline\.hint\{margin:6px 0 0\}/);
   assert.ok(css.indexOf('.replayline.hint{margin:0}') < css.indexOf('.replayrow + .replayline.hint{'), 'the row rule comes later');
+});
+
+// ------------------------------------------------------------------ round 42: the sideways chart
+
+test('drive round 42: the sideways box is built in layout beside the G chart box, with its exact texts', () => {
+  const l = body('layout');
+  const row = l.slice(l.indexOf("class: 'replayboxes'"), l.indexOf("class: 'viewctl viewopts'"));
+  assert.match(l, /h\('div', \{ class: 'replayboxes', id: 'replayboxes' \}/);
+  assert.ok(row.indexOf("id: 'replayggbox'") > 0 && row.indexOf("id: 'replayggbox'") < row.indexOf("id: 'replayslidebox'"), 'the G chart first, the sideways chart to its right');
+  assert.ok(l.indexOf("class: 'replayboxes'") < l.indexOf("class: 'viewctl viewopts'") && l.indexOf("class: 'replayboxes'") > l.indexOf("id: 'replaymapbox'"));
+  const box = row.slice(row.indexOf("id: 'replayslidebox'"));
+  assert.match(box, /^id: 'replayslidebox', hidden: true/);
+  assert.match(row, /h\('div', \{ class: 'replayslidebox', id: 'replayslidebox', hidden: true \}/);
+  assert.match(box, /id: 'slidewhole'[^]*'Whole drive'/);
+  assert.match(box, /checked: localStorage\.getItem\(SLIDE_WHOLE_KEY\) !== 'hidden'/);
+  assert.match(box, /localStorage\.setItem\(SLIDE_WHOLE_KEY/);
+  const bar = box.slice(box.indexOf("class: 'ggbar'"), box.indexOf("h('canvas'"));
+  assert.ok(bar.indexOf("id: 'slidewhole'") < bar.indexOf("id: 'slide-helpbtn'") && bar.indexOf("id: 'slide-helpbtn'") < bar.indexOf("id: 'slidesize'"), 'whole, ?, size');
+  assert.ok(bar.includes("'aria-controls': 'slide-help'") && bar.includes("'aria-label': 'What the sideways chart shows'") && bar.includes("'aria-expanded': 'false'"));
+  assert.match(bar, /onclick: \(\) => toggleBoxHelp\('slide-helpbtn', 'slide-help'\)/);
+  assert.match(bar, /onclick: \(\) => setSlideSize\(!\$\('#replayslidebox'\)\.classList\.contains\('big'\)\)/);
+  assert.match(box, /h\('canvas', \{ class: 'replayslide', id: 'replayslide', role: 'img',\s*title: 'The car\\'s nose points up\. The dot is where the car goes\. Double-click to clear\.',\s*'aria-label': 'Sideways chart of the part of the drive played so far' \}\)/);
+  assert.ok(box.indexOf("id: 'replayslide'") < box.indexOf("id: 'slidescore'"), 'the score line under the canvas');
+  assert.match(box, /h\('div', \{ class: 'slidescore', id: 'slidescore' \}, 'Sideways score: ', h\('span', \{ id: 'slidescoreval' \}, '–'\)\)/);
+  const panel = box.slice(box.indexOf("id: 'slide-help'"));
+  assert.match(panel, /^id: 'slide-help', hidden: true/);
+  assert.equal([...panel.matchAll(/h\('p', \{\}/g)].length, 3);
+  const p1 = panel.indexOf("'The car\\'s nose points up. The dot shows where the car really goes: to the left or right when it slides, and farther from the bottom when it is faster.'");
+  const p2 = panel.indexOf("'Sideways score: how many metres the car moved sideways for every kilometre driven, over the whole drive.'");
+  const p3 = panel.indexOf("'Double-click the sideways chart to clear the part you have played.'");
+  assert.ok(p1 > 0 && p2 > p1 && p3 > p2, 'three paragraphs in order');
+  assert.ok(!l.includes("class: 'simhelp', id: 'slide-help'"));
+  assert.match(l, /\$\('#replayslide'\)\.addEventListener\('dblclick', clearSlide\);/);
+  assert.match(l, /onThemeChange\(\(\) => \{[^}]*drawSlide\(\);[^}]*\}\)/);
+  assert.match(l, /RP\.slide\) RP\.slide\.stale = RP\.slide\.cloudStale = true/);
+  assert.match(l, /setSlideSize\(localStorage\.getItem\(SLIDE_SIZE_KEY\) === 'big', false\);/);
+  const size = body('setSlideSize');
+  for (const t of ["'Make the chart bigger'", "'Make the chart smaller'", "'−'", 'SLIDE_SIZE_KEY', 'drawSlide()']) assert.ok(size.includes(t), t);
+});
+
+test('drive round 42: the sideways checkbox follows the G chart checkbox, shown with a run, remembered, off at first', () => {
+  const l = body('layout');
+  const opts = l.slice(l.indexOf("class: 'viewctl viewopts'"), l.indexOf("id: 'viewempty'"));
+  assert.match(opts, /id: 'ggwrap', hidden: true[^]*id: 'ggbox'[^]*'G chart'\),\s*h\('label', \{ class: 'exag', id: 'slidewrap', hidden: true \},\s*h\('input', \{ type: 'checkbox', id: 'slidebox', checked: localStorage\.getItem\(SLIDE_KEY\) === 'shown'[^]*'Sideways chart'\)/);
+  for (const k of ["SLIDE_KEY = 'acr-car-lab-slidechart'", "SLIDE_WHOLE_KEY = 'acr-car-lab-slidewhole'", "SLIDE_SIZE_KEY = 'acr-car-lab-slidesize'"]) assert.ok(src.includes(`const ${k};`), k);
+  assert.match(opts, /localStorage\.setItem\(SLIDE_KEY, e\.target\.checked \? 'shown' : 'hidden'\);\s*\$\('#replayslidebox'\)\.hidden = !\(S\.replay && e\.target\.checked\);\s*drawSlide\(\);/);
+  const r = body('renderAll');
+  assert.match(r, /\$\('#slidewrap'\)\.hidden = !S\.replay;/);
+  assert.match(r, /\$\('#replayslidebox'\)\.hidden = !\(S\.replay && \$\('#slidebox'\)\.checked\);/);
+  assert.match(css, /#slidewrap\[hidden\]\{display:none\}/);
+});
+
+test('drive round 42: drawMoment marks the sideways pieces with ggSpan, drawn or not; a double-click, Close and a new run clear', () => {
+  const d = body('drawMoment');
+  assert.ok(d.includes('const sl = slideState(R.cols);'));
+  assert.match(d, /ggSpan\(sl\.time \?\? R\.time, R\.time, R\.cols\.t\[0\], sl\.pts\.step, sl\.pts\.side\.length\)/);
+  assert.match(d, /if \(!sl\.seen\[p\]\) markSlide\(sl, p\)/);
+  assert.ok(d.indexOf('markSlide(') < d.indexOf('drawSlide()') && d.indexOf('drawGG()') < d.indexOf('slideState('));
+  for (const f of ['slideAt', 'slidePoints', 'slideScale', 'sidewaysScore']) assert.ok(new RegExp(String.raw`import \{[^}]*\b${f}\b[^}]*\} from '\./telemetry\.js'`).test(src), f);
+  assert.match(body('clearSlide'), /\.seen\.fill\(0\)/);
+  assert.match(body('useReplay'), /RP\.slide = null;/);
+  assert.match(body('closeReplay'), /RP\.slide = null;/);
+  assert.match(src, /\bslide: null\b/);
+  const st = body('slideState');
+  assert.match(st, /slidePoints\(cols\)/);
+  assert.match(st, /slideScale\(pts\)/);
+  assert.match(st, /sidewaysScore\(cols\)/);
+  // a piece is marked even when the box is hidden, but nothing is measured then
+  const m = body('markSlide');
+  assert.match(m, /c\.offsetParent === null\) \{ sl\.stale = true; return; \}/);
+  assert.match(m, /slideXY\(/);
+});
+
+test('drive round 42: drawSlide places every layer with one helper, the car at the bottom middle, rays and rings from the car', () => {
+  assert.match(src, /const slideXY = \(side, ahead, W, H, edge\) => \{/);
+  const xy = src.slice(src.indexOf('const slideXY'), src.indexOf('const slideXY') + 600);
+  assert.match(xy, /cx = W \/ 2, cy = H - 12, k = \(cy - 8\) \/ edge/);
+  assert.match(xy, /Math\.max\(2, Math\.min\(W - 2, cx - sx \* k\)\)/);
+  assert.match(xy, /Math\.max\(2, Math\.min\(cy, cy - sy \* k\)\)/);
+  const g = body('drawSlide');
+  assert.equal([...g.matchAll(/drawImage\(/g)].length, 2, 'cloud and played pieces');
+  assert.equal([...g.matchAll(/slideXY\(/g)].length, 2, 'the layers and the dot now go through the helper (the layer loop and the moment)');
+  assert.match(g, /slideAt\(R\.cols, sl\.index\)/);
+  for (const v of ['--accent', '--muted-text', '--line', '--fg-strong']) assert.ok(g.includes(`'${v}'`), v);
+  assert.match(g, /devicePixelRatio/);
+  assert.match(g, /stale/);
+  assert.match(g, /\.checked/);
+  // the base line, a half ring every 50 km/h with its number, a ray every 15 degrees from -75 to 75
+  assert.match(g, /ctx\.moveTo\(0, cy\); ctx\.lineTo\(W, cy\)/);
+  assert.match(g, /for \(let v = 50; v <= edge \+ 1e-9; v \+= 50\)/);
+  assert.match(g, /ctx\.arc\(cx, cy, v \* k, Math\.PI, 2 \* Math\.PI\)/);
+  assert.match(g, /ctx\.fillText\(String\(v\), cx \+ 3, cy - v \* k \+ 10\)/);
+  assert.match(g, /for \(let a = -75; a <= 75; a \+= 15\) \{\s*if \(a === 0\) \{ ctx\.moveTo\(cx, cy\); ctx\.lineTo\(cx, cy - R0\); continue; \}/);
+  assert.match(g, /cx - Math\.sin\(a \* Math\.PI \/ 180\) \* R0, cy - Math\.cos\(a \* Math\.PI \/ 180\) \* R0/);
+  // the labels: 15, 30 and 45 on a big chart (W of 200 and more), 30 only on a small one, inside the box
+  assert.match(g, /const labels = W >= 200 \? \[15, 30, 45\] : \[30\]/);
+  assert.match(g, /ctx\.measureText\(text\)\.width/);
+  assert.match(g, /`\$\{m\}°`/);
+  assert.match(g, /Math\.min\(R0 - 10, \(cx - half\) \/ Math\.abs\(sin\)\)/);
+  assert.match(g, /ctx\.font = '10px -apple-system, "Segoe UI", sans-serif'/);
+  // the car: a small triangle
+  assert.match(g, /ctx\.moveTo\(cx, cy - 6\); ctx\.lineTo\(cx \+ 4, cy \+ 5\); ctx\.lineTo\(cx - 4, cy \+ 5\); ctx\.closePath\(\); ctx\.fill\(\)/);
+  assert.match(g, /ctx\.arc\(x, y, 3, 0, 2 \* Math\.PI\)/);
+  // the score line: set only when it changed, a dash without a score
+  assert.match(g, /sl\.score \? String\(sl\.score\.score\) : '–'/);
+  assert.match(g, /textContent !== /);
+  assert.doesNotMatch(src.slice(src.indexOf('function drawSlide'), src.indexOf('function drawSlide') + 6000), /for \(let p = 0; p < [^)]*\.n\b/);
+});
+
+test('drive round 42: the sideways chart\'s css: the row, the square canvas in two sizes, the score line, the help panel', () => {
+  assert.match(css, /\.replayboxes\{[^}]*position:absolute[^}]*display:flex[^}]*align-items:flex-end[^}]*gap:8px/);
+  assert.match(css, /\.replayggbox,\.replayslidebox\{[^}]*position:relative/);
+  assert.match(css, /\.replayslidebox\[hidden\]\{display:none\}/);
+  assert.match(css, /\.replayslide\{display:block;width:150px;aspect-ratio:1/);
+  assert.match(css, /\.replayslidebox\.big \.replayslide\{width:min\(300px, max\(150px, calc\(100cqw - 180px\)\)\)\}/);
+  assert.match(css, /\.slidescore\{[^}]*font-size:11\.5px[^}]*color:var\(--muted-text\)[^}]*border-top:1px solid var\(--line\)[^}]*padding:2px 6px/);
+  assert.match(css, /\.slidescore span\{[^}]*color:var\(--fg-strong\)/);
+  assert.match(css, /#slide-help\{left:-1px;bottom:100%;margin-bottom:6px\}/);
+});
+
+test('drive round 42: the README names the sideways chart and its score', () => {
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
+  assert.ok(readme.includes('**Sideways chart**'));
+  assert.ok(readme.includes('sideways score'));
 });

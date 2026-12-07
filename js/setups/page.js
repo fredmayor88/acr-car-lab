@@ -20,7 +20,7 @@ import { connectFailure, createCompanion, permissionState, refusalText, saveChan
   connectsOnLoad, watchPermission } from './companion.js';
 import * as store from './store.js';
 import { RECORD_BYTES, columns, driveLine, drives, dragSpan, followSpan, gAt, gearText, ggClamp, ggPoints, ggScale, ggSpan, ground, join, mapAround, mapPick, marks, keyForReplay, mapPan, mapZoom, panSpan, playKey,
-  playStep, speedStep, travel, wheelStates, wheelTurns, zoomSpan } from './telemetry.js';
+  playStep, sidewaysScore, slideAt, slidePoints, slideScale, speedStep, travel, wheelStates, wheelTurns, zoomSpan } from './telemetry.js';
 import { DRIVE_FILE_EXT, DriveFileError, decodeDrive, driveFileName, encodeDrive } from './drivefile.js';
 import { WHEELS, buildReplay, checkSetup, levelFrame } from './replay.js';
 import { applyToSetups, compoundForSurface, isGearingParam, keptInSaveOnly, onChange as onSharedGearing,
@@ -1201,6 +1201,9 @@ const MAPCOL_KEY = 'acr-car-lab-mapcolours'; // localStorage: '0' = the map's li
 const GG_KEY = 'acr-car-lab-ggchart'; // localStorage: 'shown' | 'hidden', the G chart checkbox
 const GG_WHOLE_KEY = 'acr-car-lab-ggwhole'; // 'shown' | 'hidden': the whole drive as a cloud in the chart
 const GG_SIZE_KEY = 'acr-car-lab-ggsize'; // 'big' | 'small'
+const SLIDE_KEY = 'acr-car-lab-slidechart'; // 'shown' | 'hidden', the sideways chart checkbox
+const SLIDE_WHOLE_KEY = 'acr-car-lab-slidewhole'; // 'shown' | 'hidden': the whole drive as a cloud in the sideways chart
+const SLIDE_SIZE_KEY = 'acr-car-lab-slidesize'; // 'big' | 'small'
 const MAP_RADIUS_M = 80; // the map: from the car in the middle to the middle of each edge (m), at first
 const MAPRADIUS_KEY = 'acr-car-lab-mapradius'; // localStorage: the map's radius after zooming it with the wheel (m)
 const TRACE_BLOCK = 32; // the timeline's trace: records per block of the per-block largest compression
@@ -1223,9 +1226,9 @@ const RL = { state: 'closed', drives: [], stretches: [], progress: null };
 // zoom: the timeline's visible span { from, to } (s of the run's time), null for the whole drive;
 // followed: the time the span was last made to follow; peaks: the run's largest compression per
 // record and per block of records, for the trace; map: the map's line around the moment drawn (mapAround);
-// gg: the g-g chart's state for the run (ggState).
+// gg: the g-g chart's state for the run (ggState); slide: the sideways chart's (slideState).
 const RP = { on: false, frame: 0, last: 0, dirty: false, built: '', pending: '', changedAt: 0, corners: null,
-  forces: new Map(), forcesKey: '', trace: null, failed: null, help: false, zoom: null, followed: null, peaks: null, tlDrag: null, mapPan: { x: 0, y: 0 }, mapDrag: null, map: null, mapPointer: null, mapSnap: null, gg: null, mapRadius: storedMapRadius() };
+  forces: new Map(), forcesKey: '', trace: null, failed: null, help: false, zoom: null, followed: null, peaks: null, tlDrag: null, mapPan: { x: 0, y: 0 }, mapDrag: null, map: null, mapPointer: null, mapSnap: null, gg: null, slide: null, mapRadius: storedMapRadius() };
 // Counts loads, restores and Close: one that finishes after a newer one started applies nothing.
 let replayRun = 0;
 // The same for opening the list.
@@ -1387,15 +1390,15 @@ function rebuildReplay() {
   RP.dirty = true;
 }
 
-/** The ? of the map and of the G chart: opens or closes its panel, apart from the other help boxes. */
+/** The ? of the map and of the two charts: opens or closes its panel, apart from the other help boxes. */
 function toggleBoxHelp(buttonId, panelId) {
   const panel = document.getElementById(panelId);
   panel.hidden = !panel.hidden;
   document.getElementById(buttonId).setAttribute('aria-expanded', String(!panel.hidden));
 }
-/** Both of those panels shut (a drive closed or loaded). */
+/** All of those panels shut (a drive closed or loaded). */
 function closeBoxHelps() {
-  for (const [button, panel] of [['gg-helpbtn', 'gg-help'], ['map-helpbtn', 'map-help']]) {
+  for (const [button, panel] of [['gg-helpbtn', 'gg-help'], ['slide-helpbtn', 'slide-help'], ['map-helpbtn', 'map-help']]) {
     const p = document.getElementById(panel), b = document.getElementById(button);
     if (p) p.hidden = true;
     if (b) b.setAttribute('aria-expanded', 'false');
@@ -1414,6 +1417,7 @@ function useReplay({ cols, drive }) {
   RP.peaks = null;
   RP.map = null;
   RP.gg = null;
+  RP.slide = null;
   RP.zoom = null;
   RP.failed = null;
   RP.help = false;
@@ -1477,6 +1481,7 @@ function closeReplay() {
   const viewCanvas = document.getElementById('view');
   if (viewCanvas) viewCanvas.style.cursor = '';
   RP.gg = null;
+  RP.slide = null;
   RP.zoom = null;
   RP.failed = null;
   RP.help = false;
@@ -2314,6 +2319,13 @@ function drawMoment() {
   gg.time = R.time;
   gg.index = mo.index;
   drawGG();
+  // the sideways chart, the same way
+  const sl = slideState(R.cols);
+  const [sFirst, sLast] = ggSpan(sl.time ?? R.time, R.time, R.cols.t[0], sl.pts.step, sl.pts.side.length);
+  for (let p = sFirst; p <= sLast; p++) if (!sl.seen[p]) markSlide(sl, p);
+  sl.time = R.time;
+  sl.index = mo.index;
+  drawSlide();
 }
 
 /** Longitudinal g as shown: two decimals with a sign, a plain 0.00 for zero. */
@@ -2449,6 +2461,151 @@ function setGGSize(big, keep = true) {
   drawGG();
 }
 
+// ------------------------------------------------------------------ the sideways chart
+//
+// The car's nose points up and sits at the bottom middle. A dot is where the car really goes (its
+// speed split along the direction of travel, slideAt): to the left when it slides left, farther
+// from the bottom when it is faster. Built like the g-g chart: the same three layers, the same
+// offscreen canvases, the same marking of pieces. Under the canvas, the score of the whole drive.
+
+/** The chart's state for the run: the pieces (slidePoints), the edge, the score, the marks, the
+ *  offscreen canvases and what they are drawn for. Made when the first moment is drawn. */
+function slideState(cols) {
+  if (RP.slide?.cols === cols) return RP.slide;
+  const pts = slidePoints(cols);
+  return RP.slide = { cols, pts, edge: slideScale(pts), score: sidewaysScore(cols), seen: new Uint8Array(pts.side.length),
+    time: null, index: 0, off: null, cloud: null, stale: true, cloudStale: true };
+}
+
+/** Where a speed goes on a sideways chart of W x H px with the edge `edge` (km/h): [x, y]. The car
+ *  is at the bottom middle; a value beyond the picture goes on its border, backwards on the base line. */
+const slideXY = (side, ahead, W, H, edge) => {
+  const cx = W / 2, cy = H - 12, k = (cy - 8) / edge;
+  const sx = Number.isFinite(side) ? side : 0, sy = Number.isFinite(ahead) ? ahead : 0;
+  return [Math.max(2, Math.min(W - 2, cx - sx * k)), Math.max(2, Math.min(cy, cy - sy * k))];
+};
+
+/** Piece p is shown from now on: marked, and added to the offscreen canvas when that is current. */
+function markSlide(sl, p) {
+  sl.seen[p] = 1;
+  const c = document.getElementById('replayslide');
+  if (sl.stale || !sl.off || !c || c.offsetParent === null) { sl.stale = true; return; }
+  const ctx = sl.off.getContext('2d');
+  const [x, y] = slideXY(sl.pts.side[p], sl.pts.ahead[p], sl.W, sl.H, sl.edge);
+  ctx.beginPath();
+  ctx.arc(x, y, GG_DOT, 0, 2 * Math.PI);
+  ctx.fill();
+}
+
+/** Double-click on the chart: the gathered dots are cleared (the dot for now stays). */
+function clearSlide() {
+  if (!RP.slide) return;
+  RP.slide.seen.fill(0);
+  RP.slide.stale = true;
+  drawSlide();
+}
+
+/** The sideways chart, at the moment last drawn. Does nothing while the box is hidden. */
+function drawSlide() {
+  const c = document.getElementById('replayslide'), sl = RP.slide, R = S.replay;
+  if (!c || !sl || !R || c.offsetParent === null) return;
+  const dpr = window.devicePixelRatio || 1, W = c.clientWidth, H = c.clientHeight;
+  if (!W || !H) return;
+  if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) {
+    c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
+  }
+  const css = getComputedStyle(c), col = name => css.getPropertyValue(name).trim();
+  const { edge, pts } = sl;
+  // the two layers, rebuilt from the marks (or every piece) when stale or of another size
+  const sized = k => sl[k] && sl[k].width === c.width && sl[k].height === c.height;
+  const layer = (k, colour, alpha, each) => {
+    const cv = sl[k] && sized(k) ? sl[k] : (sl[k] = Object.assign(document.createElement('canvas'), { width: c.width, height: c.height }));
+    const x = cv.getContext('2d');
+    x.setTransform(1, 0, 0, 1, 0, 0);
+    x.clearRect(0, 0, cv.width, cv.height);
+    x.setTransform(dpr, 0, 0, dpr, 0, 0);
+    x.fillStyle = colour;
+    x.globalAlpha = alpha;
+    for (let p = 0; p < pts.side.length; p++) {
+      if (!each(p)) continue;
+      const [px, py] = slideXY(pts.side[p], pts.ahead[p], W, H, edge);
+      x.beginPath();
+      x.arc(px, py, GG_DOT, 0, 2 * Math.PI);
+      x.fill();
+    }
+  };
+  const whole = document.getElementById('slidewhole')?.checked;
+  if (whole && (sl.cloudStale || !sized('cloud'))) { layer('cloud', col('--muted-text'), 0.2, () => true); sl.cloudStale = false; }
+  if (sl.stale || !sized('off')) { layer('off', col('--fg-strong'), 0.7, p => sl.seen[p]); sl.stale = false; }
+  sl.W = W; sl.H = H;
+  const ctx = c.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  // the base line, a half ring every 50 km/h with its number, a ray every 15 degrees (0 is the middle line)
+  const cx = W / 2, cy = H - 12, k = (cy - 8) / edge, R0 = edge * k;
+  ctx.strokeStyle = col('--line');
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(0, cy); ctx.lineTo(W, cy);
+  ctx.stroke();
+  ctx.fillStyle = col('--muted-text');
+  ctx.font = '10px -apple-system, "Segoe UI", sans-serif';
+  for (let v = 50; v <= edge + 1e-9; v += 50) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, v * k, Math.PI, 2 * Math.PI);
+    ctx.stroke();
+    ctx.fillText(String(v), cx + 3, cy - v * k + 10);
+  }
+  ctx.beginPath();
+  for (let a = -75; a <= 75; a += 15) {
+    if (a === 0) { ctx.moveTo(cx, cy); ctx.lineTo(cx, cy - R0); continue; }
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx - Math.sin(a * Math.PI / 180) * R0, cy - Math.cos(a * Math.PI / 180) * R0);
+  }
+  ctx.stroke();
+  // the ray labels, just inside the outer ring, or where the ray leaves the box when that comes first
+  const labels = W >= 200 ? [15, 30, 45] : [30];
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (const m of labels) for (const a of [-m, m]) {
+    const text = `${m}°`, half = ctx.measureText(text).width / 2 + 2, sin = Math.sin(a * Math.PI / 180);
+    const d = Math.min(R0 - 10, (cx - half) / Math.abs(sin));
+    ctx.fillText(text, cx - sin * d, cy - Math.cos(a * Math.PI / 180) * d);
+  }
+  ctx.textAlign = 'start';
+  ctx.textBaseline = 'alphabetic';
+  // the layers are in device pixels
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (whole && sl.cloud) ctx.drawImage(sl.cloud, 0, 0);
+  if (sl.off) ctx.drawImage(sl.off, 0, 0);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // the car, then the moment now
+  ctx.fillStyle = col('--muted-text');
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - 6); ctx.lineTo(cx + 4, cy + 5); ctx.lineTo(cx - 4, cy + 5); ctx.closePath(); ctx.fill();
+  const now = slideAt(R.cols, sl.index), [x, y] = slideXY(now.side, now.ahead, W, H, edge);
+  ctx.fillStyle = col('--accent');
+  ctx.beginPath();
+  ctx.arc(x, y, 3, 0, 2 * Math.PI);
+  ctx.fill();
+  // the score of the whole drive: the text is set only when it changed
+  const val = document.getElementById('slidescoreval'), text = sl.score ? String(sl.score.score) : '–';
+  if (val && val.textContent !== text) val.textContent = text;
+}
+
+/** The sideways chart's size, 'big' (300 px) or 'small' (150 px): the box, its button, and the choice kept. */
+function setSlideSize(big, keep = true) {
+  const box = document.getElementById('replayslidebox'), btn = document.getElementById('slidesize');
+  if (!box || !btn) return;
+  box.classList.toggle('big', big);
+  const label = big ? 'Make the chart smaller' : 'Make the chart bigger';
+  btn.textContent = big ? '−' : '+';
+  btn.title = label;
+  btn.setAttribute('aria-label', label);
+  if (keep) localStorage.setItem(SLIDE_SIZE_KEY, big ? 'big' : 'small');
+  drawSlide();
+}
+
 /**
  * The map: the line driven in this drive around the car, seen from above. The car is in the
  * middle with its nose up (the map turns around it), RP.mapRadius from it to the middle of each
@@ -2557,6 +2714,7 @@ function layout() {
               // the display and simulation options, bottom right, in one column with what stands
               // above them: the warnings about the setup, then gear, speed and revs while a run is loaded
               // the g-g chart: a small box in the bottom left corner, a header over the canvas
+              h('div', { class: 'replayboxes', id: 'replayboxes' },
               h('div', { class: 'replayggbox', id: 'replayggbox', hidden: true },
                 h('div', { class: 'ggbar' },
                   h('label', {}, h('input', { type: 'checkbox', id: 'ggwhole', checked: localStorage.getItem(GG_WHOLE_KEY) !== 'hidden',
@@ -2573,6 +2731,27 @@ function layout() {
                   'aria-label': 'G-G chart of the part of the drive played so far' }),
                 h('div', { class: 'boxhelp', id: 'gg-help', hidden: true },
                   h('p', {}, 'Double-click the G chart to clear the part you have played.'))),
+              // the sideways chart: the same kind of box, to the right of the G chart's
+              h('div', { class: 'replayslidebox', id: 'replayslidebox', hidden: true },
+                h('div', { class: 'ggbar' },
+                  h('label', {}, h('input', { type: 'checkbox', id: 'slidewhole', checked: localStorage.getItem(SLIDE_WHOLE_KEY) !== 'hidden',
+                    onchange: e => {
+                      localStorage.setItem(SLIDE_WHOLE_KEY, e.target.checked ? 'shown' : 'hidden');
+                      if (RP.slide) RP.slide.cloudStale = true;
+                      drawSlide();
+                    } }), 'Whole drive'),
+                  h('span', { class: 'ggright' },
+                    h('button', { type: 'button', class: 'minihelp', id: 'slide-helpbtn', 'aria-expanded': 'false',
+                      'aria-controls': 'slide-help', 'aria-label': 'What the sideways chart shows', onclick: () => toggleBoxHelp('slide-helpbtn', 'slide-help') }, '?'),
+                    h('button', { type: 'button', class: 'ggsize', id: 'slidesize', onclick: () => setSlideSize(!$('#replayslidebox').classList.contains('big')) }))),
+                h('canvas', { class: 'replayslide', id: 'replayslide', role: 'img',
+                  title: 'The car\'s nose points up. The dot is where the car goes. Double-click to clear.',
+                  'aria-label': 'Sideways chart of the part of the drive played so far' }),
+                h('div', { class: 'slidescore', id: 'slidescore' }, 'Sideways score: ', h('span', { id: 'slidescoreval' }, '–')),
+                h('div', { class: 'boxhelp', id: 'slide-help', hidden: true },
+                  h('p', {}, 'The car\'s nose points up. The dot shows where the car really goes: to the left or right when it slides, and farther from the bottom when it is faster.'),
+                  h('p', {}, 'Sideways score: how many metres the car moved sideways for every kilometre driven, over the whole drive.'),
+                  h('p', {}, 'Double-click the sideways chart to clear the part you have played.')))),
               h('div', { class: 'viewctl viewopts' },
                 h('div', { class: 'warnbox', id: 'warnbox', hidden: true, role: 'status' }),
                 h('div', { class: 'replaydash', id: 'replaydash', hidden: true },
@@ -2594,6 +2773,13 @@ function layout() {
                         $('#replayggbox').hidden = !(S.replay && e.target.checked);
                         drawGG();
                       } }), 'G chart'),
+                  h('label', { class: 'exag', id: 'slidewrap', hidden: true },
+                    h('input', { type: 'checkbox', id: 'slidebox', checked: localStorage.getItem(SLIDE_KEY) === 'shown',
+                      onchange: e => {
+                        localStorage.setItem(SLIDE_KEY, e.target.checked ? 'shown' : 'hidden');
+                        $('#replayslidebox').hidden = !(S.replay && e.target.checked);
+                        drawSlide();
+                      } }), 'Sideways chart'),
                   h('label', { class: 'exag', id: 'dampbox', hidden: true },
                     h('input', { type: 'checkbox', id: 'nodamp', onchange: e => {
                       if (SIM.sim) { SIM.sim.dampers = !e.target.checked; SIM.dirty = true; }
@@ -2631,7 +2817,9 @@ function layout() {
   $('.viewstage').addEventListener('dblclick', mapDoubleClick, { capture: true });
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) $('.viewstage').addEventListener(ev, endMapDrag);
   setGGSize(localStorage.getItem(GG_SIZE_KEY) === 'big', false);
+  setSlideSize(localStorage.getItem(SLIDE_SIZE_KEY) === 'big', false);
   $('#replaygg').addEventListener('dblclick', clearGG);
+  $('#replayslide').addEventListener('dblclick', clearSlide);
   // any click or touch on the 3D view: turning it, moving it, or lifting the car by a handle
   $('#view').addEventListener('pointerdown', () => trackEvent('setups-click-wireframe'));
   view.onGrab = (x, z) => SIM.sim?.grab(x, z);
@@ -2644,6 +2832,8 @@ function layout() {
     view.draw(); drawTimeline(); drawMap();
     if (RP.gg) RP.gg.stale = RP.gg.cloudStale = true; // the dots take the new colours
     drawGG();
+    if (RP.slide) RP.slide.stale = RP.slide.cloudStale = true;
+    drawSlide();
   });
 }
 let view;
@@ -2661,6 +2851,8 @@ function renderAll() {
     $('#replaymapbox').hidden = !S.replay;
     $('#ggwrap').hidden = !S.replay;
     $('#replayggbox').hidden = !(S.replay && $('#ggbox').checked);
+    $('#slidewrap').hidden = !S.replay;
+    $('#replayslidebox').hidden = !(S.replay && $('#slidebox').checked);
     if (S.replay) startReplay();
     else startSim();
   }

@@ -490,6 +490,7 @@ a.act{text-decoration:none}
 .simtable thead th{height:30px;padding-top:0;padding-bottom:0;vertical-align:middle}
 .simtable tbody th{color:var(--muted-text);font-family:-apple-system,"Segoe UI",sans-serif}
 .viewctl .weld[hidden],.viewctl #ggwrap[hidden]{display:none}
+.viewctl #slidewrap[hidden]{display:none}
 .simtable .air{color:var(--accent-text)}
 /* the tyre's squash: a fixed place 7ch wide ("50.0 mm"), right-aligned, so the loads before it line up */
 .simtable .sq{display:inline-block;width:7ch;text-align:right}
@@ -679,9 +680,13 @@ body.vresizing,body.vresizing *{cursor:ns-resize !important;user-select:none}
 .mapcolwrap input{margin:0}
 /* the g-g chart: a small box with a header over the canvas, bottom left, above the row of options (so a
    big chart never covers it); big, it is held to the view's width less the gear, speed and revs box's room */
-.replayggbox{position:absolute;left:10px;bottom:46px;box-sizing:border-box;background:var(--surface);
+/* round 42: the G chart's box and the sideways chart's stand in one row, level at the bottom, 8 px apart; the row
+   holds the place the G chart's box held alone (with the G chart off, the sideways box takes its place) */
+.replayboxes{position:absolute;left:10px;bottom:46px;display:flex;align-items:flex-end;gap:8px}
+.replayggbox,.replayslidebox{position:relative;box-sizing:border-box;background:var(--surface);
   border:1px solid var(--line);border-radius:2px}
 .replayggbox[hidden]{display:none}
+.replayslidebox[hidden]{display:none}
 .ggbar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 6px;font-size:11.5px;
   color:var(--muted-text);border-bottom:1px solid var(--line)}
 .ggbar label{display:flex;align-items:center;gap:4px;cursor:pointer}
@@ -704,15 +709,21 @@ body.vresizing,body.vresizing *{cursor:ns-resize !important;user-select:none}
 .boxhelp[hidden]{display:none}
 .boxhelp p{margin:0 0 6px}
 .boxhelp p:last-child{margin:0}
-#gg-help{left:-1px;bottom:100%;margin-bottom:6px}
+#gg-help,#slide-help{left:-1px;bottom:100%;margin-bottom:6px}
 #map-help{right:0;top:100%;margin-top:6px;pointer-events:auto}
 .replaygg{display:block;width:150px;aspect-ratio:1;touch-action:manipulation}
 .replayggbox.big .replaygg{width:min(300px, max(150px, calc(100cqw - 180px)))}
+.replayslide{display:block;width:150px;aspect-ratio:1;touch-action:manipulation}
+.replayslidebox.big .replayslide{width:min(300px, max(150px, calc(100cqw - 180px)))}
+/* the sideways score under the canvas, styled like the header bar */
+.slidescore{font-size:11.5px;color:var(--muted-text);border-top:1px solid var(--line);padding:2px 6px}
+.slidescore span{color:var(--fg-strong)}
 @container (max-width:800px){
   .viewctl:not(.viewopts){bottom:10px}
   .replaymapbox{position:absolute;bottom:0;right:calc(100cqw - 172px)}
-  .replayggbox{left:170px}
+  .replayboxes{left:170px}
   .replayggbox.big .replaygg{width:min(300px, max(150px, calc(100cqw - 340px)))}
+  .replayslidebox.big .replayslide{width:min(300px, max(150px, calc(100cqw - 340px)))}
 }
 #replaytl{display:block;width:100%;height:34px;margin:8px 0 2px;cursor:pointer;touch-action:none}
 .replayline{margin:6px 0 0;color:var(--fg);line-height:1.45}

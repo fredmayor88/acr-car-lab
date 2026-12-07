@@ -643,6 +643,76 @@ export function ggClamp(lat, long, edge) {
   return d > edge ? [lat * edge / d, long * edge / d] : [lat, long];
 }
 
+// ------------------------------------------------------------------ the sideways chart
+
+const SLIDE_PIECES = new WeakMap(); // cols -> slidePoints
+const SLIDE_SCORES = new WeakMap(); // cols -> sidewaysScore
+const SLIDE_HOLE_S = 0.1; // sidewaysScore: a gap in the recording longer than this is left out
+const SLIDE_MIN_M = 100; // sidewaysScore: a drive shorter than this has no score
+
+/** The speed at record i split along the direction the car really goes (see travel), in km/h:
+ *  side positive when the car goes to its left, ahead negative when it goes backwards. Where there
+ *  is no direction of travel (under 5 km/h) both are 0, and so is a value that is not a number.
+ *  -> { side, ahead } */
+export function slideAt(cols, i) {
+  const move = travel(cols, i, levelFrame(cols, i)), speed = cols.speedKmh[i];
+  if (!move || !Number.isFinite(speed)) return { side: 0, ahead: 0 };
+  const side = speed * move.dir[0], ahead = speed * move.dir[2];
+  return { side: Number.isFinite(side) ? side : 0, ahead: Number.isFinite(ahead) ? ahead : 0 };
+}
+
+/** The drive cut into the same pieces as ggPoints (0.05 s of its time), one point per piece: the
+ *  mean of slideAt over the piece's records (a piece with none repeats the one before). Worked out
+ *  once per cols. -> { step, side: Float32Array, ahead: Float32Array } */
+export function slidePoints(cols) {
+  let s = SLIDE_PIECES.get(cols);
+  if (s) return s;
+  const n = cols.n, T = cols.t;
+  const count = n ? Math.max(1, Math.ceil((T[n - 1] - T[0]) / GG_STEP_S - 1e-9)) : 0;
+  const side = new Float32Array(count), ahead = new Float32Array(count), seen = new Uint32Array(count);
+  const ss = new Float64Array(count), sa = new Float64Array(count);
+  for (let i = 0; i < n; i++) {
+    const p = Math.min(count - 1, Math.floor((T[i] - T[0]) / GG_STEP_S + 1e-9)), v = slideAt(cols, i);
+    ss[p] += v.side; sa[p] += v.ahead; seen[p]++;
+  }
+  for (let p = 0; p < count; p++) {
+    side[p] = seen[p] ? ss[p] / seen[p] : p ? side[p - 1] : 0;
+    ahead[p] = seen[p] ? sa[p] / seen[p] : p ? ahead[p - 1] : 0;
+  }
+  SLIDE_PIECES.set(cols, s = { step: GG_STEP_S, side, ahead });
+  return s;
+}
+
+/** The sideways chart's edge in km/h: the largest distance of a point from the car, rounded up to
+ *  the next 50, at least 50. A point that is not a number is left out. */
+export function slideScale(points) {
+  let top = 0;
+  for (let k = 0; k < points.side.length; k++) {
+    const r = Math.hypot(points.side[k], points.ahead[k]);
+    if (Number.isFinite(r) && r > top) top = r;
+  }
+  return Math.max(50, Math.ceil(top / 50 - 1e-9) * 50);
+}
+
+/** One number for the whole drive: the metres the car moved to its side for every kilometre it
+ *  drove. `sideways` is the sum over the records of |side| / 3.6 * dt, `distance` the sum of
+ *  speed / 3.6 * dt; a record more than 0.1 s after the one before (a hole in the recording) or
+ *  with a speed that is not a number is left out of both. null when under 100 m were driven.
+ *  Worked out once per cols. -> { score (rounded), sideways (m), distance (m) } | null */
+export function sidewaysScore(cols) {
+  if (SLIDE_SCORES.has(cols)) return SLIDE_SCORES.get(cols);
+  let sideways = 0, distance = 0;
+  for (let i = 1; i < cols.n; i++) {
+    const dt = cols.t[i] - cols.t[i - 1], speed = cols.speedKmh[i];
+    if (!(dt <= SLIDE_HOLE_S) || !Number.isFinite(speed)) continue;
+    sideways += Math.abs(slideAt(cols, i).side) / 3.6 * dt;
+    distance += speed / 3.6 * dt;
+  }
+  const r = distance < SLIDE_MIN_M ? null : { score: Math.round(1000 * sideways / distance), sideways, distance };
+  SLIDE_SCORES.set(cols, r);
+  return r;
+}
+
 // ------------------------------------------------------------------ playing
 
 /** The gear as shown: the game counts 0 reverse, 1 neutral, 2 first gear, 3 second, and so on. */
