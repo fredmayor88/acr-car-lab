@@ -116,9 +116,15 @@ export function decodeDrive(bytes) {
   return { cols, carModel: head.carModel.slice(0, NAME_MAX), track: head.track.slice(0, NAME_MAX), started: new Date(head.started) };
 }
 
-/** -> the file's name, e.g. 'Greece Loutraki - Aghii Theodori 2026-12-07 17-05.acrdrive' (the start in local time) */
-export function driveFileName({ track, started }) {
-  const name = String(track ?? '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-').replace(/^[ .]+|[ .]+$/g, '') || 'drive';
+/** a name made safe for a file name: the characters Windows does not allow become '-', spaces and dots at both ends go;
+ *  anything that is not a string counts as empty */
+const cleanName = v => (typeof v === 'string' ? v : '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-').replace(/^[ .]+|[ .]+$/g, '');
+
+/** -> the file's name: '<car> - <track> <date> <time>', e.g. 'Lancia Stratos HF - Greece Loutraki - Aghii Theodori 2026-12-07 17-05.acrdrive'
+ *  (the start in local time). A car or a track that is empty after cleaning is left out, with its ' - '; with neither, 'drive'. */
+export function driveFileName({ carModel, track, started }) {
+  const car = cleanName(carModel), trk = cleanName(track);
+  const name = car && trk ? `${car} - ${trk}` : car || trk || 'drive';
   const p = n => String(n).padStart(2, '0');
   return `${name} ${started.getFullYear()}-${p(started.getMonth() + 1)}-${p(started.getDate())} ${p(started.getHours())}-${p(started.getMinutes())}${DRIVE_FILE_EXT}`;
 }
