@@ -349,6 +349,7 @@ function needsApp() {
 /** Save setup…: the save dialog while the companion app is connected, else why not (no dialog). */
 function saveClicked() {
   if (!(COMPANION && S.comp.state === 'connected')) {
+    if (COMPANION) trackEvent('setups-save-no-app'); // not in development mode: it has no app to miss
     S.saved = needsApp();
     renderStatus();
     $('#save-msg')?.classList.add('flash'); // on the click only, not on every later render
@@ -749,7 +750,7 @@ function companionLine(saveAs) {
   }[state];
   return h('div', { class: 'conn' },
     h('span', { class: state === 'idle' || state === 'connecting' || state === 'asking' ? null : 'bad' }, text),
-    h('a', { class: 'act', href: GET_APP, target: '_blank', rel: 'noopener' }, 'Get the app'),
+    h('a', { class: 'act', href: GET_APP, target: '_blank', rel: 'noopener', onclick: () => trackEvent('setups-companion-get') }, 'Get the app'),
     h('span', { class: 'hint' }, '·'),
     h('button', { type: 'button', class: 'linkbtn', disabled: state === 'connecting',
       onclick: () => connectCompanion({ click: true }) }, 'Connect'));
