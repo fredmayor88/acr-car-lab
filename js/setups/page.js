@@ -332,10 +332,18 @@ function closeSaveFile() {
   renderAll();
 }
 
-/** Why Save setup… cannot save here: only the companion app writes into the game. */
+// Why Save setup… cannot save here: only the companion app writes into the game.
+const NO_SAVE = {
+  dev: 'Development mode reads the save file but never writes it.',
+  app: 'Saving a setup needs the companion app. Get the app, start it, then press Connect.',
+  // the visitor has the app; the companion line says what the browser is waiting for
+  browser: 'Saving a setup needs the companion app connected: see the line at the top.',
+};
+
+/** The reason for the page as it is now: the browser is in the way, or there is no app. */
 function needsApp() {
-  return DEV ? 'Development mode reads the save file but never writes it.'
-    : 'Saving a setup needs the companion app. Get the app, start it, then press Connect.';
+  if (!COMPANION) return NO_SAVE.dev; // development mode: there is no companion
+  return S.comp.state === 'asking' || S.comp.state === 'blocked' ? NO_SAVE.browser : NO_SAVE.app;
 }
 
 /** Save setup…: the save dialog while the companion app is connected, else why not (no dialog). */
@@ -1190,7 +1198,7 @@ function renderStatus() {
   // green for a save; plain for why the page cannot save
   const saveAs = S.current && h('span', { class: 'saveas' },
     h('button', { type: 'button', class: 'act', onclick: saveClicked }, 'Save setup…'),
-    h('span', { class: 'savemsg' + (S.saved && S.saved !== needsApp() ? ' good' : ''), id: 'save-msg', role: 'status' }, S.saved));
+    h('span', { class: 'savemsg' + (S.saved && !Object.values(NO_SAVE).includes(S.saved) ? ' good' : ''), id: 'save-msg', role: 'status' }, S.saved));
   // while connected the companion line takes the file picker's place, and Save setup… with it
   const connected = COMPANION && S.comp.state === 'connected';
   el.replaceChildren(...[COMPANION && companionLine(connected && saveAs),

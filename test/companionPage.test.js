@@ -24,7 +24,7 @@ function section() {
 const USE = /S\.comp\b|\b(?:connectCompanion|connectOnLoad|refreshOnFocus|disconnectCompanion|companionLine|saveDirect)\(|\bcompanion\.(?:find|status|readSave|writeSave)\(|\bsaveThrough\(/;
 const SWITCH = /\bCOMPANION\b/;
 
-const GATED = ['boot', 'renderStatus', 'saveClicked', 'saveToGame', 'renderList'];
+const GATED = ['boot', 'renderStatus', 'needsApp', 'saveClicked', 'saveToGame', 'renderList'];
 
 test('the companion line is part of the page, except in development mode', () => {
   assert.match(src, /const COMPANION = !DEV;/);
@@ -191,8 +191,14 @@ test('Save setup… is there whenever a setup is, and without the app says why i
   assert.match(status, /onclick: saveClicked \}, 'Save setup…'\)/);
   assert.doesNotMatch(src, /onclick: openSaveDialog/);
   // the reason is not shown as a save (green)
-  assert.match(status, /class: 'savemsg' \+ \(S\.saved && S\.saved !== needsApp\(\) \? ' good' : ''\)/);
-  assert.match(body('needsApp'), /return DEV \? 'Development mode reads the save file but never writes it\.'\n\s*: 'Saving a setup needs the companion app\. Get the app, start it, then press Connect\.';/);
+  assert.ok(status.includes("class: 'savemsg' + (S.saved && !Object.values(NO_SAVE).includes(S.saved) ? ' good' : '')"));
+  // three reasons: development mode, no app, and the browser in the way (the visitor has the app)
+  assert.ok(src.includes("dev: 'Development mode reads the save file but never writes it.',"));
+  assert.ok(src.includes("app: 'Saving a setup needs the companion app. Get the app, start it, then press Connect.',"));
+  assert.ok(src.includes("browser: 'Saving a setup needs the companion app connected: see the line at the top.',"));
+  const why = body('needsApp');
+  assert.match(why, /if \(!COMPANION\) return NO_SAVE\.dev;/);
+  assert.match(why, /S\.comp\.state === 'asking' \|\| S\.comp\.state === 'blocked' \? NO_SAVE\.browser : NO_SAVE\.app;/);
   // not connected: the reason, and a return before the dialog is built
   const b = body('saveClicked');
   const check = b.indexOf("if (!(COMPANION && S.comp.state === 'connected')) {");
