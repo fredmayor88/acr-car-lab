@@ -19,7 +19,7 @@ import { addSetup, listSetups, parseSave, serializeSave, valuesFromSave } from '
 import { connectFailure, createCompanion, permissionState, refusalText, saveChanged, saveThrough,
   watchPermission } from './companion.js';
 import * as store from './store.js';
-import { RECORD_BYTES, columns, driveLine, drives, followSpan, gAt, gearText, ggClamp, ggPoints, ggScale, ggSpan, ground, join, mapAround, marks, keyForReplay, mapZoom, panSpan, playKey,
+import { RECORD_BYTES, columns, driveLine, drives, followSpan, gAt, gearText, ggClamp, ggPoints, ggScale, ggSpan, ground, join, mapAround, mapPick, marks, keyForReplay, mapZoom, panSpan, playKey,
   playStep, speedStep, travel, wheelStates, wheelTurns, zoomSpan } from './telemetry.js';
 import { WHEELS, buildReplay, checkSetup, levelFrame } from './replay.js';
 import { applyToSetups, compoundForSurface, isGearingParam, keptInSaveOnly, onChange as onSharedGearing,
@@ -1186,7 +1186,7 @@ const RL = { state: 'closed', drives: [], stretches: [], progress: null };
 // record and per block of records, for the trace; map: the map's line around the moment drawn (mapAround);
 // gg: the g-g chart's state for the run (ggState).
 const RP = { on: false, frame: 0, last: 0, dirty: false, built: '', pending: '', changedAt: 0, corners: null,
-  forces: new Map(), forcesKey: '', trace: null, failed: null, help: false, zoom: null, followed: null, peaks: null, map: null, gg: null, mapRadius: storedMapRadius() };
+  forces: new Map(), forcesKey: '', trace: null, failed: null, help: false, zoom: null, followed: null, peaks: null, map: null, mapPointer: null, mapSnap: null, gg: null, mapRadius: storedMapRadius() };
 // Counts loads, restores and Close: one that finishes after a newer one started applies nothing.
 let replayRun = 0;
 // The same for opening the list.
@@ -1212,6 +1212,43 @@ function mapWheel(e) {
   RP.mapRadius = radius;
   localStorage.setItem(MAPRADIUS_KEY, String(radius));
   RP.dirty = true; // the next frame draws the map again, also while paused
+}
+
+const MAP_SNAP_PX = 12; // how near the pointer must be to the map's line, in pixels
+
+/** Is the pointer over the map's box, but not over its Colours label? Only with a run loaded. */
+function pointInMap(e) {
+  const box = document.getElementById('replaymapbox');
+  if (!S.replay || !box || box.hidden) return false;
+  const inside = r => e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+  const label = document.getElementById('mapcolwrap');
+  return inside(box.getBoundingClientRect()) && !(label && inside(label.getBoundingClientRect()));
+}
+
+/** The pointer's place over the map, kept for the next draw, which finds the snap point. Not stopped: the
+ *  view under the map sees the move as before. During a drag (a button held) there is no snap. */
+function mapPointerMove(e) {
+  const at = e.buttons === 0 && pointInMap(e) ? { x: e.clientX, y: e.clientY } : null;
+  if (at?.x === RP.mapPointer?.x && at?.y === RP.mapPointer?.y) return;
+  RP.mapPointer = at;
+  RP.dirty = true;
+}
+function mapPointerLeave() {
+  if (!RP.mapPointer) return;
+  RP.mapPointer = null;
+  RP.dirty = true;
+}
+
+/** A left press on the map's snap point jumps there, and the 3D view starts no drag. Playing goes on, or
+ *  stays paused. Any other press is the view's, as before. */
+function mapPointerDown(e) {
+  const R = S.replay;
+  if (e.button !== 0 || !R?.replay || !RP.mapSnap || !pointInMap(e)) return;
+  e.preventDefault();
+  e.stopPropagation();
+  R.time = Math.max(R.cols.t[0], Math.min(R.cols.t[R.cols.n - 1], RP.mapSnap.time));
+  RP.dirty = true;
+  updateReplayControls();
 }
 
 /** The speed chosen last, or the first speed. */
@@ -1320,6 +1357,10 @@ function closeReplay() {
   RP.trace = null; // it holds the run's columns
   RP.peaks = null;
   RP.map = null;
+  RP.mapPointer = null;
+  RP.mapSnap = null;
+  const viewCanvas = document.getElementById('view');
+  if (viewCanvas) viewCanvas.style.cursor = '';
   RP.gg = null;
   RP.zoom = null;
   RP.failed = null;
@@ -1569,7 +1610,8 @@ function renderReplayBar() {
         h('p', {}, 'The ground lines under the car have the same colours at those places.'),
         h('p', {}, 'Scroll over the timeline to zoom in and out. Shift and scroll moves it.'),
         h('p', {}, 'Double-click the G chart to clear the part you have played.'),
-        h('p', {}, 'Map colours: red where the car slows down, green where it speeds up.')));
+        h('p', {}, 'Map colours: red where the car slows down, green where it speeds up.'),
+        h('p', {}, 'Click the line on the map to jump to that place.')));
     updateReplayControls();
   }
   if (focused) document.getElementById(focused)?.focus();
@@ -2204,6 +2246,24 @@ function drawMap() {
     }
     ctx.globalAlpha = 1;
   }
+  // the snap point: where a click would jump to, on the line nearest to the pointer
+  RP.mapSnap = null;
+  if (RP.mapPointer) {
+    const r = c.getBoundingClientRect(), R = S.replay;
+    const x = (RP.mapPointer.x - r.left - cx) / scale, y = (cy - (RP.mapPointer.y - r.top)) / scale;
+    RP.mapSnap = mapPick(R.cols, RP.map, x, y, MAP_SNAP_PX / scale);
+  }
+  const view = document.getElementById('view');
+  if (view) view.style.cursor = RP.mapSnap ? 'pointer' : '';
+  if (RP.mapSnap) {
+    ctx.beginPath();
+    ctx.arc(cx + RP.mapSnap.x * scale, cy - RP.mapSnap.y * scale, 4, 0, Math.PI * 2);
+    ctx.fillStyle = col('--accent');
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = col('--surface');
+    ctx.stroke();
+  }
   // the car: a small triangle pointing up
   ctx.fillStyle = col('--accent');
   ctx.beginPath();
@@ -2297,6 +2357,10 @@ function layout() {
   view = new View3D($('#view'));
   // before the 3D view's own wheel handling (the stage is above its canvas, and this is the capture phase)
   $('.viewstage').addEventListener('wheel', mapWheel, { passive: false, capture: true });
+  // the click on the map's line: seen before the view's own pointer handlers, which it stops when it takes the press
+  $('.viewstage').addEventListener('pointermove', mapPointerMove, { capture: true });
+  $('.viewstage').addEventListener('pointerdown', mapPointerDown, { capture: true });
+  $('.viewstage').addEventListener('pointerleave', mapPointerLeave);
   setGGSize(localStorage.getItem(GG_SIZE_KEY) === 'big', false);
   $('#replaygg').addEventListener('dblclick', clearGG);
   // any click or touch on the 3D view: turning it, moving it, or lifting the car by a handle

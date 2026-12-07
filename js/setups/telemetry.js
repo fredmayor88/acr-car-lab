@@ -511,7 +511,8 @@ export function mapZoom(radius, deltaY, deltaMode = 0) {
  *  [x, y] with x metres to the car's right and y metres forward. The points of mapLine within
  *  reach x radius metres of the front pair's path before record i (`behind`, ending with the car's
  *  own point [0, 0]) and after it (`ahead`, starting with it). `behindKinds` and `aheadKinds`: the
- *  mapKinds value of each of those points (the car's own point: that of record i). */
+ *  mapKinds value of each of those points (the car's own point: that of record i). `behindRecords` and
+ *  `aheadRecords`: the record each point belongs to (the car's own point: record i). */
 export function mapAround(cols, i, frame, { radius = 80, reach = 3 } = {}) {
   const m = mapLine(cols), { front } = paths(cols), R = m.record, far = reach * radius;
   const at = k => {
@@ -520,10 +521,35 @@ export function mapAround(cols, i, frame, { radius = 80, reach = 3 } = {}) {
   };
   const k = lastAtMost(R, i, 0, R.length - 1); // the last point at or before record i
   const kinds = mapKinds(cols), own = ggPoints(cols).long.length ? kindAt(cols, ggPoints(cols), i) : 0;
-  const behind = [[0, 0]], ahead = [[0, 0]], behindKinds = [own], aheadKinds = [own];
-  for (let j = R[k] === i ? k - 1 : k; j >= 0 && front[R[j]] >= front[i] - far; j--) { behind.push(at(j)); behindKinds.push(kinds[j]); }
-  for (let j = k + 1; j < R.length && front[R[j]] <= front[i] + far; j++) { ahead.push(at(j)); aheadKinds.push(kinds[j]); }
-  return { behind: behind.reverse(), ahead, behindKinds: behindKinds.reverse(), aheadKinds };
+  const behind = [[0, 0]], ahead = [[0, 0]], behindKinds = [own], aheadKinds = [own], behindRecords = [i], aheadRecords = [i];
+  for (let j = R[k] === i ? k - 1 : k; j >= 0 && front[R[j]] >= front[i] - far; j--) { behind.push(at(j)); behindKinds.push(kinds[j]); behindRecords.push(R[j]); }
+  for (let j = k + 1; j < R.length && front[R[j]] <= front[i] + far; j++) { ahead.push(at(j)); aheadKinds.push(kinds[j]); aheadRecords.push(R[j]); }
+  return { behind: behind.reverse(), ahead, behindKinds: behindKinds.reverse(), aheadKinds,
+    behindRecords: behindRecords.reverse(), aheadRecords };
+}
+
+/** The place on the map's line nearest to (x, y), in the map's metres (mapAround's result `map`), when it
+ *  is at most `reach` metres away. The line is the segments between neighbouring points of `behind` and
+ *  of `ahead`, so the place may lie between two points. -> { x, y, time } with the drive's time there
+ *  (cols.t of the segment's two records, by how far along the segment the place is), or null: the line
+ *  farther away, no segment, or a value that is not finite. Of two places equally near, the one nearer
+ *  in time to the car's own point. */
+export function mapPick(cols, map, x, y, reach) {
+  if (![x, y, reach].every(Number.isFinite) || reach < 0) return null;
+  const own = map.behindRecords.at(-1), tOwn = cols.t[own];
+  let best = null;
+  for (const [pts, recs] of [[map.behind, map.behindRecords], [map.ahead, map.aheadRecords]]) {
+    for (let k = 1; k < pts.length; k++) {
+      const [ax, ay] = pts[k - 1], dx = pts[k][0] - ax, dy = pts[k][1] - ay, len2 = dx * dx + dy * dy;
+      if (!(len2 > 0)) continue;
+      const f = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / len2));
+      const px = ax + f * dx, py = ay + f * dy, d = Math.hypot(x - px, y - py);
+      if (d > reach) continue;
+      const t0 = cols.t[recs[k - 1]], time = t0 + f * (cols.t[recs[k]] - t0), away = Math.abs(time - tOwn);
+      if (!best || d < best.d - 1e-9 || (d <= best.d + 1e-9 && away < best.away)) best = { x: px, y: py, time, d, away };
+    }
+  }
+  return best && { x: best.x, y: best.y, time: best.time };
 }
 
 // ------------------------------------------------------------------ g values

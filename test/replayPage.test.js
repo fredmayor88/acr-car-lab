@@ -563,11 +563,13 @@ test('drive round 8: ggXY goes through ggClamp; the help ends with the line abou
   const scroll = help.indexOf("'Scroll over the timeline to zoom in and out. Shift and scroll moves it.'");
   const clear = help.indexOf("h('p', {}, 'Double-click the G chart to clear the part you have played.')");
   assert.ok(scroll > 0 && clear > scroll, 'after the scrolling line');
-  // the map colours line follows it (round 19), and is the last line
+  // the map colours line follows it (round 19), and the map click line is the last (round 23)
   const colours = help.indexOf("h('p', {}, 'Map colours: red where the car slows down, green where it speeds up.')");
   assert.ok(colours > clear, 'after the G chart line');
-  assert.ok(!help.slice(colours + 10).includes("h('p'"), 'the last line');
-  assert.equal([...help.matchAll(/h\('p', \{\}/g)].length, 8, 'eight lines in all');
+  const click = help.indexOf("h('p', {}, 'Click the line on the map to jump to that place.')");
+  assert.ok(click > colours, 'the map click line follows the colours');
+  assert.ok(!help.slice(click + 10).includes("h('p'"), 'the last line');
+  assert.equal([...help.matchAll(/h\('p', \{\}/g)].length, 9, 'nine lines in all');
   // only the last line has a colour rule, and it is the normal one, so the scrolling line is normal too
   assert.match(css, /#replay-help p:last-child\{color:var\(--fg\)\}/);
   assert.doesNotMatch(css, /#replay-help p:(?!last-child)[^{]*\{[^}]*muted/);
@@ -725,4 +727,43 @@ test('drive round 22: the - and + keys step the speed through one function the s
   assert.match(src, /import \{[^}]*\bspeedStep\b[^}]*\} from '\.\/telemetry\.js'/);
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
   assert.ok(readme.includes('Left and Right step, with Shift 0.1 s, - and + make it slower and faster.'));
+});
+
+test('drive round 23: a click on the map\'s line jumps there, with a snap point', () => {
+  assert.match(src, /const MAP_SNAP_PX = 12;/);
+  assert.match(src, /import \{[^}]*\bmapPick\b[^}]*\} from '\.\/telemetry\.js'/);
+  const stage = src.slice(src.indexOf("$('.viewstage').addEventListener('wheel'"));
+  assert.match(stage, /\$\('\.viewstage'\)\.addEventListener\('pointermove', mapPointerMove, \{ capture: true \}\)/);
+  assert.match(stage, /\$\('\.viewstage'\)\.addEventListener\('pointerdown', mapPointerDown, \{ capture: true \}\)/);
+  assert.match(stage, /\$\('\.viewstage'\)\.addEventListener\('pointerleave', mapPointerLeave\)/);
+  const down = body('mapPointerDown');
+  const checks = Math.max(down.indexOf('e.button'), down.indexOf('RP.mapSnap'), down.indexOf('pointInMap(e)'));
+  assert.ok(down.indexOf('e.button') >= 0 && down.indexOf('S.replay') >= 0 && down.indexOf('RP.mapSnap') >= 0 && down.indexOf('pointInMap(e)') >= 0);
+  assert.ok(down.indexOf('e.preventDefault()') > checks, 'prevent only after the checks');
+  assert.ok(down.indexOf('e.stopPropagation()') > checks, 'stop only after the checks');
+  assert.match(down, /RP\.mapSnap\.time/);
+  assert.match(down, /R\.cols\.t\[0\]/);
+  assert.match(down, /R\.cols\.t\[R\.cols\.n - 1\]/);
+  assert.match(down, /RP\.dirty = true/);
+  assert.match(down, /updateReplayControls\(\)/);
+  assert.doesNotMatch(down, /R\.playing\s*=|togglePlay|pause/, 'playing is not touched');
+  const move = body('mapPointerMove');
+  assert.doesNotMatch(move, /stopPropagation|preventDefault/);
+  assert.match(move, /e\.buttons === 0/);
+  assert.match(move, /pointInMap\(e\)/);
+  const inside = body('pointInMap');
+  assert.match(inside, /replaymapbox/);
+  assert.match(inside, /mapcolwrap/);
+  assert.match(body('mapPointerLeave'), /RP\.mapPointer = null/);
+  const draw = body('drawMap');
+  assert.match(draw, /mapPick\(R\.cols, RP\.map, [^)]*MAP_SNAP_PX \/ scale\)/);
+  assert.match(draw, /RP\.mapSnap = null/);
+  assert.match(draw, /var\(--accent\)|col\('--accent'\)/);
+  assert.match(draw, /style\.cursor = /);
+  assert.ok(draw.indexOf('mapPick(') < draw.indexOf('ctx.moveTo(cx, cy - 5.5)'), 'the car triangle is drawn after the snap');
+  assert.match(body('closeReplay'), /RP\.mapSnap = null/);
+  assert.match(body('closeReplay'), /RP\.mapPointer = null/);
+  assert.match(css, /\.replaymap\{[^}]*pointer-events:none/);
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
+  assert.ok(readme.includes('A click on the line jumps there'));
 });

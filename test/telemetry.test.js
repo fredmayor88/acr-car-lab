@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { columns, slice, join, staticNames, drives, driveLine, marks, ground, gearText, playStep, playKey, travel, wheelStates, mapLine, mapAround, zoomSpan, followSpan, panSpan, gAt, ggPoints, ggSpan, ggScale, ggClamp, keyForReplay, mapKinds, mapZoom, wheelTurns, speedStep,
+import { columns, slice, join, staticNames, drives, driveLine, marks, ground, gearText, playStep, playKey, travel, wheelStates, mapLine, mapAround, zoomSpan, followSpan, panSpan, gAt, ggPoints, ggSpan, ggScale, ggClamp, keyForReplay, mapKinds, mapZoom, mapPick, wheelTurns, speedStep,
   FIELDS, RECORD_BYTES, PACKET_BYTES } from '../js/setups/telemetry.js';
 import { levelFrame } from '../js/setups/replay.js';
 
@@ -999,4 +999,39 @@ test('speedStep: one place slower or faster in the list, staying at the ends', (
   assert.equal(speedStep(S, 0.3, -1), 0.1);
   assert.ok(S.includes(speedStep(S, NaN, 1)), 'not a number: a speed of the list');
   assert.equal(speedStep(S, NaN, -1), 0.02, 'NaN counts as the slowest');
+});
+
+test('mapAround: the record of each point, the car\'s own point is record i', () => {
+  const c = longDrive(), i = 240, frame = levelFrame(c, i);
+  const { behind, ahead, behindRecords, aheadRecords } = mapAround(c, i, frame, { radius: 80 });
+  assert.equal(behindRecords.length, behind.length);
+  assert.equal(aheadRecords.length, ahead.length);
+  assert.equal(behindRecords.at(-1), i);
+  assert.equal(aheadRecords[0], i);
+  for (let k = 1; k < behindRecords.length; k++) assert.ok(behindRecords[k] > behindRecords[k - 1], 'rising along behind');
+  for (let k = 1; k < aheadRecords.length; k++) assert.ok(aheadRecords[k] > aheadRecords[k - 1], 'and along ahead');
+  assert.ok(behindRecords.length > 2 && aheadRecords.length > 2);
+});
+
+test('mapPick: the nearest place on the line within reach, with the drive\'s time there', () => {
+  const t = new Float64Array(50);
+  for (let k = 0; k < 50; k++) t[k] = k / 10;
+  const cols = { t, n: 50 };
+  const map = { behind: [[0, -20], [0, -10], [0, 0]], behindRecords: [0, 10, 20],
+    ahead: [[0, 0], [0, 10], [10, 10]], aheadRecords: [20, 30, 40] };
+  const near = (a, b, m) => assert.ok(Math.abs(a - b) < 1e-9, `${m}: ${a} vs ${b}`);
+  const is = (got, x, y, time, m) => { assert.ok(got, m); near(got.x, x, `${m} x`); near(got.y, y, `${m} y`); near(got.time, time, `${m} time`); };
+  is(mapPick(cols, map, 1, 5, 3), 0, 5, 2.5, 'half way along the first segment ahead');
+  is(mapPick(cols, map, 1, -15, 3), 0, -15, 0.5, 'behind');
+  is(mapPick(cols, map, 4, 12, 3), 4, 10, 3.4, 'the second segment ahead');
+  assert.equal(mapPick(cols, map, 5, 5, 3), null, 'too far');
+  // two segments 5 m away: the one nearer in time to record 20 (time 2) wins, (0, 5) at 2.5 rather than (5, 10) at 3.5
+  is(mapPick(cols, map, 5, 5, 6), 0, 5, 2.5, 'a tie');
+  is(mapPick(cols, map, 12, 12, 3), 10, 10, 4, 'past the end');
+  is(mapPick(cols, map, 0.5, 0, 3), 0, 0, 2, 'the car\'s own point');
+  is(mapPick(cols, map, 0, 5, 0), 0, 5, 2.5, 'reach 0, exactly on the line');
+  assert.equal(mapPick(cols, { behind: [[0, 0]], behindRecords: [5], ahead: [[0, 0]], aheadRecords: [5] }, 0, 0, 3), null, 'no segment');
+  assert.equal(mapPick(cols, map, NaN, 5, 3), null);
+  assert.equal(mapPick(cols, map, 1, Infinity, 3), null);
+  assert.equal(mapPick(cols, map, 1, 5, NaN), null);
 });

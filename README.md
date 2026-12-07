@@ -94,7 +94,7 @@ running game; what differs on the other cars is listed under "What differs from 
   played so far; double-click it to clear), and a map of the line driven around the car top right (bottom left on a narrow view; scroll over
   it to zoom it; its line is
   red where the car slows down and green where it speeds up, and unticking **Colours** on the map
-  turns that off). The wheels turn with each wheel's own recorded speed, so a spinning or a locked
+  turns that off). A click on the line jumps there; a point on the line shows where. The wheels turn with each wheel's own recorded speed, so a spinning or a locked
   wheel shows. The recording holds how far each spring is
   compressed, not the setup, so the drive is drawn with the setup and tyres selected on the page,
   and a line under it warns when that is most likely not the setup that was driven (the check sees
