@@ -111,7 +111,72 @@ test('the kept run comes back only on the page of the car it was driven with', (
   assert.ok(get > 0 && same > get && use > same, 'read, compare the car, then use');
   // kept: the columns and the drive, never the raw records
   const keep = body('keepReplay');
-  assert.match(keep, /store\.put\('replay', \{ carModel: S\.game\.replay\.carModel, track: [^}]+, started: [^}]+, cols: [^}]+\}\)/);
+  assert.match(keep, /store\.put\('replay', \{ version: REPLAY_KEPT_VERSION, carModel: S\.game\.replay\.carModel, track: [^}]+, started: [^}]+, cols: [^}]+\}\)/);
+});
+
+test('a kept run of another format, or with no records, is dropped and never shown', () => {
+  assert.match(src, /\nconst REPLAY_KEPT_VERSION = \d+;/);
+  const b = body('restoreReplay');
+  const version = b.indexOf('kept?.version !== REPLAY_KEPT_VERSION'), use = b.indexOf('useReplay(');
+  assert.ok(version > 0 && use > version, 'the version is checked before the run is used');
+  assert.match(b.slice(version, use), /store\.remove\('replay'\)/);
+  assert.match(b, /!kept\?\.cols\?\.n/);
+});
+
+test('a held step button stops repeating when the bar is rebuilt or the run is closed', () => {
+  // one repeat timer for the page, not one per button: a rebuilt bar can still stop it
+  assert.match(src, /\nlet stepTimer = 0;/);
+  const step = body('stepButton');
+  assert.doesNotMatch(step, /let timer/);
+  assert.match(step, /isConnected/);
+  assert.match(body('renderReplayBar'), /stopStepRepeat\(\);/);
+  assert.match(body('closeReplay'), /stopStepRepeat\(\);/);
+});
+
+test('a moment that cannot be built or drawn pauses the replay once, until the setup changes', () => {
+  const f = body('replayFrame');
+  assert.match(f, /if \(RP\.failed === key\) return;/);
+  assert.match(f, /try \{[\s\S]*rebuildReplay\(\);[\s\S]*drawMoment\(\);[\s\S]*\} catch \(e\) \{[\s\S]*RP\.failed = key;[\s\S]*playing = false;[\s\S]*console\.warn\(/);
+  // a transient failure never forgets the kept run
+  assert.doesNotMatch(f, /closeReplay\(/);
+  // a new run, or Close, starts again
+  assert.match(body('useReplay'), /RP\.failed = null;/);
+  assert.match(body('closeReplay'), /RP\.failed = null;/);
+});
+
+test('the setup check line: no number when the springs are held and fit at standstill', () => {
+  assert.match(src, /import \{[^}]*\bFIT_MM\b[^}]*\} from '\.\/replay\.js';/);
+  const checkText = new Function('FIT_MM', `${body('checkText')}; return checkText;`)(3);
+  const none = 'It does not fit this recording. Select the setup you drove.';
+  assert.equal(checkText({ state: 'off', mm: null }), none);
+  assert.equal(checkText({ state: 'off', mm: 0.5 }), none);
+  assert.equal(checkText({ state: 'off', mm: 3 }), none);
+  assert.equal(checkText({ state: 'off', mm: 3.4 }), 'It does not fit this recording: the springs sit 3.4 mm off at standstill. Select the setup you drove.');
+  assert.equal(checkText({ state: 'off', mm: 20.2 }), 'It does not fit this recording: the springs sit 20 mm off at standstill. Select the setup you drove.');
+  assert.equal(checkText({ state: 'fits', mm: 0.5 }), 'It fits this recording at standstill.');
+});
+
+test('a drive with no records is not loaded: the list is made again', () => {
+  assert.match(body('loadDrive'), /const cols = join\(parts\);\s*if \(!cols\.n\) \{[^}]*openReplayList\(\);[^}]*return;\s*\}\s*useReplay\(\{ cols,/);
+});
+
+test('an app whose records are of another size is treated as too old', () => {
+  const list = body('openReplayList');
+  const size = list.indexOf('index.recordBytes !== undefined && index.recordBytes !== RECORD_BYTES');
+  assert.ok(size > 0 && size < list.indexOf('every: 100'), 'checked before any records are asked for');
+  assert.match(list.slice(size, list.indexOf('every: 100')), /RL\.state = 'old';/);
+});
+
+test('floating, the view leaves room for the replay row and its list on a short window', () => {
+  const s = body('sizeView');
+  assert.match(s, /\$\('#replaybar'\)\?\.getBoundingClientRect\(\)\.height/);
+  assert.match(s, /\* 0\.75 - bar/);
+  // and the row asks for it whenever its height changes
+  assert.match(body('renderReplayBar'), /sizeView\(\);/);
+});
+
+test('Close lets go of the run, its trace included', () => {
+  assert.match(body('closeReplay'), /RP\.trace = null;/);
 });
 
 test('the replay is rebuilt for a changed setup only once the value stops changing', () => {

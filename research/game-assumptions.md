@@ -64,7 +64,7 @@ named pieces of shared memory, with the ACC layout.
 
 | Assumption (ACR 0.7) | Code that leans on it | How to check |
 |---|---|---|
-| Names `Local\acpmf_physics`, `Local\acpmf_graphics`, `Local\acpmf_static`. The game's process is `acr.exe`. | App: `internal/telemetry` (names), `internal/game` (process name). | `record.py` prints "memory found" once a stage loads. |
+| Names `Local\acpmf_physics`, `Local\acpmf_graphics`, `Local\acpmf_static`. The game's process is `acr.exe`. | App: `internal/telemetry` (names), `internal/game` (process name). | `record.py` prints "memory found" as soon as it can open all three mappings by these names, which can be before a stage loads (in the main menu they exist and are zero). |
 | Physics page: 800 bytes used, little endian, `packetId` (int32) at byte 0. | App: `PacketBytes = 800`. Site: `PACKET_BYTES` in `js/setups/telemetry.js`. | `session.py`: the live packets have 370 or more filled bytes; `fit.mjs` reads sensible numbers. |
 | While driving, a new packet every 3.000 ms (333.3 a second), `packetId` + 1 each time. | Site: time comes from packet numbers (`columns` in `telemetry.js`). App: ring of 300,600 records = 15 minutes. | `session.py`: LIVE runs at 333.3/s, skipped ids 0 (a few in the first seconds of a stage loading). `fit.mjs` line 1: 3.0000 ms. |
 | Main menu, no stage loaded: all three pages are zero, no packets, `packetId` 0. A new stage starts counting from 1. | App: a packet number that does not go up starts a new stretch. Site: `drives` cuts there. | `session.py`: the empty run between two stages has almost no packets and the next LIVE run starts at a low `packetId`. |

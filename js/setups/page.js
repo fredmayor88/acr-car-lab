@@ -20,7 +20,7 @@ import { connectFailure, createCompanion, permissionState, refusalText, saveChan
   watchPermission } from './companion.js';
 import * as store from './store.js';
 import { RECORD_BYTES, columns, driveLine, drives, ground, join, marks } from './telemetry.js';
-import { buildReplay, checkSetup } from './replay.js';
+import { FIT_MM, buildReplay, checkSetup } from './replay.js';
 import { applyToSetups, compoundForSurface, isGearingParam, onChange as onSharedGearing,
   publish as publishGearing, read as readSharedGearing, readCurrent, recordFromSetups,
   writeCurrent } from '../gearSync.js';
@@ -1057,7 +1057,9 @@ function sizeView() {
   const floating = viewer.classList.contains('floating');
   viewer.style.top = floating && vv ? `${Math.max(0, Math.round(vv.offsetTop))}px` : '';
   let height = Math.max(defaultViewHeight(), viewHeight ?? 0);
-  if (floating) height = Math.min(height, (vv?.height ?? innerHeight) * 0.75);
+  // floating, the replay row under the canvas (its controls and the list of drives) has to fit too
+  const bar = floating ? $('#replaybar')?.getBoundingClientRect().height ?? 0 : 0;
+  if (floating) height = Math.min(height, Math.max(120, (vv?.height ?? innerHeight) * 0.75 - bar));
   canvas.style.height = `${Math.round(height)}px`;
   // the pinned measurements stop just under the floating view, or near the top of the window
   const main = $('.setmain');
@@ -1139,6 +1141,12 @@ const REPLAY_SPEEDS = [0.05, 0.1, 0.25, 0.5, 1];
 const REPLAY_FIRST_SPEED = 0.25;
 const SPEED_KEY = 'acr-car-lab-replayspeed'; // localStorage: the speed chosen last
 const REPEAT_MS = [400, 60]; // a step button held: the first repeat after, then one every
+// The kept run's format: a kept run of another one (or none) is dropped, never shown.
+const REPLAY_KEPT_VERSION = 1;
+// A held step button's repeat. One for the page, not one per button: a button the bar's rebuild
+// removed gets no pointerup, so the rebuild (and Close) stop it here.
+let stepTimer = 0;
+const stopStepRepeat = () => { clearTimeout(stepTimer); stepTimer = 0; };
 
 // The list under "Replay a drive": state 'closed' | 'loading' | 'ready' | 'old' (an app without
 // the recorder) | 'failed'; drives as telemetry.drives gives them; stretches: the index's, for
@@ -1147,9 +1155,10 @@ const RL = { state: 'closed', drives: [], stretches: [], error: '', progress: nu
 // The replay loop: on while a run is loaded. built: the setup the replay was built for
 // (replayKey); pending, changedAt: a change not built yet, and since when; corners: one
 // kinematics.Corner per wheel; forces: what the springs and stops hold, per mm of travel
-// (forcesKey: the setup they are for); trace: the timeline's trace, per pixel column.
+// (forcesKey: the setup they are for); trace: the timeline's trace, per pixel column; failed:
+// the setup (replayKey) a moment could not be built or drawn for, not tried again until it changes.
 const RP = { on: false, frame: 0, last: 0, dirty: false, built: '', pending: '', changedAt: 0, corners: null,
-  forces: new Map(), forcesKey: '', trace: null };
+  forces: new Map(), forcesKey: '', trace: null, failed: null };
 // Counts loads, restores and Close: one that finishes after a newer one started applies nothing.
 let replayRun = 0;
 // The same for opening the list.
@@ -1203,6 +1212,7 @@ function useReplay({ cols, drive }) {
   RL.state = 'closed';
   RL.progress = null;
   RP.trace = null;
+  RP.failed = null;
   compute();
   if (S.measures) rebuildReplay();
   renderAll();
@@ -1211,7 +1221,7 @@ function useReplay({ cols, drive }) {
 /** Keep the run in the browser: its columns, car, stage and start. */
 function keepReplay() {
   const R = S.replay;
-  store.put('replay', { carModel: S.game.replay.carModel, track: R.drive.track, started: R.drive.started.getTime(), cols: R.cols })
+  store.put('replay', { version: REPLAY_KEPT_VERSION, carModel: S.game.replay.carModel, track: R.drive.track, started: R.drive.started.getTime(), cols: R.cols })
     .catch(e => console.warn('The drive could not be kept in the browser:', e));
 }
 
@@ -1220,7 +1230,12 @@ async function restoreReplay() {
   if (!S.game?.replay) return;
   const run = ++replayRun;
   const kept = await store.get('replay').catch(() => null);
-  if (run !== replayRun || !kept?.cols) return;
+  if (run !== replayRun || !kept) return;
+  // kept by an earlier version of the page, or with no records: dropped, not shown
+  if (kept?.version !== REPLAY_KEPT_VERSION || !kept?.cols?.n) {
+    store.remove('replay').catch(() => {});
+    return;
+  }
   if (kept?.carModel !== S.game.replay.carModel) return;
   try {
     useReplay({ cols: kept.cols, drive: { track: kept.track, started: new Date(kept.started) } });
@@ -1235,8 +1250,11 @@ async function restoreReplay() {
 /** Close: the run is forgotten, here and in the browser, and press and lift is back. */
 function closeReplay() {
   replayRun++;
+  stopStepRepeat();
   RP.on = false;
   cancelAnimationFrame(RP.frame);
+  RP.trace = null; // it holds the run's columns
+  RP.failed = null;
   S.replay = null;
   RL.state = 'closed';
   RL.progress = null;
@@ -1254,6 +1272,13 @@ async function openReplayList() {
   renderReplayBar();
   try {
     const index = await companion.telemetryIndex();
+    // records of another size than this page reads: an app this page is too old or too new for
+    if (index.recordBytes !== undefined && index.recordBytes !== RECORD_BYTES) {
+      if (run !== listRun) return;
+      RL.state = 'old';
+      renderReplayBar();
+      return;
+    }
     const clockNow = Date.now();
     const stretches = [];
     for (const s of index.stretches) {
@@ -1327,7 +1352,13 @@ async function loadDrive(d) {
       expect[k] = bytes.byteLength;
       parts.push(columns(bytes));
     }
-    useReplay({ cols: join(parts), drive: { track: d.track, started: d.started } });
+    const cols = join(parts);
+    if (!cols.n) { // no records after all: as a drive that is gone, the list again
+      RL.progress = null;
+      openReplayList();
+      return;
+    }
+    useReplay({ cols, drive: { track: d.track, started: d.started } });
     keepReplay();
     trackEvent('setups-replay-load');
   } catch (e) {
@@ -1366,7 +1397,8 @@ function checkText(c) {
   if (c.state === 'fits') return 'It fits this recording at standstill.';
   if (c.state === 'unchecked') return 'This run has no standstill to check the setup against.';
   // too much of the run held at an end of the travel, and no standstill to say by how much
-  if (c.mm === null) return 'It does not fit this recording. Select the setup you drove.';
+  // (a standstill that fits, with the travel held at an end too often, is no number to give)
+  if (c.mm === null || c.mm <= FIT_MM) return 'It does not fit this recording. Select the setup you drove.';
   const n = c.mm >= 10 ? Math.round(c.mm) : c.mm.toFixed(1);
   return `It does not fit this recording: the springs sit ${n} mm off at standstill. Select the setup you drove.`;
 }
@@ -1414,6 +1446,7 @@ function replayList() {
 function renderReplayBar() {
   const bar = $('#replaybar');
   if (!bar || !S.data || !S.game) return;
+  stopStepRepeat(); // a held step button goes with the bar, and gets no pointerup
   if (!S.game?.replay) {
     bar.replaceChildren(h('p', { class: 'replayline hint' }, 'Replay is not available for this car yet.'));
     return;
@@ -1467,18 +1500,23 @@ function renderReplayBar() {
 
 /** A step button: one sample each press, repeated while it is held. */
 function stepButton(dir, label, id, title) {
-  let timer = 0;
-  const stop = () => { clearTimeout(timer); timer = 0; };
-  const repeat = ms => { timer = setTimeout(() => { stepRecord(dir); repeat(REPEAT_MS[1]); }, ms); };
-  return h('button', { type: 'button', class: 'pushbtn', id, title, 'aria-label': title,
+  let button = null;
+  const repeat = ms => {
+    stepTimer = setTimeout(() => {
+      if (!button.isConnected) { stepTimer = 0; return; } // gone with a rebuilt bar
+      stepRecord(dir);
+      repeat(REPEAT_MS[1]);
+    }, ms);
+  };
+  return button = h('button', { type: 'button', class: 'pushbtn', id, title, 'aria-label': title,
     onpointerdown: e => {
       if (e.button !== 0) return;
       e.currentTarget.setPointerCapture(e.pointerId);
-      stop();
+      stopStepRepeat();
       stepRecord(dir);
       repeat(REPEAT_MS[0]);
     },
-    onpointerup: stop, onpointercancel: stop, onlostpointercapture: stop,
+    onpointerup: stopStepRepeat, onpointercancel: stopStepRepeat, onlostpointercapture: stopStepRepeat,
     // the keyboard's Enter (a pointer's press has already stepped)
     onclick: e => { if (e.detail === 0) stepRecord(dir); } }, label);
 }
@@ -1648,22 +1686,34 @@ function replayFrame(ts) {
   if (!R || !S.measures) return;
   const now = performance.now();
   const key = replayKey();
+  if (RP.failed === key) return; // this setup could not be drawn: nothing until it changes
   if (key !== RP.built && key !== RP.pending) { RP.pending = key; RP.changedAt = now; }
-  if (!R.replay || (key !== RP.built && !(now - RP.changedAt < 300))) {
-    rebuildReplay();
-    const lines = document.getElementById('replaylines');
-    if (lines) lines.replaceChildren(...replayLines().filter(Boolean));
+  let rebuilt = false;
+  try {
+    if (!R.replay || (key !== RP.built && !(now - RP.changedAt < 300))) {
+      rebuilt = true;
+      rebuildReplay();
+      const lines = document.getElementById('replaylines');
+      if (lines) lines.replaceChildren(...replayLines().filter(Boolean));
+    }
+    if (R.playing) {
+      const end = R.cols.t[R.cols.n - 1];
+      R.time = Math.min(end, R.time + (RP.last ? Math.min(0.1, (ts - RP.last) / 1000) : 0) * R.speed);
+      if (R.time >= end) R.playing = false;
+      RP.dirty = true;
+    }
+    RP.last = ts;
+    if (!RP.dirty) return;
+    RP.dirty = false;
+    drawMoment();
+  } catch (e) {
+    // a setup being edited, drawn against the replay built for the one before: built in a moment
+    if (!rebuilt && key !== RP.built) { RP.dirty = true; return; }
+    // this setup cannot be built or drawn: paused, said once, tried again when the setup changes
+    RP.failed = key;
+    R.playing = false;
+    console.warn('The drive could not be drawn with this setup:', e);
   }
-  if (R.playing) {
-    const end = R.cols.t[R.cols.n - 1];
-    R.time = Math.min(end, R.time + (RP.last ? Math.min(0.1, (ts - RP.last) / 1000) : 0) * R.speed);
-    if (R.time >= end) R.playing = false;
-    RP.dirty = true;
-  }
-  RP.last = ts;
-  if (!RP.dirty) return;
-  RP.dirty = false;
-  drawMoment();
   updateReplayControls();
 }
 
