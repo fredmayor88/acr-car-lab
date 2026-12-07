@@ -1722,7 +1722,7 @@ function replayKeyUp(e) {
   e.preventDefault();
 }
 // How the focus got where it is: a pointer press puts it there by the mouse, Tab by the keyboard. (The
-// browser's :focus-visible turns on at the very key press, so it cannot tell the two apart here.)
+// browser's own keyboard-focus test turns on at the very key press, so it cannot tell the two apart here.)
 let focusByKeyboard = false;
 document.addEventListener('pointerdown', () => { focusByKeyboard = false; }, true);
 document.addEventListener('keydown', e => { if (e.key === 'Tab') focusByKeyboard = true; }, true);
