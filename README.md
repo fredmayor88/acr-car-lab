@@ -87,7 +87,7 @@ running game; what differs on the other cars is listed under "What differs from 
   body's pitch and roll, the ground each wheel ran on (coloured where a wheel was in the air or on
   its bump stop), an arrow for the direction of travel with the slide angle at its tip, a second
   arrow for the g on the car (backwards when braking, forwards when accelerating, into the corner
-  when turning), red brake lights on the rear of the body that get brighter and thicker with the
+  when turning), red brake lights on the rear of the body that get thicker with the
   brake pedal, and the
   numbers in the top left at that moment (the tyre's load as recorded), the gear, speed, revs and
   longitudinal and lateral g in a box bottom right (tick **G chart** for a chart of the g over the part
