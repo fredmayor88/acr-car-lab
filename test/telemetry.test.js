@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { columns, slice, join, staticNames, drives, driveLine, marks, ground, gearText, playStep, playKey, travel, wheelStates, mapLine, mapAround, zoomSpan, followSpan, panSpan, gAt, ggPoints, ggSpan, ggScale, ggClamp, keyForReplay, mapKinds, mapZoom,
+import { columns, slice, join, staticNames, drives, driveLine, marks, ground, gearText, playStep, playKey, travel, wheelStates, mapLine, mapAround, zoomSpan, followSpan, panSpan, gAt, ggPoints, ggSpan, ggScale, ggClamp, keyForReplay, mapKinds, mapZoom, wheelTurns,
   FIELDS, RECORD_BYTES, PACKET_BYTES } from '../js/setups/telemetry.js';
 import { levelFrame } from '../js/setups/replay.js';
 
@@ -941,4 +941,45 @@ test('mapZoom: the zoom follows how far the wheel was turned, one notch at most 
   let r = 80;
   for (let k = 0; k < 25; k++) r = mapZoom(r, -4);
   close(r, 80 / 1.25 ** 2, 'a slow trackpad scroll of 100 px is 2 notches');
+});
+
+// ------------------------------------------------------------------ the wheels' angles
+
+const spinCols = (t, speeds) => ({ n: t.length, t: Float64Array.from(t), wheelAngularSpeed: Float32Array.from(speeds.flat()) });
+
+test('wheelTurns: the angle each wheel has turned since the first record, from its own recorded speed', () => {
+  const near1 = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol, `${what}: ${a} vs ${b}`);
+  // one wheel at 2 rad/s, 0.5 s apart
+  let w = wheelTurns(spinCols([0, 0.5, 1, 1.5], [[2, 0, 0, 0], [2, 0, 0, 0], [2, 0, 0, 0], [2, 0, 0, 0]]));
+  assert.ok(w instanceof Float32Array && w.length === 16);
+  [0, 1, 2, 3].forEach(i => { near1(w[i * 4], i, 1e-5, `front left at ${i}`); for (let k = 1; k < 4; k++) near1(w[i * 4 + k], 0, 1e-5, `wheel ${k}`); });
+  // each wheel its own
+  w = wheelTurns(spinCols([0, 1], [[1, 2, 3, 4], [1, 2, 3, 4]]));
+  [0, 1, 2, 3].forEach(k => { assert.equal(w[k], 0); near1(w[4 + k], k + 1, 1e-5, `wheel ${k}`); });
+  // the mean of the two records
+  w = wheelTurns(spinCols([0, 1], [[0, 0, 0, 0], [4, 0, 0, 0]]));
+  near1(w[4], 2, 1e-5, 'mean');
+  // kept within 0 .. 2 pi
+  w = wheelTurns(spinCols([0, 0.25, 0.5], [[4 * Math.PI, 0, 0, 0], [4 * Math.PI, 0, 0, 0], [4 * Math.PI, 0, 0, 0]]));
+  near1(w[4], Math.PI, 1e-5, 'half a turn');
+  near1(Math.sin(w[8]), 0, 1e-4, 'sine of a whole turn');
+  near1(Math.cos(w[8]), 1, 1e-4, 'cosine of a whole turn');
+  for (const v of w) assert.ok(v >= 0 && v <= 2 * Math.PI + 1e-6);
+  // backwards
+  w = wheelTurns(spinCols([0, 0.5], [[-2, 0, 0, 0], [-2, 0, 0, 0]]));
+  near1(w[4], 2 * Math.PI - 1, 1e-5, 'back');
+  // a speed that is not a number counts as 0
+  w = wheelTurns(spinCols([0, 1, 2, 3], [[1, 0, 0, 0], [NaN, 0, 0, 0], [1, 0, 0, 0], [1, 0, 0, 0]]));
+  assert.ok([...w].every(Number.isFinite));
+  near1(w[3 * 4], 0.5 + 0.5 + 1, 1e-5, 'the NaN record counts as 0');
+  // empty, and cached
+  assert.equal(wheelTurns(spinCols([], [])).length, 0);
+  const c = spinCols([0, 1], [[1, 1, 1, 1], [1, 1, 1, 1]]);
+  assert.strictEqual(wheelTurns(c), wheelTurns(c));
+  // a long drive keeps its precision
+  const n = 300000, t = Float64Array.from({ length: n }, (_, i) => i * 0.003);
+  const sp = new Float32Array(n * 4).fill(130);
+  const long = wheelTurns({ n, t, wheelAngularSpeed: sp });
+  const want = (130 * 0.003 * (n - 1)) % (2 * Math.PI);
+  near1(long[(n - 1) * 4], want, 1e-3, 'a long drive');
 });

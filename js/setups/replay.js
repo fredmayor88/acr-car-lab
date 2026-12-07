@@ -52,7 +52,7 @@ const STILL_KMH = 0.5, STILL_S = 0.5; // a standstill: under this speed for at l
 // at the first record. A recording thinned to every 20th record (test/fixtures/replay-drive.bin,
 // 0.06 s apart) is so at every record: its squash is load / k throughout, on purpose.
 const SQUASH_RESTART_S = 0.05;
-const WHEELS = [['front', 1], ['front', -1], ['rear', 1], ['rear', -1]]; // [axle, side]; side 1 = left
+export const WHEELS = [['front', 1], ['front', -1], ['rear', 1], ['rear', -1]]; // [axle, side]; side 1 = left
 
 /**
  * Record index -> the level frame of that record:

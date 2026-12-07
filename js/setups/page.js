@@ -20,8 +20,8 @@ import { connectFailure, createCompanion, permissionState, refusalText, saveChan
   watchPermission } from './companion.js';
 import * as store from './store.js';
 import { RECORD_BYTES, columns, driveLine, drives, followSpan, gAt, gearText, ggClamp, ggPoints, ggScale, ggSpan, ground, join, mapAround, marks, keyForReplay, mapZoom, panSpan, playKey,
-  playStep, travel, wheelStates, zoomSpan } from './telemetry.js';
-import { buildReplay, checkSetup, levelFrame } from './replay.js';
+  playStep, travel, wheelStates, wheelTurns, zoomSpan } from './telemetry.js';
+import { WHEELS, buildReplay, checkSetup, levelFrame } from './replay.js';
 import { applyToSetups, compoundForSurface, isGearingParam, keptInSaveOnly, onChange as onSharedGearing,
   publish as publishGearing, read as readSharedGearing, readCurrent, recordFromSetups,
   sameGearing, writeCurrent } from '../gearSync.js';
@@ -1984,13 +1984,16 @@ function drawMoment() {
     // the anti-roll bar, as press and lift works it out: its rate times the two sides' difference
     arb[w] = setupFor(w).arb * (wheelTravel[1] - wheelTravel[-1]);
   }
+  // how far each wheel has turned at the record drawn, from its own recorded speed
+  const turns = wheelTurns(R.cols), spin = { front: {}, rear: {} };
+  WHEELS.forEach(([w, side], k) => { spin[w][side] = turns[mo.index * 4 + k]; });
   const steer = { front: Object.fromEntries(mo.wheels.filter(x => x.w === 'front').map(x => [x.side, x.steer])) };
   // the ground's height under each loaded wheel, where its tyre is drawn squashed; none in the air
   const under = { front: {}, rear: {} };
   for (const wh of mo.wheels) under[wh.w][wh.side] = wh.airborne ? null : wh.ground[1];
   // the level frame of the record drawn: the ground, the direction of travel and the map are in it
   const frame = levelFrame(R.cols, mo.index), motion = travel(R.cols, mo.index, frame);
-  view.set({ car: S.game, axles, pose: mo.pose, steer, under, ground: ground(R.cols, mo.index, { states: R.states }), travel: motion, accel: g, brake: R.cols.brake[mo.index] });
+  view.set({ car: S.game, axles, pose: mo.pose, steer, under, ground: ground(R.cols, mo.index, { states: R.states }), travel: motion, accel: g, brake: R.cols.brake[mo.index], spin });
   renderReadout(snap, arb);
   // gear, speed, revs and the g of the record drawn (the slide angle is drawn by the view, at the arrow); the text is set only when it changed
   const dash = [['gear', gearText(R.cols.gear[mo.index])], ['speed', `${Math.round(R.cols.speedKmh[mo.index])} km/h`],

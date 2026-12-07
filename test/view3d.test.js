@@ -452,3 +452,49 @@ test('the g label: the size of the g with two decimals and the unit, 0.15 m beyo
   assert.match(draw, /fillStyle = colours\.accel;/);
   assert.ok(src.indexOf('travelLabel(this.scene)') < src.indexOf('accelLabel(this.scene)'), 'after the travel label');
 });
+
+test('the wheels turn: five spokes per wheel from the rim circle\'s centre, pointing up at spin 0 and forward at a quarter turn; the tread lines turn too', () => {
+  const flat = { 1: { toeOut: 0, camber: 0 }, [-1]: { toeOut: 0, camber: 0 } };
+  const level = { ...scene, pose: IDENTITY, axles: { front: { ...scene.axles.front, angles: flat }, rear: { ...scene.axles.rear, angles: flat } } };
+  const withSpin = a => ({ ...level, spin: { front: { 1: a, [-1]: a }, rear: { 1: a, [-1]: a } } });
+  const spokes = sc => buildScene(sc).filter(s => s.kind === 'spoke');
+  const groups = list => { const m = new Map(); for (const s of list) { const k = JSON.stringify(s.a); m.set(k, [...(m.get(k) ?? []), s]); } return [...m.values()]; };
+  const rim = scene.axles.front.tyre.rimDiameter / 2;
+  const all = spokes(withSpin(0));
+  assert.equal(all.length, 20);
+  const g = groups(all);
+  assert.equal(g.length, 4, 'five from each wheel\'s one point');
+  for (const wheel of g) {
+    assert.equal(wheel.length, 5);
+    for (const s of wheel) assert.ok(Math.abs(Math.hypot(...sub(s.b, s.a)) - rim) < 1e-6, 'rim radius');
+    assert.equal(wheel[0].width, 1);
+  }
+  // spin 0: the first spoke of each wheel straight up; a quarter turn: forward (+z), left and right
+  for (const wheel of g) near(unit(sub(wheel[0].b, wheel[0].a)), [0, 1, 0], 1e-6, 'up at 0');
+  for (const wheel of groups(spokes(withSpin(Math.PI / 2)))) near(unit(sub(wheel[0].b, wheel[0].a)), [0, 0, 1], 1e-6, 'forward at a quarter turn');
+  // the other four are 72 degrees apart
+  const first = g[0];
+  for (let i = 1; i < 5; i++) {
+    const a = unit(sub(first[0].b, first[0].a)), b = unit(sub(first[i].b, first[i].a));
+    assert.ok(Math.abs(Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]))) - Math.min(i, 5 - i) * 2 * Math.PI / 5) < 1e-6, `spoke ${i}`);
+  }
+  // the tread lines turn about the axle: moved at 0.1, back where they were after one line's spacing
+  const treads = sc => buildScene(sc).filter(s => s.kind === 'tyre' && s.width === 0.6);
+  const t0 = treads(withSpin(0)), t1 = treads(withSpin(0.1)), t14 = treads(withSpin(2 * Math.PI / 14));
+  assert.equal(t0.length, t1.length);
+  assert.ok(t0.some((s, i) => Math.hypot(...sub(s.a, t1[i].a)) > 1e-3), 'moved at 0.1');
+  const key = s => JSON.stringify([s.a, s.b].map(p => p.map(x => Math.round(x * 1e5) / 1e5)));
+  const sorted = list => list.map(key).sort();
+  assert.deepEqual(sorted(t14), sorted(t0), 'the same lines after 2 pi / 14');
+  // without scene.spin: no spoke, and the same lines as with an undefined spin
+  assert.equal(spokes(level).length, 0);
+  samePoints(buildScene({ ...level, spin: undefined }), buildScene(level), 0, 'no spin');
+  // a spin value that is not a number: that wheel has none, the others keep theirs
+  const bad = withSpin(0);
+  bad.spin.front[1] = NaN;
+  assert.equal(spokes(bad).length, 15);
+  assert.equal(groups(spokes(bad)).length, 3);
+  // the page's wheels are drawn with the colour of the rim circle
+  const src = readFileSync(new URL('../js/setups/view3d.js', import.meta.url), 'utf8');
+  assert.match(src, /colours\.spoke = colours\.chassis;/);
+});

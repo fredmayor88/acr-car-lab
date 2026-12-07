@@ -697,3 +697,13 @@ test('drive round 14: the scroll wheel zooms the map, caught on the stage before
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
   assert.ok(readme.includes('scroll over it to zoom it; its line is red where'));
 });
+
+test('drive round 21: drawMoment hands each wheel\'s turn to the view; the view draws spokes in the rim circle\'s colour', () => {
+  const d = body('drawMoment');
+  assert.match(d, /wheelTurns\(R\.cols\)/);
+  assert.match(d, /view\.set\(\{[^;]*spin[,: }]/);
+  assert.match(src, /import \{[^}]*\bwheelTurns\b[^}]*\} from '\.\/telemetry\.js'/);
+  assert.match(src, /import \{[^}]*\bWHEELS\b[^}]*\} from '\.\/replay\.js'/);
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
+  assert.ok(readme.includes("The wheels turn with each wheel's own recorded speed, so a spinning or a locked wheel shows."));
+});

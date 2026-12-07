@@ -172,6 +172,7 @@ export class View3D {
       tyre: col('--fg'), box: col('--warn'), crew: col('--muted-text'), disc: col('--warn'), spring: col('--accent'), text: col('--muted-text'), pill: col('--bg'),
       mark: col('--accent-text'), ground: col('--fg'), travel: col('--accent'), accel: col('--gforce'), brake: col('--brake'),
       air: col('--accent'), bump: col('--warn') };
+    colours.spoke = colours.chassis; // the spokes are drawn like the rim circle
     if (!this.scene) return;
     const segs = buildScene(this.scene, this.exaggerate);
     const lines = [];
@@ -501,10 +502,10 @@ export function boxSegs(scene) {
   return segs;
 }
 
-const circle = (centre, u, v, r, n = 28) => {
+const circle = (centre, u, v, r, n = 28, phase = 0) => {
   const pts = [];
   for (let i = 0; i <= n; i++) {
-    const a = (i / n) * TAU;
+    const a = (i / n) * TAU + phase;
     pts.push([centre[0] + r * (Math.cos(a) * u[0] + Math.sin(a) * v[0]),
       centre[1] + r * (Math.cos(a) * u[1] + Math.sin(a) * v[1]),
       centre[2] + r * (Math.cos(a) * u[2] + Math.sin(a) * v[2])]);
@@ -539,6 +540,11 @@ export function layout(scene) {
  *   scene.steer  { front: { 1: rad, [-1]: rad } }: each front hub, and everything on it, turned about
  *                its steering axis (SteerRefBottom to SteerRefUpper), positive to the left. Never
  *                scaled by k.
+ *   scene.spin   { front: { 1: rad, [-1]: rad }, rear: { 1: rad, [-1]: rad } }: how far each wheel has turned
+ *                (the shape of scene.under). A wheel with a finite value gets five spokes from the centre of
+ *                its rim circle (the first at that angle from straight up, its top towards the front) and
+ *                its tread lines turned about its axle by it; one without is drawn as without a spin.
+ *                Not flattened at the ground, not scaled by k.
  *   scene.ground { lines: [left, right], cross: [[a, b], ...], kinds }: one polyline per side of the
  *                car and the cross lines between them, in the level frame, drawn as they are (the pose
  *                does not move them). kinds (optional): per line one value per point, 0 plain, 1 a
@@ -668,11 +674,23 @@ export function buildScene(scene, k = 1) {
       const outer = ground(circle(off(centre, -width / 2), F, U, radius));
       const inner = ground(circle(off(centre, width / 2), F, U, radius));
       const tyre = [...polyline(outer, 'tyre', 1.4), ...polyline(inner, 'tyre', 1.4)];
-      for (let i = 0; i < 28; i += 2) tyre.push({ a: outer[i], b: inner[i], kind: 'tyre', width: 0.6 });
+      // the lines across the tread, turned about the axle by the wheel's spin (its top towards the front)
+      const spin = scene.spin?.[which]?.[side], spun = Number.isFinite(spin);
+      const treadOuter = spun ? ground(circle(off(centre, -width / 2), F, U, radius, 28, -spin)) : outer;
+      const treadInner = spun ? ground(circle(off(centre, width / 2), F, U, radius, 28, -spin)) : inner;
+      for (let i = 0; i < 28; i += 2) tyre.push({ a: treadOuter[i], b: treadInner[i], kind: 'tyre', width: 0.6 });
       segs.push(...tyre);
       const under = pose ? scene.under?.[which]?.[side] : null;
       if (under !== null && under !== undefined) squashed.push({ segs: tyre, y: under });
       if (rimDiameter) segs.push(...polyline(circle(off(centre, -width / 2), F, U, rimDiameter / 2, 24), 'chassis', 1));
+      // five spokes from the rim circle's centre, the first at `spin` from straight up towards the front
+      if (spun) {
+        const rim = rimDiameter ? rimDiameter / 2 : 0.6 * radius, hub = off(centre, -width / 2);
+        for (let s = 0; s < 5; s++) {
+          const a = spin + s * TAU / 5, c = Math.cos(a), si = Math.sin(a);
+          segs.push({ a: hub, b: [0, 1, 2].map(q => hub[q] + rim * (c * U[q] + si * F[q])), kind: 'spoke', width: 1 });
+        }
+      }
       if (ax.disc) {
         const dz = Math.min(width / 2, 0.07);
         for (const d of [dz, dz + ax.disc.thickness]) segs.push(...polyline(circle(off(centre, d), F, U, ax.disc.diameter / 2, 24), 'disc', 1.6));

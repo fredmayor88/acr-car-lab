@@ -638,6 +638,33 @@ export function playStep(time, seconds, dir, speed, start, end) {
   return { time: t, playing: dir > 0 ? t < end : t > start };
 }
 
+// ------------------------------------------------------------------ the wheels' angles
+
+const WHEEL_TURNS = new WeakMap(); // cols -> wheelTurns
+
+/** How far each wheel has turned since the first record, per record and wheel (the field's order: front
+ *  left, front right, rear left, rear right), in rad within 0 to 2 pi. Each step adds the mean of the two
+ *  records' speeds times the time between them, summed in a double so the error does not grow over a long
+ *  drive; a speed that is not a number counts as 0; a negative speed turns the wheel back.
+ *  -> Float32Array(4 n). Worked out once per cols. */
+export function wheelTurns(cols) {
+  let out = WHEEL_TURNS.get(cols);
+  if (out) return out;
+  const n = cols.n, T = cols.t, V = cols.wheelAngularSpeed, TAU = 2 * Math.PI;
+  out = new Float32Array(4 * n);
+  const sum = [0, 0, 0, 0];
+  const speed = (i, k) => (Number.isFinite(V[i * 4 + k]) ? V[i * 4 + k] : 0);
+  for (let i = 1; i < n; i++) {
+    const dt = T[i] - T[i - 1];
+    for (let k = 0; k < 4; k++) {
+      sum[k] += (speed(i - 1, k) + speed(i, k)) / 2 * dt;
+      out[i * 4 + k] = ((sum[k] % TAU) + TAU) % TAU;
+    }
+  }
+  WHEEL_TURNS.set(cols, out);
+  return out;
+}
+
 // ------------------------------------------------------------------ the timeline's zoom
 
 /** The timeline's visible span zoomed by `factor` (< 1: in) around the time `at`, which keeps its
