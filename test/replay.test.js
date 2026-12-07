@@ -113,8 +113,9 @@ test('driving, the whole drive thinned to every 20th record: 95% of the loaded-w
 });
 
 // Measured on these two pieces with the tyre's damping in its squash: 95th percentile 6.8 mm (air)
-// and 6.0 mm (bump), half under 1.7 and 1.4 mm (without it: 8.1 and 6.8 mm). What is left: the recorded pitch and roll are right to about 0.15 to 0.3 degrees, which is 2 to
-// 4 mm over half the track. The rest is not explained by the ground's slope under the tyre, the
+// and 6.0 mm (bump), half under 1.7 and 1.4 mm (without it: 8.1 and 6.8 mm). What is left: the
+// recorded pitch and roll are right to about 0.15 to 0.3 degrees, which is 2 to 4 mm over half
+// the track. The rest is not explained by the ground's slope under the tyre, the
 // wheel's lean or another tyre stiffness. These limits are the ruling for these pieces.
 test('the hardest pieces (landings, the largest compression): 95% of the loaded-wheel residuals are under 8 mm and half of them under 2.5 mm', () => {
   for (const c of [air, bump]) {
@@ -269,7 +270,11 @@ test('interpolation: at((t[i] + t[i+1]) / 2) lies between the two records\' trav
 
 // ------------------------------------------------------------------ Step 3: the check
 
-test('the driven setup fits', () => assert.deepEqual(checkSetup(still, given).state, 'fits'));
+test('the driven setup fits', () => {
+  const c = checkSetup(still, given);
+  assert.deepEqual(c.state, 'fits');
+  assert.equal(c.held, 0);
+});
 
 test('27,500 N/m rear springs do not fit, by about 20 mm', () => {
   const c = checkSetup(still, { ...given, setup: { ...given.setup, rear: { ...given.setup.rear, k: 27500 } } });
@@ -283,6 +288,24 @@ test('more than 1% held at a table end: off', () => {
   assert.ok(buildReplay(air, wrong).held > HELD_SHARE);
   assert.equal(buildReplay(air, given).held, 0);
   // the air fixture has no standstill: the held share alone says it does not fit
-  assert.deepEqual(checkSetup(air, wrong), { state: 'off', mm: null });
+  const c = checkSetup(air, wrong);
+  assert.equal(c.state, 'off'); assert.equal(c.mm, null);
+  assert.ok(c.held > HELD_SHARE);
+  assert.equal(c.held, buildReplay(air, wrong).held);
   assert.equal(FIT_MM, 3);
+});
+
+test('the body frame sits at the loaded radius of the tyres at the setup pressure, as the page draws it at rest', () => {
+  // the static squash of a front tyre: the corner's sprung load and its hub's weight, at k for this psi
+  const axle = given.axles.front, tyre = given.tyres.front, load = axle.load + axle.hub.Mass * 9.81;
+  const k = psi => tyre.stiffnessDeflated + tyre.stiffnessPerPsi * psi;
+  const at = psi => buildReplay(still, { ...given, pressure: { front: psi, rear: psi } });
+  const y = r => r.centre(0, 0)[1];
+  const lo = at(28), hi = at(32);
+  assert.ok(Math.abs((y(hi) - y(lo)) - (load / k(28) - load / k(32))) < 5e-5, `${y(hi) - y(lo)}`);
+  // without a pressure: the tyre's ideal one, as the page does when the setup has none
+  assert.ok(Math.abs(y(buildReplay(still, given)) - y(at(tyre.pressureIdeal))) < 1e-12);
+  // the fit hardly depends on it: the frames' small pitch difference is taken as a turn
+  const a = lo.at(0.3), b = hi.at(0.3);
+  for (let w = 0; w < 4; w++) assert.ok(Math.abs(a.residual[w] - b.residual[w]) < 5e-5);
 });

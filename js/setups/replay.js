@@ -191,7 +191,8 @@ const mul = (R, p) => [R[0][0] * p[0] + R[0][1] * p[1] + R[0][2] * p[2], R[1][0]
  * cols: from telemetry.columns. given: what the replay needs of the page's state:
  *   { car, axles: { front: Axle, rear: Axle },
  *     setup: { front: { ring, k, rod }, rear: { ring, k, rod } },   // rod as Axle.measure derives it from toe
- *     tyres: { front: tyre, rear: tyre } }                           // car.compounds[name][w].tyre
+ *     tyres: { front: tyre, rear: tyre },                            // car.compounds[name][w].tyre
+ *     pressure: { front, rear } }                                    // optional: the setup's tyre pressure, psi
  * -> { duration, n, held (share of records with a wheel held at a table end, 0..1),
  *      travel: Float32Array n*4 (wheel travel of every record, m),
  *      centre(k, travel) -> wheel k's centre in the body frame at that travel,
@@ -207,14 +208,16 @@ export function buildReplay(cols, given) {
   const { car } = given, n = cols.n;
   const { geo, travel: tr, held } = travels(cols, given);
 
-  // the body frame at rest, as the 3D view lays it out for this setup. The tyres' pressure is not
-  // part of `given`: their ideal pressure stands in. It only places the frame; the fit below
-  // does not depend on it.
+  // the body frame at rest, as the 3D view lays it out for this setup: the tyres squashed by the
+  // corner's static load at the setup's pressure (`given.pressure`, psi; without it the tyre's
+  // ideal pressure, as page.js does). It only places the frame: the fit below moves with it by
+  // less than 0.1 mm (pitch0 takes the frames' difference as a turn, which is near enough).
   const wb = car.wheelbase, fw = car.frontWeight;
   const frame = {};
   for (const w of ['front', 'rear']) {
     const axle = given.axles[w], tyre = given.tyres[w];
-    const squash = (axle.load + (axle.hub.Mass || 0) * G) / (tyre.stiffnessDeflated + (tyre.stiffnessPerPsi || 0) * (tyre.pressureIdeal ?? 25));
+    const psi = given.pressure?.[w] ?? tyre.pressureIdeal ?? 25;
+    const squash = (axle.load + (axle.hub.Mass || 0) * G) / (tyre.stiffnessDeflated + (tyre.stiffnessPerPsi || 0) * psi);
     frame[w] = { z: w === 'front' ? wb * (1 - fw) : -wb * fw, half: car.track[w] / 2,
       yc: tyre.radius - squash - staticTravel(axle, given.setup[w]) };
   }
@@ -345,21 +348,6 @@ function standstill(cols) {
   return best;
 }
 
-/** The wheel travel where spring and stops hold `load` (N) at the wheel, for this setup. */
-function travelUnder(axle, s, load) {
-  // past the end of what the links can reach, the wheel is held: a bump that far carries
-  // anything, a droop that far nothing (as derived.js staticTravel)
-  const f = t => {
-    try { return axle.forces(t, s.rod, s.ring, s.k).wheel - load; } catch { return t > 0 ? 1e12 : -1e12; }
-  };
-  let lo = -REACH, hi = REACH, flo = f(lo);
-  for (let i = 0; i < 44; i++) {
-    const mid = (lo + hi) / 2, fm = f(mid);
-    if ((fm < 0) === (flo < 0)) { lo = mid; flo = fm; } else hi = mid;
-  }
-  return (lo + hi) / 2;
-}
-
 /**
  * Is the selected setup the one that was driven? On the longest standstill (under 0.5 km/h for
  * at least 0.5 s), each wheel's spring compression under its recorded load, by the page's model,
@@ -367,7 +355,8 @@ function travelUnder(axle, s, load) {
  * less the hub's own weight. It sees the adjuster ring and the spring rate, not dampers, anti-roll
  * bars, camber or toe. Independently, more than HELD_SHARE of the records held at an end of the
  * travel table does not fit either.
- * -> { state: 'fits' | 'off' | 'unchecked', mm: largest difference (mm, one decimal) | null }
+ * -> { state: 'fits' | 'off' | 'unchecked', mm: largest difference (mm, one decimal) | null,
+ *      held: share of records with a wheel held at a table end (0..1, as buildReplay's) }
  */
 export function checkSetup(cols, given) {
   const { held } = travels(cols, given);
@@ -380,12 +369,13 @@ export function checkSetup(cols, given) {
       const w = WHEELS[k][0], axle = given.axles[w], s = given.setup[w];
       let load = 0, x = 0;
       for (let i = a; i <= b; i++) { load += cols.wheelLoad[i * 4 + k]; x += cols.suspensionTravel[i * 4 + k]; }
-      const t = travelUnder(axle, s, load / count - (axle.hub.Mass || 0) * G);
+      // the page's own static model, under this load (derived.js)
+      const t = axle.staticTravel(s.ring, s.k, s.rod, load / count - (axle.hub.Mass || 0) * G);
       worst = Math.max(worst, Math.abs(axle.forces(t, s.rod, s.ring, s.k).x - x / count));
     }
   }
   const mm = worst === null ? null : Math.round(worst * 1e4) / 10;
-  if (held > HELD_SHARE) return { state: 'off', mm };
-  if (worst === null) return { state: 'unchecked', mm: null };
-  return { state: worst * 1000 <= FIT_MM ? 'fits' : 'off', mm };
+  if (held > HELD_SHARE) return { state: 'off', mm, held };
+  if (worst === null) return { state: 'unchecked', mm: null, held };
+  return { state: worst * 1000 <= FIT_MM ? 'fits' : 'off', mm, held };
 }

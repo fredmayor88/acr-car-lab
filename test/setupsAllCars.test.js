@@ -102,6 +102,17 @@ test('the loaded weight: on the Stratos it is what its springs hold at the desig
   }
 });
 
+test('the static travel under another load: left out, the axle load; more load, more travel', () => {
+  const { axles } = load('lancia-stratos');
+  for (const w of ['front', 'rear']) {
+    const a = axles[w], ring = w === 'front' ? 0.115 : 0.118;
+    const own = a.staticTravel(ring, 35000, 0);
+    assert.ok(Math.abs(a.staticTravel(ring, 35000, 0, a.load) - own) < 1e-9);
+    assert.ok(Math.abs(own - a.measure({ ring, k: 35000, toe: 0 }, 0.3).travel) < 1e-12);
+    assert.ok(a.staticTravel(ring, 35000, 0, a.load * 1.2) > own + 0.005, w);
+  }
+});
+
 test('the loaded weight: on 18 cars it is within 90 kg of what their own springs hold at the design position, two carry far more', () => {
   const lower = [];
   for (const slug of cars) {

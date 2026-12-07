@@ -260,12 +260,15 @@ export class Axle {
     return { spring, x, up, down, c, mrS, mrUp, mrDn, wheel: spring * mrS + up * mrUp - down * mrDn };
   }
 
-  /** Wheel travel (bump +) where spring and stops hold the load, for this ring and spring rate. */
-  staticTravel(ring, k, rod) {
+  /**
+   * Wheel travel (bump +) where spring and stops hold `load` (N, at the wheel; the corner's
+   * sprung load unless given), for this ring and spring rate.
+   */
+  staticTravel(ring, k, rod, load = this.load) {
     // past the end of what the links can reach, the wheel is held: a bump that far carries
     // anything, a droop that far nothing
     const f = t => {
-      try { return this.forces(t, rod, ring, k).wheel - this.load; } catch { return t > 0 ? 1e12 : -1e12; }
+      try { return this.forces(t, rod, ring, k).wheel - load; } catch { return t > 0 ? 1e12 : -1e12; }
     };
     let lo = -0.15, hi = 0.15, flo = f(lo);
     for (let i = 0; i < 44; i++) {

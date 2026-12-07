@@ -1,4 +1,5 @@
-// Cuts three small test fixtures out of a real recording of a drive.
+// Cuts the replay test fixtures out of a real recording of a drive: three short pieces and the
+// whole drive thinned to every 20th record.
 // Usage: node tools/make_replay_fixture.mjs <path of run2.bin>
 // The recording has 820-byte records: a float64 of seconds, 800 bytes of the game's physics page,
 // then 12 bytes that are dropped. A fixture has 808-byte records: an int64 of microseconds (little
