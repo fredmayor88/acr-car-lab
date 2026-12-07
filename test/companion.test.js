@@ -334,7 +334,7 @@ test('saveChanged: the file named by the status is not the one last read', () =>
 test('refusalText: a sentence for each refusal', () => {
   const t = (c, reason) => refusalText(new CompanionError(c, undefined, reason));
   assert.equal(t('game-running'), 'Not saved: the game is running. Close the game and press Save again.');
-  assert.equal(t('changed'), 'Not saved: the game\'s setups file changed twice while saving. Press Save again.');
+  assert.equal(t('changed'), 'Not saved: something else changed the game\'s setups file during the save. Press Save again.');
   assert.equal(t('no-save'), 'Not saved: the game has no setups file yet. Save one setup in the game first.');
   assert.equal(t('not-a-setups-save'), 'Not saved: the app did not accept the file as a setups save.');
   assert.equal(t('failed', 'Access is denied.'), 'Not saved: Access is denied.');

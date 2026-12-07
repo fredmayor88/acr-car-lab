@@ -230,7 +230,7 @@ export function refusalText(e) {
   if (!(e instanceof CompanionError)) return `Not saved: ${e.message}`;
   const text = {
     'game-running': 'Not saved: the game is running. Close the game and press Save again.',
-    changed: 'Not saved: the game\'s setups file changed twice while saving. Press Save again.',
+    changed: 'Not saved: something else changed the game\'s setups file during the save. Press Save again.',
     'no-save': 'Not saved: the game has no setups file yet. Save one setup in the game first.',
     'not-a-setups-save': 'Not saved: the app did not accept the file as a setups save.',
   }[e.code];
