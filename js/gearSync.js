@@ -270,6 +270,24 @@ export function onChange(slug, fn) {
 /** The Setups tab's setup on screen, kept per car: `{ kind, key, values, compound }`, or null. */
 export const readCurrent = slug => parse(getRaw(currentKey(slug)));
 
+/** Whether the kept setup is a save setup (kind 'save', with a key) that is not the setup on screen
+ *  (`current` missing, of another kind, or of another key): the page then shows a default setup in its
+ *  place until the game's file is read. */
+export function keptInSaveOnly(kept, current) {
+  if (!isRecord(kept) || kept.kind !== 'save' || typeof kept.key !== 'string') return false;
+  return !(isRecord(current) && current.kind === 'save' && current.key === kept.key);
+}
+
+/** Whether two gearing records hold the same set, tyre and ratios (key order does not matter).
+ *  False when either is not a record. */
+export function sameGearing(a, b) {
+  if (!isRecord(a) || !isRecord(b)) return false;
+  if (a.set !== b.set || a.tyre !== b.tyre) return false;
+  const ra = isRecord(a.ratios) ? a.ratios : {}, rb = isRecord(b.ratios) ? b.ratios : {};
+  const ka = Object.keys(ra);
+  return ka.length === Object.keys(rb).length && ka.every(k => has(rb, k) && ra[k] === rb[k]);
+}
+
 export function writeCurrent(slug, current) {
   return setRaw(currentKey(slug), JSON.stringify(current));
 }

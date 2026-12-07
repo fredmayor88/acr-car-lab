@@ -22,9 +22,9 @@ import * as store from './store.js';
 import { RECORD_BYTES, columns, driveLine, drives, followSpan, gAt, gearText, ggClamp, ggPoints, ggScale, ggSpan, ground, join, mapAround, marks, keyForReplay, mapZoom, panSpan, playKey,
   playStep, travel, wheelStates, zoomSpan } from './telemetry.js';
 import { buildReplay, checkSetup, levelFrame } from './replay.js';
-import { applyToSetups, compoundForSurface, isGearingParam, onChange as onSharedGearing,
+import { applyToSetups, compoundForSurface, isGearingParam, keptInSaveOnly, onChange as onSharedGearing,
   publish as publishGearing, read as readSharedGearing, readCurrent, recordFromSetups,
-  writeCurrent } from '../gearSync.js';
+  sameGearing, writeCurrent } from '../gearSync.js';
 // as trackEvent: `track` is also the stage of a setup in this file (saveToGame, pick)
 import { track as trackEvent } from '../tracking.js';
 
@@ -103,9 +103,15 @@ async function boot() {
   // the setup shown last time (its save setups exist only now), then the Gearing tab's gearing
   // on top of it, then what this page shows back to the Gearing tab: never before applying
   restoreCurrent(kept);
-  applyGearing(readSharedGearing(slug));
-  rememberCurrent();
-  shareGearing();
+  if (keptInSaveOnly(kept, S.current)) {
+    // a default setup stands in for the kept save setup: its gearing belongs to the setup not on screen,
+    // so nothing is applied or written until the game's file arrives (or the player changes the setup)
+    standIn = { rec: readSharedGearing(slug) };
+  } else {
+    applyGearing(readSharedGearing(slug));
+    rememberCurrent();
+    shareGearing();
+  }
   renderAll();
   // the drive replayed last, kept in the browser: there without the app (never asks the app)
   if (S.game.replay) restoreReplay().catch(e => console.error(e));
@@ -119,9 +125,14 @@ async function boot() {
 
 // ------------------------------------------------------------------ shared with the Gearing tab
 
+// While a default setup stands in for the kept save setup (the game's file is not read yet): { rec } with the
+// gearing record found in the browser at boot (may be null); otherwise null.
+let standIn = null;
+
 /** Keep the setup on screen per car, so a return to this tab opens on it (js/gearSync.js). */
 function rememberCurrent() {
   if (!S.current) return;
+  standIn = null; // what is on screen is now what the browser keeps
   writeCurrent(slug, { kind: S.current.kind, key: S.current.key, values: S.current.values, compound: S.compound });
 }
 
@@ -156,6 +167,7 @@ function restoreCurrent(kept) {
  */
 function applyGearing(rec) {
   if (!rec || !S.current) return null;
+  if (standIn && sameGearing(rec, standIn.rec)) return null; // the record of the setup that is not on screen
   const { values, changedIds } = applyToSetups(P(), S.current.values, rec);
   const compound = compoundForSurface(S.data, S.compound, rec.tyre);
   if (!changedIds.length && compound === S.compound) return null;
@@ -573,7 +585,11 @@ async function connectOnLoad(kept) {
   const untouched = S.current === shown.current && S.current.values === shown.values && S.compound === shown.compound;
   if (!untouched || (S.current.kind === kept.kind && S.current.key === kept.key)) return;
   restoreCurrent(kept);
-  if (S.current === shown.current) return; // not in the game's file either
+  if (S.current === shown.current) { // not in the game's file either: the default setup is now the one kept
+    if (standIn) { rememberCurrent(); shareGearing(); }
+    return;
+  }
+  standIn = null; // the kept setup is shown: its gearing record is applied as before
   applyGearing(readSharedGearing(slug));
   rememberCurrent();
   shareGearing();

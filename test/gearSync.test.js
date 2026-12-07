@@ -10,7 +10,7 @@ import { hasRatioSettings, matchingRow, primaryIndex } from '../js/gearing.js';
 import { options } from '../js/setups/model.js';
 import {
   GEARS_SET_ID, PRIMARY_LABEL, applyToGearing, applyToSetups, compoundForSurface, gearingKey,
-  isGearingParam, mergeRecords, onChange, publish, read, readCurrent, recordChanges,
+  isGearingParam, keptInSaveOnly, mergeRecords, onChange, publish, read, readCurrent, recordChanges, sameGearing,
   recordFromGearing, recordFromSetups, surfaceOfCompound, writeCurrent,
 } from '../js/gearSync.js';
 
@@ -392,4 +392,55 @@ test('setups/page.js: applying gearing shares nothing and counts nothing; boot s
   assert.equal(boot.indexOf('shareGearing('), boot.lastIndexOf('shareGearing('));
   assert.ok(boot.indexOf('shareGearing(') > applied);
   assert.ok(boot.indexOf('restoreCurrent(') < applied);
+});
+
+test('keptInSaveOnly: true only when the kept setup is a save setup that is not the one on screen', () => {
+  const d = { kind: 'default', key: 'A' };
+  assert.equal(keptInSaveOnly(null, d), false);
+  assert.equal(keptInSaveOnly('text', d), false);
+  assert.equal(keptInSaveOnly({ kind: 'default', key: 'A' }, { kind: 'default', key: 'B' }), false);
+  assert.equal(keptInSaveOnly({ kind: 'save', key: '1x' }, d), true);
+  assert.equal(keptInSaveOnly({ kind: 'save', key: '1x' }, { kind: 'save', key: '1x' }), false);
+  assert.equal(keptInSaveOnly({ kind: 'save', key: '1x' }, { kind: 'save', key: '2y' }), true);
+  assert.equal(keptInSaveOnly({ kind: 'save', key: '1x' }, null), true);
+  assert.equal(keptInSaveOnly({ kind: 'save' }, d), false);
+  assert.equal(keptInSaveOnly({ kind: 'other', key: 'k' }, d), false);
+});
+
+test('sameGearing: the same set, tyre and ratios, in any key order', () => {
+  const r = { set: 1, ratios: { 'Primary Gear': 'a', 'Differential Ratio Rear': 'b' }, tyre: 'Gravel' };
+  const copy = () => JSON.parse(JSON.stringify(r));
+  assert.equal(sameGearing(r, copy()), true);
+  assert.equal(sameGearing(r, { set: 1, tyre: 'Gravel', ratios: { 'Differential Ratio Rear': 'b', 'Primary Gear': 'a' } }), true);
+  assert.equal(sameGearing(r, { ...copy(), set: 2 }), false);
+  assert.equal(sameGearing(r, { ...copy(), tyre: 'Tarmac_Dry' }), false);
+  assert.equal(sameGearing(r, { ...copy(), ratios: { ...r.ratios, 'Primary Gear': 'z' } }), false);
+  assert.equal(sameGearing(r, { ...copy(), ratios: { ...r.ratios, 'Differential Ratio Front': 'c' } }), false);
+  assert.equal(sameGearing(r, { set: 1, tyre: 'Gravel' }), false);
+  assert.equal(sameGearing({ set: 1 }, { set: 1 }), true);
+  assert.equal(sameGearing({}, {}), true);
+  assert.equal(sameGearing(null, null), false);
+  assert.equal(sameGearing(r, null), false);
+  assert.equal(sameGearing(r, 'text'), false);
+});
+
+test('setups/page.js: a default setup standing in for the kept save setup applies and writes no gearing', () => {
+  const src = source('js/setups/page.js');
+  assert.match(src, /\nlet standIn = null;/);
+  const boot = bodyOf(src, 'async function boot() {');
+  const restored = boot.indexOf('restoreCurrent(kept)'), check = boot.indexOf('keptInSaveOnly(kept, S.current)'), applied = boot.indexOf('applyGearing(readSharedGearing(slug))');
+  assert.ok(restored >= 0 && check > restored && applied > check, 'restore, then the check, then the gearing');
+  assert.match(boot, /standIn = \{ rec: readSharedGearing\(slug\) \};/);
+  // the stand-in branch skips apply, remember and share
+  const branch = boot.slice(check, applied);
+  assert.doesNotMatch(branch, /rememberCurrent\(|shareGearing\(|applyGearing\(/);
+  assert.match(bodyOf(src, 'function rememberCurrent() {'), /if \(!S\.current\) return;\s*standIn = null;/);
+  const apply = bodyOf(src, 'function applyGearing(rec) {');
+  const guard = apply.indexOf('if (standIn && sameGearing(rec, standIn.rec)) return null;');
+  assert.ok(guard > 0 && guard < apply.indexOf('applyToSetups('), 'returns before applying');
+  const load = bodyOf(src, 'async function connectOnLoad(kept) {');
+  const r = load.indexOf('restoreCurrent(kept);'), s = load.indexOf('standIn = null;'), a = load.indexOf('applyGearing(');
+  assert.ok(r > 0 && s > r && a > s, 'cleared after restoring, before applying');
+  assert.match(load, /if \(S\.current === shown\.current\) \{[^\n]*\n\s*if \(standIn\) \{ rememberCurrent\(\); shareGearing\(\); \}\s*return;/);
+  assert.match(src, /import \{[^}]*\bkeptInSaveOnly\b[^}]*\bsameGearing\b[^}]*\} from '\.\.\/gearSync\.js'|import \{[^}]*\bsameGearing\b[^}]*\bkeptInSaveOnly\b[^}]*\} from '\.\.\/gearSync\.js'/);
 });
