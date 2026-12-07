@@ -220,6 +220,21 @@ export class View3D {
       ctx.fillStyle = colours.mark;
       ctx.fillText(lab.text, p[0] + 10, p[1] + 4);
     }
+    // the slide angle, beyond the arrow's tip, in the arrow's colour (on a halo of the ground's colour so lines do not cross it)
+    const slide = travelLabel(this.scene);
+    if (slide) {
+      const p = this.project(slide.at, W, H);
+      if (p) {
+        ctx.textAlign = 'center';
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = colours.pill;
+        ctx.strokeText(slide.text, p[0], p[1] + 4);
+        ctx.fillStyle = colours.travel;
+        ctx.fillText(slide.text, p[0], p[1] + 4);
+        ctx.textAlign = 'start';
+      }
+    }
     if (this.mode === 'push') this.drawHandles(ctx, W, H, colours);
   }
 
@@ -514,10 +529,11 @@ export function layout(scene) {
  *                does not move them). kinds (optional): per line one value per point, 0 plain, 1 a
  *                wheel in the air (accent), 2 on its bump stop (warn); a segment takes its second
  *                point's, and a coloured one is drawn 2 wide.
- *   scene.travel { dir: [x, 0, z] } | null: with a pose, the car's direction of travel (a level unit
+ *   scene.travel { dir: [x, 0, z], angle } | null: with a pose, the car's direction of travel (a level unit
  *                vector in the level frame): an arrow flat on the ground (y = 0) from the frame's
  *                origin, 1.5 m long, with a two-stroke head. The pose does not move it, k does not
- *                scale it. Without a pose it is not used.
+ *                scale it. Without a pose it is not used. angle (degrees, optional): the slide angle, drawn as
+ *                a label beyond the tip (travelLabel).
  */
 export function buildScene(scene, k = 1) {
   const { car, axles, pose } = scene;
@@ -725,6 +741,15 @@ export function buildScene(scene, k = 1) {
   return segs;
 }
 const TRAVEL_ARROW = 1.5, TRAVEL_HEAD = 0.25, TRAVEL_HEAD_ANGLE = 25 * Math.PI / 180; // m, m, rad
+const TRAVEL_LABEL = 0.15; // the slide angle's label sits this far beyond the arrow's tip (m)
+
+/** The slide angle's label: the whole number of degrees, on the ground a little beyond the arrow's
+ *  tip along its direction. null without a pose, a direction or an angle. -> { text, at } */
+export function travelLabel(scene) {
+  if (!scene.pose || !scene.travel || !Number.isFinite(scene.travel.angle)) return null;
+  const [x, , z] = scene.travel.dir, d = TRAVEL_ARROW + TRAVEL_LABEL;
+  return { text: `${Math.round(scene.travel.angle)}°`, at: [d * x, 0, d * z] };
+}
 
 /** Two unit vectors at right angles to n (a unit vector). */
 function across(n) {

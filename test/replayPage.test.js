@@ -422,17 +422,19 @@ test('drive round 3: the trace of a span, per pixel column, is the largest compr
   assert.ok(Math.abs(peaks.lo - lo) < 1e-9 && Math.abs(peaks.hi - hi) < 1e-9);
 });
 
-test('drive round 5: the direction of travel to the view, and the slide angle in the box', () => {
+test('drive round 5: the direction of travel to the view; the slide angle is at the arrow, not in the box', () => {
   const d = body('drawMoment');
   assert.match(d, /const frame = levelFrame\(R\.cols, mo\.index\), motion = travel\(R\.cols, mo\.index, frame\);/);
   assert.match(d, /view\.set\(\{[^;]*travel: motion \}\);/); // [^;]: the call has { states } inside since round 6
   assert.match(src, /import \{[^}]*\btravel\b[^}]*\} from '\.\/telemetry\.js'/);
-  // the row, in the box with gear, speed and revs
+  // motion is { dir, angle }: the view gets both, and draws the angle
+  const tel = readFileSync(new URL('../js/setups/telemetry.js', import.meta.url), 'utf8');
+  assert.match(tel, /return \{ dir: \[x \/ l, 0, z \/ l\], angle: /);
+  // no Slide row in the box any more
   const l = body('layout');
   const dash = l.slice(l.indexOf("id: 'replaydash'"), l.indexOf("class: 'viewrow'", l.indexOf("id: 'replaydash'")));
-  assert.match(dash, /\['slide', 'Slide'\]/);
-  // the angle as a whole number of degrees, an en dash with no direction; set only when it changed
-  assert.match(d, /\['slide', motion \? `\$\{Math\.round\(motion\.angle\)\}°` : '–'\]/);
+  assert.doesNotMatch(dash, /Slide|slide/);
+  assert.doesNotMatch(d, /'slide'/);
   assert.match(d, /\.textContent !== /);
 });
 
@@ -455,9 +457,9 @@ test('drive round 6: the ground lines take the marks\' states, built and set wit
 
 // ------------------------------------------------------------------ drive round 7: g values and the g-g chart
 
-test('drive round 7: Long g and Lat g rows after Slide, from gAt at the moment\'s record', () => {
+test('drive round 7: Long g and Lat g rows after Revs, from gAt at the moment\'s record', () => {
   const l = body('layout');
-  assert.match(l, /\['slide', 'Slide'\], \['long', 'Long g'\], \['lat', 'Lat g'\]\]/);
+  assert.match(l, /\['revs', 'Revs'\], \['long', 'Long g'\], \['lat', 'Lat g'\]\]/);
   const d = body('drawMoment');
   assert.match(d, /gAt\(R\.cols, mo\.index\)/);
   assert.match(d, /\['long', longText\(g\.long\)\], \['lat', latText\(g\.lat\)\]/);

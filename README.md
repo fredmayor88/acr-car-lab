@@ -85,9 +85,10 @@ running game; what differs on the other cars is listed under "What differs from 
   listed but cannot be loaded here). A loaded drive plays, forward or backwards, in the 3D view in
   slow motion (0.02× to 1×, 0.25× at first): each wheel's travel, the front wheels' steering, the
   body's pitch and roll, the ground each wheel ran on (coloured where a wheel was in the air or on
-  its bump stop), an arrow for the direction of travel, and the numbers in the top left at that
-  moment (the tyre's load as recorded), the gear, speed, revs and slide angle in a box bottom right,
-  and a map of the line driven around the car top right. The recording holds how far each spring is
+  its bump stop), an arrow for the direction of travel with the slide angle at its tip, and the
+  numbers in the top left at that moment (the tyre's load as recorded), the gear, speed, revs and
+  longitudinal and lateral g in a box bottom right (tick **G chart** for those g over the part played
+  so far), and a map of the line driven around the car top right. The recording holds how far each spring is
   compressed, not the setup, so the drive is drawn with the setup and tyres selected on the page,
   and a line under it warns when that is most likely not the setup that was driven (the check sees
   the adjuster ring and the spring rate only). A changed setup draws the same recorded motion with

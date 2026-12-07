@@ -1932,10 +1932,9 @@ function drawMoment() {
   const frame = levelFrame(R.cols, mo.index), motion = travel(R.cols, mo.index, frame);
   view.set({ car: S.game, axles, pose: mo.pose, steer, under, ground: ground(R.cols, mo.index, { states: R.states }), travel: motion });
   renderReadout(snap, arb);
-  // gear, speed, revs and the slide angle of the record drawn; the text is set only when it changed
+  // gear, speed, revs and the g of the record drawn (the slide angle is drawn by the view, at the arrow); the text is set only when it changed
   const dash = [['gear', gearText(R.cols.gear[mo.index])], ['speed', `${Math.round(R.cols.speedKmh[mo.index])} km/h`],
-    ['revs', `${Math.round(R.cols.rpms[mo.index])} rpm`], ['slide', motion ? `${Math.round(motion.angle)}°` : '–'],
-    ['long', longText(g.long)], ['lat', latText(g.lat)]];
+    ['revs', `${Math.round(R.cols.rpms[mo.index])} rpm`], ['long', longText(g.long)], ['lat', latText(g.lat)]];
   for (const [name, text] of dash) {
     const v = document.getElementById(`replaydash-${name}`);
     if (v && v.textContent !== text) v.textContent = text;
@@ -2155,7 +2154,7 @@ function layout() {
               h('div', { class: 'viewctl viewopts' },
                 h('div', { class: 'warnbox', id: 'warnbox', hidden: true, role: 'status' }),
                 h('div', { class: 'replaydash', id: 'replaydash', hidden: true },
-                  ...[['gear', 'Gear'], ['speed', 'Speed'], ['revs', 'Revs'], ['slide', 'Slide'], ['long', 'Long g'], ['lat', 'Lat g']].map(([name, label]) =>
+                  ...[['gear', 'Gear'], ['speed', 'Speed'], ['revs', 'Revs'], ['long', 'Long g'], ['lat', 'Lat g']].map(([name, label]) =>
                     h('div', {}, h('span', {}, label), h('span', { class: 'v', id: `replaydash-${name}` })))),
                 h('div', { class: 'viewrow' },
                   h('label', { class: 'exag weld', id: 'weldbox', hidden: true },

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Axle } from '../js/setups/derived.js';
 import { Corner, rotation } from '../js/setups/kinematics.js';
-import { View3D, boxSegs, buildScene, crewSegs, layout } from '../js/setups/view3d.js';
+import { View3D, boxSegs, buildScene, crewSegs, layout, travelLabel } from '../js/setups/view3d.js';
 
 const json = p => JSON.parse(readFileSync(new URL(`../${p}`, import.meta.url), 'utf8'));
 
@@ -313,8 +313,26 @@ test('the direction of travel: an arrow on the ground from the middle of the car
   // documented next to scene.ground, drawn in the accent colour
   const src = readFileSync(new URL('../js/setups/view3d.js', import.meta.url), 'utf8');
   const doc = src.slice(src.indexOf('The scene as line segments'), src.indexOf('export function buildScene'));
-  assert.match(doc, /scene\.travel \{ dir: \[x, 0, z\] \} \| null/);
+  assert.match(doc, /scene\.travel \{ dir: \[x, 0, z\], angle \} \| null/);
   assert.match(src, /travel: col\('--accent'\)/);
+});
+
+test('the slide angle: a label with the whole number of degrees, a little beyond the arrow tip, with a pose and an arrow only', () => {
+  const dir = [Math.sin(0.4), 0, Math.cos(0.4)];
+  const pose = { R: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], t: [0.1, 0.2, 0.3] };
+  const lab = travelLabel({ ...scene, pose, travel: { dir, angle: 12.4 } });
+  assert.equal(lab.text, '12°');
+  near(lab.at, dir.map(v => 1.65 * v), 1e-12, '0.15 m beyond the 1.5 m tip, on the ground');
+  assert.equal(travelLabel({ ...scene, pose, travel: { dir, angle: 12.6 } }).text, '13°');
+  assert.equal(travelLabel({ ...scene, pose }), null);
+  assert.equal(travelLabel({ ...scene, pose, travel: null }), null);
+  assert.equal(travelLabel({ ...scene, travel: { dir, angle: 12.4 } }), null, 'no pose');
+  // drawn in the arrow's colour, from the scene's label, with no segment of its own
+  const src = readFileSync(new URL('../js/setups/view3d.js', import.meta.url), 'utf8');
+  const draw = src.slice(src.indexOf('travelLabel(this.scene)'), src.indexOf("if (this.mode === 'push') this.drawHandles"));
+  assert.match(draw, /fillStyle = colours\.travel;/);
+  assert.match(draw, /fillText\(slide\.text/);
+  assert.equal(buildScene({ ...scene, pose, travel: { dir, angle: 12.4 } }).filter(x => x.kind === 'travel').length, 3);
 });
 
 test('ground lines coloured by kind: 0 as before, 1 in the air, 2 on the bump stop, 2 wide; cross lines as they were', () => {
