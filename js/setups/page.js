@@ -1,7 +1,7 @@
 // The Setups tab: a list of setups on the left (the game's defaults and the player's own, from
 // the save file), the running gear in 3D with the measurements it works out to, and an editor
 // for every setup value, checked against the car's legal values. Saving adds the setup to the
-// game's save file, after a backup.
+// game's save file through the companion app, which keeps a backup.
 //
 // Data: setups-data/<slug>.json (ranges, options, defaults: tools/build_setups_data.py), and
 // setups-data/<slug>.game.json (geometry, tyres, discs: tools/build_setups_game.mjs, which runs the
@@ -41,7 +41,7 @@ const S = {
   saved: '',
   pinMeasures: true, // the measurements beside the setup values (on at first)
   saveName: null, // what is typed in the save dialog's name box; null: the default name for the setup shown
-  // the companion app (only behind ?companion): state is 'idle' | 'connecting' | 'connected' |
+  // the companion app (never in development mode): state is 'idle' | 'connecting' | 'connected' |
   // 'asking' | 'missing' | 'blocked' | 'lost' | 'old'; gameRunning and hasSave as the app last
   // reported them; problem: while connected, why the game's file is not listed ('' when it is);
   // etag: the game's file last read (null: there was none; undefined: none read)
@@ -268,11 +268,10 @@ function compute() {
 
 // ------------------------------------------------------------------ save file
 //
-// Opened with an ordinary file picker (Chrome will not let a page open %LOCALAPPDATA% itself);
-// saving downloads the updated file for the player to copy into SaveGames with the game closed.
+// Opened with an ordinary file picker (Chrome will not let a page open %LOCALAPPDATA% itself), to
+// list the player's setups; the page never writes it (saving is through the companion app, below).
 // The page keeps the file in the browser (store.js) until another is opened or it is closed, so
-// it is still there after a visit to another page or a reload; after a save, it keeps the
-// downloaded version, the one that goes into the game.
+// it is still there after a visit to another page or a reload.
 
 function useSave(bytes, file) {
   S.save = parseSave(bytes);
@@ -284,7 +283,7 @@ function useSave(bytes, file) {
 /** Keep the save file in the browser. Never in development mode, which reads the local one. */
 function keepSave(bytes, file) {
   if (DEV) return;
-  store.put('save', { bytes, name: file.name, time: file.time.getTime(), downloaded: !!file.downloaded })
+  store.put('save', { bytes, name: file.name, time: file.time.getTime() })
     .catch(e => console.warn('The save file could not be kept in the browser:', e));
 }
 
@@ -293,7 +292,7 @@ async function restoreSave() {
   const kept = await store.get('save').catch(() => null);
   if (!kept?.bytes) return;
   try {
-    useSave(kept.bytes, { name: kept.name, time: new Date(kept.time), downloaded: kept.downloaded });
+    useSave(kept.bytes, { name: kept.name, time: new Date(kept.time) });
   } catch {
     S.save = null; S.mine = []; S.saveFile = null; S.saveStatus = 'idle';
     store.remove('save').catch(() => {});
@@ -333,41 +332,32 @@ function closeSaveFile() {
   renderAll();
 }
 
-function download(bytes, name) {
-  const url = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' }));
-  const a = h('a', { href: url, download: name, hidden: true });
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 60000);
+/** Why Save setup… cannot save here: only the companion app writes into the game. */
+function needsApp() {
+  return DEV ? 'Development mode reads the save file but never writes it.'
+    : 'Saving a setup needs the companion app. Get the app, start it, then press Connect.';
 }
 
-/** Add the setup being edited to the save file and download it. `msg` shows why not; -> saved? */
+/** Save setup…: the save dialog while the companion app is connected, else why not (no dialog). */
+function saveClicked() {
+  if (!(COMPANION && S.comp.state === 'connected')) {
+    S.saved = needsApp();
+    renderStatus();
+    return;
+  }
+  openSaveDialog();
+}
+
+/** Add the setup being edited to the game's save file, through the app. `msg` shows why not; -> saved? */
 async function saveToGame({ name, track, surface }, msg) {
-  if (DEV) return say(msg, 'Development mode reads the save file but never writes it.', true), false;
   // the values have to be legal on the surface the setup is saved for
   const params = paramsFor(surface || null);
   const bad = problems(params, S.current.values);
   if (!name) return say(msg, 'Give the setup a name.', true), false;
   if (bad.length) return say(msg, `Fix ${bad.length} value${bad.length > 1 ? 's' : ''} first.`, true), false;
   if (!track) return say(msg, 'Pick a stage.', true), false;
-  if (COMPANION && S.comp.state === 'connected') return saveDirect({ name, track, surface, params }, msg);
-  try {
-    const base = S.save;
-    const bytes = withSetup(base, templateIn(base), { name, track, surface, params });
-    download(bytes, SAVE_FILE);
-    trackEvent('setups-save');
-    const file = { name: SAVE_FILE, time: new Date(), downloaded: true };
-    useSave(bytes, file);
-    keepSave(bytes, file);
-    showSaved(name);
-    S.saved = `Downloaded ${SAVE_FILE} with "${name}" added. With the game closed: move the old ${SAVE_FILE} out of ${SAVES_PATH} into a folder of your own (that is your backup), then copy the downloaded one in.`;
-    renderAll();
-    return true;
-  } catch (e) {
-    say(msg, `Not saved: ${e.message}`, true);
-    return false;
-  }
+  if (!(COMPANION && S.comp.state === 'connected')) return say(msg, needsApp(), true), false;
+  return saveDirect({ name, track, surface, params }, msg);
 }
 
 /**
@@ -420,9 +410,7 @@ function openSaveDialog() {
   fillSurfaces(target.surface);
   stageSel.addEventListener('change', () => fillSurfaces(surfSel.value));
   const err = h('p', { class: 'savemsg', role: 'status' });
-  // through the companion app nothing is downloaded or swapped by hand
-  const direct = COMPANION && S.comp.state === 'connected';
-  const submit = h('button', { type: 'submit', class: 'act' }, direct ? 'Save' : 'Save and download');
+  const submit = h('button', { type: 'submit', class: 'act' }, 'Save');
   const dlg = h('dialog', { class: 'savedlg', 'aria-labelledby': 'savedlg-title' },
     h('form', { onsubmit: async e => {
       e.preventDefault();
@@ -438,8 +426,6 @@ function openSaveDialog() {
       h('label', {}, h('span', {}, 'Name'), name),
       h('label', {}, h('span', {}, 'Stage'), stageSel),
       h('label', {}, h('span', {}, 'Surface'), surfSel),
-      !direct && h('p', { class: 'hint' }, 'Downloads your save file with this setup added as a new one; nothing already there changes. Then, with the game closed, you swap it in for the old one and keep the old one as your backup.'),
-      !direct && h('p', { class: 'hint' }, 'Played since you opened the file? Open it again first, or those changes are not in the download.'),
       err,
       h('div', { class: 'dlgbtns' },
         h('button', { type: 'button', class: 'linkbtn', onclick: () => dlg.close() }, 'Cancel'),
@@ -475,15 +461,15 @@ function say(el, text, bad) { el.textContent = text; el.classList.toggle('bad', 
 // ------------------------------------------------------------------ companion app
 //
 // A small Windows program (js/setups/companion.js is its client) that reads and writes the game's
-// save file for the page, over HTTP on 127.0.0.1: no file picking, no download to swap in. While
-// connected the save comes from the app (on load, when the window regains focus, before a save)
-// and saving writes it there; otherwise everything is as above. Only behind ?companion for now,
-// and never in development mode, which never writes.
+// save file for the page, over HTTP on 127.0.0.1: no file picking. It is the only way to save a
+// setup. While connected the save comes from the app (on load, when the window regains focus,
+// before a save) and saving writes it there; otherwise the page lists a picked file, as above, and
+// saves nothing. Never in development mode, which never writes.
 
-const COMPANION = new URLSearchParams(location.search).has('companion') && !DEV;
+const COMPANION = !DEV;
 const COMPANION_KEY = 'acr-car-lab-companion'; // localStorage: '1' once a Connect click worked
 const GET_APP = 'https://github.com/fredmayor88/acr-car-lab-companion/releases/latest';
-const STOPPED = 'The companion app stopped answering. Start it again, or download the file instead.';
+const STOPPED = 'The companion app stopped answering. Start it again, then press Connect.';
 
 const companion = COMPANION ? createCompanion({ fetch: (url, init) => fetch(url, init) }) : null;
 
@@ -540,8 +526,6 @@ async function connectCompanion({ click }) {
   S.saved = '';
   localStorage.setItem(COMPANION_KEY, '1');
   if (click) trackEvent('setups-companion-connect');
-  // a dialog opened before was built for the download; the next one saves into the game
-  document.querySelector('dialog.savedlg')?.close();
   renderAll();
 }
 
@@ -647,10 +631,10 @@ async function refreshOnFocus() {
 
 /**
  * The app stopped answering. The game's file as last read stays the page's save: it is the newest
- * copy there is (a file picked earlier may be weeks older, and a download made from that would
- * drop every setup saved in the game since). Only when no game file was read, the picked file
- * kept in the browser. An open save dialog was built for saving into the game, so it closes; the
- * next one is built for the download. The status line says the app stopped answering.
+ * copy there is (a file picked earlier may be weeks older, and would not list the setups saved in
+ * the game since). Only when no game file was read, the picked file kept in the browser. An open
+ * save dialog was for saving into the game, which is not possible now, so it closes. The status
+ * line says the app stopped answering.
  */
 async function loseCompanion() {
   compRun++;
@@ -721,8 +705,8 @@ async function saveDirect({ name, track, surface, params }, msg) {
 /**
  * The save setup the edited one came from, in `save`, found by its time and name rather than its
  * place in the list: the game may have added or removed setups since the page read the file, and
- * the download may start from another file than the one the setup was picked in. None when it is
- * gone (addSetup then copies the newest).
+ * the save starts from the game's file as it is now, not the one the setup was picked in. None
+ * when it is gone (addSetup then copies the newest).
  */
 function templateIn(save) {
   if (S.current.kind !== 'save') return undefined;
@@ -742,7 +726,7 @@ function companionLine(saveAs) {
     return h('div', { class: 'conn' }, h('span', { class: 'ok' }, '●'), text,
       h('button', { type: 'button', class: 'linkbtn', onclick: disconnectCompanion }, 'Disconnect'), saveAs);
   }
-  const intro = 'Companion app: saves setups straight into the game, with no file copying.';
+  const intro = 'The companion app saves your setups straight into the game. It is free and runs on Windows.';
   const text = {
     idle: intro,
     connecting: intro,
@@ -754,10 +738,10 @@ function companionLine(saveAs) {
   }[state];
   return h('div', { class: 'conn' },
     h('span', { class: state === 'idle' || state === 'connecting' || state === 'asking' ? null : 'bad' }, text),
-    h('button', { type: 'button', class: 'act', disabled: state === 'connecting',
-      onclick: () => connectCompanion({ click: true }) }, 'Connect'),
+    h('a', { class: 'act', href: GET_APP, target: '_blank', rel: 'noopener' }, 'Get the app'),
     h('span', { class: 'hint' }, '·'),
-    h('a', { class: 'linkbtn', href: GET_APP, target: '_blank', rel: 'noopener' }, 'Get the app'));
+    h('button', { type: 'button', class: 'linkbtn', disabled: state === 'connecting',
+      onclick: () => connectCompanion({ click: true }) }, 'Connect'));
 }
 
 // ------------------------------------------------------------------ choosing a setup
@@ -1195,19 +1179,18 @@ function renderStatus() {
   const when = d => d.toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   const copyable = text => h('code', { class: 'path', title: 'Copy, then paste into the file dialog\'s address bar' }, text);
   const openBtn = label => h('button', { type: 'button', class: 'act', onclick: openSaveFile }, label);
-  const fileLine = S.saveFile?.downloaded
-    ? ` Save file: ${S.mine.length} setups of this car, including the one downloaded ${when(S.saveFile.time)}`
-    : ` Save file: ${S.mine.length} setup${S.mine.length === 1 ? '' : 's'} of this car${S.saveFile?.time && !DEV ? ` (file from ${when(S.saveFile.time)})` : ''}`;
+  const fileLine = ` Save file: ${S.mine.length} setup${S.mine.length === 1 ? '' : 's'} of this car${S.saveFile?.time && !DEV ? ` (file from ${when(S.saveFile.time)})` : ''}`;
   const s = {
     idle: [openBtn('Open save file'),
-      h('span', { class: 'hint' }, 'To list your setups and save into the game: ', h('b', {}, SAVE_FILE), ' in ', copyable(SAVES_PATH), '.')],
+      h('span', { class: 'hint' }, 'To list your setups: ', h('b', {}, SAVE_FILE), ' in ', copyable(SAVES_PATH), '.')],
     ready: [h('span', { class: 'ok' }, '●'), fileLine, !DEV && h('button', { type: 'button', class: 'linkbtn', onclick: openSaveFile }, 'Open again'),
       !DEV && h('button', { type: 'button', class: 'linkbtn', onclick: closeSaveFile, title: 'Stop using this file; the page forgets it' }, 'Close')],
     error: [openBtn('Open save file'), h('span', { class: 'bad' }, S.saveError)],
   }[S.saveStatus];
-  const saveAs = S.saveStatus === 'ready' && S.current && h('span', { class: 'saveas' },
-    h('button', { type: 'button', class: 'act', onclick: openSaveDialog }, 'Save setup…'),
-    h('span', { class: 'savemsg' + (S.saved ? ' good' : ''), id: 'save-msg', role: 'status' }, S.saved));
+  // green for a save; plain for why the page cannot save
+  const saveAs = S.current && h('span', { class: 'saveas' },
+    h('button', { type: 'button', class: 'act', onclick: saveClicked }, 'Save setup…'),
+    h('span', { class: 'savemsg' + (S.saved && S.saved !== needsApp() ? ' good' : ''), id: 'save-msg', role: 'status' }, S.saved));
   // while connected the companion line takes the file picker's place, and Save setup… with it
   const connected = COMPANION && S.comp.state === 'connected';
   el.replaceChildren(...[COMPANION && companionLine(connected && saveAs),

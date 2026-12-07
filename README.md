@@ -67,24 +67,25 @@ running game; what differs on the other cars is listed under "What differs from 
 - **Editor:** every setup value, by − / + (Shift: ten steps), arrow keys, or typing. Values are
   checked against the car's legal range and step; options that depend on another choice (disc,
   then calipers, then pads) follow it.
-- **Save setup…:** a button on the right of the save-file line, once the save file is open. It
-  opens a dialog for the setup's name, the stage it is for and its surface. The stages are the
+- **Save setup…:** a button on the right of the save-file line (of the companion line while the
+  companion app is connected), whenever a setup is shown. Saving goes only through the
+  [companion app](#companion-app); without it connected, the button says so beside it and opens
+  nothing. Connected, it opens a dialog for the setup's name, the stage it is for and its surface. The stages are the
   game's own (`DT_Tracks`, named from `ST_Track`, shipped in `setups-data/<slug>.game.json`),
   grouped by rally; the dialog starts at the edited setup's stage (for a game default, the most
   recent setup's) and lists the stage's own surfaces first (from its variants), then the others,
   which the game also accepts. It adds the setup to `CarSetupsDataSaveSlot.sav` as a new entry;
-  nothing already in the file changes. The page downloads the updated file, for the player to
-  swap in with the game closed, keeping the old one as the backup.
+  nothing already in the file changes. The page then shows the setup just saved (its values are
+  no longer unsaved changes).
 
 The tab needs no game files from the player: the car (geometry, tyres, discs) ships with the
-site as `setups-data/<slug>.game.json`. Only the save file comes from the player's PC, through an
-ordinary file picker for `CarSetupsDataSaveSlot.sav`; saving downloads the updated file. Any
-browser. The page keeps the opened file in the browser (IndexedDB, `js/setups/store.js`) until
-another is opened or **Close** is pressed, so it is still there after a visit to another page or a
-reload; after a save it keeps the downloaded version, the one that goes into the game, and shows
-the setup just saved (its values are no longer unsaved changes). (Writing straight into the game is not possible from a web page: Chrome refuses
+site as `setups-data/<slug>.game.json`. The save file can come from the player's PC through an
+ordinary file picker for `CarSetupsDataSaveSlot.sav`, to list their setups; the page never writes
+or downloads it. Any browser. The page keeps the opened file in the browser (IndexedDB,
+`js/setups/store.js`) until another is opened or **Close** is pressed, so it is still there after
+a visit to another page or a reload. (Writing straight into the game is not possible from a web page: Chrome refuses
 `%LOCALAPPDATA%` to the folder picker, and refuses a directory junction to it as containing
-system files.)
+system files. That is what the companion app is for.)
 
 How the numbers are made:
 
@@ -122,37 +123,37 @@ How the numbers are made:
 ### What the page counts
 
 Like every page it is counted once per load (GoatCounter, under its own path
-`/<slug>/setups/`). It also sends nine events through `js/tracking.js`, each at most once per page
+`/<slug>/setups/`). It also sends eight events through `js/tracking.js`, each at most once per page
 view: `setups-open-save` (a save file opened), `setups-open-save-error` (the file picked was not
 the setups file, or could not be read), `setups-pick-default` and `setups-pick-own` (a setup
 picked from the list), `setups-edit-value` (a value changed), `setups-click-wireframe` (a click
-or touch on the 3D view), `setups-save` (the save file downloaded with a setup added),
-`setups-companion-connect` (a click on **Connect** that reached the companion app) and
+or touch on the 3D view), `setups-companion-connect` (a click on **Connect** that reached the companion app) and
 `setups-save-direct` (a setup saved into the game through the companion app). No value, name or
 file content is sent, only the event's name.
 
 ### Companion app
 
 A small Windows program that reads and writes the game's save file for the page, over HTTP on
-`127.0.0.1` (ports 48620 to 48622), so a setup goes straight into the game: no file picker, no
-download to swap in by hand. The app keeps a backup of the file before each write and refuses to
+`127.0.0.1` (ports 48620 to 48622), so a setup goes straight into the game: no file picker. It is
+the only way the page saves a setup. The app keeps a backup of the file before each write and refuses to
 write while the game runs. Its repository is
 [fredmayor88/acr-car-lab-companion](https://github.com/fredmayor88/acr-car-lab-companion); the
 page's client is `js/setups/companion.js`, the wiring the "companion app" section of
 `js/setups/page.js`.
 
-For now the page shows it only with `?companion` in the address
-(`/lancia-stratos/setups/?companion`); without it the page is unchanged. The line above the
-setups list then offers **Connect** (the first contact is always a click, as the browser may ask
-for permission to reach apps on this PC) and **Get the app**. Once connected, the list of your
+The line above the setups list is the companion line: it offers **Get the app** and **Connect**
+(the first contact is always a click, as the browser may ask for permission to reach apps on this
+PC; nothing is sent to `127.0.0.1` before it). Without the app connected the page lists the
+setups of a picked file and cannot save. Once connected, the list of your
 setups comes from the game's own file, read again when the window regains focus and the file has
 changed, and before each save, and **Save setup…** writes into it. The page remembers the connection (localStorage,
 `acr-car-lab-companion`) and on later visits connects on load when the browser has already
-granted the permission; **Disconnect** forgets it. If the app stops answering, the page goes back
-to the file picker and the download. Development mode (`?dev`) never shows it.
+granted the permission; **Disconnect** forgets it. If the app stops answering, the setups read
+from the game stay listed, and saving waits for the next **Connect**. Development mode (`?dev`)
+never shows it.
 
 To try it locally: start the app with `--dev` (it then also answers `http://localhost`), then
-`node tools/devserver.mjs` and `http://localhost:8123/lancia-stratos/setups/?companion`.
+`node tools/devserver.mjs` and `http://localhost:8123/lancia-stratos/setups/`.
 
 ### Gearing shared with the Gearing tab
 

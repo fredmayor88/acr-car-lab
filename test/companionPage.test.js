@@ -24,10 +24,11 @@ function section() {
 const USE = /S\.comp\b|\b(?:connectCompanion|connectOnLoad|refreshOnFocus|disconnectCompanion|companionLine|saveDirect)\(|\bcompanion\.(?:find|status|readSave|writeSave)\(|\bsaveThrough\(/;
 const SWITCH = /\bCOMPANION\b/;
 
-const GATED = ['boot', 'renderStatus', 'saveToGame', 'openSaveDialog', 'renderList'];
+const GATED = ['boot', 'renderStatus', 'saveClicked', 'saveToGame', 'renderList'];
 
-test('the companion line exists only behind ?companion', () => {
-  assert.match(src, /const COMPANION = new URLSearchParams\(location\.search\)\.has\('companion'\) && !DEV;/);
+test('the companion line is part of the page, except in development mode', () => {
+  assert.match(src, /const COMPANION = !DEV;/);
+  assert.ok(!src.includes("has('companion')"), 'no ?companion switch');
   // one client, made only with the switch on
   assert.equal([...src.matchAll(/createCompanion\(/g)].length, 1);
   assert.match(src, /= COMPANION \? createCompanion\(/);
@@ -92,8 +93,8 @@ test('a refresh that finishes after Disconnect, a save or a newer refresh applie
   assert.match(body('refreshOnFocus'), /readCompanion\(S\.comp\.etag\)/);
 });
 
-test('the download takes its template by identity, and Close keeps the picked file when closing the game\'s copy', () => {
-  const b = body('saveToGame');
+test('a save takes its template by identity, and Close keeps the picked file when closing the game\'s copy', () => {
+  const b = body('saveDirect');
   assert.match(b, /withSetup\(base, templateIn\(base\),/);
   assert.doesNotMatch(src, /S\.current\.index/);
   assert.match(body('closeSaveFile'), /if \(!fromGame\) store\.remove\('save'\)/);
@@ -118,7 +119,7 @@ test('a lost connection keeps the game file as last read and closes the save dia
   // the picked file can be weeks older than the game's: only a fallback when no game file was read
   assert.match(b, /if \(!S\.saveFile\?\.fromGame\) await restoreSave\(\);/);
   assert.equal([...b.matchAll(/restoreSave\(/g)].length, 1);
-  // the open dialog was built for saving into the game; the next one is built for the download
+  // the open dialog was for saving into the game, which the page cannot do without the app
   assert.match(b, /document\.querySelector\('dialog\.savedlg'\)\?\.close\(\)/);
   // Disconnect still goes back to the picked file
   assert.match(body('disconnectCompanion'), /await restoreSave\(\);/);
@@ -155,13 +156,11 @@ test('a connection made on load does not replace a setup changed since the page 
   assert.match(load, /restoreCurrent\(kept\);/);
 });
 
-test('both ways of saving call showSaved once the new file is in use; it is not pick()', () => {
-  for (const name of ['saveToGame', 'saveDirect']) {
-    const b = body(name);
-    const use = b.lastIndexOf('useSave(bytes,');
-    const show = b.indexOf('showSaved(name);');
-    assert.ok(use > 0 && show > use && b.indexOf('S.saved = `') > show, `${name} calls showSaved after useSave, before the message`);
-  }
+test('a save calls showSaved once the new file is in use; it is not pick()', () => {
+  const b = body('saveDirect');
+  const use = b.lastIndexOf('useSave(bytes,');
+  const show = b.indexOf('showSaved(name);');
+  assert.ok(use > 0 && show > use && b.indexOf('S.saved = `') > show, 'saveDirect calls showSaved after useSave, before the message');
   // not pick(): the edits are in the saved setup, so there is nothing to confirm, and the message
   // about the save stays. (That the page then shows the setup is checked in a browser.)
   const s = body('showSaved');
@@ -173,4 +172,42 @@ test('both ways of saving call showSaved once the new file is in use; it is not 
   // the save is done: a failed switch is not a failed save
   assert.match(s, /function showSaved\(name\) \{\n  try \{/);
   assert.match(s, /\} catch \(e\) \{\n    console\.warn\(/);
+});
+
+test('saving goes only through the companion app: the page never downloads the save file', () => {
+  for (const gone of ['download(', 'Save and download', 'downloaded', 'URL.createObjectURL', "'setups-save'"]) {
+    assert.ok(!src.includes(gone), `no ${gone}`);
+  }
+  assert.match(body('saveToGame'), /return saveDirect\(/);
+  assert.match(body('openSaveDialog'), /h\('button', \{ type: 'submit', class: 'act' \}, 'Save'\)/);
+  assert.match(src, /const STOPPED = 'The companion app stopped answering\. Start it again, then press Connect\.';/);
+});
+
+test('Save setup… is there whenever a setup is, and without the app says why instead of opening the dialog', () => {
+  const status = body('renderStatus');
+  assert.match(status, /const saveAs = S\.current && h\('span', \{ class: 'saveas' \},/);
+  assert.match(status, /onclick: saveClicked \}, 'Save setup…'\)/);
+  assert.doesNotMatch(src, /onclick: openSaveDialog/);
+  // the reason is not shown as a save (green)
+  assert.match(status, /class: 'savemsg' \+ \(S\.saved && S\.saved !== needsApp\(\) \? ' good' : ''\)/);
+  assert.match(body('needsApp'), /return DEV \? 'Development mode reads the save file but never writes it\.'\n\s*: 'Saving a setup needs the companion app\. Get the app, start it, then press Connect\.';/);
+  // not connected: the reason, and a return before the dialog is built
+  const b = body('saveClicked');
+  const check = b.indexOf("if (!(COMPANION && S.comp.state === 'connected')) {");
+  const say = b.indexOf('S.saved = needsApp();');
+  const ret = b.indexOf('return;');
+  const open = b.indexOf('openSaveDialog();');
+  assert.ok(check > 0 && say > check && ret > say && open > ret, 'saveClicked returns before openSaveDialog');
+  assert.doesNotMatch(b.slice(0, open), /savedlg|showModal/);
+});
+
+test('not connected, the companion line offers Get the app first and Connect second', () => {
+  const b = body('companionLine');
+  assert.match(b, /const intro = 'The companion app saves your setups straight into the game\. It is free and runs on Windows\.';/);
+  const get = b.indexOf("h('a', { class: 'act', href: GET_APP, target: '_blank', rel: 'noopener' }, 'Get the app')");
+  const dot = b.indexOf("h('span', { class: 'hint' }, '·')", get);
+  const connect = b.indexOf("h('button', { type: 'button', class: 'linkbtn', disabled: state === 'connecting',", dot);
+  assert.ok(get > 0 && dot > get && connect > dot, 'Get the app, then ·, then Connect');
+  assert.match(b.slice(connect), /^[^\n]*\n\s*onclick: \(\) => connectCompanion\(\{ click: true \}\) \}, 'Connect'\)/);
+  assert.match(readFileSync(new URL('../app.css', import.meta.url), 'utf8'), /a\.act\{text-decoration:none\}/);
 });

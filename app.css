@@ -378,6 +378,7 @@ header:has(.tabs) .subs .sub{margin:0 0 3px}
 .act:hover{border-color:var(--accent)}
 .act:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .act.big{font-size:13.5px;padding:9px 18px;font-weight:600}
+a.act{text-decoration:none}
 
 .setgrid{display:grid;grid-template-columns:250px minmax(0,1fr);gap:26px;align-items:start}
 .setgrid.collapsed{grid-template-columns:96px minmax(0,1fr)}
