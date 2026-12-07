@@ -1182,7 +1182,7 @@ function renderStatus() {
   const fileLine = ` Save file: ${S.mine.length} setup${S.mine.length === 1 ? '' : 's'} of this car${S.saveFile?.time && !DEV ? ` (file from ${when(S.saveFile.time)})` : ''}`;
   const s = {
     idle: [openBtn('Open save file'),
-      h('span', { class: 'hint' }, 'To list your setups: ', h('b', {}, SAVE_FILE), ' in ', copyable(SAVES_PATH), '.')],
+      h('span', { class: 'hint' }, 'To list your setups: use the companion app, or open ', h('b', {}, SAVE_FILE), ' in ', copyable(SAVES_PATH), '.')],
     ready: [h('span', { class: 'ok' }, '●'), fileLine, !DEV && h('button', { type: 'button', class: 'linkbtn', onclick: openSaveFile }, 'Open again'),
       !DEV && h('button', { type: 'button', class: 'linkbtn', onclick: closeSaveFile, title: 'Stop using this file; the page forgets it' }, 'Close')],
     error: [openBtn('Open save file'), h('span', { class: 'bad' }, S.saveError)],

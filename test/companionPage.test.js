@@ -185,6 +185,8 @@ test('saving goes only through the companion app: the page never downloads the s
 
 test('Save setup… is there whenever a setup is, and without the app says why instead of opening the dialog', () => {
   const status = body('renderStatus');
+  // the file picker is for reading: one hint for every mode
+  assert.ok(status.includes("h('span', { class: 'hint' }, 'To list your setups: use the companion app, or open ', h('b', {}, SAVE_FILE), ' in ', copyable(SAVES_PATH), '.')"));
   assert.match(status, /const saveAs = S\.current && h\('span', \{ class: 'saveas' \},/);
   assert.match(status, /onclick: saveClicked \}, 'Save setup…'\)/);
   assert.doesNotMatch(src, /onclick: openSaveDialog/);
