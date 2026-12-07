@@ -20,7 +20,7 @@ import { connectFailure, createCompanion, permissionState, refusalText, saveChan
   connectsOnLoad, watchPermission } from './companion.js';
 import * as store from './store.js';
 import { RECORD_BYTES, columns, driveLine, drives, dragSpan, followSpan, gAt, gearText, ggClamp, ggPoints, ggScale, ggSpan, ground, join, mapAround, mapPick, marks, keyForReplay, mapPan, mapZoom, panSpan, playKey,
-  playStep, sidewaysScore, slideAt, slidePoints, slideScale, speedStep, travel, wheelStates, wheelTurns, zoomSpan } from './telemetry.js';
+  playStep, sidewaysScore, slideAt, slidePoints, slideRing, slideScale, speedStep, travel, wheelStates, wheelTurns, zoomSpan } from './telemetry.js';
 import { DRIVE_FILE_EXT, DriveFileError, decodeDrive, driveFileName, encodeDrive } from './drivefile.js';
 import { WHEELS, buildReplay, checkSetup, levelFrame } from './replay.js';
 import { applyToSetups, compoundForSurface, isGearingParam, keptInSaveOnly, onChange as onSharedGearing,
@@ -2478,12 +2478,16 @@ function slideState(cols) {
     time: null, index: 0, off: null, cloud: null, stale: true, cloudStale: true };
 }
 
-/** Where a speed goes on a sideways chart of W x H px with the edge `edge` (km/h): [x, y]. The car
- *  is at the bottom middle; a value beyond the picture goes on its border, backwards on the base line. */
+/** Where a speed goes on a sideways chart of W x H px with the edge `edge` (km/h of sideways speed): [x, y].
+ *  The car is at the bottom middle. The dot is in the direction the car really goes (the slide angle, nose
+ *  up) at the distance |side| from the car, so straight driving, at any speed, is at the car. A value beyond
+ *  the picture goes on its border, backwards on the base line. */
 const slideXY = (side, ahead, W, H, edge) => {
   const cx = W / 2, cy = H - 12, k = (cy - 8) / edge;
   const sx = Number.isFinite(side) ? side : 0, sy = Number.isFinite(ahead) ? ahead : 0;
-  return [Math.max(2, Math.min(W - 2, cx - sx * k)), Math.max(2, Math.min(cy, cy - sy * k))];
+  const h = Math.hypot(sx, sy), d = Math.abs(sx);
+  const ux = h > 0 ? sx / h * d : 0, uy = h > 0 ? sy / h * d : 0;
+  return [Math.max(2, Math.min(W - 2, cx - ux * k)), Math.max(2, Math.min(cy, cy - uy * k))];
 };
 
 /** Piece p is shown from now on: marked, and added to the offscreen canvas when that is current. */
@@ -2542,7 +2546,7 @@ function drawSlide() {
   const ctx = c.getContext('2d');
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, W, H);
-  // the base line, a half ring every 50 km/h with its number, a ray every 15 degrees (0 is the middle line)
+  // the base line, a half ring at every ring step of sideways speed with its number, a ray every 15 degrees (0 is the middle line)
   const cx = W / 2, cy = H - 12, k = (cy - 8) / edge, R0 = edge * k;
   ctx.strokeStyle = col('--line');
   ctx.lineWidth = 1;
@@ -2551,7 +2555,8 @@ function drawSlide() {
   ctx.stroke();
   ctx.fillStyle = col('--muted-text');
   ctx.font = '10px -apple-system, "Segoe UI", sans-serif';
-  for (let v = 50; v <= edge + 1e-9; v += 50) {
+  const ring = slideRing(edge);
+  for (let v = ring; v <= edge + 1e-9; v += ring) {
     ctx.beginPath();
     ctx.arc(cx, cy, v * k, Math.PI, 2 * Math.PI);
     ctx.stroke();
@@ -2769,12 +2774,12 @@ function layout() {
                       'aria-controls': 'slide-help', 'aria-label': 'What the sideways chart shows', onclick: () => toggleBoxHelp('slide-helpbtn', 'slide-help') }, '?'),
                     h('button', { type: 'button', class: 'ggsize', id: 'slidesize', onclick: () => setSlideSize(!$('#replayslidebox').classList.contains('big')) }))),
                 h('canvas', { class: 'replayslide', id: 'replayslide', role: 'img',
-                  title: 'The car\'s nose points up. The dot is where the car goes. Double-click to clear.',
+                  title: 'The car\'s nose points up. The dot leaves the car when the car slides. Double-click to clear.',
                   'aria-label': 'Sideways chart of the part of the drive played so far' }),
                 h('div', { class: 'slidescore', id: 'slidescore' }, 'Sideways score: ', h('span', { id: 'slidescoreval' }, '–')),
                 h('div', { class: 'boxhelp', id: 'slide-help', hidden: true },
-                  h('p', {}, 'The car\'s nose points up. The dot shows where the car really goes: to the left or right when it slides, and farther from the bottom when it is faster.'),
-                  h('p', {}, 'Sideways score: how many metres the car moved sideways for every kilometre driven, over the whole drive.'),
+                  h('p', {}, 'The car\'s nose points up. The dot leaves the car when the car slides: its direction is where the car really goes, and its distance from the car is how fast the car moves sideways, in km/h.'),
+                  h('p', {}, 'Sideways score: how many metres the car moved sideways for every minute of driving, over the whole drive. Only moments with a slide angle over 5° count.'),
                   h('p', {}, 'Double-click the sideways chart to clear the part you have played.')))),
               h('div', { class: 'viewctl viewopts' },
                 h('div', { class: 'warnbox', id: 'warnbox', hidden: true, role: 'status' }),

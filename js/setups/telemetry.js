@@ -651,6 +651,7 @@ export function ggClamp(lat, long, edge) {
 const SLIDE_PIECES = new WeakMap(); // cols -> slidePoints
 const SLIDE_SCORES = new WeakMap(); // cols -> sidewaysScore
 const SLIDE_HOLE_S = 0.1; // sidewaysScore: a gap in the recording longer than this is left out
+const SLIDE_COUNT_DEG = 5; // sidewaysScore: only moments with a slide angle over this count
 const SLIDE_MIN_M = 100; // sidewaysScore: a drive shorter than this has no score
 
 /** The speed at record i split along the direction the car really goes (see travel), in km/h:
@@ -686,32 +687,43 @@ export function slidePoints(cols) {
   return s;
 }
 
-/** The sideways chart's edge in km/h: the largest distance of a point from the car, rounded up to
- *  the next 50, at least 50. A point that is not a number is left out. */
+/** The sideways chart's rings: every 10 km/h up to an edge of 50, every 20 above it. */
+export function slideRing(edge) {
+  return edge <= 50 ? 10 : 20;
+}
+
+/** The sideways chart's edge in km/h of sideways speed: the largest |side| of the points, rounded
+ *  up to the next ring (see slideRing), at least 20. A point that is not a number is left out. */
 export function slideScale(points) {
   let top = 0;
   for (let k = 0; k < points.side.length; k++) {
-    const r = Math.hypot(points.side[k], points.ahead[k]);
+    const r = Math.abs(points.side[k]);
     if (Number.isFinite(r) && r > top) top = r;
   }
-  return Math.max(50, Math.ceil(top / 50 - 1e-9) * 50);
+  const step = slideRing(top);
+  return Math.max(20, Math.ceil(top / step - 1e-9) * step);
 }
 
-/** One number for the whole drive: the metres the car moved to its side for every kilometre it
- *  drove. `sideways` is the sum over the records of |side| / 3.6 * dt, `distance` the sum of
- *  speed / 3.6 * dt; a record more than 0.1 s after the one before (a hole in the recording) or
- *  with a speed that is not a number is left out of both. null when under 100 m were driven.
- *  Worked out once per cols. -> { score (rounded), sideways (m), distance (m) } | null */
+/** One number for the whole drive: the metres the car moved to its side for every minute it was
+ *  moving, counting only the moments with a slide angle over 5 degrees. Over the records after the
+ *  first, with dt from 0 to 0.1 s (a larger one is a hole in the recording, a negative one is out
+ *  too) and a speed that is a number: `distance` is the sum of speed / 3.6 * dt, `seconds` the sum
+ *  of dt while the car goes somewhere (travel gives a direction), `sideways` the sum of
+ *  |side| / 3.6 * dt over the moments over 5 degrees. null when under 100 m were driven or the car
+ *  never moved. Worked out once per cols. -> { score (rounded), sideways (m), seconds, distance (m) } | null */
 export function sidewaysScore(cols) {
   if (SLIDE_SCORES.has(cols)) return SLIDE_SCORES.get(cols);
-  let sideways = 0, distance = 0;
+  let sideways = 0, seconds = 0, distance = 0;
   for (let i = 1; i < cols.n; i++) {
     const dt = cols.t[i] - cols.t[i - 1], speed = cols.speedKmh[i];
-    if (!(dt <= SLIDE_HOLE_S) || !Number.isFinite(speed)) continue;
-    sideways += Math.abs(slideAt(cols, i).side) / 3.6 * dt;
+    if (!(dt >= 0 && dt <= SLIDE_HOLE_S) || !Number.isFinite(speed)) continue;
+    const s = slideAt(cols, i);
     distance += speed / 3.6 * dt;
+    if (!(Math.hypot(s.side, s.ahead) > 0)) continue;
+    seconds += dt;
+    if (Math.atan2(Math.abs(s.side), Math.abs(s.ahead)) * 180 / Math.PI > SLIDE_COUNT_DEG) sideways += Math.abs(s.side) / 3.6 * dt;
   }
-  const r = distance < SLIDE_MIN_M ? null : { score: Math.round(1000 * sideways / distance), sideways, distance };
+  const r = distance < SLIDE_MIN_M || !(seconds > 0) ? null : { score: Math.round(60 * sideways / seconds), sideways, seconds, distance };
   SLIDE_SCORES.set(cols, r);
   return r;
 }

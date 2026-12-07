@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { columns, slice, join, staticNames, drives, driveLine, marks, ground, gearText, playStep, playKey, travel, wheelStates, mapLine, mapAround, zoomSpan, followSpan, panSpan, gAt, ggPoints, ggSpan, ggScale, ggClamp, slideAt, slidePoints, slideScale, sidewaysScore, slides, mapSlides, keyForReplay, mapKinds, mapZoom, mapPick, mapPan, dragSpan, wheelTurns, speedStep,
+import { columns, slice, join, staticNames, drives, driveLine, marks, ground, gearText, playStep, playKey, travel, wheelStates, mapLine, mapAround, zoomSpan, followSpan, panSpan, gAt, ggPoints, ggSpan, ggScale, ggClamp, slideAt, slidePoints, slideScale, slideRing, sidewaysScore, slides, mapSlides, keyForReplay, mapKinds, mapZoom, mapPick, mapPan, dragSpan, wheelTurns, speedStep,
   FIELDS, RECORD_BYTES, PACKET_BYTES } from '../js/setups/telemetry.js';
 import { levelFrame } from '../js/setups/replay.js';
 
@@ -928,53 +928,84 @@ test('slidePoints: the same pieces as ggPoints, the mean of slideAt, a piece wit
   near(p.ahead[6], 20, 1e-4);
 });
 
-test('slideScale: the largest distance from the car, up to the next 50, at least 50, numbers only', () => {
-  const pts = (side, ahead) => ({ step: 0.05, side: Float32Array.from(side), ahead: Float32Array.from(ahead) });
-  assert.equal(slideScale(pts([0], [10])), 50, 'the floor');
-  assert.equal(slideScale(pts([], [])), 50, 'no pieces');
-  assert.equal(slideScale(pts([0], [50])), 50, 'exactly on a step stays');
-  assert.equal(slideScale(pts([0], [50.5])), 100);
-  assert.equal(slideScale(pts([60], [80])), 100, 'hypot 100');
-  assert.equal(slideScale(pts([-30, 5], [10, 147])), 150, 'the top of a drive at 147 km/h');
-  assert.equal(slideScale(pts([NaN, 0], [0, 40])), 50, 'a point that is not a number is left out');
-  assert.equal(slideScale(pts([0, 0], [120, NaN])), 150);
+test('slideScale: the largest sideways speed, up to the next ring, at least 20; rings every 10 up to 50, else every 20', () => {
+  const pts = (side, ahead = side.map(() => 0)) => ({ step: 0.05, side: Float32Array.from(side), ahead: Float32Array.from(ahead) });
+  assert.equal(slideScale(pts([5])), 20, 'the floor');
+  assert.equal(slideScale(pts([])), 20, 'no pieces');
+  assert.equal(slideScale(pts([20])), 20, 'exactly on a ring stays');
+  assert.equal(slideScale(pts([20.5])), 30);
+  assert.equal(slideScale(pts([33.5])), 40, 'the real drive: 33.5 km/h, rings 10, 20, 30, 40');
+  assert.equal(slideScale(pts([-33.5, 12])), 40, 'left or right');
+  assert.equal(slideScale(pts([50])), 50);
+  assert.equal(slideScale(pts([50.5])), 60, 'over 50 the rings are 20 apart');
+  assert.equal(slideScale(pts([61])), 80);
+  assert.equal(slideScale(pts([0, 1], [147, 1])), 20, 'straight and fast is no sideways speed');
+  assert.equal(slideScale(pts([NaN, 33])), 40, 'a point that is not a number is left out');
+  assert.equal(slideRing(20), 10);
+  assert.equal(slideRing(50), 10);
+  assert.equal(slideRing(60), 20);
+  assert.equal(slideRing(100), 20);
 });
 
-test('sidewaysScore: 0 straight, 500 at 30 degrees, left or right the same, null under 100 m, holes and bad speeds left out', () => {
+test('sidewaysScore: metres sideways per minute of moving, over 5 degrees only, speed counts', () => {
+  const dir = deg => [Math.sin(deg * DEG), 0, Math.cos(deg * DEG)];
   const score = opts => sidewaysScore(slideDriven({ h: 0, ...opts }));
-  const s0 = score({ travel: [0, 0, 1] }); // 399 records of 0.5 m: 199.5 m
-  near(s0.distance, 199.5, 1e-6, 'distance');
+  const s0 = score({ travel: [0, 0, 1], kmh: 60 }); // 399 records of 0.05 s, 16.67 m/s
+  near(s0.distance, 399 * 0.05 * 60 / 3.6, 1e-6, 'distance');
+  near(s0.seconds, 19.95, 1e-9, 'seconds');
   near(s0.sideways, 0, 1e-6);
-  assert.equal(s0.score, 0);
-  const s30 = score({ travel: [Math.sin(30 * DEG), 0, Math.cos(30 * DEG)] });
-  assert.equal(s30.score, 500);
-  near(s30.sideways, 99.75, 0.01, 'sideways');
-  assert.equal(score({ travel: [-Math.sin(30 * DEG), 0, Math.cos(30 * DEG)] }).score, 500, 'to the right');
-  assert.equal(score({ travel: [0, 0, -1] }).score, 0, 'backwards, nose first');
-  assert.equal(score({ travel: [0, 0, 1], n: 40 }), null, '19.5 m');
-  assert.equal(score({ travel: [0, 0, 1], kmh: 3 }), null, 'creeping: 59.85 m');
+  assert.equal(s0.score, 0, 'straight');
+  assert.equal(score({ travel: dir(4), kmh: 60 }).score, 0, '4 degrees do not count');
+  assert.equal(score({ travel: dir(4), kmh: 60 }).sideways, 0);
+  const s30 = score({ travel: dir(30), kmh: 60 });
+  assert.equal(s30.score, 500, '30 km/h sideways is 500 m a minute');
+  near(s30.sideways, 30 / 3.6 * 19.95, 0.01, 'sideways');
+  assert.equal(score({ travel: dir(30), kmh: 120 }).score, 1000, 'twice the speed, twice the score');
+  assert.equal(score({ travel: dir(30), kmh: 30 }).score, 250);
+  assert.equal(score({ travel: dir(-30), kmh: 60 }).score, 500, 'to the right');
+  assert.equal(score({ travel: dir(6), kmh: 60 }).score, Math.round(60 * 60 * Math.sin(6 * DEG) / 3.6), '6 degrees count');
+  assert.equal(score({ travel: [0, 0, -1], kmh: 60 }).score, 0, 'backwards, nose first');
+  assert.equal(score({ travel: [0, 0, 1], n: 40, kmh: 60 }), null, 'under 100 m');
+  assert.equal(score({ travel: [0, 0, 1], kmh: 3 }), null, 'creeping: no distance, no moving time');
+  // standing still does not lower the score: the second half of the records is at 3 km/h
+  const stand = slideDriven({ h: 0, travel: dir(30), kmh: 60 });
+  for (let i = 200; i < stand.n; i++) stand.speedKmh[i] = 3;
+  const sr = sidewaysScore(stand);
+  assert.ok(sr.distance > 100);
+  assert.equal(sr.score, 500, 'only the moving part counts');
+  near(sr.seconds, 9.95, 1e-9);
   // cached
-  const c = slideDriven({ h: 0, travel: [0, 0, 1] });
+  const c = slideDriven({ h: 0, travel: [0, 0, 1], kmh: 60 });
   assert.strictEqual(sidewaysScore(c), sidewaysScore(c));
-  // a hole of 0.5 s in the time is left out of both sums
-  const hole = slideDriven({ h: 0, travel: [Math.sin(30 * DEG), 0, Math.cos(30 * DEG)] });
+  // a hole of 0.5 s in the time is left out of every sum
+  const hole = slideDriven({ h: 0, travel: dir(30), kmh: 60 });
   for (let i = 200; i < hole.n; i++) hole.t[i] += 0.5;
   const h = sidewaysScore(hole);
-  near(h.distance, 199.5 - 0.5, 1e-6, 'the record after the hole is not counted');
+  near(h.seconds, 19.95 - 0.05, 1e-9, 'the record after the hole is not counted');
+  near(h.distance, 398 * 0.05 * 60 / 3.6, 1e-6);
   assert.equal(h.score, 500);
+  // a time that goes back is left out too
+  const back = slideDriven({ h: 0, travel: dir(30), kmh: 60 });
+  back.t[100] = back.t[99] - 1;
+  near(sidewaysScore(back).seconds, 19.95 - 0.05 - 0.05, 1e-9, 'the step back and the step after it (1.1 s) are both out');
   // a speed that is not a number is left out too
-  const bad = slideDriven({ h: 0, travel: [0, 0, 1] });
+  const bad = slideDriven({ h: 0, travel: [0, 0, 1], kmh: 60 });
   bad.speedKmh[100] = NaN;
-  near(sidewaysScore(bad).distance, 199.5 - 0.5, 1e-6);
+  near(sidewaysScore(bad).distance, 398 * 0.05 * 60 / 3.6, 1e-6);
+  // no moving time at all: no score, however far
+  const none = slideDriven({ h: 0, travel: [0, 0, 1], ds: 0, kmh: 60 });
+  assert.equal(sidewaysScore(none), null, 'a speed but no displacement: no direction, no seconds');
 });
 
-test('slidePoints and sidewaysScore on the recorded drive: finite, and a score between 0 and 1000', () => {
+test('slidePoints and sidewaysScore on the recorded drive: finite pieces, an edge of at least 20, a score', () => {
   const c = fixture('replay-drive.bin');
   const s = slidePoints(c);
   for (let p = 0; p < s.side.length; p++) assert.ok(Number.isFinite(s.side[p]) && Number.isFinite(s.ahead[p]), `piece ${p}`);
-  assert.ok(slideScale(s) >= 50);
+  assert.ok(slideScale(s) >= 20);
   const r = sidewaysScore(c);
-  if (r) assert.ok(r.score >= 0 && r.score <= 1000, `${r.score}`);
+  assert.ok(r, 'the fixture is a drive of more than 100 m');
+  assert.ok(Number.isInteger(r.score) && r.score >= 0, `${r.score}`);
+  assert.ok(r.seconds > 0 && r.seconds <= c.t[c.n - 1] - c.t[0] + 1e-9);
 });
 
 test('ggClamp: a point beyond the edge goes on the edge in the same direction; NaN to the middle', () => {
