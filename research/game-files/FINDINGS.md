@@ -3,6 +3,10 @@
 Analysis notes for the Setups tab. Scripts here are scratch tools, run on a machine with the game
 installed; nothing here ships in the site.
 
+What the site's code takes for true from all of this, and how to check each point after a game
+update, is in [`../game-assumptions.md`](../game-assumptions.md). These notes say how each thing
+was found.
+
 ## How the files decode
 
 - Assets are IoStore (`.utoc`/`.ucas`, Oodle). `extract.py` reuses acr-setup-engineer's
@@ -253,9 +257,10 @@ A value equal to its class default is not stored in an asset. Read out of the co
 - `UBumpstop` (`0x144f853e0`): Length 0.05, BaseArea 0.0005, AreaReduction 0.25, C1 0.45,
   C2 0.15, DampingBump 0, DampingRebound 500. Stops 03, 11 and 16 store no length, 15 no base
   area, 04 and 16 no area reduction: half the cars use one of them.
-- Tyre data (`0x144f90a00`): Width 0.15, VerticalStiffnessDeflated 50000, DamperRate0 400. No
-  tyre stores a damping; seven cars' tyres store no deflated stiffness. (The page guessed 450 and
-  40000 before.)
+- Tyre data (`0x144f90a00`): Width 0.15, VerticalStiffnessDeflated 50000, DamperRate0 400. Most
+  tyres store their own damping (350, 450 or 500 in the shipped data); the ones at 400 are this
+  default. (An earlier version of this note said that no tyre stores a damping: that was wrong.)
+  Seven cars' tyres store no deflated stiffness. (The page guessed 450 and 40000 before.)
 - Suspension data (`0x144f907a0`): wheelbase 3.0, tracks 1.6, per hub HelperK 5000 and both
   damper knee speeds 0.2 (the Alfa's front stores none; its setups confirm 0.2). Everything else
   0, static camber included.
@@ -322,3 +327,6 @@ A value equal to its class default is not stored in an asset. Read out of the co
   compounds, 32 psi on its gravel and snow tyres. 28 psi is the tarmac hot-pressure target the
   setup engineer found by driving (0.6). What the tyre code does with the value is not read, and
   only the Stratos's tyres were looked at.
+- 2026-12-07: the tyre's vertical stiffness (`VerticalStiffnessDeflated` + `PressureStiffnessGain`
+  per psi) and its damping (`DamperRate0`) fit a recorded drive of the Stratos; see "The tyres" in
+  [`../game-assumptions.md`](../game-assumptions.md).
