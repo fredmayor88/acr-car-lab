@@ -45,6 +45,25 @@ test('the companion line exists only behind ?companion', () => {
   assert.doesNotMatch(rest, USE);
 });
 
+test('a Block on the browser prompt during Connect reads as blocked, not as a missing app', () => {
+  // the prompt shows on the click's first request, so the permission is known only after find()
+  const b = body('connectCompanion');
+  const caught = b.slice(b.indexOf('} catch (e) {'));
+  assert.match(caught, /click && e\.code === 'unreachable' && await permissionState\(navigator\.permissions\) === 'denied'/);
+  assert.match(caught, /\? 'blocked'/);
+});
+
+test('a lost connection keeps the game file as last read and closes the save dialog', () => {
+  const b = body('loseCompanion');
+  // the picked file can be weeks older than the game's: only a fallback when no game file was read
+  assert.match(b, /if \(!S\.saveFile\?\.fromGame\) await restoreSave\(\);/);
+  assert.equal([...b.matchAll(/restoreSave\(/g)].length, 1);
+  // the open dialog was built for saving into the game; the next one is built for the download
+  assert.match(b, /document\.querySelector\('dialog\.savedlg'\)\?\.close\(\)/);
+  // Disconnect still goes back to the picked file
+  assert.match(body('disconnectCompanion'), /await restoreSave\(\);/);
+});
+
 test('the page never contacts the app on load unless it connected before and the permission is granted', () => {
   assert.match(src, /const COMPANION_KEY = 'acr-car-lab-companion';/);
   const b = body('boot');

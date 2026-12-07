@@ -497,7 +497,10 @@ async function connectCompanion({ click }) {
     localStorage.setItem(COMPANION_KEY, '1');
     if (click) trackEvent('setups-companion-connect');
   } catch (e) {
-    S.comp.state = e.code === 'too-old' ? 'old' : click ? 'missing' : 'idle';
+    // the browser asks on the click's first request, and a Block there looks like no answer:
+    // the permission, read again now, tells the two apart
+    const denied = click && e.code === 'unreachable' && await permissionState(navigator.permissions) === 'denied';
+    S.comp.state = e.code === 'too-old' ? 'old' : denied ? 'blocked' : click ? 'missing' : 'idle';
   }
   renderAll();
 }
@@ -528,12 +531,18 @@ async function refreshOnFocus() {
 }
 
 /**
- * The app stopped answering: back to the file picked in the browser, if there is one; if not,
- * the game's file as last read stays, so Save setup… can still download it.
+ * The app stopped answering. The game's file as last read stays the page's save: it is the newest
+ * copy there is (a file picked earlier may be weeks older, and a download made from that would
+ * drop every setup saved in the game since), and the list's indexes point into it. Only when no
+ * game file was read, the picked file kept in the browser. An open save dialog was built for
+ * saving into the game, so it closes; the next one is built for the download. The status line
+ * says the app stopped answering.
  */
 async function loseCompanion() {
   S.comp.state = 'lost';
-  await restoreSave();
+  S.saved = '';
+  document.querySelector('dialog.savedlg')?.close();
+  if (!S.saveFile?.fromGame) await restoreSave();
 }
 
 /** Stop using the app, and stop looking for it on load: the picked file from before, or none. */
@@ -568,9 +577,8 @@ async function saveDirect({ name, track, surface, params }, msg) {
       renderStatus();
       say(msg, 'Not saved: the game is running. Close the game and press Save again.', true);
     } else if (e.code === 'unreachable' || e.code === 'failed') {
-      await loseCompanion();
+      await loseCompanion(); // closes the dialog: the status line says it
       renderAll();
-      say(msg, STOPPED, true);
     } else {
       say(msg, `Not saved: ${e.message}`, true);
     }
