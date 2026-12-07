@@ -19,7 +19,7 @@ import { addSetup, listSetups, parseSave, serializeSave, valuesFromSave } from '
 import { connectFailure, createCompanion, permissionState, refusalText, saveChanged, saveThrough,
   watchPermission } from './companion.js';
 import * as store from './store.js';
-import { RECORD_BYTES, columns, driveLine, drives, followSpan, gAt, gearText, ggClamp, ggPoints, ggScale, ggSpan, ground, join, mapAround, marks, keyForReplay, panSpan, playKey,
+import { RECORD_BYTES, columns, driveLine, drives, followSpan, gAt, gearText, ggClamp, ggPoints, ggScale, ggSpan, ground, join, mapAround, marks, keyForReplay, mapZoom, panSpan, playKey,
   playStep, travel, wheelStates, zoomSpan } from './telemetry.js';
 import { buildReplay, checkSetup, levelFrame } from './replay.js';
 import { applyToSetups, compoundForSurface, isGearingParam, onChange as onSharedGearing,
@@ -1146,7 +1146,8 @@ const MAPCOL_KEY = 'acr-car-lab-mapcolours'; // localStorage: '0' = the map's li
 const GG_KEY = 'acr-car-lab-ggchart'; // localStorage: 'shown' | 'hidden', the G chart checkbox
 const GG_WHOLE_KEY = 'acr-car-lab-ggwhole'; // 'shown' | 'hidden': the whole drive as a cloud in the chart
 const GG_SIZE_KEY = 'acr-car-lab-ggsize'; // 'big' | 'small'
-const MAP_RADIUS_M = 80; // the map: from the car in the middle to the middle of each edge (m)
+const MAP_RADIUS_M = 80; // the map: from the car in the middle to the middle of each edge (m), at first
+const MAPRADIUS_KEY = 'acr-car-lab-mapradius'; // localStorage: the map's radius after zooming it with the wheel (m)
 const TRACE_BLOCK = 32; // the timeline's trace: records per block of the per-block largest compression
 // The kept run's format: a kept run of another one (or none) is dropped, never shown.
 const REPLAY_KEPT_VERSION = 1;
@@ -1169,11 +1170,31 @@ const RL = { state: 'closed', drives: [], stretches: [], progress: null };
 // record and per block of records, for the trace; map: the map's line around the moment drawn (mapAround);
 // gg: the g-g chart's state for the run (ggState).
 const RP = { on: false, frame: 0, last: 0, dirty: false, built: '', pending: '', changedAt: 0, corners: null,
-  forces: new Map(), forcesKey: '', trace: null, failed: null, help: false, zoom: null, followed: null, peaks: null, map: null, gg: null };
+  forces: new Map(), forcesKey: '', trace: null, failed: null, help: false, zoom: null, followed: null, peaks: null, map: null, gg: null, mapRadius: storedMapRadius() };
 // Counts loads, restores and Close: one that finishes after a newer one started applies nothing.
 let replayRun = 0;
 // The same for opening the list.
 let listRun = 0;
+
+/** The map's radius kept from an earlier visit, within its range; MAP_RADIUS_M when there is none. */
+function storedMapRadius() {
+  const v = Number(localStorage.getItem(MAPRADIUS_KEY));
+  return mapZoom(Number.isFinite(v) && v > 0 ? v : MAP_RADIUS_M, 0);
+}
+
+/** The wheel over the map zooms it (not the 3D view under it, not the page): caught on the stage before
+ *  the view sees it, only with a run loaded and the pointer inside the map's box. */
+function mapWheel(e) {
+  const box = document.getElementById('replaymapbox');
+  if (!S.replay || !box || box.hidden) return;
+  const r = box.getBoundingClientRect();
+  if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return;
+  e.preventDefault();
+  e.stopPropagation();
+  RP.mapRadius = mapZoom(RP.mapRadius, e.deltaY);
+  localStorage.setItem(MAPRADIUS_KEY, String(RP.mapRadius));
+  RP.dirty = true; // the next frame draws the map again, also while paused
+}
 
 /** The speed chosen last, or the first speed. */
 function replaySpeed() {
@@ -1960,7 +1981,7 @@ function drawMoment() {
     if (v && v.textContent !== text) v.textContent = text;
   }
   // the map of the line driven, around the record drawn
-  RP.map = mapAround(R.cols, mo.index, frame, { radius: MAP_RADIUS_M });
+  RP.map = mapAround(R.cols, mo.index, frame, { radius: RP.mapRadius });
   drawMap();
   // the g-g chart: the pieces the time passed since the last moment are marked as shown, drawn or not
   const gg = ggState(R.cols);
@@ -2106,7 +2127,7 @@ function setGGSize(big, keep = true) {
 
 /**
  * The map: the line driven in this drive around the car, seen from above. The car is in the
- * middle with its nose up (the map turns around it), MAP_RADIUS_M from it to the middle of each
+ * middle with its nose up (the map turns around it), RP.mapRadius from it to the middle of each
  * edge; the part already driven is muted, the part still ahead drawn over it.
  */
 function drawMap() {
@@ -2121,7 +2142,7 @@ function drawMap() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, W, H);
   const css = getComputedStyle(c), col = name => css.getPropertyValue(name).trim();
-  const cx = W / 2, cy = H / 2, scale = Math.min(W, H) / 2 / MAP_RADIUS_M; // px per metre
+  const cx = W / 2, cy = H / 2, scale = Math.min(W, H) / 2 / RP.mapRadius; // px per metre
   ctx.lineWidth = 1.5;
   ctx.lineJoin = 'round';
   const coloured = document.getElementById('mapcol')?.checked;
@@ -2239,6 +2260,8 @@ function layout() {
   const listOpen = localStorage.getItem('acr-car-lab-setlist') !== 'closed';
   $('#grid').classList.toggle('collapsed', !listOpen);
   view = new View3D($('#view'));
+  // before the 3D view's own wheel handling (the stage is above its canvas, and this is the capture phase)
+  $('.viewstage').addEventListener('wheel', mapWheel, { passive: false, capture: true });
   setGGSize(localStorage.getItem(GG_SIZE_KEY) === 'big', false);
   $('#replaygg').addEventListener('dblclick', clearGG);
   // any click or touch on the 3D view: turning it, moving it, or lifting the car by a handle

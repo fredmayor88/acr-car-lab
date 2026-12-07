@@ -328,11 +328,11 @@ test('drive round 3: the map of the driven line, top right under the view button
   // drawn from mapAround, at the record of the moment, with the scale of the brief
   assert.match(src, /\nconst MAP_RADIUS_M = 80;/);
   const d = body('drawMoment');
-  assert.match(d, /mapAround\(R\.cols, mo\.index, frame, \{ radius: MAP_RADIUS_M \}\)/);
+  assert.match(d, /mapAround\(R\.cols, mo\.index, frame, \{ radius: RP\.mapRadius \}\)/);
   assert.match(d, /drawMap\(\)/);
   const m = body('drawMap');
   assert.match(m, /devicePixelRatio/);
-  assert.match(m, /MAP_RADIUS_M/);
+  assert.match(m, /RP\.mapRadius/);
   for (const v of ['--fg-strong', '--muted-text', '--accent']) assert.ok(m.includes(`'${v}'`), v);
   assert.ok(m.indexOf('behind') < m.indexOf('ahead'), 'the driven part first');
   // shown only with a run, redrawn with the theme, no pointer events
@@ -671,4 +671,23 @@ test('drive round 12: --gforce is in every theme block that has --brake; the REA
   assert.ok(readme.includes('and unticking **Colours** on the map turns that off'));
   assert.ok(!readme.includes('box on the map'));
   assert.ok(readme.includes('a second arrow for the g on the car, with its size at the tip'));
+});
+
+test('drive round 14: the scroll wheel zooms the map, caught on the stage before the 3D view sees it', () => {
+  assert.ok(src.includes("const MAPRADIUS_KEY = 'acr-car-lab-mapradius';"));
+  assert.match(src, /mapRadius: storedMapRadius\(\)/);
+  assert.match(body('storedMapRadius'), /MAPRADIUS_KEY/);
+  assert.match(body('storedMapRadius'), /mapZoom\(/);
+  assert.match(body('layout'), /\$\('\.viewstage'\)\.addEventListener\('wheel', mapWheel, \{ passive: false, capture: true \}\);/);
+  const w = body('mapWheel');
+  const guardRun = w.indexOf('!S.replay'), rect = w.indexOf('getBoundingClientRect()'), prevent = w.indexOf('e.preventDefault()'), stop = w.indexOf('e.stopPropagation()');
+  assert.ok(guardRun > 0 && rect > guardRun && prevent > rect && stop > rect, 'run and rectangle are checked before anything is prevented');
+  assert.match(w, /replaymapbox/);
+  assert.match(w, /mapZoom\(RP\.mapRadius, e\.deltaY\)/);
+  assert.match(w, /localStorage\.setItem\(MAPRADIUS_KEY/);
+  assert.match(w, /RP\.dirty = true/);
+  // the canvas keeps letting the pointer through
+  assert.match(css, /\.replaymap\{[^}]*pointer-events:none/);
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
+  assert.ok(readme.includes('scroll over it to zoom it; its line is red where'));
 });

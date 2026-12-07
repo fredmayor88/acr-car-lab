@@ -493,6 +493,15 @@ export function mapKinds(cols) {
   return k;
 }
 
+/** The map's radius after one wheel notch (deltaY): zoomed in by 1.25 for deltaY < 0, out for deltaY > 0,
+ *  unchanged for 0 or a value that is not a number; kept within 25 m and 400 m. A radius that is not a
+ *  finite positive number counts as 80. */
+export function mapZoom(radius, deltaY) {
+  let r = Number.isFinite(radius) && radius > 0 ? radius : 80;
+  if (Number.isFinite(deltaY)) r = deltaY < 0 ? r / 1.25 : deltaY > 0 ? r * 1.25 : r;
+  return Math.max(25, Math.min(400, r));
+}
+
 /** The map's line around record i, in the car's frame of that record (frame: levelFrame(cols, i)):
  *  [x, y] with x metres to the car's right and y metres forward. The points of mapLine within
  *  reach x radius metres of the front pair's path before record i (`behind`, ending with the car's

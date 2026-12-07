@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { columns, slice, join, staticNames, drives, driveLine, marks, ground, gearText, playStep, playKey, travel, wheelStates, mapLine, mapAround, zoomSpan, followSpan, panSpan, gAt, ggPoints, ggSpan, ggScale, ggClamp, keyForReplay, mapKinds,
+import { columns, slice, join, staticNames, drives, driveLine, marks, ground, gearText, playStep, playKey, travel, wheelStates, mapLine, mapAround, zoomSpan, followSpan, panSpan, gAt, ggPoints, ggSpan, ggScale, ggClamp, keyForReplay, mapKinds, mapZoom,
   FIELDS, RECORD_BYTES, PACKET_BYTES } from '../js/setups/telemetry.js';
 import { levelFrame } from '../js/setups/replay.js';
 
@@ -903,4 +903,24 @@ test('keyForReplay: the replay takes the key unless the key clearly belongs to s
   assert.equal(k({ tag: 'A', byKeyboard: true }), false, 'a link reached with Tab');
   assert.equal(k({ inDialog: true }), false);
   for (const m of ['ctrl', 'alt', 'meta']) assert.equal(k({ [m]: true }), false, m);
+});
+
+test('mapZoom: a wheel notch changes the map radius by 1.25, kept within 25 m and 400 m', () => {
+  const close = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-9, `${what}: ${a} vs ${b}`);
+  close(mapZoom(80, -100), 64, 'in');
+  close(mapZoom(80, 100), 100, 'out');
+  assert.equal(mapZoom(80, 0), 80);
+  assert.equal(mapZoom(80, NaN), 80);
+  assert.equal(mapZoom(26, -100), 25);
+  assert.equal(mapZoom(25, -100), 25);
+  assert.equal(mapZoom(390, 100), 400);
+  assert.equal(mapZoom(400, 100), 400);
+  close(mapZoom(NaN, 100), 100, 'not a number counts as 80');
+  close(mapZoom(-5, -100), 64, 'negative counts as 80');
+  let r = 80;
+  // four notches each way (eight in from 80 would run into the 25 m limit: 80 / 1.25^8 is 13)
+  for (let k = 0; k < 4; k++) r = mapZoom(r, -1);
+  for (let k = 0; k < 4; k++) r = mapZoom(r, 1);
+  close(r, 80, 'four in, four out');
+  assert.equal(mapZoom(mapZoom(mapZoom(mapZoom(mapZoom(mapZoom(mapZoom(mapZoom(80, -1), -1), -1), -1), -1), -1), -1), -1), 25, 'eight in stops at 25');
 });
