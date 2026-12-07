@@ -130,7 +130,7 @@ export class View3D {
 
   /**
    * scene: { car, axles: { front: {axle, m, tyre, disc, camberSet}, rear: {...} } }, and for a moment
-   * of a recorded drive pose, steer and ground (see buildScene). With a pose the view keeps where it
+   * of a recorded drive pose, steer, under and ground (see buildScene). With a pose the view keeps where it
    * looks, so it does not jump while a drive plays.
    */
   set(scene) {
@@ -500,6 +500,11 @@ export function layout(scene) {
  *   scene.pose   { R, t }: every part of the car is placed by p -> R·p + t, from the car's frame at
  *                rest into the level frame. Then there is no ground grid, no ride-height marker,
  *                no tyre flattened at y = 0, and scene.body is not used.
+ *   scene.under  { front: { 1: y, [-1]: y }, rear: { 1: y, [-1]: y } }: with a pose, the height of
+ *                the ground under each wheel in the level frame. A wheel's tyre, once placed by the
+ *                pose, is flattened at that height (every point below it raised to it). A wheel
+ *                without one (null or missing: in the air) keeps its round tyre. Without a pose it
+ *                is not used.
  *   scene.steer  { front: { 1: rad, [-1]: rad } }: each front hub, and everything on it, turned about
  *                its steering axis (SteerRefBottom to SteerRefUpper), positive to the left. Never
  *                scaled by k.
@@ -512,6 +517,7 @@ export function buildScene(scene, k = 1) {
   const segs = [];
   const carPoints = { front: [], rear: [] };
   const arbEnds = { front: [], rear: [] };
+  const squashed = []; // with a pose: the tyres of the wheels with a ground height, and that height
   for (const which of ['front', 'rear']) {
     const ax = axles[which];
     const z0 = which === 'front' ? L.zf : L.zr;
@@ -607,13 +613,17 @@ export function buildScene(scene, k = 1) {
       if (turn) { A = rotate(turn, A); F = rotate(turn, F); U = rotate(turn, U); }
       const { width, radius, rimDiameter } = ax.tyre;
       const off = (c, d) => [c[0] + A[0] * d, c[1] + A[1] * d, c[2] + A[2] * d];
-      // the tyre squashed flat where it meets the ground; with a pose it is drawn round, so a gap
-      // to the ground shows
+      // the tyre squashed flat where it meets the ground. With a pose it is flattened at the
+      // wheel's own ground height (scene.under) after the pose has placed it (at the end); a wheel
+      // without one (in the air) is drawn round, so its gap to the ground shows
       const ground = pose ? pts => pts : pts => pts.map(q => [q[0], Math.max(0, q[1]), q[2]]);
       const outer = ground(circle(off(centre, -width / 2), F, U, radius));
       const inner = ground(circle(off(centre, width / 2), F, U, radius));
-      segs.push(...polyline(outer, 'tyre', 1.4), ...polyline(inner, 'tyre', 1.4));
-      for (let i = 0; i < 28; i += 2) segs.push({ a: outer[i], b: inner[i], kind: 'tyre', width: 0.6 });
+      const tyre = [...polyline(outer, 'tyre', 1.4), ...polyline(inner, 'tyre', 1.4)];
+      for (let i = 0; i < 28; i += 2) tyre.push({ a: outer[i], b: inner[i], kind: 'tyre', width: 0.6 });
+      segs.push(...tyre);
+      const under = pose ? scene.under?.[which]?.[side] : null;
+      if (under !== null && under !== undefined) squashed.push({ segs: tyre, y: under });
       if (rimDiameter) segs.push(...polyline(circle(off(centre, -width / 2), F, U, rimDiameter / 2, 24), 'chassis', 1));
       if (ax.disc) {
         const dz = Math.min(width / 2, 0.07);
@@ -674,6 +684,9 @@ export function buildScene(scene, k = 1) {
     // so each end gets a new point rather than being moved where it is.
     const place = placer(pose);
     for (const s of segs) { s.a = place(s.a); s.b = place(s.b); }
+    // a loaded wheel's tyre, placed: squashed flat at its ground
+    const flat = (p, y) => (p[1] < y ? [p[0], y, p[2]] : p);
+    for (const { segs: tyre, y } of squashed) for (const s of tyre) { s.a = flat(s.a, y); s.b = flat(s.b, y); }
   } else {
     // ground grid
     for (let x = -1.5; x <= 1.5001; x += 0.5) segs.push({ a: [x, 0, -2.4], b: [x, 0, 2.4], kind: 'grid', width: 0.6 });

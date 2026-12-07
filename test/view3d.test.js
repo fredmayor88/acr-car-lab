@@ -163,6 +163,59 @@ test('with a pose a tyre below y = 0 is not flattened', () => {
   assert.ok(low(buildScene({ ...scene, pose: IDENTITY })) < -squash / 2);
 });
 
+/** The tyre segments by wheel (FL, FR, RL, RR): each wheel draws 28 + 28 ring segments and 14 across. */
+function tyresByWheel(segs) {
+  const tyres = segs.filter(s => s.kind === 'tyre');
+  assert.equal(tyres.length, 4 * 70);
+  return [0, 1, 2, 3].map(w => tyres.slice(70 * w, 70 * w + 70));
+}
+
+test('with a pose and a ground height for a wheel, that wheel\'s tyre is flattened at it after the pose has placed it', () => {
+  // the pose lifts the car by 0.1; the rear left's ground is 12 mm above the lifted, round tyre's
+  // lowest point, so the round tyre reaches below it
+  const lift = { R: IDENTITY.R, t: [0, 0.1, 0] };
+  const round = buildScene({ ...scene, pose: lift });
+  const lowRL = Math.min(...tyresByWheel(round)[2].flatMap(s => [s.a[1], s.b[1]]));
+  const h = lowRL + 0.012;
+  const flat = buildScene({ ...scene, pose: lift, under: { rear: { 1: h } } });
+  assert.equal(flat.length, round.length);
+  const [before, after] = [tyresByWheel(round), tyresByWheel(flat)];
+  // the rear left: every point raised to h where it was below, and nothing else moved
+  const clamp = p => [p[0], Math.max(h, p[1]), p[2]];
+  after[2].forEach((s, i) => { near(s.a, clamp(before[2][i].a), 1e-12, `RL ${i} a`); near(s.b, clamp(before[2][i].b), 1e-12, `RL ${i} b`); });
+  const ys = after[2].flatMap(s => [s.a[1], s.b[1]]);
+  assert.ok(ys.every(y => y >= h - 1e-12), 'no point below the ground');
+  assert.ok(new Set(after[2].flatMap(s => [s.a, s.b].filter(p => p[1] === h).map(p => p.join()))).size >= 2, 'flattened: at least two points at the ground');
+  // the wheels without a height keep their round tyres
+  for (const w of [0, 1, 3]) samePoints(after[w], before[w], 0, `wheel ${w}`);
+  // and nothing but the tyre changes
+  samePoints(flat.filter(s => s.kind !== 'tyre'), round.filter(s => s.kind !== 'tyre'), 0, 'the rest');
+});
+
+test('a wheel in the air (no height, or null) keeps its round tyre with a pose', () => {
+  const round = buildScene({ ...scene, pose: IDENTITY });
+  const under = { front: { 1: null, [-1]: undefined }, rear: {} };
+  samePoints(buildScene({ ...scene, pose: IDENTITY, under }), round, 0, 'no heights');
+});
+
+test('without a pose the ground heights change nothing', () => {
+  const under = { front: { 1: 0.05, [-1]: 0.05 }, rear: { 1: 0.05, [-1]: 0.05 } };
+  samePoints(buildScene({ ...scene, under }), buildScene(scene), 0, 'no pose');
+});
+
+test('the ground height under each wheel is documented next to the pose', () => {
+  const src = readFileSync(new URL('../js/setups/view3d.js', import.meta.url), 'utf8');
+  const doc = src.slice(src.indexOf('The scene as line segments'), src.indexOf('export function buildScene'));
+  assert.match(doc, /scene\.under/);
+});
+
+test('the page hands over the ground height of a loaded wheel and none for a wheel in the air', () => {
+  const src = readFileSync(new URL('../js/setups/page.js', import.meta.url), 'utf8');
+  const draw = src.slice(src.indexOf('function drawMoment('), src.indexOf('\n}\n', src.indexOf('function drawMoment(')));
+  assert.match(draw, /wh\.airborne \? null : wh\.ground\[1\]/);
+  assert.match(draw, /view\.set\(\{[^}]*\bunder\b/);
+});
+
 test('steer 0.3 rad on the front left turns that wheel\'s forward by 0.3 about the steering axis and leaves the other three alone; the steering rod ends on the turned hub point', () => {
   for (const k of [1, 10]) { // "Angles ×10" never scales the steering
     const before = buildScene({ ...scene, pose: IDENTITY }, k);

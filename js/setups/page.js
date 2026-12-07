@@ -1724,7 +1724,10 @@ function drawMoment() {
     arb[w] = setupFor(w).arb * (travel[1] - travel[-1]);
   }
   const steer = { front: Object.fromEntries(mo.wheels.filter(x => x.w === 'front').map(x => [x.side, x.steer])) };
-  view.set({ car: S.game, axles, pose: mo.pose, steer, ground: ground(R.cols, mo.index) });
+  // the ground's height under each loaded wheel, where its tyre is drawn squashed; none in the air
+  const under = { front: {}, rear: {} };
+  for (const wh of mo.wheels) under[wh.w][wh.side] = wh.airborne ? null : wh.ground[1];
+  view.set({ car: S.game, axles, pose: mo.pose, steer, under, ground: ground(R.cols, mo.index) });
   renderReadout(snap, arb);
 }
 
