@@ -86,13 +86,13 @@ running game; what differs on the other cars is listed under "What differs from 
   slow motion (0.02× to 1×, 0.25× at first): each wheel's travel, the front wheels' steering, the
   body's pitch and roll, the ground each wheel ran on (coloured where a wheel was in the air or on
   its bump stop), an arrow for the direction of travel with the slide angle at its tip, a second
-  arrow for the g on the car (backwards when braking, forwards when accelerating, into the corner
-  when turning), red brake lights on the rear of the body that get thicker with the
+  arrow for the g on the car, with its size at the tip (backwards when braking, forwards when
+  accelerating, into the corner when turning), red brake lights on the rear of the body that get thicker with the
   brake pedal, and the
   numbers in the top left at that moment (the tyre's load as recorded), the gear, speed, revs and
   longitudinal and lateral g in a box bottom right (tick **G chart** for a chart of the g over the part
   played so far; double-click it to clear), and a map of the line driven around the car top right (bottom left on a narrow view; its line is
-  red where the car slows down and green where it speeds up, and the **Colours** box on the map
+  red where the car slows down and green where it speeds up, and unticking **Colours** on the map
   turns that off). The recording holds how far each spring is
   compressed, not the setup, so the drive is drawn with the setup and tyres selected on the page,
   and a line under it warns when that is most likely not the setup that was driven (the check sees

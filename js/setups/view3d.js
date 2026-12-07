@@ -170,7 +170,7 @@ export class View3D {
     const col = name => css.getPropertyValue(name).trim();
     const colours = { grid: col('--line'), chassis: col('--muted'), link: col('--data'), stop: col('--fg-strong'), arb: col('--fg-strong'),
       tyre: col('--fg'), box: col('--warn'), crew: col('--muted-text'), disc: col('--warn'), spring: col('--accent'), text: col('--muted-text'), pill: col('--bg'),
-      mark: col('--accent-text'), ground: col('--fg'), travel: col('--accent'), accel: col('--fg-strong'), brake: col('--brake'),
+      mark: col('--accent-text'), ground: col('--fg'), travel: col('--accent'), accel: col('--gforce'), brake: col('--brake'),
       air: col('--accent'), bump: col('--warn') };
     if (!this.scene) return;
     const segs = buildScene(this.scene, this.exaggerate);
@@ -232,6 +232,21 @@ export class View3D {
         ctx.strokeText(slide.text, p[0], p[1] + 4);
         ctx.fillStyle = colours.travel;
         ctx.fillText(slide.text, p[0], p[1] + 4);
+        ctx.textAlign = 'start';
+      }
+    }
+    // the g beyond the g arrow's tip, in the arrow's colour, the same way
+    const pull = accelLabel(this.scene);
+    if (pull) {
+      const p = this.project(pull.at, W, H);
+      if (p) {
+        ctx.textAlign = 'center';
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = colours.pill;
+        ctx.strokeText(pull.text, p[0], p[1] + 4);
+        ctx.fillStyle = colours.accel;
+        ctx.fillText(pull.text, p[0], p[1] + 4);
         ctx.textAlign = 'start';
       }
     }
@@ -535,7 +550,8 @@ export function layout(scene) {
  *                for a value that is not a number, or without boxes.
  *   scene.accel { lat, long } | null: with a pose, the g the car feels (what gAt gives: lat positive to the
  *                car's left, long positive accelerating): an arrow flat on the ground from the frame's
- *                origin, 1.5 m per g (x to the left, z forward), with a two-stroke head; none under 0.05 g
+ *                origin, 1.5 m per g (x to the left, z forward), with a two-stroke head, `--gforce` coloured and
+ *                2 wide, its size written beyond the tip (accelLabel); none under 0.05 g
  *                or for values that are not numbers. Not moved by the pose nor scaled by k.
  *   scene.travel { dir: [x, 0, z], angle } | null: with a pose, the car's direction of travel (a level unit
  *                vector in the level frame): an arrow flat on the ground (y = 0) from the frame's
@@ -760,10 +776,10 @@ export function buildScene(scene, k = 1) {
     if (Number.isFinite(len) && len >= ACCEL_MIN_G * ACCEL_M_PER_G) {
       const x = lat * ACCEL_M_PER_G / len, z = long * ACCEL_M_PER_G / len, tip = [lat * ACCEL_M_PER_G, 0, long * ACCEL_M_PER_G];
       const head = len < 2 * ACCEL_HEAD ? len / 2 : ACCEL_HEAD;
-      segs.push({ a: [0, 0, 0], b: tip, kind: 'accel', width: 1.5 });
+      segs.push({ a: [0, 0, 0], b: tip, kind: 'accel', width: 2 });
       for (const t of [TRAVEL_HEAD_ANGLE, -TRAVEL_HEAD_ANGLE]) {
         const c = Math.cos(t), s = Math.sin(t);
-        segs.push({ a: tip, b: [tip[0] - head * (x * c + z * s), 0, tip[2] - head * (z * c - x * s)], kind: 'accel', width: 1.5 });
+        segs.push({ a: tip, b: [tip[0] - head * (x * c + z * s), 0, tip[2] - head * (z * c - x * s)], kind: 'accel', width: 2 });
       }
     }
   }
@@ -773,6 +789,16 @@ const BRAKE_MIN = 0.02; // the brake pedal (0 to 1) from which the brake lights 
 const ACCEL_M_PER_G = 1.5, ACCEL_MIN_G = 0.05, ACCEL_HEAD = 0.2; // m per g, g, m
 const TRAVEL_ARROW = 1.5, TRAVEL_HEAD = 0.25, TRAVEL_HEAD_ANGLE = 25 * Math.PI / 180; // m, m, rad
 const TRAVEL_LABEL = 0.15; // the slide angle's label sits this far beyond the arrow's tip (m)
+
+/** The g arrow's label: the size of the g, two decimals and the unit (`0.89 g`), on the ground 0.15 m
+ *  beyond the arrow's tip along its direction. null without a pose, an arrow or a usable value. -> { text, at } */
+export function accelLabel(scene) {
+  if (!scene.pose || !scene.accel) return null;
+  const { lat, long } = scene.accel, g = Math.hypot(lat, long);
+  if (!Number.isFinite(g) || g < ACCEL_MIN_G) return null;
+  const d = g * ACCEL_M_PER_G + TRAVEL_LABEL;
+  return { text: `${g.toFixed(2)} g`, at: [lat / g * d, 0, long / g * d] };
+}
 
 /** The slide angle's label: the whole number of degrees, on the ground a little beyond the arrow's
  *  tip along its direction. null without a pose, a direction or an angle. -> { text, at } */

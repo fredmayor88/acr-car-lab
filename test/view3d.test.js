@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Axle } from '../js/setups/derived.js';
 import { Corner, rotation } from '../js/setups/kinematics.js';
-import { View3D, boxSegs, buildScene, crewSegs, layout, travelLabel } from '../js/setups/view3d.js';
+import { View3D, boxSegs, buildScene, crewSegs, layout, travelLabel, accelLabel } from '../js/setups/view3d.js';
 
 const json = p => JSON.parse(readFileSync(new URL(`../${p}`, import.meta.url), 'utf8'));
 
@@ -368,7 +368,7 @@ test('the g arrow: flat on the ground from the middle of the car, 1.5 m per g, w
   // braking at 0.6 g: the shaft runs back, 0.9 m
   let a = arrow({ lat: 0, long: -0.6 });
   assert.equal(a.length, 3, 'a shaft and two strokes');
-  for (const x of a) { assert.equal(x.width, 1.5); assert.equal(x.a[1], 0); assert.equal(x.b[1], 0); }
+  for (const x of a) { assert.equal(x.width, 2); assert.equal(x.a[1], 0); assert.equal(x.b[1], 0); }
   near(a[0].a, [0, 0, 0], 1e-12, 'from the origin, not moved by the pose');
   near(a[0].b, [0, 0, -0.9], 1e-12, 'shaft');
   const tip = a[0].b, sides = [];
@@ -395,7 +395,7 @@ test('the g arrow: flat on the ground from the middle of the car, 1.5 m per g, w
   assert.deepEqual(arrow({ lat: 0.2, long: -0.6 }, 10), arrow({ lat: 0.2, long: -0.6 }, 1));
   // drawn in --fg-strong, documented with the travel arrow
   const src = readFileSync(new URL('../js/setups/view3d.js', import.meta.url), 'utf8');
-  assert.match(src, /accel: col\('--fg-strong'\)/);
+  assert.match(src, /accel: col\('--gforce'\)/);
   const doc = src.slice(src.indexOf('The scene as line segments'), src.indexOf('export function buildScene'));
   assert.match(doc, /scene\.accel \{ lat, long \} \| null/);
 });
@@ -431,4 +431,24 @@ test('brake lights: two bars on the rear face of the rearmost box, thicker the h
   assert.match(src, /brake: col\('--brake'\)/);
   const doc = src.slice(src.indexOf('The scene as line segments'), src.indexOf('export function buildScene'));
   assert.match(doc, /scene\.brake/);
+});
+
+test('the g label: the size of the g with two decimals and the unit, 0.15 m beyond the arrow\'s tip, with a pose and an arrow only', () => {
+  const pose = { R: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], t: [0.1, 0.2, 0.3] };
+  const lab = accel => accelLabel({ ...scene, pose, accel });
+  let l = lab({ lat: 0, long: -0.6 });
+  assert.equal(l.text, '0.60 g');
+  near(l.at, [0, 0, -1.05], 1e-12, 'beyond the 0.9 m tip');
+  l = lab({ lat: 0.3, long: 0.4 });
+  assert.equal(l.text, '0.50 g');
+  near(l.at, [0.54, 0, 0.72], 1e-12, '0.9 m along [0.6, 0, 0.8]: the 0.75 m arrow and 0.15');
+  assert.equal(lab({ lat: 0.004, long: 0.999 }).text, '1.00 g');
+  assert.equal(lab({ lat: 0.03, long: 0.03 }), null);
+  assert.equal(lab(null), null);
+  assert.equal(lab({ lat: NaN, long: 0.5 }), null);
+  assert.equal(accelLabel({ ...scene, accel: { lat: 0, long: -0.6 } }), null, 'no pose');
+  const src = readFileSync(new URL('../js/setups/view3d.js', import.meta.url), 'utf8');
+  const draw = src.slice(src.indexOf('accelLabel(this.scene)'), src.indexOf("if (this.mode === 'push') this.drawHandles"));
+  assert.match(draw, /fillStyle = colours\.accel;/);
+  assert.ok(src.indexOf('travelLabel(this.scene)') < src.indexOf('accelLabel(this.scene)'), 'after the travel label');
 });

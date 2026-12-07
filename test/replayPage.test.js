@@ -646,7 +646,7 @@ test('drive round 10: the map is in a box with a Colours checkbox; red where the
 
 test('drive round 10: the README names the g arrow, the brake lights and the map colours', () => {
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
-  for (const phrase of ['a second arrow for the g on the car', 'red brake lights on the rear of the body', 'red where the car slows down and green where it speeds up, and the **Colours** box on the map turns that off']) {
+  for (const phrase of ['a second arrow for the g on the car', 'red brake lights on the rear of the body', 'red where the car slows down and green where it speeds up, and unticking **Colours** on the map turns that off']) {
     assert.ok(readme.includes(phrase), phrase);
   }
 });
@@ -660,4 +660,15 @@ test('drive round 11: the read-out\'s spring column is named Spring force, and S
   for (const f of ['js/setups/view3d.js', 'js/setups/telemetry.js', 'js/setups/replay.js']) {
     assert.ok(!readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').includes('Spring holds'), f);
   }
+});
+
+test('drive round 12: --gforce is in every theme block that has --brake; the README names the g number and the Colours wording is plain', () => {
+  const brake = [...css.matchAll(/--brake:#[0-9A-Fa-f]{6};/g)].length;
+  assert.ok(brake >= 3 && [...css.matchAll(/--gforce:#[0-9A-Fa-f]{6};/g)].length === brake);
+  assert.ok(css.includes('--gforce:#9A7400;') && css.includes('--gforce:#F2C230;'));
+  for (const block of css.split('}')) if (block.includes('--brake:#')) assert.ok(block.includes('--gforce:#'), block.slice(0, 60));
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
+  assert.ok(readme.includes('and unticking **Colours** on the map turns that off'));
+  assert.ok(!readme.includes('box on the map'));
+  assert.ok(readme.includes('a second arrow for the g on the car, with its size at the tip'));
 });
