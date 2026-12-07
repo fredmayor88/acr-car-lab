@@ -344,6 +344,72 @@ test('refusalText: a sentence for each refusal', () => {
   assert.equal(refusalText(new Error('the file is damaged')), 'Not saved: the file is damaged');
 });
 
+// ------------------------------------------------------------------ the recorded drives
+
+const INDEX = { now: 5000000, recording: true, keepSeconds: 900,
+  stretches: [{ id: 3, firstTime: 10, lastTime: 20, records: 4, startedAt: '2026-12-07T10:00:00Z', static: 'AAAA' }] };
+
+/** A fetch that is the app on 48620, with the two telemetry paths as `telemetry` answers them. */
+function telemetryApp(telemetry) {
+  const calls = [];
+  const fetch = async (url, init = {}) => {
+    calls.push({ url, init });
+    const u = new URL(url);
+    if (u.pathname === '/v1/status') return json(200, goodStatus());
+    return telemetry(u, init);
+  };
+  return { fetch, calls };
+}
+
+/** A body that arrives in these pieces, with its length announced. */
+const chunked = (pieces, status = 200) => {
+  const total = pieces.reduce((s, p) => s + p.length, 0);
+  const body = new ReadableStream({
+    start(c) { for (const p of pieces) c.enqueue(new Uint8Array(p)); c.close(); },
+  });
+  return new Response(body, { status, headers: { 'Content-Length': String(total), 'Content-Type': 'application/octet-stream' } });
+};
+
+test('telemetryIndex returns the index as the app gives it', async () => {
+  const app = telemetryApp(u => (u.pathname === '/v1/telemetry' ? json(200, INDEX) : json(404, { error: 'not-found' })));
+  const c = await connected(app);
+  assert.deepEqual(await c.telemetryIndex(), INDEX);
+  assert.equal(app.calls.at(-1).url, 'http://127.0.0.1:48620/v1/telemetry');
+});
+
+test('telemetryIndex: an app without the recorder (404) is no-telemetry; before find, unreachable', async () => {
+  const c = await connected(telemetryApp(() => json(404, { error: 'not-found' })));
+  await assert.rejects(c.telemetryIndex(), code('no-telemetry'));
+  const fresh = createCompanion({ fetch: telemetryApp(() => json(200, INDEX)).fetch, timeoutMs: 50 });
+  await assert.rejects(fresh.telemetryIndex(), code('unreachable'));
+  await assert.rejects(fresh.telemetryRecords({ stretch: 3 }), code('unreachable'));
+});
+
+test('telemetryRecords asks for one stretch\'s records, joins the pieces and reports progress', async () => {
+  const app = telemetryApp(u => (u.pathname === '/v1/telemetry/records' ? chunked([[1, 2, 3], [4, 5], [6]]) : json(404, {})));
+  const c = await connected(app);
+  const seen = [];
+  const bytes = await c.telemetryRecords({ stretch: 3, from: 10, to: 20, every: 100, onProgress: (got, total) => seen.push([got, total]) });
+  assert.equal(app.calls.at(-1).url, 'http://127.0.0.1:48620/v1/telemetry/records?stretch=3&from=10&to=20&every=100');
+  assert.ok(bytes instanceof Uint8Array);
+  assert.deepEqual([...bytes], [1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(seen, [[3, 6], [5, 6], [6, 6]]);
+  // from and to left out: the whole stretch; every left out: every record
+  await c.telemetryRecords({ stretch: 4 });
+  assert.equal(app.calls.at(-1).url, 'http://127.0.0.1:48620/v1/telemetry/records?stretch=4&every=1');
+});
+
+test('telemetryRecords: a stretch that is gone is no-stretch, an app without the recorder no-telemetry', async () => {
+  const gone = await connected(telemetryApp(() => json(404, { error: 'no-stretch' })));
+  await assert.rejects(gone.telemetryRecords({ stretch: 3, every: 1 }), code('no-stretch'));
+  const old = await connected(telemetryApp(() => json(404, { error: 'not-found' })));
+  await assert.rejects(old.telemetryRecords({ stretch: 3, every: 1 }), code('no-telemetry'));
+  const failed = await connected(telemetryApp(() => json(500, { error: 'failed', reason: 'out of memory' })));
+  await assert.rejects(failed.telemetryRecords({ stretch: 3 }), e => e.code === 'failed' && e.reason === 'out of memory');
+  const lost = await connected(telemetryApp(() => { throw new TypeError('Failed to fetch'); }));
+  await assert.rejects(lost.telemetryRecords({ stretch: 3 }), code('unreachable'));
+});
+
 test('PORTS, PROTOCOL and APP_NAME', () => {
   assert.deepEqual(PORTS, [48620, 48621, 48622]);
   assert.equal(PROTOCOL, 1);

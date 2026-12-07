@@ -64,23 +64,23 @@ test('calling flush() twice sends each event once', () => {
 
 // The Setups page counts what the player does with it, each once per page view: the way from
 // opening the save file to saving a setup through the companion app (with the two steps before the
-// app is there: a click on Get the app, and a Save click without the app), and whether the 3D view
-// is touched. The names are what the GoatCounter
+// app is there: a click on Get the app, and a Save click without the app), whether the 3D view
+// is touched, and whether a recorded drive is loaded and played. The names are what the GoatCounter
 // dashboard lists, so a rename here starts a new line there and ends the old one.
-test('the Setups page sends its eleven events, and the README names them', () => {
+test('the Setups page sends its thirteen events, and the README names them', () => {
   const src = readFileSync(new URL('../js/setups/page.js', import.meta.url), 'utf8');
   const sent = new Set([...src.matchAll(/'(setups-[a-z-]+)'/g)].map(m => m[1]));
   const names = ['setups-open-save', 'setups-open-save-error', 'setups-pick-default',
     'setups-pick-own', 'setups-edit-value', 'setups-click-wireframe',
     'setups-companion-connect', 'setups-companion-auto', 'setups-save-direct',
-    'setups-companion-get', 'setups-save-no-app'];
+    'setups-companion-get', 'setups-save-no-app', 'setups-replay-load', 'setups-replay-play'];
   assert.deepEqual([...sent].sort(), [...names].sort());
   // `track` is a setup's stage in that file, and a parameter of that name hides the import:
   // the save function once called the stage's name and saving failed. So the import has
   // another name there, and nothing calls a bare track().
   assert.match(src, /import \{ track as trackEvent \} from '\.\.\/tracking\.js';/);
   assert.doesNotMatch(src, /(?<![.\w])track\(/);
-  assert.equal([...src.matchAll(/trackEvent\(/g)].length, 10);
+  assert.equal([...src.matchAll(/trackEvent\(/g)].length, 12);
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
   for (const n of names) assert.ok(readme.includes('`' + n + '`'), n);
 });

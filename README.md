@@ -26,7 +26,7 @@ running game; what differs on the other cars is listed under "What differs from 
   uprights, tyres at their real width and radius, rims, discs at their real size. Drag to turn,
   right-drag to move the view, scroll or pinch to zoom, double-click to reset; **Angles ×10**
   makes toe and camber visible.
-- **Press and lift:** always on. Grab a dot over a wheel, or
+- **Press and lift:** on whenever no recorded drive is loaded (see **Replay a drive**). Grab a dot over a wheel, or
   anywhere on a dashed line (the centre line between the axles, or across an axle from wheel to
   wheel), and drag: down presses, up lifts (on a dashed line, left and right slides the hand along
   it). Each dashed line has a centre-of-mass point (the circle with two filled quarters), which
@@ -77,6 +77,27 @@ running game; what differs on the other cars is listed under "What differs from 
   which the game also accepts. It adds the setup to `CarSetupsDataSaveSlot.sav` as a new entry;
   nothing already in the file changes. The page then shows the setup just saved (its values are
   no longer unsaved changes).
+- **Replay a drive** (the Lancia Stratos only, for now; every other car's page says so and asks
+  the app nothing): a row under the 3D view, part of its panel. While the game runs, the
+  [companion app](#companion-app) keeps the last 15 minutes of the game's driving data; with the
+  app connected, **Replay a drive** lists the drives in it, newest first: the stage, when the drive
+  started, how long it took and how far it went (a pause in the game is left out; a drive of
+  another car is listed but cannot be loaded here). A loaded drive plays in the 3D view in slow
+  motion (0.05× to 1×, 0.25× at first): each wheel's travel, the front wheels' steering, the
+  body's pitch and roll, the ground each wheel ran on, and the numbers in the top left at that
+  moment (the tyre's load as recorded). The recording holds how far each spring is compressed, not
+  the setup, so the drive is drawn with the setup and tyres selected on the page, and a line
+  under it says whether that setup fits the recording at standstill (the check sees the adjuster
+  ring and the spring rate only). A changed setup draws the same recorded motion with other
+  geometry; it is not a prediction. Step one sample (3 ms) back or forward (held, it repeats), or
+  click or drag on the timeline: a trace of the largest spring compression of the four wheels,
+  with marks where a wheel was in the air (top) and where a bump stop was touched (bottom). Keys
+  while the controls have focus: Space plays and pauses, Left and Right step, with Shift 0.1 s.
+  Press and lift is off while a drive is loaded; **Close** forgets the drive and brings it back.
+  The page keeps the drive loaded last in the browser (IndexedDB, `js/setups/store.js`), so it is
+  there after a reload and without the app. The code: `js/setups/telemetry.js` (the records,
+  the drives, the marks, the ground), `js/setups/replay.js` (a moment drawn with the setup, the
+  check), the "replay" section of `js/setups/page.js`.
 
 The tab needs no game files from the player: the car (geometry, tyres, discs) ships with the
 site as `setups-data/<slug>.game.json`. The save file can come from the player's PC through an
@@ -123,15 +144,16 @@ How the numbers are made:
 ### What the page counts
 
 Like every page it is counted once per load (GoatCounter, under its own path
-`/<slug>/setups/`). It also sends eleven events through `js/tracking.js`, each at most once per page
+`/<slug>/setups/`). It also sends thirteen events through `js/tracking.js`, each at most once per page
 view: `setups-open-save` (a save file opened), `setups-open-save-error` (the file picked was not
 the setups file, or could not be read), `setups-pick-default` and `setups-pick-own` (a setup
 picked from the list), `setups-edit-value` (a value changed), `setups-click-wireframe` (a click
 or touch on the 3D view), `setups-companion-connect` (a click on **Connect** that reached the companion app),
 `setups-companion-auto` (a visit that connected to the app by itself, having connected before),
 `setups-save-direct` (a setup saved into the game through the companion app),
-`setups-companion-get` (a click on **Get the app**) and `setups-save-no-app` (a click on
-**Save setup…** while the app is not connected). No value, name or
+`setups-companion-get` (a click on **Get the app**), `setups-save-no-app` (a click on
+**Save setup…** while the app is not connected), `setups-replay-load` (a recorded drive loaded
+from the companion app) and `setups-replay-play` (**Play** pressed on a loaded drive). No value, name or
 file content is sent, only the event's name.
 
 ### Companion app

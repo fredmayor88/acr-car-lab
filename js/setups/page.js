@@ -19,6 +19,8 @@ import { addSetup, listSetups, parseSave, serializeSave, valuesFromSave } from '
 import { connectFailure, createCompanion, permissionState, refusalText, saveChanged, saveThrough,
   watchPermission } from './companion.js';
 import * as store from './store.js';
+import { RECORD_BYTES, columns, driveLine, drives, ground, join, marks } from './telemetry.js';
+import { buildReplay, checkSetup } from './replay.js';
 import { applyToSetups, compoundForSurface, isGearingParam, onChange as onSharedGearing,
   publish as publishGearing, read as readSharedGearing, readCurrent, recordFromSetups,
   writeCurrent } from '../gearSync.js';
@@ -104,6 +106,8 @@ async function boot() {
   rememberCurrent();
   shareGearing();
   renderAll();
+  // the drive replayed last, kept in the browser: there without the app (never asks the app)
+  if (S.game.replay) restoreReplay().catch(e => console.error(e));
   onSharedGearing(slug, takeGearing);
   // Back or Forward from the bfcache does not boot again
   window.addEventListener('pageshow', e => { if (e.persisted) takeGearing(readSharedGearing(slug)); });
@@ -910,7 +914,7 @@ const simKey = () => ({ values: S.current.values, weld: $('#weld').checked, comp
 const simCurrent = () => SIM.sim && SIM.built && ['values', 'weld', 'compound'].every(k => SIM.built[k] === simKey()[k]);
 
 function startSim() {
-  if (SIM.on || !S.measures) return;
+  if (SIM.on || !S.measures || S.replay) return;
   SIM.on = true;
   view.mode = 'push';
   showHelp(localStorage.getItem('acr-car-lab-pushhelp') === 'shown'); // hidden until asked for
@@ -1111,6 +1115,619 @@ function toggleHelp() {
   showHelp(on);
 }
 
+/** Press and lift off: its loop stops asking for frames and the view's handles go. */
+function stopSim() {
+  SIM.on = false;
+  cancelAnimationFrame(SIM.frame);
+  SIM.sim?.release();
+  view.mode = 'orbit';
+  view.grab = null;
+  view.handForce = 0;
+}
+
+// ------------------------------------------------------------------ replay of a recorded drive
+//
+// While the game runs, the companion app keeps the last 15 minutes of its physics packets
+// (js/setups/telemetry.js reads them). Here the page lists the drives in them, loads one and plays
+// it in the 3D view: the recorded motion drawn with the setup and tyres selected on the page
+// (js/setups/replay.js). Offered only on the cars whose data says so (car.replay); no other car's
+// page asks the app anything about recordings. The app is asked only when the list is opened or a
+// drive is loaded. The run loaded last is kept in the browser (store.js, key 'replay'): its columns
+// and its car, stage and start, never the raw records. While a run is loaded press and lift is off.
+
+const REPLAY_SPEEDS = [0.05, 0.1, 0.25, 0.5, 1];
+const REPLAY_FIRST_SPEED = 0.25;
+const SPEED_KEY = 'acr-car-lab-replayspeed'; // localStorage: the speed chosen last
+const REPEAT_MS = [400, 60]; // a step button held: the first repeat after, then one every
+
+// The list under "Replay a drive": state 'closed' | 'loading' | 'ready' | 'old' (an app without
+// the recorder) | 'failed'; drives as telemetry.drives gives them; stretches: the index's, for
+// the progress of a load; progress: while a drive loads, 0..1, else null.
+const RL = { state: 'closed', drives: [], stretches: [], error: '', progress: null };
+// The replay loop: on while a run is loaded. built: the setup the replay was built for
+// (replayKey); pending, changedAt: a change not built yet, and since when; corners: one
+// kinematics.Corner per wheel; forces: what the springs and stops hold, per mm of travel
+// (forcesKey: the setup they are for); trace: the timeline's trace, per pixel column.
+const RP = { on: false, frame: 0, last: 0, dirty: false, built: '', pending: '', changedAt: 0, corners: null,
+  forces: new Map(), forcesKey: '', trace: null };
+// Counts loads, restores and Close: one that finishes after a newer one started applies nothing.
+let replayRun = 0;
+// The same for opening the list.
+let listRun = 0;
+
+/** The speed chosen last, or the first speed. */
+function replaySpeed() {
+  const v = Number(localStorage.getItem(SPEED_KEY));
+  return REPLAY_SPEEDS.includes(v) ? v : REPLAY_FIRST_SPEED;
+}
+
+/** What the replay is built for: the tyres, and per axle the ring, spring, toe and tyre pressure. */
+function replayKey() {
+  const v = S.current.values;
+  return [S.compound, ...['Front', 'Rear'].flatMap(A => [`Suspensions.${A}.AdjusterRing`, `Suspensions.${A}.SpringStiffness`,
+    `Wheels.${A}.Toe`, `Wheels.${A}.TyrePressure`].map(id => v[id]))].join(' ');
+}
+
+/** The steering rod's length change the setup's toe gives this axle, as Axle.measure works it out. */
+function rodOf(w) {
+  const ax = S.axles[w];
+  return ax.hasToe ? ax.rodSign * (ax.values(axleValues(w, S.current.values)).toe || 0) : 0;
+}
+
+/** What replay.js needs of the page: the car, its axles, the setup and the tyres on screen. */
+function replayGiven() {
+  const comp = S.game.compounds[S.compound] ?? Object.values(S.game.compounds)[0];
+  const setup = {}, tyres = {}, pressure = {};
+  for (const w of ['front', 'rear']) {
+    const a = S.axles[w].values(axleValues(w, S.current.values));
+    setup[w] = { ring: a.ring, k: a.k, rod: rodOf(w) };
+    tyres[w] = comp[w].tyre;
+    pressure[w] = S.current.values[`Wheels.${cap(w)}.TyrePressure`];
+  }
+  return { car: S.game, axles: S.axles, setup, tyres, pressure };
+}
+
+/** The replay, its timeline marks and the setup check, for the setup on screen. */
+function rebuildReplay() {
+  const R = S.replay, given = replayGiven();
+  R.replay = buildReplay(R.cols, given);
+  R.marks = marks(R.cols, R.replay.travel, { front: S.axles.front.stopTravels().bump, rear: S.axles.rear.stopTravels().bump });
+  R.check = checkSetup(R.cols, given);
+  RP.built = RP.pending = replayKey();
+  RP.dirty = true;
+}
+
+/** A run onto the page: { cols, drive: { track, started } }. Starts paused, at its start. */
+function useReplay({ cols, drive }) {
+  S.replay = { cols, drive, replay: null, marks: [], check: null, time: cols.t[0] ?? 0, playing: false, speed: replaySpeed() };
+  RL.state = 'closed';
+  RL.progress = null;
+  RP.trace = null;
+  compute();
+  if (S.measures) rebuildReplay();
+  renderAll();
+}
+
+/** Keep the run in the browser: its columns, car, stage and start. */
+function keepReplay() {
+  const R = S.replay;
+  store.put('replay', { carModel: S.game.replay.carModel, track: R.drive.track, started: R.drive.started.getTime(), cols: R.cols })
+    .catch(e => console.warn('The drive could not be kept in the browser:', e));
+}
+
+/** The run kept from an earlier visit, on the page of the car it was driven with only. */
+async function restoreReplay() {
+  if (!S.game?.replay) return;
+  const run = ++replayRun;
+  const kept = await store.get('replay').catch(() => null);
+  if (run !== replayRun || !kept?.cols) return;
+  if (kept?.carModel !== S.game.replay.carModel) return;
+  try {
+    useReplay({ cols: kept.cols, drive: { track: kept.track, started: new Date(kept.started) } });
+  } catch (e) {
+    console.warn('The kept drive could not be shown:', e);
+    S.replay = null;
+    store.remove('replay').catch(() => {});
+    renderAll();
+  }
+}
+
+/** Close: the run is forgotten, here and in the browser, and press and lift is back. */
+function closeReplay() {
+  replayRun++;
+  RP.on = false;
+  cancelAnimationFrame(RP.frame);
+  S.replay = null;
+  RL.state = 'closed';
+  RL.progress = null;
+  store.remove('replay').catch(() => {});
+  SIM.dirty = true; // press and lift draws the car at once
+  renderAll();
+}
+
+/** The list of drives: the app's index, then an overview of each stretch, cut into drives. */
+async function openReplayList() {
+  if (!(COMPANION && S.comp.state === 'connected') || !S.game?.replay) return;
+  const run = ++listRun;
+  RL.state = 'loading';
+  RL.error = '';
+  renderReplayBar();
+  try {
+    const index = await companion.telemetryIndex();
+    const clockNow = Date.now();
+    const stretches = [];
+    for (const s of index.stretches) {
+      try {
+        stretches.push({ ...s, overview: columns(await companion.telemetryRecords({ stretch: s.id, every: 100 })) });
+      } catch (e) {
+        if (e.code !== 'no-stretch') throw e; // gone since the index: not listed
+      }
+    }
+    if (run !== listRun) return;
+    RL.drives = drives(stretches, index.recording, index.now, clockNow);
+    RL.stretches = index.stretches;
+    RL.state = 'ready';
+  } catch (e) {
+    if (run !== listRun) return;
+    if (e.code === 'unreachable') {
+      RL.state = 'closed';
+      await loseCompanion();
+      renderAll();
+      return;
+    }
+    RL.state = e.code === 'no-telemetry' ? 'old' : 'failed';
+    RL.error = e.message;
+  }
+  renderReplayBar();
+}
+
+/** The list open or closed (not while a drive loads). */
+function toggleReplayList() {
+  if (RL.progress !== null) return;
+  if (RL.state === 'closed') { openReplayList(); return; }
+  listRun++;
+  RL.state = 'closed';
+  renderReplayBar();
+}
+
+/**
+ * Load a drive of the list: every record of each of its parts, turned into columns part by part
+ * (the packet numbers jump over a pause, so never in one piece), then joined. A drive still being
+ * driven is loaded up to now. The bytes go as soon as their columns are made.
+ */
+async function loadDrive(d) {
+  if (!(COMPANION && S.comp.state === 'connected') || !S.game?.replay) return;
+  if (d.carModel !== S.game.replay.carModel) return;
+  const run = ++replayRun;
+  listRun++; // a list still being made is not wanted now
+  // the bytes expected, part by part: its share of its stretch's records, until the app says
+  const expect = d.parts.map(p => {
+    const s = RL.stretches.find(x => x.id === p.stretch);
+    const share = s && s.lastTime > s.firstTime ? Math.min(1, (p.to - p.from) / (s.lastTime - s.firstTime)) : 1;
+    return (s?.records ?? 0) * share * RECORD_BYTES;
+  });
+  let done = 0;
+  const progress = (k, got, total) => {
+    if (run !== replayRun) return;
+    if (total) expect[k] = total;
+    RL.progress = Math.min(1, (done + got) / Math.max(1, expect.reduce((a, b) => a + b, 0)));
+    const line = document.getElementById('replayprogress');
+    if (line) line.textContent = progressText();
+  };
+  RL.progress = 0;
+  renderReplayBar();
+  try {
+    const parts = [];
+    for (const [k, p] of d.parts.entries()) {
+      const last = k === d.parts.length - 1;
+      const bytes = await companion.telemetryRecords({ stretch: p.stretch, from: p.from, to: d.live && last ? undefined : p.to,
+        every: 1, onProgress: (got, total) => progress(k, got, total) });
+      if (run !== replayRun) return;
+      done += bytes.byteLength;
+      expect[k] = bytes.byteLength;
+      parts.push(columns(bytes));
+    }
+    useReplay({ cols: join(parts), drive: { track: d.track, started: d.started } });
+    keepReplay();
+    trackEvent('setups-replay-load');
+  } catch (e) {
+    if (run !== replayRun) return;
+    RL.progress = null;
+    if (e.code === 'unreachable') {
+      RL.state = 'closed';
+      await loseCompanion();
+      renderAll();
+      return;
+    }
+    // gone from the app since the list was made: the list again, as it is now
+    if (e.code === 'no-stretch') { openReplayList(); return; }
+    RL.state = e.code === 'no-telemetry' ? 'old' : 'failed';
+    RL.error = e.message;
+    renderReplayBar();
+  }
+}
+
+const progressText = () => `Loading… ${Math.floor(100 * (RL.progress ?? 0))}%`;
+
+/** m:ss.mmm */
+function clockText(s) {
+  const ms = Math.max(0, Math.round(s * 1000));
+  return `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}.${String(ms % 1000).padStart(3, '0')}`;
+}
+/** m:ss */
+function lengthText(s) {
+  const r = Math.round(s);
+  return `${Math.floor(r / 60)}:${String(r % 60).padStart(2, '0')}`;
+}
+
+/** The setup check's sentence. */
+function checkText(c) {
+  if (!c) return '';
+  if (c.state === 'fits') return 'It fits this recording at standstill.';
+  if (c.state === 'unchecked') return 'This run has no standstill to check the setup against.';
+  // too much of the run held at an end of the travel, and no standstill to say by how much
+  if (c.mm === null) return 'It does not fit this recording. Select the setup you drove.';
+  const n = c.mm >= 10 ? Math.round(c.mm) : c.mm.toFixed(1);
+  return `It does not fit this recording: the springs sit ${n} mm off at standstill. Select the setup you drove.`;
+}
+
+/** The two lines under the timeline: what the run is drawn with and the check; an edited setup. */
+function replayLines() {
+  const R = S.replay;
+  const tyres = S.data.compounds.find(c => c.id === S.compound)?.label ?? S.compound;
+  const edited = changed(P(), S.current.values, S.current.base).size > 0;
+  return [
+    h('p', { class: 'replayline' },
+      `Drawn with the setup and tyres selected here: "${S.current.name}", ${tyres}. Select what you drove in this run.`, ' ',
+      h('span', { class: R.check?.state === 'off' ? 'bad' : null }, checkText(R.check))),
+    edited && h('p', { class: 'replayline need' },
+      'This is the recorded motion drawn with your edited setup, not a prediction of how the car would drive.'),
+  ];
+}
+
+/** The drives under the button: loading, the app too old, none, or one line each. */
+function replayList() {
+  if (RL.progress !== null) return h('p', { class: 'replayline', id: 'replayprogress', role: 'status' }, progressText());
+  if (RL.state === 'closed') return null;
+  if (RL.state === 'loading') return h('p', { class: 'replayline hint', role: 'status' }, 'Loading…');
+  if (RL.state === 'old') return h('p', { class: 'replayline bad' }, 'This companion app is too old for replays. Get the current one.');
+  if (RL.state === 'failed') return h('p', { class: 'replayline bad' }, RL.error);
+  if (!RL.drives.length) {
+    return h('p', { class: 'replayline hint' }, 'No drive recorded yet. The companion app keeps the last 15 minutes of driving while the game runs.');
+  }
+  const now = new Date();
+  return h('ul', { class: 'replaylist' }, ...RL.drives.map(d => {
+    const line = [h('span', { class: 't' }, d.track), h('span', { class: 's' }, ` · ${driveLine(d, now)}`)];
+    if (d.carModel !== S.game.replay.carModel) {
+      // another car's run: listed, with its name, but it cannot be loaded here
+      return h('li', { class: 'other' }, ...line, h('span', { class: 's' }, `${d.carModel}: replay is not available for this car yet.`));
+    }
+    return h('li', {}, h('button', { type: 'button', onclick: () => loadDrive(d) }, ...line));
+  }));
+}
+
+/**
+ * The row under the 3D view. On a car without replay, one line saying so. With no run loaded:
+ * "Replay a drive" while the app is connected (it opens the list), else what is missing. With a
+ * run: the controls, the timeline and the two lines.
+ */
+function renderReplayBar() {
+  const bar = $('#replaybar');
+  if (!bar || !S.data || !S.game) return;
+  if (!S.game?.replay) {
+    bar.replaceChildren(h('p', { class: 'replayline hint' }, 'Replay is not available for this car yet.'));
+    return;
+  }
+  const connected = COMPANION && S.comp.state === 'connected';
+  if (!connected) { RL.state = 'closed'; RL.progress = null; } // the list is the app's
+  const focused = bar.contains(document.activeElement) ? document.activeElement.id : null;
+  const R = S.replay;
+  if (!R) {
+    bar.replaceChildren(connected
+      ? h('div', { class: 'replayrow' },
+        h('button', { type: 'button', class: 'pushbtn', id: 'replay-open', 'aria-expanded': String(RL.state !== 'closed'),
+          onclick: toggleReplayList }, 'Replay a drive'))
+      : h('p', { class: 'replayline hint' }, 'Replay a drive: needs the companion app connected.'),
+    ...[connected && replayList()].filter(Boolean));
+  } else {
+    const speed = h('select', { id: 'replay-speed', 'aria-label': 'Speed', title: 'Speed',
+      onchange: e => { R.speed = Number(e.target.value); localStorage.setItem(SPEED_KEY, String(R.speed)); } },
+      ...REPLAY_SPEEDS.map(s => h('option', { value: s, selected: s === R.speed }, `${s}×`)));
+    const timeline = h('canvas', { id: 'replaytl', tabindex: 0, 'aria-label': 'Timeline. Click or drag to set the time.',
+      title: 'Click or drag to set the time' });
+    timeline.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return;
+      timeline.focus();
+      timeline.setPointerCapture(e.pointerId);
+      seekTo(e);
+    });
+    timeline.addEventListener('pointermove', e => { if (timeline.hasPointerCapture(e.pointerId)) seekTo(e); });
+    bar.replaceChildren(
+      h('div', { class: 'replayctl' },
+        h('div', { class: 'replayrow' },
+          stepButton(-1, '|◀', 'replay-back', 'Back one sample (Left arrow; Shift: 0.1 s)'),
+          h('button', { type: 'button', class: 'pushbtn', id: 'replay-play', onclick: togglePlay }),
+          stepButton(1, '▶|', 'replay-fwd', 'Forward one sample (Right arrow; Shift: 0.1 s)'),
+          speed,
+          h('span', { class: 'replaytime', id: 'replaytime' }),
+          connected
+            ? h('button', { type: 'button', class: 'linkbtn', id: 'replay-stage', 'aria-expanded': String(RL.state !== 'closed'),
+              title: 'Replay another drive', onclick: toggleReplayList }, `${R.drive.track} ▾`)
+            : h('span', { class: 'replaystage' }, R.drive.track),
+          h('button', { type: 'button', class: 'linkbtn', id: 'replay-close', title: 'Forget this drive and go back to press and lift',
+            onclick: closeReplay }, 'Close')),
+        timeline),
+      h('div', { id: 'replaylines' }, ...replayLines().filter(Boolean)),
+      ...[connected && replayList()].filter(Boolean));
+    updateReplayControls();
+  }
+  if (focused) document.getElementById(focused)?.focus();
+  sizeView(); // the panel's height changed with the row
+}
+
+/** A step button: one sample each press, repeated while it is held. */
+function stepButton(dir, label, id, title) {
+  let timer = 0;
+  const stop = () => { clearTimeout(timer); timer = 0; };
+  const repeat = ms => { timer = setTimeout(() => { stepRecord(dir); repeat(REPEAT_MS[1]); }, ms); };
+  return h('button', { type: 'button', class: 'pushbtn', id, title, 'aria-label': title,
+    onpointerdown: e => {
+      if (e.button !== 0) return;
+      e.currentTarget.setPointerCapture(e.pointerId);
+      stop();
+      stepRecord(dir);
+      repeat(REPEAT_MS[0]);
+    },
+    onpointerup: stop, onpointercancel: stop, onlostpointercapture: stop,
+    // the keyboard's Enter (a pointer's press has already stepped)
+    onclick: e => { if (e.detail === 0) stepRecord(dir); } }, label);
+}
+
+/** The play button, the time and the timeline, as the run is now. Nothing is rebuilt. */
+function updateReplayControls() {
+  const R = S.replay;
+  if (!R) return;
+  const play = document.getElementById('replay-play');
+  if (play) {
+    const label = R.playing ? 'Pause (Space)' : 'Play (Space)';
+    if (play.title !== label) {
+      play.textContent = R.playing ? '❚❚' : '▶';
+      play.title = label;
+      play.setAttribute('aria-label', label);
+    }
+  }
+  const time = document.getElementById('replaytime');
+  const duration = R.replay?.duration ?? 0;
+  if (time) time.textContent = `${clockText(R.time - R.cols.t[0])} / ${lengthText(duration)}`;
+  drawTimeline();
+}
+
+/** The largest index of a rising array whose value is at most v; -1 if none. */
+function atOrBefore(A, v) {
+  let lo = 0, hi = A.length - 1;
+  while (lo <= hi) { const m = (lo + hi) >> 1; if (A[m] <= v) lo = m + 1; else hi = m - 1; }
+  return hi;
+}
+
+/** One sample forward or back from the time now, and pause. */
+function stepRecord(dir) {
+  const R = S.replay;
+  if (!R) return;
+  const T = R.cols.t, n = R.cols.n, eps = 1e-7;
+  const i = dir > 0 ? Math.min(n - 1, atOrBefore(T, R.time + eps) + 1) : Math.max(0, atOrBefore(T, R.time - eps));
+  R.time = T[i];
+  R.playing = false;
+  RP.dirty = true;
+  updateReplayControls();
+}
+
+/** Move the time by `dt` seconds, within the run, and pause. */
+function jumpBy(dt) {
+  const R = S.replay;
+  if (!R) return;
+  R.time = Math.max(R.cols.t[0], Math.min(R.cols.t[R.cols.n - 1], R.time + dt));
+  R.playing = false;
+  RP.dirty = true;
+  updateReplayControls();
+}
+
+/** Play or pause; Play at the end starts again from the start. */
+function togglePlay() {
+  const R = S.replay;
+  if (!R) return;
+  if (!R.playing) {
+    if (R.time >= R.cols.t[R.cols.n - 1]) R.time = R.cols.t[0];
+    trackEvent('setups-replay-play');
+  }
+  R.playing = !R.playing;
+  RP.dirty = true;
+  updateReplayControls();
+}
+
+/** The time at a pointer on the timeline. */
+function seekTo(e) {
+  const R = S.replay;
+  if (!R?.replay) return;
+  const r = e.currentTarget.getBoundingClientRect();
+  const f = Math.max(0, Math.min(1, (e.clientX - r.left) / (r.width || 1)));
+  R.time = R.cols.t[0] + f * R.replay.duration;
+  RP.dirty = true;
+  updateReplayControls();
+}
+
+/** Keys while the controls have focus: Space play/pause, Left/Right one sample, with Shift 0.1 s. */
+function replayKeys(e) {
+  if (!S.replay || !e.target.closest?.('.replayctl') || e.target.tagName === 'SELECT') return;
+  if (e.key === ' ') {
+    e.preventDefault(); // not also a click on the focused button
+    if (!e.repeat) togglePlay();
+  } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    e.preventDefault();
+    const dir = e.key === 'ArrowRight' ? 1 : -1;
+    if (e.shiftKey) jumpBy(dir * 0.1);
+    else stepRecord(dir);
+  }
+}
+/** A button takes Space on its release: that one is the play key's, not a click. */
+function replayKeyUp(e) {
+  if (S.replay && e.key === ' ' && e.target.closest?.('.replayctl') && e.target.tagName === 'BUTTON') e.preventDefault();
+}
+
+/**
+ * The timeline: the largest spring compression of the four wheels as a low trace, the marks
+ * (a wheel in the air along the top, a bump stop touched along the bottom), and the time now.
+ */
+function drawTimeline() {
+  const c = document.getElementById('replaytl'), R = S.replay;
+  if (!c || !R?.replay) return;
+  const dpr = window.devicePixelRatio || 1, W = c.clientWidth, H = c.clientHeight;
+  if (!W || !H) return;
+  if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) {
+    c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
+  }
+  const ctx = c.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  const css = getComputedStyle(c), col = name => css.getPropertyValue(name).trim();
+  const T = R.cols.t, span = R.replay.duration || 1;
+  const x = t => (t - T[0]) / span * W;
+  // per pixel column, the largest compression among its records (worked out once per width)
+  const cols = Math.max(1, Math.round(W));
+  if (!RP.trace || RP.trace.cols !== R.cols || RP.trace.n !== cols) {
+    const X = R.cols.suspensionTravel, n = R.cols.n, peak = new Float32Array(cols).fill(-Infinity);
+    let lo = Infinity, hi = -Infinity;
+    for (let i = 0; i < n; i++) {
+      const p = Math.min(cols - 1, Math.floor((T[i] - T[0]) / span * cols));
+      for (let k = 0; k < 4; k++) {
+        const v = X[i * 4 + k];
+        if (v > peak[p]) peak[p] = v;
+        if (v < lo) lo = v;
+        if (v > hi) hi = v;
+      }
+    }
+    for (let p = 1; p < cols; p++) if (peak[p] === -Infinity) peak[p] = peak[p - 1];
+    RP.trace = { cols: R.cols, n: cols, peak, lo, hi };
+  }
+  const { peak, lo, hi } = RP.trace;
+  const band = H - 14; // between the two rows of marks
+  ctx.fillStyle = col('--muted');
+  for (let p = 0; p < cols; p++) {
+    const v = peak[p] === -Infinity ? lo : peak[p];
+    const hgt = Math.max(1, band * 0.7 * (hi > lo ? (v - lo) / (hi - lo) : 0));
+    ctx.fillRect(p * W / cols, H - 7 - hgt, W / cols + 0.5, hgt);
+  }
+  for (const m of R.marks) {
+    ctx.fillStyle = col(m.kind === 'air' ? '--accent' : '--warn');
+    const a = x(m.from);
+    ctx.fillRect(a, m.kind === 'air' ? 0 : H - 5, Math.max(2, x(m.to) - a), 5);
+  }
+  ctx.fillStyle = col('--fg-strong');
+  ctx.fillRect(Math.round(x(R.time)) - 1, 0, 2, H);
+}
+
+/** Press and lift off, and the replay's own loop on. */
+function startReplay() {
+  if (RP.on || !S.measures || !S.replay) return;
+  stopSim();
+  $('#simhelp').hidden = true;
+  RP.on = true;
+  RP.last = 0;
+  RP.dirty = true;
+  RP.frame = requestAnimationFrame(replayFrame);
+}
+
+/**
+ * The replay's loop, in press and lift's place: the time moves on while playing, the moment is
+ * drawn when anything changed. A changed setup is built into the replay once it stops changing
+ * (building takes a moment); until then the replay as built stands in.
+ */
+function replayFrame(ts) {
+  if (!RP.on) return;
+  RP.frame = requestAnimationFrame(replayFrame);
+  const R = S.replay;
+  if (!R || !S.measures) return;
+  const now = performance.now();
+  const key = replayKey();
+  if (key !== RP.built && key !== RP.pending) { RP.pending = key; RP.changedAt = now; }
+  if (!R.replay || (key !== RP.built && !(now - RP.changedAt < 300))) {
+    rebuildReplay();
+    const lines = document.getElementById('replaylines');
+    if (lines) lines.replaceChildren(...replayLines().filter(Boolean));
+  }
+  if (R.playing) {
+    const end = R.cols.t[R.cols.n - 1];
+    R.time = Math.min(end, R.time + (RP.last ? Math.min(0.1, (ts - RP.last) / 1000) : 0) * R.speed);
+    if (R.time >= end) R.playing = false;
+    RP.dirty = true;
+  }
+  RP.last = ts;
+  if (!RP.dirty) return;
+  RP.dirty = false;
+  drawMoment();
+  updateReplayControls();
+}
+
+/**
+ * What the springs and stops hold at the wheel at this travel (N), for the setup on screen:
+ * Axle.forces at each millimetre (worked out once each), straight between them.
+ */
+function forcesAt(w, travel) {
+  const key = replayKey();
+  if (RP.forcesKey !== key) { RP.forces.clear(); RP.forcesKey = key; }
+  const ax = S.axles[w], a = ax.values(axleValues(w, S.current.values)), rod = rodOf(w);
+  const at = mm => {
+    const id = `${w} ${mm}`;
+    if (!RP.forces.has(id)) {
+      let f = null;
+      try {
+        const F = ax.forces(mm / 1000, rod, a.ring, a.k);
+        f = { spring: F.spring * F.mrS, bump: F.up * F.mrUp, droop: F.down * F.mrDn };
+      } catch { /* past what the links reach */ }
+      RP.forces.set(id, f);
+    }
+    return RP.forces.get(id);
+  };
+  const i = Math.floor(travel * 1000), u = travel * 1000 - i;
+  const A = at(i) ?? at(i + 1), B = at(i + 1) ?? A;
+  if (!A) return { spring: 0, bump: 0, droop: 0 };
+  return { spring: A.spring + (B.spring - A.spring) * u, bump: A.bump + (B.bump - A.bump) * u, droop: A.droop + (B.droop - A.droop) * u };
+}
+
+/** The moment at the run's time, in the 3D view and its read-out. */
+function drawMoment() {
+  const R = S.replay, mo = R.replay?.at(R.time);
+  if (!mo) return;
+  if (!RP.corners) {
+    RP.corners = Object.fromEntries(['front', 'rear'].map(w => [w, { 1: new Corner(S.axles[w].susp), [-1]: new Corner(S.axles[w].susp) }]));
+  }
+  const deg = r => r * 180 / Math.PI;
+  const axles = {}, snap = [], arb = {};
+  for (const w of ['front', 'rear']) {
+    const M = S.measures[w], ax = S.axles[w], rod = rodOf(w);
+    const states = {}, heights = {}, angles = {}, travel = {};
+    for (const wh of mo.wheels.filter(x => x.w === w)) {
+      const st = RP.corners[w][wh.side].solve(wh.travel, rod);
+      states[wh.side] = st;
+      travel[wh.side] = wh.travel;
+      // the body frame at rest: the pose places it
+      heights[wh.side] = M.loadedRadius - M.m.travel;
+      angles[wh.side] = {
+        toeOut: -deg(st.toeIn - ax.design.toeIn),
+        camber: (S.current.values[`Wheels.${cap(w)}.Camber`] ?? ax.hub.StaticCamber ?? 0) + deg(st.camber - ax.design.camber),
+      };
+      const F = forcesAt(w, wh.travel);
+      snap.push({ w, side: wh.side, fromRest: wh.travel - M.m.travel, force: F.spring, tyre: wh.load,
+        squash: M.tyre.radius - wh.radius, airborne: wh.airborne, stops: { bump: F.bump, droop: F.droop } });
+    }
+    axles[w] = { axle: ax, m: M.m, tyre: M.tyre, disc: M.disc, loadedRadius: M.loadedRadius, states, heights, angles };
+    // the anti-roll bar, as press and lift works it out: its rate times the two sides' difference
+    arb[w] = setupFor(w).arb * (travel[1] - travel[-1]);
+  }
+  const steer = { front: Object.fromEntries(mo.wheels.filter(x => x.w === 'front').map(x => [x.side, x.steer])) };
+  view.set({ car: S.game, axles, pose: mo.pose, steer, ground: ground(R.cols, mo.index) });
+  renderReadout(snap, arb);
+}
+
 // ------------------------------------------------------------------ rendering
 
 function layout() {
@@ -1121,36 +1738,39 @@ function layout() {
       h('div', { class: 'setmain' },
         h('section', { class: 'viewer' },
           h('div', { class: 'panel viewpanel' },
-            h('canvas', { id: 'view', 'aria-label': 'The running gear in 3D. Drag to turn, right-drag to move the view, scroll or pinch to zoom, double-click to reset.' }),
-            h('div', { class: 'viewctl' },
-              h('div', { class: 'viewrow' },
-                ...['three', 'front', 'side', 'top'].map(v => h('button', { type: 'button', onclick: () => view.setView(v) },
-                  { three: '3D', front: 'Front', side: 'Side', top: 'Top' }[v])),
-                h('label', { class: 'exag' }, h('input', { type: 'checkbox', id: 'exag', onchange: e => { view.exaggerate = e.target.checked ? 10 : 1; view.draw(); } }), 'Angles ×10'))),
-            // the display and simulation options, bottom right
-            h('div', { class: 'viewctl viewopts' },
-              h('div', { class: 'viewrow' },
-                h('label', { class: 'exag weld', id: 'weldbox', hidden: true },
-                  h('input', { type: 'checkbox', id: 'weld' }), 'Wheels welded'),
-                h('label', { class: 'exag' },
-                  h('input', { type: 'checkbox', id: 'boxes', onchange: e => { view.showBoxes = e.target.checked; view.draw(); } }), 'Collision boxes'),
-                h('label', { class: 'exag' },
-                  h('input', { type: 'checkbox', id: 'units', onchange: () => renderReadout(...lastReadout) }), 'kN'),
-                h('label', { class: 'exag' },
-                  h('input', { type: 'checkbox', id: 'tyres', checked: true, onchange: e => { view.showTyres = e.target.checked; view.draw(); } }), 'Tyres'),
-                h('label', { class: 'exag', id: 'dampbox', hidden: true },
-                  h('input', { type: 'checkbox', id: 'nodamp', onchange: e => {
-                    if (SIM.sim) { SIM.sim.dampers = !e.target.checked; SIM.dirty = true; }
-                  } }), 'Dampers off'),
-                h('label', { class: 'exag' },
-                  h('input', { type: 'checkbox', id: 'float', checked: true,
-                    onchange: e => setFloat(e.target.checked) }), 'Float on top'))),
-            h('div', { class: 'viewempty', id: 'viewempty' }),
-            h('div', { class: 'readout', id: 'readout', hidden: true }),
-            h('div', { class: 'simhelp', id: 'simhelp', hidden: true }),
-            h('div', { class: 'warnbox', id: 'warnbox', hidden: true, role: 'status' }),
-            h('button', { type: 'button', class: 'helpbtn', id: 'helpbtn', hidden: true, 'aria-expanded': 'false',
-              'aria-controls': 'simhelp', 'aria-label': 'How the 3D view works', onclick: toggleHelp }, '?'),
+            // the canvas and what is drawn over it; the replay's row under it, in the same panel
+            h('div', { class: 'viewstage' },
+              h('canvas', { id: 'view', 'aria-label': 'The running gear in 3D. Drag to turn, right-drag to move the view, scroll or pinch to zoom, double-click to reset.' }),
+              h('div', { class: 'viewctl' },
+                h('div', { class: 'viewrow' },
+                  ...['three', 'front', 'side', 'top'].map(v => h('button', { type: 'button', onclick: () => view.setView(v) },
+                    { three: '3D', front: 'Front', side: 'Side', top: 'Top' }[v])),
+                  h('label', { class: 'exag' }, h('input', { type: 'checkbox', id: 'exag', onchange: e => { view.exaggerate = e.target.checked ? 10 : 1; view.draw(); } }), 'Angles ×10'))),
+              // the display and simulation options, bottom right
+              h('div', { class: 'viewctl viewopts' },
+                h('div', { class: 'viewrow' },
+                  h('label', { class: 'exag weld', id: 'weldbox', hidden: true },
+                    h('input', { type: 'checkbox', id: 'weld' }), 'Wheels welded'),
+                  h('label', { class: 'exag' },
+                    h('input', { type: 'checkbox', id: 'boxes', onchange: e => { view.showBoxes = e.target.checked; view.draw(); } }), 'Collision boxes'),
+                  h('label', { class: 'exag' },
+                    h('input', { type: 'checkbox', id: 'units', onchange: () => renderReadout(...lastReadout) }), 'kN'),
+                  h('label', { class: 'exag' },
+                    h('input', { type: 'checkbox', id: 'tyres', checked: true, onchange: e => { view.showTyres = e.target.checked; view.draw(); } }), 'Tyres'),
+                  h('label', { class: 'exag', id: 'dampbox', hidden: true },
+                    h('input', { type: 'checkbox', id: 'nodamp', onchange: e => {
+                      if (SIM.sim) { SIM.sim.dampers = !e.target.checked; SIM.dirty = true; }
+                    } }), 'Dampers off'),
+                  h('label', { class: 'exag' },
+                    h('input', { type: 'checkbox', id: 'float', checked: true,
+                      onchange: e => setFloat(e.target.checked) }), 'Float on top'))),
+              h('div', { class: 'viewempty', id: 'viewempty' }),
+              h('div', { class: 'readout', id: 'readout', hidden: true }),
+              h('div', { class: 'simhelp', id: 'simhelp', hidden: true }),
+              h('div', { class: 'warnbox', id: 'warnbox', hidden: true, role: 'status' }),
+              h('button', { type: 'button', class: 'helpbtn', id: 'helpbtn', hidden: true, 'aria-expanded': 'false',
+                'aria-controls': 'simhelp', 'aria-label': 'How the 3D view works', onclick: toggleHelp }, '?')),
+            h('div', { class: 'replaybar', id: 'replaybar', onkeydown: replayKeys, onkeyup: replayKeyUp }),
             resizeBar())),
         h('section', { class: 'measures', id: 'measures' }),
         h('section', { class: 'editor', id: 'editor' }))));
@@ -1168,20 +1788,20 @@ function layout() {
   view.onRelease = () => SIM.sim?.release();
   view.onSlide = (x, z) => { SIM.sim?.moveGrab(x, z); SIM.dirty = true; };
   if (DEV) window.__setupsView = view; // local testing only: lets a script find the handles
-  onThemeChange(() => view.draw());
+  onThemeChange(() => { view.draw(); drawTimeline(); });
 }
 let view;
 
 function renderAll() {
   if (!S.data) return;
   compute();
-  renderStatus(); renderList(); renderMeasures(); renderEditor(); renderWarnings(); renderView();
-  if (!simCurrent()) renderReadout();
+  renderStatus(); renderList(); renderMeasures(); renderEditor(); renderWarnings(); renderView(); renderReplayBar();
+  if (!simCurrent() && !S.replay) renderReadout();
   if (S.measures) {
-    $('#weldbox').hidden = false;
-    $('#dampbox').hidden = false;
-    $('#helpbtn').hidden = false;
-    startSim();
+    // the welding, the dampers and the help are press and lift's: off while a run is loaded
+    for (const id of ['#weldbox', '#dampbox', '#helpbtn']) $(id).hidden = !!S.replay;
+    if (S.replay) startReplay();
+    else startSim();
   }
 }
 
@@ -1577,7 +2197,7 @@ function setLive(p, v) {
     compute();
     renderMeasures();
     renderView();
-    renderReadout();
+    if (!S.replay) renderReadout(); // a loaded run shows its moment (replayFrame)
     const hint = row.querySelector('.phint');
     if (hint) hint.replaceChildren(hintFor(p));
   }));
@@ -1619,6 +2239,8 @@ function renderEditor() {
 
 function renderView() {
   const empty = $('#viewempty');
+  // a loaded run draws (replayFrame), with the setup as it is now
+  if (S.replay && S.measures) { empty.hidden = true; RP.dirty = true; return; }
   // the live simulation draws, unless the setup just changed and it is not rebuilt yet
   if (simCurrent() && S.measures) { empty.hidden = true; return; }
   if (!S.measures) {

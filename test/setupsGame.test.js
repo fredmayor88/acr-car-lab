@@ -42,6 +42,18 @@ test('every disc a setup can pick has its size in the game data', () => {
   }
 });
 
+test('replay is offered on the Stratos alone, with the name the game gives the car', () => {
+  for (const slug of slugs) {
+    const { car } = json(`setups-data/${slug}.game.json`);
+    if (slug !== 'lancia-stratos') { assert.equal(car.replay, undefined, slug); continue; }
+    assert.deepEqual(car.replay, { carModel: 'Lancia Stratos HF' });
+    assert.equal(car.replay.carModel, car.name);
+  }
+  // written by the tool that builds the file, from its table
+  const tool = readFileSync('tools/build_setups_game.mjs', 'utf8');
+  assert.match(tool, /const REPLAY = \{ 'lancia-stratos': \{ carModel: 'Lancia Stratos HF' \} \};/);
+});
+
 test('the page loads the shipped data and has no game-file reader of its own', () => {
   const src = readFileSync('js/setups/page.js', 'utf8');
   assert.match(src, /setups-data\/\$\{slug\}\.game\.json/);
@@ -58,8 +70,10 @@ test('the shipped game data is what the reader gets from the installed game', { 
     const data = json(`setups-data/${slug}.json`);
     const discs = data.params.filter(p => p.suffix === 'Disc').flatMap(p => p.options.map(o => o.id));
     const car = await loadCar(paks, schemas, { asset: data.asset, wheelsSet: data.wheelsSet, discs });
-    // through JSON, as the file holds it: undefined fields drop out the same way
-    assert.deepEqual(json(`setups-data/${slug}.game.json`).car, JSON.parse(JSON.stringify(car)),
+    // through JSON, as the file holds it: undefined fields drop out the same way. `replay` is the
+    // tool's own switch, not read from the game (the test above)
+    const { replay, ...shipped } = json(`setups-data/${slug}.game.json`).car;
+    assert.deepEqual(shipped, JSON.parse(JSON.stringify(car)),
       `${slug}: the install differs from the shipped data; run node tools/build_setups_game.mjs`);
     assert.deepEqual(json(`setups-data/${slug}.game.json`).stages, await loadStages(paks, schemas), `${slug}: stages`);
   }

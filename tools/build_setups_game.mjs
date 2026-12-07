@@ -22,6 +22,11 @@ const PAKS = at >= 0 ? args.splice(at, 2)[1]
   : 'C:/Program Files (x86)/Steam/steamapps/common/Assetto Corsa Rally/acr/Content/Paks';
 if (!existsSync(PAKS)) throw new Error(`No game install at ${PAKS}: pass --paks <the Paks folder>`);
 
+// The cars whose page offers the replay of a recorded drive, with the car's name as the game's
+// recordings give it (`carModel`). Not read from the game: switched on per car once a recording of
+// it has confirmed the page's model.
+const REPLAY = { 'lancia-stratos': { carModel: 'Lancia Stratos HF' } };
+
 const read = p => JSON.parse(readFileSync(new URL(p, ROOT), 'utf8'));
 const slugs = args.length ? args
   : readdirSync(new URL('setups-data/', ROOT)).filter(n => /^[a-z0-9-]+\.json$/.test(n)).map(n => n.slice(0, -5));
@@ -38,6 +43,7 @@ for (const slug of slugs) {
   // every disc a setup can pick, so the page can size whichever one is chosen
   const discs = data.params.filter(p => p.suffix === 'Disc').flatMap(p => p.options.map(o => o.id));
   const car = await loadCar(paks, schemas, { asset: data.asset, wheelsSet: data.wheelsSet, discs });
+  if (REPLAY[slug]) car.replay = REPLAY[slug];
   // the game version is the one build_setups_data.py read from this same install
   const doc = { slug, gameVersion: data.gameVersion, car, stages };
   writeFileSync(new URL(`setups-data/${slug}.game.json`, ROOT), JSON.stringify(doc, null, 1) + '\n');

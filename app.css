@@ -602,3 +602,31 @@ body.vresizing,body.vresizing *{cursor:ns-resize !important;user-select:none}
 .bumpzone{background:var(--warn-text);opacity:.45}
 .droopzone{background:var(--accent);opacity:.45}
 .tnow{position:absolute;left:-1px;right:-1px;height:2px;margin-bottom:-1px;background:var(--fg-strong)}
+
+/* the replay of a recorded drive: a row under the 3D view, in its panel (it floats and pins with it) */
+.viewstage{position:relative}
+.replaybar{border-top:1px solid var(--line);padding:7px 12px 13px;font-size:12.5px}
+.replayrow{display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap}
+.replaybar .pushbtn{font:12px -apple-system,"Segoe UI",sans-serif;color:var(--muted-text);background:var(--surface);
+  border:1px solid var(--line);border-radius:2px;padding:4px 9px;cursor:pointer;touch-action:manipulation}
+.replaybar .pushbtn:hover{color:var(--accent-text);border-color:var(--accent-edge)}
+.replaybar .pushbtn[aria-expanded="true"]{color:var(--accent-text);border-color:var(--accent);background:var(--accent-wash)}
+.replaybar .pushbtn:focus-visible,.replaybar select:focus-visible,#replaytl:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+#replay-play{min-width:34px}
+.replaybar select{font-size:12px;padding:4px 6px;min-width:0}
+.replaytime{font:12px "SF Mono",Menlo,Consolas,monospace;color:var(--fg-strong);min-width:16ch}
+.replaystage{color:var(--fg)}
+#replay-close{margin-left:auto}
+#replaytl{display:block;width:100%;height:34px;margin:8px 0 2px;cursor:pointer;touch-action:none}
+.replayline{margin:6px 0 0;color:var(--fg);line-height:1.45}
+.replayline.hint{margin:0}
+.replayline.need{color:var(--muted-text);font-style:italic}
+.replaylist{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:2px;max-height:190px;overflow:auto}
+.replaylist button,.replaylist li.other{display:block;width:100%;box-sizing:border-box;text-align:left;font:inherit;
+  color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:2px;padding:6px 9px}
+.replaylist button{cursor:pointer}
+.replaylist button:hover{border-color:var(--accent-edge)}
+.replaylist button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.replaylist .t{font-weight:600;color:var(--fg-strong)}
+.replaylist .s{font-size:11.5px;color:var(--muted-text)}
+.replaylist li.other .s:last-child{display:block;margin-top:2px}

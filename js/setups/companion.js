@@ -1,5 +1,5 @@
 // Client for the companion app: a small Windows program that lets the page read and write the
-// game's save file over plain HTTP on 127.0.0.1. Self-contained on purpose: `fetch` is given,
+// game's save file, and read the driving it recorded, over plain HTTP on 127.0.0.1. Self-contained on purpose: `fetch` is given,
 // nothing is imported from the page, so it runs in Node tests with a fake app.
 //
 // No request sets `mode`, `credentials` or `targetAddressSpace`: the browser's defaults are what
@@ -11,6 +11,8 @@ export const APP_NAME = 'acr-car-lab-companion';
 
 /** Reads and writes are not the search for the app, so they get a generous fixed limit. */
 const TRANSFER_TIMEOUT_MS = 10000;
+/** A drive's records: 15 minutes of them are about 245 MB. */
+const RECORDS_TIMEOUT_MS = 5 * 60 * 1000;
 
 /** The refusals of PUT /v1/save, by status. Anything else is 'failed'. */
 const REFUSALS = { 423: 'game-running', 409: 'changed', 428: 'no-if-match', 404: 'no-save', 400: 'not-a-setups-save' };
@@ -20,7 +22,9 @@ const PERMISSION = 'loopback-network';
 
 /**
  * code: 'unreachable' | 'too-old' | 'game-running' | 'changed' | 'no-if-match' | 'no-save' |
- * 'not-a-setups-save' | 'failed'. reason: for 'failed', what the app said went wrong, when it said.
+ * 'not-a-setups-save' | 'no-telemetry' (an app without the recorder) | 'no-stretch' (the
+ * recording asked for is no longer kept) | 'failed'. reason: for 'failed', what the app said went
+ * wrong, when it said.
  */
 export class CompanionError extends Error {
   constructor(code, message, reason) {
@@ -48,6 +52,46 @@ async function call(fetch, port, path, init, ms) {
     return { status: res.status, etag: res.headers.get('ETag'), bytes: new Uint8Array(await res.arrayBuffer()) };
   })();
   work.catch(() => {}); // if the timeout wins, the late rejection is not an unhandled one
+  try {
+    return await Promise.race([work, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * A GET whose body is read as it arrives, with onProgress(received, total) after each piece
+ * (total: the announced length, 0 when there was none). The time limit covers the whole body.
+ * Resolves to { status, bytes }; rejects on a network failure or timeout.
+ */
+async function download(fetch, port, path, ms, onProgress) {
+  const ctl = new AbortController();
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => { ctl.abort(); reject(new Error('timeout')); }, ms);
+  });
+  const work = (async () => {
+    const res = await fetch(`http://127.0.0.1:${port}${path}`, { signal: ctl.signal });
+    if (res.status !== 200 || !res.body) return { status: res.status, bytes: new Uint8Array(await res.arrayBuffer()) };
+    const total = Number(res.headers.get('Content-Length')) || 0;
+    // into one buffer of the announced size: a large drive is never held twice
+    let out = new Uint8Array(total), received = 0;
+    const reader = res.body.getReader();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (received + value.byteLength > out.byteLength) {
+        const grown = new Uint8Array(Math.max(received + value.byteLength, 2 * out.byteLength));
+        grown.set(out.subarray(0, received));
+        out = grown;
+      }
+      out.set(value, received);
+      received += value.byteLength;
+      onProgress?.(received, total);
+    }
+    return { status: 200, bytes: received === out.byteLength ? out : out.slice(0, received) };
+  })();
+  work.catch(() => {});
   try {
     return await Promise.race([work, timeout]);
   } finally {
@@ -147,7 +191,46 @@ export function createCompanion({ fetch, timeoutMs = 1000 }) {
       ?? new CompanionError('failed', 'The companion app could not write the save');
   }
 
-  return { find, status, readSave, writeSave, get port() { return port; } };
+  /**
+   * The recorded driving the app keeps: { now, recording, keepSeconds, stretches: [{ id,
+   * firstTime, lastTime, records, startedAt, static }] } (times in µs on the app's clock).
+   */
+  async function telemetryIndex() {
+    const res = await request('/v1/telemetry', {}, TRANSFER_TIMEOUT_MS);
+    if (res.status === 404) throw new CompanionError('no-telemetry', 'The companion app keeps no recordings');
+    const body = res.status === 200 ? parseJson(res.bytes) : null;
+    if (body && Array.isArray(body.stretches)) return body;
+    throw appFailure(res, 'The companion app could not list its recordings')
+      ?? new CompanionError('failed', `Unexpected answer ${res.status}`);
+  }
+
+  /**
+   * One stretch's 808-byte records, from `from` to `to` (µs; left out: its start, its end),
+   * every `every`-th. onProgress(received, total) while they arrive. -> Uint8Array
+   */
+  async function telemetryRecords({ stretch, from, to, every = 1, onProgress } = {}) {
+    const q = new URLSearchParams({ stretch: String(stretch) });
+    if (from != null) q.set('from', String(from));
+    if (to != null) q.set('to', String(to));
+    q.set('every', String(every));
+    let res;
+    try {
+      res = await download(fetch, kept(), `/v1/telemetry/records?${q}`, RECORDS_TIMEOUT_MS, onProgress);
+    } catch (e) {
+      if (e instanceof CompanionError) throw e;
+      throw new CompanionError('unreachable', 'The companion app did not answer');
+    }
+    if (res.status === 200) return res.bytes;
+    if (res.status === 404) {
+      throw parseJson(res.bytes)?.error === 'no-stretch'
+        ? new CompanionError('no-stretch', 'That recording is no longer kept')
+        : new CompanionError('no-telemetry', 'The companion app keeps no recordings');
+    }
+    throw appFailure(res, 'The companion app could not hand over the recording')
+      ?? new CompanionError('failed', `Unexpected answer ${res.status}`);
+  }
+
+  return { find, status, readSave, writeSave, telemetryIndex, telemetryRecords, get port() { return port; } };
 }
 
 /**
