@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { columns, slice, join, staticNames, drives, driveLine, marks, ground, gearText, playStep, mapLine, mapAround, zoomSpan, followSpan, panSpan,
+import { columns, slice, join, staticNames, drives, driveLine, marks, ground, gearText, playStep, playKey, mapLine, mapAround, zoomSpan, followSpan, panSpan,
   FIELDS, RECORD_BYTES, PACKET_BYTES } from '../js/setups/telemetry.js';
 import { levelFrame } from '../js/setups/replay.js';
 
@@ -454,6 +454,13 @@ test('gearText: the game counts 0 reverse, 1 neutral, 2 first gear', () => {
   assert.equal(gearText(1), 'N');
   assert.equal(gearText(2), '1');
   assert.equal(gearText(6), '5');
+});
+
+test('playKey: Space and Shift+Space pause while playing, in either direction; else play forward, or backwards with Shift', () => {
+  assert.equal(playKey(true, false), 'pause');
+  assert.equal(playKey(true, true), 'pause');
+  assert.equal(playKey(false, false), 1);
+  assert.equal(playKey(false, true), -1);
 });
 
 test('playStep moves the time by seconds x speed x direction, within the run', () => {

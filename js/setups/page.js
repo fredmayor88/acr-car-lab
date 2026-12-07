@@ -19,8 +19,8 @@ import { addSetup, listSetups, parseSave, serializeSave, valuesFromSave } from '
 import { connectFailure, createCompanion, permissionState, refusalText, saveChanged, saveThrough,
   watchPermission } from './companion.js';
 import * as store from './store.js';
-import { RECORD_BYTES, columns, driveLine, drives, followSpan, gearText, ground, join, mapAround, marks, panSpan, playStep,
-  zoomSpan } from './telemetry.js';
+import { RECORD_BYTES, columns, driveLine, drives, followSpan, gearText, ground, join, mapAround, marks, panSpan, playKey,
+  playStep, zoomSpan } from './telemetry.js';
 import { buildReplay, checkSetup, levelFrame } from './replay.js';
 import { applyToSetups, compoundForSurface, isGearingParam, onChange as onSharedGearing,
   publish as publishGearing, read as readSharedGearing, readCurrent, recordFromSetups,
@@ -1670,12 +1670,19 @@ function seekTo(e) {
   updateReplayControls();
 }
 
-/** Keys while the controls have focus: Space play/pause, Shift+Space the same backwards, Left/Right one sample, with Shift 0.1 s. */
+/**
+ * Keys while the controls have focus: Space pauses while playing (either way), else plays forward;
+ * Shift+Space the same, playing backwards; Left/Right one sample, with Shift 0.1 s.
+ */
 function replayKeys(e) {
-  if (!S.replay || !e.target.closest?.('.replayctl') || e.target.tagName === 'SELECT') return;
+  const R = S.replay;
+  if (!R || !e.target.closest?.('.replayctl') || e.target.tagName === 'SELECT') return;
   if (e.key === ' ') {
     e.preventDefault(); // not also a click on the focused button
-    if (!e.repeat) togglePlay(e.shiftKey ? -1 : 1);
+    if (e.repeat) return;
+    const key = playKey(R.playing, e.shiftKey);
+    // pausing: as the button of the direction being played does
+    togglePlay(key === 'pause' ? R.dir : key);
   } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
     e.preventDefault();
     const dir = e.key === 'ArrowRight' ? 1 : -1;

@@ -441,6 +441,12 @@ export function gearText(gear) {
   return gear === 0 ? 'R' : gear === 1 ? 'N' : String(gear - 1);
 }
 
+/** What Space (shift false) or Shift+Space (shift true) does: 'pause' while playing, in either
+ *  direction; else play forward (1), or backwards (-1) with Shift. */
+export function playKey(playing, shift) {
+  return playing ? 'pause' : shift ? -1 : 1;
+}
+
 /** The time after `seconds` of playing at `speed`, forward (dir 1) or backwards (dir -1), kept within
  *  [start, end]. -> { time, playing }; playing is false on arriving at end going forward, or at start going backwards. */
 export function playStep(time, seconds, dir, speed, start, end) {

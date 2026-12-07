@@ -247,10 +247,12 @@ test('drive round 2: the loop moves the time with playStep, and the direction st
   assert.doesNotMatch(body('keepReplay'), /dir/);
 });
 
-test('drive round 2: Shift+Space plays backwards, Space forward, both through the one tracked call', () => {
+test('drive round 2: Space and Shift+Space pause while playing in either direction, else play forward or backwards, through the one tracked call', () => {
   const k = body('replayKeys');
-  assert.match(k, /e\.shiftKey/);
-  assert.match(k, /togglePlay\(e\.shiftKey \? -1 : 1\)/);
+  assert.match(k, /const key = playKey\(R\.playing, e\.shiftKey\);/);
+  // 'pause': the button of the direction being played, which pauses; else play the way playKey says
+  assert.match(k, /togglePlay\(key === 'pause' \? R\.dir : key\)/);
+  assert.match(src, /import \{[^}]*playKey[^}]*\} from '\.\/telemetry\.js'/);
   assert.equal([...src.matchAll(/trackEvent\('setups-replay-play'\)/g)].length, 1);
   assert.equal([...src.matchAll(/trackEvent\(/g)].length, 12);
 });
@@ -285,7 +287,7 @@ test('drive round 2: gear, speed and revs in the view', () => {
   assert.match(l, /id: 'replaydash'/);
   assert.match(l, /id: 'replaydash'[^)]*hidden: true|hidden: true[^)]*id: 'replaydash'/);
   const f = body('renderAll');
-  assert.match(f, /replaydash/);
+  assert.match(f, /\$\('#replaydash'\)\.hidden = !S\.replay;/); // hidden without a run
   const d = body('drawMoment');
   assert.match(d, /gearText\(/);
   assert.match(d, /speedKmh/);
