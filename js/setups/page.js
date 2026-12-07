@@ -1647,6 +1647,7 @@ function renderReplayBar() {
         h('p', {}, h('span', { class: 'swatch air' }), 'Along the top: a wheel is in the air.'),
         h('p', {}, h('span', { class: 'swatch bump' }), 'Along the bottom: a wheel is on its bump stop, with the setup selected here.'),
         h('p', {}, 'The ground lines under the car have the same colours at those places.'),
+        h('p', {}, 'The lines in front of the car are the tracks of the front wheels. The lines behind the car are the tracks of the rear wheels.'),
         h('p', {}, 'Scroll over the timeline to zoom in and out. Shift and scroll moves it, and so does a drag with the right mouse button.')));
 
     updateReplayControls();

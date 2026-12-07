@@ -561,11 +561,11 @@ test('drive round 8: ggXY goes through ggClamp; the help ends with the line abou
   const b = body('renderReplayBar');
   const help = b.slice(b.indexOf("id: 'replay-help'"));
   const scroll = help.indexOf("'Scroll over the timeline to zoom in and out. Shift and scroll moves it, and so does a drag with the right mouse button.'");
-  // round 26: the G chart and map lines moved to their own panels; the scrolling line is the last again, six lines in all
+  // round 26: the G chart and map lines moved to their own panels; the scrolling line is the last again, seven lines in all
   assert.ok(scroll > 0);
   for (const gone of ['Double-click the G chart', 'Map colours:', 'Click the line on the map']) assert.ok(!help.includes(gone), gone);
   assert.ok(!help.slice(scroll + 10).includes("h('p'"), 'the last line');
-  assert.equal([...help.matchAll(/h\('p', \{\}/g)].length, 6, 'six lines in all');
+  assert.equal([...help.matchAll(/h\('p', \{\}/g)].length, 7, 'seven lines in all (round 27 added the tracks line)');
   // only the last line has a colour rule, and it is the normal one, so the scrolling line is normal too
   assert.match(css, /#replay-help p:last-child\{color:var\(--fg\)\}/);
   assert.doesNotMatch(css, /#replay-help p:(?!last-child)[^{]*\{[^}]*muted/);
@@ -892,4 +892,15 @@ test('drive round 26 fix: the map\'s help button gets the .minihelp look past `.
   assert.ok(open, 'open look as specific');
   assert.match(open[1], /background:var\(--accent-wash\)/);
   assert.ok(css.indexOf('.viewctl .minihelp[aria-expanded') > css.indexOf('.minihelp,.viewctl .minihelp{'), 'open after closed');
+});
+
+test('drive round 27: the help says whose tracks the ground lines are', () => {
+  const b = body('renderReplayBar');
+  const help = b.slice(b.indexOf("id: 'replay-help'"));
+  const ground = "h('p', {}, 'The ground lines under the car have the same colours at those places.'),";
+  const tracks = "h('p', {}, 'The lines in front of the car are the tracks of the front wheels. The lines behind the car are the tracks of the rear wheels.'),";
+  const scroll = "h('p', {}, 'Scroll over the timeline";
+  assert.ok(help.includes(ground + '\n        ' + tracks + '\n        ' + scroll), 'directly between the ground lines line and the scrolling line');
+  assert.equal([...help.matchAll(/h\('p', \{\}/g)].length, 7);
+  assert.ok(!help.slice(help.indexOf(scroll) + 10).includes("h('p'"), 'the scrolling line is still the last');
 });
