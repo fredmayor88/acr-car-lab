@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { columns, slice, join, staticNames, drives, driveLine, marks, ground, gearText, playStep, playKey, travel, wheelStates, mapLine, mapAround, zoomSpan, followSpan, panSpan, gAt, ggPoints, ggSpan, ggScale, ggClamp, keyForReplay, mapKinds, mapZoom, mapPick, dragSpan, wheelTurns, speedStep,
+import { columns, slice, join, staticNames, drives, driveLine, marks, ground, gearText, playStep, playKey, travel, wheelStates, mapLine, mapAround, zoomSpan, followSpan, panSpan, gAt, ggPoints, ggSpan, ggScale, ggClamp, keyForReplay, mapKinds, mapZoom, mapPick, mapPan, dragSpan, wheelTurns, speedStep,
   FIELDS, RECORD_BYTES, PACKET_BYTES } from '../js/setups/telemetry.js';
 import { levelFrame } from '../js/setups/replay.js';
 
@@ -1047,4 +1047,24 @@ test('dragSpan: the picture follows the pointer, within the drive', () => {
   for (const w of [0, NaN, -5]) assert.deepEqual(d(s, 50, w), s);
   assert.deepEqual(d(s, NaN, 500), s);
   assert.deepEqual(d({ from: 40, to: 50 }, -500, 500), { from: 50, to: 60 });
+});
+
+test('mapPan: the picture follows the pointer, the car stays within the radius', () => {
+  const O = { x: 0, y: 0 };
+  assert.deepEqual(mapPan(O, 30, 0, 2, 80), { x: -15, y: 0 });
+  assert.deepEqual(mapPan(O, 0, 30, 2, 80), { x: 0, y: 15 });
+  assert.deepEqual(mapPan({ x: 10, y: -5 }, -20, 10, 2, 80), { x: 20, y: 0 });
+  assert.deepEqual(mapPan(O, -400, 0, 2, 80), { x: 80, y: 0 });
+  assert.deepEqual(mapPan(O, 0, -400, 2, 80), { x: 0, y: -80 });
+  assert.deepEqual(mapPan({ x: 60, y: -70 }, 0, 0, 1, 25), { x: 25, y: -25 });
+  assert.deepEqual(mapPan(null, 30, 0, 2, 80), { x: -15, y: 0 });
+  assert.deepEqual(mapPan({ x: NaN, y: 3 }, 0, 0, 2, 80), O);
+  const p = { x: 10, y: 20 };
+  for (const s of [0, NaN, -2]) assert.deepEqual(mapPan(p, 30, 30, s, 80), p, `scale ${s}`);
+  assert.deepEqual(mapPan(p, NaN, 30, 2, 80), p);
+  assert.deepEqual(mapPan(p, 30, NaN, 2, 80), p);
+  for (const r of [0, NaN, -5]) assert.deepEqual(mapPan(p, 1, 1, 2, r), O, `radius ${r}`);
+  const out = mapPan(p, 0, 0, 2, 80);
+  assert.notEqual(out, p);
+  assert.deepEqual(p, { x: 10, y: 20 });
 });

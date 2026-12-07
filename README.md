@@ -92,7 +92,7 @@ running game; what differs on the other cars is listed under "What differs from 
   numbers in the top left at that moment (the tyre's load as recorded), the gear, speed, revs and
   longitudinal and lateral g in a box bottom right (tick **G chart** for a chart of the g over the part
   played so far; double-click it to clear), and a map of the line driven around the car top right (bottom left on a narrow view; scroll over
-  it to zoom it; its line is
+  it to zoom it, drag with the right mouse button to move it; its line is
   red where the car slows down and green where it speeds up, and unticking **Colours** on the map
   turns that off). A click on the line jumps there; a point on the line shows where. The wheels turn with each wheel's own recorded speed, so a spinning or a locked
   wheel shows. The recording holds how far each spring is

@@ -693,7 +693,7 @@ test('drive round 14: the scroll wheel zooms the map, caught on the stage before
   // the canvas keeps letting the pointer through
   assert.match(css, /\.replaymap\{[^}]*pointer-events:none/);
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
-  assert.ok(readme.includes('scroll over it to zoom it; its line is red where'));
+  assert.ok(readme.includes('scroll over it to zoom it, drag with the right mouse button to move it; its line is red where'));
 });
 
 test('drive round 21: drawMoment hands each wheel\'s turn to the view; the view draws spokes in the rim circle\'s colour', () => {
@@ -830,11 +830,12 @@ test('drive round 26: the map and the G chart have their own help panels', () =>
   assert.ok(mapSrc.includes("id: 'map-helpbtn'") && mapSrc.includes("id: 'map-help'"));
   assert.ok(mapSrc.includes("'aria-controls': 'map-help'") && mapSrc.includes("'aria-label': 'What the map shows'") && mapSrc.includes("'aria-expanded': 'false'"));
   const mapPanel = mapSrc.slice(mapSrc.indexOf("id: 'map-help'"));
-  assert.equal([...mapPanel.matchAll(/h\('p', \{\}/g)].length, 3); // round 29: a third line
+  assert.equal([...mapPanel.matchAll(/h\('p', \{\}/g)].length, 4); // round 30: a fourth line
   const m1 = mapPanel.indexOf("'Map colours: red where the car slows down, green where it speeds up.'");
   const m2 = mapPanel.indexOf("'Click the line on the map to jump to that place.'");
   const m3 = mapPanel.indexOf("'Scroll over the map to zoom in and out.'");
-  assert.ok(m1 > 0 && m2 > m1 && m3 > m2, 'three lines in order');
+  const m4 = mapPanel.indexOf("'Drag with the right mouse button to move the map.'");
+  assert.ok(m1 > 0 && m2 > m1 && m3 > m2 && m4 > m3, 'four lines in order, the drag line last');
   // the map's pointer rules leave out the button as they do the Colours label
   const pm = body('pointInMap');
   assert.match(pm, /map-helpbtn/);
@@ -904,4 +905,47 @@ test('drive round 27: the help says whose tracks the ground lines are', () => {
   assert.ok(help.includes(ground + '\n        ' + tracks + '\n        ' + scroll), 'directly between the ground lines line and the scrolling line');
   assert.equal([...help.matchAll(/h\('p', \{\}/g)].length, 7);
   assert.ok(!help.slice(help.indexOf(scroll) + 10).includes("h('p'"), 'the scrolling line is still the last');
+});
+
+test('drive round 30: a drag with the right button moves the map', () => {
+  assert.match(src, /import \{[^}]*\bmapPan\b[^}]*\} from '\.\/telemetry\.js'/);
+  assert.match(src, /mapPan: \{ x: 0, y: 0 \}, mapDrag: null/);
+  const draw = body('drawMap');
+  const sc = draw.indexOf('const scale = Math.min(W, H) / 2 / RP.mapRadius;');
+  const cc = draw.indexOf('const cx = W / 2 - RP.mapPan.x * scale, cy = H / 2 + RP.mapPan.y * scale;');
+  assert.ok(sc > 0 && cc > sc, 'cx, cy from the pan, after the scale');
+  assert.ok(draw.includes("view.style.cursor = RP.mapDrag ? 'grabbing' : RP.mapSnap ? 'pointer' : '';"), 'the draw does not undo the grabbing cursor');
+  // the press
+  const down = body('mapDragDown');
+  const branch = down.match(/if \(e\.button === 2 && R\?\.replay && pointInMap\(e\)\) \{([^]*?)\n  \}/);
+  assert.ok(branch, 'right button, a drive, over the map');
+  assert.match(branch[1], /e\.preventDefault\(\)/);
+  assert.match(branch[1], /e\.stopPropagation\(\)/);
+  assert.match(branch[1], /e\.currentTarget\.setPointerCapture\(e\.pointerId\)/);
+  assert.match(branch[1], /RP\.mapDrag = \{ id: e\.pointerId, x: e\.clientX, y: e\.clientY, pan: RP\.mapPan \}/);
+  assert.match(branch[1], /style\.cursor = 'grabbing'/);
+  assert.ok(!/preventDefault|stopPropagation/.test(down.replace(branch[0], '')), 'nothing is stopped outside that branch');
+  assert.doesNotMatch(down, /if \(RP\.mapDrag\)[^\n]*return/, 'a stale drag blocks nothing');
+  assert.match(src, /\$\('\.viewstage'\)\.addEventListener\('pointerdown', mapDragDown, \{ capture: true \}\)/);
+  // the move
+  const move = body('mapPointerMove');
+  const held = move.match(/if \(RP\.mapDrag && e\.pointerId === RP\.mapDrag\.id\) \{([^]*?)\n  \}/);
+  assert.ok(held, 'only while a drag is held, and for its pointer');
+  assert.match(held[1], /RP\.mapPan = mapPan\(RP\.mapDrag\.pan, e\.clientX - RP\.mapDrag\.x, e\.clientY - RP\.mapDrag\.y, Math\.min\(c\.clientWidth, c\.clientHeight\) \/ 2 \/ RP\.mapRadius, RP\.mapRadius\)/);
+  assert.match(held[1], /RP\.dirty = true/);
+  assert.match(held[1], /e\.buttons === 0/, 'a drag whose release was missed ends at the next move');
+  assert.equal(move.split('mapPan(').length, 2, 'mapPan once');
+  // the end
+  assert.match(src, /for \(const ev of \['pointerup', 'pointercancel', 'lostpointercapture'\]\) \$\('\.viewstage'\)\.addEventListener\(ev, endMapDrag\)/);
+  const end = body('endMapDrag');
+  assert.match(end, /e\.pointerId !== RP\.mapDrag\.id/);
+  assert.match(end, /RP\.mapDrag = null/);
+  assert.match(end, /style\.cursor = ''/);
+  // zoom keeps the pan inside, close and load reset
+  assert.match(body('mapWheel'), /RP\.mapRadius = radius;\s*RP\.mapPan = mapPan\(RP\.mapPan, 0, 0, 1, radius\)/);
+  for (const name of ['closeReplay', 'useReplay']) {
+    assert.match(body(name), /RP\.mapPan = \{ x: 0, y: 0 \};/, name);
+    assert.match(body(name), /RP\.mapDrag = null;/, name);
+  }
+  assert.match(css, /\.replaymap\{[^}]*pointer-events:none/);
 });
