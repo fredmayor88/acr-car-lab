@@ -17,13 +17,13 @@ const join = recs => {
 
 test('columns reads the still fixture', () => {
   const c = columns(readFileSync(new URL('./fixtures/replay-still.bin', import.meta.url)));
-  assert.equal(c.n, 300);
+  assert.equal(c.n, 450);
   assert.equal(c.packetId[1] - c.packetId[0], 1);
   assert.ok(Math.abs(c.step - 0.003) < 0.0002);
   assert.equal(c.t[0], 0);
-  assert.ok(Math.abs(c.t[299] - 299 * c.step) < 1e-9);
+  assert.ok(Math.abs(c.t[449] - 449 * c.step) < 1e-9);
   assert.ok(c.speedKmh[0] < 0.5);
-  assert.equal(c.suspensionTravel.length, 1200);
+  assert.equal(c.suspensionTravel.length, 1800);
   for (let w = 0; w < 4; w++) assert.ok(c.suspensionTravel[w] > 0.07 && c.suspensionTravel[w] < 0.1); // 80 to 94 mm at rest
   assert.ok(Math.abs(c.wheelLoad[0] + c.wheelLoad[1] + c.wheelLoad[2] + c.wheelLoad[3] - 10545) < 150); // about 1,075 kg
   assert.ok(Math.abs(c.wheelsPressure[0] - 28) < 0.5);
@@ -36,7 +36,7 @@ test('time comes from packet numbers: a lost packet leaves a gap, a late clock d
   dv.setBigInt64(0, dv.getBigInt64(0, true) + 400n, true);
   recs.splice(10, 1);
   const c = columns(join(recs));
-  assert.equal(c.n, 299);
+  assert.equal(c.n, 449);
   assert.ok(Math.abs((c.t[10] - c.t[9]) - 2 * c.step) < 1e-9);
   assert.ok(Math.abs(c.t[19] / c.step - 20) < 1e-9); // record 20 is now at index 19: still 20 packets in, whatever its clock says
   assert.ok(Math.abs(c.clock[19] - columns(still()).clock[20] - 0.0004) < 1e-9); // the late clock is kept as read
@@ -46,7 +46,7 @@ test('a repeated packet number is dropped', () => {
   const recs = records();
   recs[6] = recs[5]; // record 6 arrives as a second copy of record 5
   const c = columns(join(recs));
-  assert.equal(c.n, 299);
+  assert.equal(c.n, 449);
   assert.equal(c.packetId[5] - c.packetId[4], 1);
   assert.equal(c.packetId[6] - c.packetId[5], 2); // the number 6 never arrived
 });

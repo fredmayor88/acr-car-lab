@@ -2,7 +2,7 @@
 // from the recording and the setup selected on the page, and the check of that setup. The
 // fixtures are cut from a real drive (Lancia Stratos, gravel, ACR 0.7); the driven setup was the
 // default gravel one: adjuster rings 0.115 front and 0.118 rear, 35,000 N/m springs, toe 0, gravel
-// hard tyres.
+// hard tyres. replay-drive.bin is the whole drive from pulling away to its end, every 20th record.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -12,6 +12,7 @@ import { buildReplay, checkSetup, levelFrame, FIT_MM, HELD_SHARE } from '../js/s
 
 const fixture = name => columns(readFileSync(new URL(`./fixtures/${name}`, import.meta.url)));
 const still = fixture('replay-still.bin'), air = fixture('replay-air.bin'), bump = fixture('replay-bump.bin');
+const drive = fixture('replay-drive.bin');
 const car = JSON.parse(readFileSync(new URL('../setups-data/lancia-stratos.game.json', import.meta.url), 'utf8')).car;
 const given = {
   car,
@@ -50,7 +51,7 @@ function plane(pts) {
 // ------------------------------------------------------------------ Step 1: the conventions
 
 test('level frame: the front contact points are ahead (+z) and the left ones on +x', () => {
-  for (const c of [still, air, bump]) {
+  for (const c of [still, air, bump, drive]) {
     for (let i = 0; i < c.n; i++) {
       const f = levelFrame(c, i);
       assert.ok(Math.abs(Math.hypot(f.forward[0], f.forward[2]) - 1) < 1e-9 && f.forward[1] === 0);
@@ -60,9 +61,11 @@ test('level frame: the front contact points are ahead (+z) and the left ones on 
       assert.ok(p[0][0] > 0.6 && p[2][0] > 0.6 && p[1][0] < -0.6 && p[3][0] < -0.6, `record ${i}: left on +x`);
       // the origin: the mean of the four contact points
       for (const k of [0, 1, 2]) assert.ok(Math.abs(p.reduce((s, q) => s + q[k], 0) / 4) < 1e-6);
-      // the car's forward from the contact points agrees with the recorded heading
+      // the car's forward from the contact points agrees with the recorded heading (within 0.4
+      // degrees on the three pieces; up to 1.0 degree over the drive, at full lock, where the
+      // front contact points move sideways with the steering)
       const across = (p[0][0] + p[1][0] - p[2][0] - p[3][0]) / 2, along = (p[0][2] + p[1][2] - p[2][2] - p[3][2]) / 2;
-      assert.ok(Math.abs(Math.atan2(across, along)) < 0.01, `record ${i}: heading`);
+      assert.ok(Math.abs(Math.atan2(across, along)) < 0.02, `record ${i}: heading`);
     }
   }
 });
@@ -92,19 +95,33 @@ test('at standstill each wheel sits on its contact point', () => {
   assert.ok(Math.abs(m.wheels[0].steer) < 0.02);
 });
 
-// Not met on these two fixtures, which hold the drive's hardest moments (wheels leaving and
-// landing, the largest bump): 95th percentile 8.1 mm (air) and 6.8 mm (bump). Over the whole
-// recording (run2.bin, 82 s) it is 3.2 mm (2.9 mm with four wheels loaded). See task-3-report.md.
-test('driving: 95% of the loaded-wheel residuals are under 5 mm', { todo: 'not met on the air and bump fixtures: 8.1 and 6.8 mm' }, () => {
+/** The loaded wheels' residuals (m, absolute) at every record of a fixture. */
+function loadedResiduals(c) {
+  const r = buildReplay(c, given);
+  const res = [];
+  for (let i = 0; i < c.n; i++) {
+    const m = r.at(c.t[i]);
+    m.wheels.forEach((w, k) => { if (!w.airborne) res.push(Math.abs(m.residual[k])); });
+  }
+  return res;
+}
+
+test('driving, the whole drive thinned to every 20th record: 95% of the loaded-wheel residuals are under 5 mm', () => {
+  const res = loadedResiduals(drive);
+  assert.ok(res.length > 3500);
+  assert.ok(quantile(res, 0.95) < 0.005, `95th percentile ${quantile(res, 0.95)}`);
+});
+
+// Measured on these two pieces: 95th percentile 8.1 mm (air) and 6.8 mm (bump). Two causes found:
+// the recorded pitch and roll are right to about 0.3 degrees, which is about 4 mm over half the
+// track; and at impacts the recorded tyre load includes the tyre's damping force, so load / stiffness
+// overstates the squash. The simple tyre model stays; these limits are the ruling for these pieces.
+test('the hardest pieces (landings, the largest compression): 95% of the loaded-wheel residuals are under 10 mm and half of them under 3 mm', () => {
   for (const c of [air, bump]) {
-    const r = buildReplay(c, given);
-    const res = [];
-    for (let i = 0; i < c.n; i++) {
-      const m = r.at(c.t[i]);
-      m.wheels.forEach((w, k) => { if (!w.airborne) res.push(Math.abs(m.residual[k])); });
-    }
+    const res = loadedResiduals(c);
     assert.ok(res.length > 500);
-    assert.ok(quantile(res, 0.95) < 0.005, `95th percentile ${quantile(res, 0.95)}`);
+    assert.ok(quantile(res, 0.95) < 0.010, `95th percentile ${quantile(res, 0.95)}`);
+    assert.ok(quantile(res, 0.5) < 0.003, `median ${quantile(res, 0.5)}`);
   }
 });
 
@@ -215,37 +232,11 @@ test('interpolation: at((t[i] + t[i+1]) / 2) lies between the two records\' trav
 
 // ------------------------------------------------------------------ Step 3: the check
 
-// The still fixture's standstill is 161 records under 0.5 km/h, 0.48 s: short of the check's
-// 0.5 s, so it is not checked. The two tests below are as specified; the two after them run the
-// same check on the fixture with its steady records 0 to 139 played once more first.
-const NO_STANDSTILL = 'the still fixture stands still for 0.48 s, the check needs 0.5 s';
-test('the driven setup fits', { todo: NO_STANDSTILL }, () => assert.deepEqual(checkSetup(still, given).state, 'fits'));
+test('the driven setup fits', () => assert.deepEqual(checkSetup(still, given).state, 'fits'));
 
-test('27,500 N/m rear springs do not fit, by about 20 mm', { todo: NO_STANDSTILL }, () => {
+test('27,500 N/m rear springs do not fit, by about 20 mm', () => {
   const c = checkSetup(still, { ...given, setup: { ...given.setup, rear: { ...given.setup.rear, k: 27500 } } });
   assert.equal(c.state, 'off'); assert.ok(c.mm > 10 && c.mm < 30);
-});
-
-/** The still fixture with its steady records (0 to 139, speed 0) played once more first: 0.9 s still. */
-function longerStill() {
-  const pick = [...Array(140).keys(), ...Array(still.n).keys()];
-  const c = { n: pick.length, step: still.step, t: Float64Array.from(pick, (_, i) => i * still.step), clock: Float64Array.from(pick, j => still.clock[j]) };
-  for (const [name, { n }] of Object.entries(FIELDS)) {
-    const out = new still[name].constructor(pick.length * n);
-    pick.forEach((j, i) => out.set(still[name].subarray(j * n, (j + 1) * n), i * n));
-    c[name] = out;
-  }
-  return c;
-}
-
-test('on a standstill long enough the driven setup fits', () => {
-  const c = checkSetup(longerStill(), given);
-  assert.equal(c.state, 'fits'); assert.ok(c.mm <= FIT_MM);
-});
-
-test('on a standstill long enough 27,500 N/m rear springs do not fit, by about 20 mm', () => {
-  const c = checkSetup(longerStill(), { ...given, setup: { ...given.setup, rear: { ...given.setup.rear, k: 27500 } } });
-  assert.equal(c.state, 'off'); assert.ok(c.mm > 10 && c.mm < 30, `${c.mm} mm`);
 });
 
 test('no standstill: unchecked', () => assert.equal(checkSetup(air, given).state, 'unchecked'));
