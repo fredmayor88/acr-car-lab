@@ -546,3 +546,11 @@ test('drive round 7: drawMoment marks the pieces shown with ggSpan, drawn or not
   assert.match(g, /\.checked/); // the cloud only when Whole drive is ticked
   assert.doesNotMatch(src.slice(src.indexOf('function drawGG'), src.indexOf('function drawGG') + 4000), /for \(let p = 0; p < [^)]*\.n\b[^)]*\) \{\s*if \(g\.seen/);
 });
+
+test('review: no line of the replay\'s own help is muted, and the README words are plain', () => {
+  assert.match(css, /#replay-help p:last-child\{color:var\(--fg\)\}/);
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
+  assert.ok(readme.includes('around the car top right (bottom left on a narrow view).'));
+  assert.ok(readme.includes('with Shift to move it left and right;'));
+  assert.ok(!readme.includes('move along'));
+});

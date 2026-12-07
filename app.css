@@ -626,6 +626,8 @@ body.vresizing,body.vresizing *{cursor:ns-resize !important;user-select:none}
 .replaybar{position:relative;padding-right:46px}
 .replaybar .helpbtn{right:10px;left:auto;bottom:10px}
 .replaybar .simhelp{position:static;max-width:520px;margin-top:8px}
+/* no line of the replay's help is muted (that rule is the 3D view's own help) */
+#replay-help p:last-child{color:var(--fg)}
 .swatch{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:7px;vertical-align:baseline}
 .swatch.air{background:var(--accent)}
 .swatch.bump{background:var(--warn)}

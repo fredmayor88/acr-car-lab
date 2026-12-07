@@ -403,6 +403,36 @@ test('ground: a slide, the rear wheels 0.75 m beside the front wheels\' tracks: 
   for (const p of g.lines[0]) assert.ok(toLine(p, g.lines[1]) >= 0.3, `${p} is ${toLine(p, g.lines[1])} m from the right line`);
 });
 
+test('ground: a standing car (the still fixture) leads with its front wheels at every record: no flicker, no doubling back', () => {
+  const still = columns(readFileSync(new URL('./fixtures/replay-still.bin', import.meta.url)));
+  const joined = join([still, air]);
+  for (const [name, c, records] of [['still', still, [...Array(still.n).keys()]], ['still before the air fixture', joined, [...Array(still.n).keys()]]]) {
+    for (const i of records) {
+      const g = ground(c, i);
+      SIDES.forEach(([fw, rw], side) => {
+        const line = g.lines[side], front = contactIn(c, i, i, fw), rear = contactIn(c, i, i, rw);
+        assert.ok(line.at(-1)[2] > line[0][2], `${name}, record ${i}, side ${side}: runs from behind to ahead`);
+        assert.ok(nearestIndex(rear, line) < nearestIndex(front, line), `${name}, record ${i}, side ${side}: the rear contact point comes first`);
+      });
+    }
+  }
+});
+
+test('ground: a car reversing very slowly but steadily (2 cm over the window) counts as backwards', () => {
+  const c = driven({ h: 20 * Math.PI / 180, travel: [0, 0, -1], ds: 0.002 }), i = 200;
+  const g = ground(c, i);
+  SIDES.forEach(([fw, rw], side) => {
+    const line = g.lines[side];
+    assert.ok(nearestIndex(contactIn(c, i, i, fw), line) < nearestIndex(contactIn(c, i, i, rw), line), `side ${side}: the front contact point comes first`);
+  });
+  // 8 mm over the window is not enough: still forward
+  const slow = driven({ h: 20 * Math.PI / 180, travel: [0, 0, -1], ds: 0.0008 });
+  SIDES.forEach(([fw, rw], side) => {
+    const line = ground(slow, i).lines[side];
+    assert.ok(nearestIndex(contactIn(slow, i, i, rw), line) < nearestIndex(contactIn(slow, i, i, fw), line), `side ${side}: forward under 1 cm`);
+  });
+});
+
 test('ground: moving backwards the rear wheels lead, so the line never doubles back over the car', () => {
   const c = driven({ h: 20 * Math.PI / 180, travel: [0, 0, -1] }), i = 200;
   const g = ground(c, i);
@@ -786,4 +816,12 @@ test('ggScale: the largest g of the drive rounded up to the next 0.5, from 1.5 t
   assert.equal(ggScale(pts([-3.9], [0])), 4);
   assert.equal(ggScale(pts([5], [0])), 4);
   assert.equal(ggScale(pts([], [])), 1.5);
+});
+
+test('zoomSpan: eight notches in and eight out is the whole drive again, not a hair under it', () => {
+  let span = null;
+  for (let k = 0; k < 8; k++) span = zoomSpan(span, 37.3, 0.8, 0, 100);
+  assert.ok(span && span.to - span.from < 20);
+  for (let k = 0; k < 8; k++) span = zoomSpan(span, 37.3, 1.25, 0, 100);
+  assert.equal(span, null);
 });

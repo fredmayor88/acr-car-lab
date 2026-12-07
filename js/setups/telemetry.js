@@ -267,6 +267,11 @@ export function marks(cols, travel, bumpTravel) {
   return out.sort((a, b) => a.from - b.from || a.wheel - b.wheel);
 }
 
+// ------------------------------------------------------------------ what ground() and travel() share
+
+const TRAVEL_SPAN = 5; // records each way the direction of travel is taken over (also: ground's backwards)
+const TRAVEL_KMH = 5, TRAVEL_M = 0.01; // slower, or moved less: no direction to show (backwards: less than this is forward)
+
 // ------------------------------------------------------------------ the ground
 
 const POINT_M = 0.05; // a ground line has one point per this much path (m)
@@ -344,11 +349,12 @@ export function ground(cols, i, { behind = 4, ahead = 4, crossEvery = 0.5, state
   const state = (x, w) => (states ? states[w][Math.floor(x)] : 0);
   const meanAt = (M, x) => { const r = Math.floor(x), u = x - r; return u ? M[r] + (M[r + 1] - M[r]) * u : M[r]; };
 
-  // backwards: the level displacement of the frame's origin from record i - 1 to i + 1 against forward
-  const a = Math.max(0, i - 1) * 12, b = Math.min(n - 1, i + 1) * 12;
+  // backwards: the level displacement of the frame's origin from record i - 5 to i + 5 (within the run)
+  // points against forward by more than 1 cm; a standing car's noise never counts
+  const a = Math.max(0, i - TRAVEL_SPAN) * 12, b = Math.min(n - 1, i + TRAVEL_SPAN) * 12;
   let along = 0;
-  for (let w = 0; w < 4; w++) along += (P[b + w * 3] - P[a + w * 3]) * f.forward[0] + (P[b + w * 3 + 2] - P[a + w * 3 + 2]) * f.forward[2];
-  const back = along < 0;
+  for (let w = 0; w < 4; w++) along += ((P[b + w * 3] - P[a + w * 3]) * f.forward[0] + (P[b + w * 3 + 2] - P[a + w * 3 + 2]) * f.forward[2]) / 4;
+  const back = along < -TRAVEL_M;
 
   const steps = m => Math.floor(m / POINT_M + 1e-9); // whole 5 cm steps in m metres
   const sides = [[0, 2], [1, 3]].map(([fw, rw]) => {
@@ -420,9 +426,6 @@ export function wheelStates(cols, marks) {
 }
 
 // ------------------------------------------------------------------ the direction of travel
-
-const TRAVEL_SPAN = 5; // records each way the direction of travel is taken over
-const TRAVEL_KMH = 5, TRAVEL_M = 0.01; // slower, or moved less: no direction to show
 
 /** Where the car is really going at record i (frame: levelFrame(cols, i)): the level displacement
  *  of the frame's origin (the mean of the four contact points) from record i - 5 to i + 5, within
@@ -577,7 +580,7 @@ export function playStep(time, seconds, dir, speed, start, end) {
 export function zoomSpan(span, at, factor, start, end, min = 1) {
   const from = span ? span.from : start, to = span ? span.to : end;
   const width = Math.max(min, (to - from) * factor);
-  if (width >= end - start) return null;
+  if (width >= (end - start) * (1 - 1e-9)) return null; // a hair under the whole drive is the whole drive
   const share = to > from ? Math.max(0, Math.min(1, (at - from) / (to - from))) : 0.5;
   const a = Math.max(start, Math.min(end - width, at - share * width));
   return { from: a, to: a + width };
