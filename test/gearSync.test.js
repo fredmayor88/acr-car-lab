@@ -434,6 +434,8 @@ test('setups/page.js: a default setup standing in for the kept save setup applie
   // the stand-in branch skips apply, remember and share
   const branch = boot.slice(check, applied);
   assert.doesNotMatch(branch, /rememberCurrent\(|shareGearing\(|applyGearing\(/);
+  // and the three calls sit in the else: the stand-in case runs none of them
+  assert.match(boot, /keptInSaveOnly\(kept, S\.current\)\) \{[^}]*standIn = \{[^}]*\};\s*\} else \{\s*applyGearing\(readSharedGearing\(slug\)\);\s*rememberCurrent\(\);\s*shareGearing\(\);\s*\}/);
   assert.match(bodyOf(src, 'function rememberCurrent() {'), /if \(!S\.current\) return;\s*standIn = null;/);
   const apply = bodyOf(src, 'function applyGearing(rec) {');
   const guard = apply.indexOf('if (standIn && sameGearing(rec, standIn.rec)) return null;');
