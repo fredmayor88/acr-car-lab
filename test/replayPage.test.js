@@ -857,3 +857,21 @@ test('drive round 26: the map and the G chart have their own help panels', () =>
   assert.match(css, /\.minihelp\[aria-expanded="true"\]/);
   assert.match(css, /\.minihelp:focus-visible/);
 });
+
+test('drive round 25 fix: the drag guard, the cursor reset, the clean-ups and the seek branch are pinned', () => {
+  const bar = body('renderReplayBar');
+  const from = bar.indexOf("const timeline = h('canvas'");
+  const tl = bar.slice(from, bar.indexOf('bar.replaceChildren(', from));
+  const down = tl.slice(tl.indexOf("addEventListener('pointerdown'"), tl.indexOf("addEventListener('pointermove'"));
+  const stale = down.indexOf('if (RP.tlDrag && !RP.tlDrag.el.isConnected) RP.tlDrag = null;');
+  const guard = down.indexOf('if (RP.tlDrag) return;');
+  assert.ok(stale > 0 && guard > stale, 'a drag left on a canvas that is gone is dropped before the guard');
+  assert.ok(down.indexOf('e.button === 2') > guard, 'the guard comes first');
+  const move = tl.slice(tl.indexOf("addEventListener('pointermove'"), tl.indexOf("addEventListener('wheel'"));
+  const other = move.indexOf('} else if (timeline.hasPointerCapture(e.pointerId)) seekTo(e);');
+  assert.ok(other > move.indexOf('dragSpan('), 'seekTo only in the else branch');
+  assert.equal(move.split('seekTo(').length, 2, 'seekTo once');
+  assert.match(body('endTimelineDrag'), /RP\.tlDrag\.el\.style\.cursor = '';\s*RP\.tlDrag = null;/);
+  assert.match(body('closeReplay'), /RP\.tlDrag = null;/);
+  assert.match(body('updateReplayControls'), /if \(RP\.tlDrag && !RP\.tlDrag\.el\.isConnected\) RP\.tlDrag = null;/);
+});

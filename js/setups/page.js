@@ -1594,6 +1594,7 @@ function renderReplayBar() {
       title: 'Click or drag to set the time. Scroll to zoom.' });
     // the right button drags the zoomed span; what the drag started from is kept in RP, so a rebuilt bar loses nothing
     timeline.addEventListener('pointerdown', e => {
+      if (RP.tlDrag && !RP.tlDrag.el.isConnected) RP.tlDrag = null; // left over from a bar that was replaced
       if (RP.tlDrag) return;
       if (e.button === 2) {
         timeline.setPointerCapture(e.pointerId);
