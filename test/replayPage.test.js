@@ -650,3 +650,14 @@ test('drive round 10: the README names the g arrow, the brake lights and the map
     assert.ok(readme.includes(phrase), phrase);
   }
 });
+
+test('drive round 11: the read-out\'s spring column is named Spring force, and Spring holds is nowhere', () => {
+  const b = body('renderReadout');
+  const heads = [...b.matchAll(/h\('th', \{\}, '([^']*)'\)/g)].map(m => m[1]).filter(Boolean);
+  assert.deepEqual(heads.slice(0, 4), ['Suspension', 'Spring force', 'Tyre: load, squash', 'Stops']);
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  assert.ok(!src.includes('Spring holds') && !readme.includes('Spring holds'));
+  for (const f of ['js/setups/view3d.js', 'js/setups/telemetry.js', 'js/setups/replay.js']) {
+    assert.ok(!readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').includes('Spring holds'), f);
+  }
+});
