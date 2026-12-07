@@ -662,6 +662,22 @@ body.vresizing,body.vresizing *{cursor:ns-resize !important;user-select:none}
   border:1px solid var(--line);border-radius:2px;min-width:22px;padding:0 5px;cursor:pointer}
 .ggbar .ggsize:hover{color:var(--accent-text);border-color:var(--accent-edge)}
 .ggbar .ggsize:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.ggright{display:flex;align-items:center;gap:6px}
+/* the small ? of the map and the G chart, like .helpbtn but 18px; and their panels, which lie over the view and
+   its other boxes (not .simhelp: its last line is muted) */
+.minihelp{width:18px;height:18px;border-radius:50%;padding:0;cursor:pointer;
+  font:600 11px -apple-system,"Segoe UI",sans-serif;color:var(--accent-text);background:var(--surface);
+  border:1px solid var(--accent-edge)}
+.minihelp[aria-expanded="true"]{background:var(--accent-wash);border-color:var(--accent)}
+.minihelp:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#map-helpbtn{position:absolute;right:1px;bottom:1px;pointer-events:auto}
+.boxhelp{position:absolute;z-index:5;width:240px;box-sizing:border-box;font-size:12px;color:var(--fg);
+  background:var(--surface);border:1px solid var(--line);border-radius:2px;padding:8px 11px}
+.boxhelp[hidden]{display:none}
+.boxhelp p{margin:0 0 6px}
+.boxhelp p:last-child{margin:0}
+#gg-help{left:-1px;bottom:100%;margin-bottom:6px}
+#map-help{right:0;top:100%;margin-top:6px;pointer-events:auto}
 .replaygg{display:block;width:150px;aspect-ratio:1;touch-action:manipulation}
 .replayggbox.big .replaygg{width:min(300px, max(150px, calc(100cqw - 180px)))}
 @container (max-width:800px){

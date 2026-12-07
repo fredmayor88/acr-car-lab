@@ -1217,13 +1217,13 @@ function mapWheel(e) {
 
 const MAP_SNAP_PX = 12; // how near the pointer must be to the map's line, in pixels
 
-/** Is the pointer over the map's box, but not over its Colours label? Only with a run loaded. */
+/** Is the pointer over the map's box, but not over its Colours label or its ? button? Only with a run loaded. */
 function pointInMap(e) {
   const box = document.getElementById('replaymapbox');
   if (!S.replay || !box || box.hidden) return false;
   const inside = r => e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
-  const label = document.getElementById('mapcolwrap');
-  return inside(box.getBoundingClientRect()) && !(label && inside(label.getBoundingClientRect()));
+  const out = ['mapcolwrap', 'map-helpbtn'].map(id => document.getElementById(id)); // the label and the ? take the pointer
+  return inside(box.getBoundingClientRect()) && !out.some(el => el && inside(el.getBoundingClientRect()));
 }
 
 /** The pointer's place over the map, kept for the next draw, which finds the snap point. Not stopped: the
@@ -1303,6 +1303,21 @@ function rebuildReplay() {
   RP.dirty = true;
 }
 
+/** The ? of the map and of the G chart: opens or closes its panel, apart from the other help boxes. */
+function toggleBoxHelp(buttonId, panelId) {
+  const panel = document.getElementById(panelId);
+  panel.hidden = !panel.hidden;
+  document.getElementById(buttonId).setAttribute('aria-expanded', String(!panel.hidden));
+}
+/** Both of those panels shut (a drive closed or loaded). */
+function closeBoxHelps() {
+  for (const [button, panel] of [['gg-helpbtn', 'gg-help'], ['map-helpbtn', 'map-help']]) {
+    const p = document.getElementById(panel), b = document.getElementById(button);
+    if (p) p.hidden = true;
+    if (b) b.setAttribute('aria-expanded', 'false');
+  }
+}
+
 /** A run onto the page: { cols, drive: { track, started } }. Starts paused, at its start. */
 function useReplay({ cols, drive }) {
   S.replay = { cols, drive, replay: null, marks: [], check: null, states: null, time: cols.t[0] ?? 0, playing: false, dir: 1, speed: replaySpeed() };
@@ -1315,6 +1330,7 @@ function useReplay({ cols, drive }) {
   RP.zoom = null;
   RP.failed = null;
   RP.help = false;
+  closeBoxHelps();
   compute();
   if (S.measures) rebuildReplay();
   renderAll();
@@ -1367,6 +1383,7 @@ function closeReplay() {
   RP.zoom = null;
   RP.failed = null;
   RP.help = false;
+  closeBoxHelps();
   S.replay = null;
   RL.state = 'closed';
   RL.progress = null;
@@ -1629,10 +1646,8 @@ function renderReplayBar() {
         h('p', {}, h('span', { class: 'swatch air' }), 'Along the top: a wheel is in the air.'),
         h('p', {}, h('span', { class: 'swatch bump' }), 'Along the bottom: a wheel is on its bump stop, with the setup selected here.'),
         h('p', {}, 'The ground lines under the car have the same colours at those places.'),
-        h('p', {}, 'Scroll over the timeline to zoom in and out. Shift and scroll moves it, and so does a drag with the right mouse button.'),
-        h('p', {}, 'Double-click the G chart to clear the part you have played.'),
-        h('p', {}, 'Map colours: red where the car slows down, green where it speeds up.'),
-        h('p', {}, 'Click the line on the map to jump to that place.')));
+        h('p', {}, 'Scroll over the timeline to zoom in and out. Shift and scroll moves it, and so does a drag with the right mouse button.')));
+
     updateReplayControls();
   }
   if (focused) document.getElementById(focused)?.focus();
@@ -2340,7 +2355,12 @@ function layout() {
                   h('canvas', { class: 'replaymap', id: 'replaymap', role: 'img', 'aria-label': 'Map of the driven line around the car' }),
                   h('label', { class: 'mapcolwrap', id: 'mapcolwrap', title: 'Red: the car slows down. Green: it speeds up.' },
                     h('input', { type: 'checkbox', id: 'mapcol', checked: localStorage.getItem(MAPCOL_KEY) !== '0',
-                      onchange: e => { localStorage.setItem(MAPCOL_KEY, e.target.checked ? '1' : '0'); drawMap(); } }), 'Colours'))),
+                      onchange: e => { localStorage.setItem(MAPCOL_KEY, e.target.checked ? '1' : '0'); drawMap(); } }), 'Colours'),
+                  h('button', { type: 'button', class: 'minihelp', id: 'map-helpbtn', 'aria-expanded': 'false',
+                    'aria-controls': 'map-help', 'aria-label': 'What the map shows', onclick: () => toggleBoxHelp('map-helpbtn', 'map-help') }, '?'),
+                  h('div', { class: 'boxhelp', id: 'map-help', hidden: true },
+                    h('p', {}, 'Map colours: red where the car slows down, green where it speeds up.'),
+                    h('p', {}, 'Click the line on the map to jump to that place.')))),
               // the display and simulation options, bottom right, in one column with what stands
               // above them: the warnings about the setup, then gear, speed and revs while a run is loaded
               // the g-g chart: a small box in the bottom left corner, a header over the canvas
@@ -2352,9 +2372,14 @@ function layout() {
                       if (RP.gg) RP.gg.cloudStale = true;
                       drawGG();
                     } }), 'Whole drive'),
-                  h('button', { type: 'button', class: 'ggsize', id: 'ggsize', onclick: () => setGGSize(!$('#replayggbox').classList.contains('big')) })),
+                  h('span', { class: 'ggright' },
+                    h('button', { type: 'button', class: 'minihelp', id: 'gg-helpbtn', 'aria-expanded': 'false',
+                      'aria-controls': 'gg-help', 'aria-label': 'What the G chart shows', onclick: () => toggleBoxHelp('gg-helpbtn', 'gg-help') }, '?'),
+                    h('button', { type: 'button', class: 'ggsize', id: 'ggsize', onclick: () => setGGSize(!$('#replayggbox').classList.contains('big')) }))),
                 h('canvas', { class: 'replaygg', id: 'replaygg', role: 'img', title: 'Sideways g across, forward g up (braking is down). Double-click to clear.',
-                  'aria-label': 'G-G chart of the part of the drive played so far' })),
+                  'aria-label': 'G-G chart of the part of the drive played so far' }),
+                h('div', { class: 'boxhelp', id: 'gg-help', hidden: true },
+                  h('p', {}, 'Double-click the G chart to clear the part you have played.'))),
               h('div', { class: 'viewctl viewopts' },
                 h('div', { class: 'warnbox', id: 'warnbox', hidden: true, role: 'status' }),
                 h('div', { class: 'replaydash', id: 'replaydash', hidden: true },

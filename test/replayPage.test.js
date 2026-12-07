@@ -561,15 +561,11 @@ test('drive round 8: ggXY goes through ggClamp; the help ends with the line abou
   const b = body('renderReplayBar');
   const help = b.slice(b.indexOf("id: 'replay-help'"));
   const scroll = help.indexOf("'Scroll over the timeline to zoom in and out. Shift and scroll moves it, and so does a drag with the right mouse button.'");
-  const clear = help.indexOf("h('p', {}, 'Double-click the G chart to clear the part you have played.')");
-  assert.ok(scroll > 0 && clear > scroll, 'after the scrolling line');
-  // the map colours line follows it (round 19), and the map click line is the last (round 23)
-  const colours = help.indexOf("h('p', {}, 'Map colours: red where the car slows down, green where it speeds up.')");
-  assert.ok(colours > clear, 'after the G chart line');
-  const click = help.indexOf("h('p', {}, 'Click the line on the map to jump to that place.')");
-  assert.ok(click > colours, 'the map click line follows the colours');
-  assert.ok(!help.slice(click + 10).includes("h('p'"), 'the last line');
-  assert.equal([...help.matchAll(/h\('p', \{\}/g)].length, 9, 'nine lines in all');
+  // round 26: the G chart and map lines moved to their own panels; the scrolling line is the last again, six lines in all
+  assert.ok(scroll > 0);
+  for (const gone of ['Double-click the G chart', 'Map colours:', 'Click the line on the map']) assert.ok(!help.includes(gone), gone);
+  assert.ok(!help.slice(scroll + 10).includes("h('p'"), 'the last line');
+  assert.equal([...help.matchAll(/h\('p', \{\}/g)].length, 6, 'six lines in all');
   // only the last line has a colour rule, and it is the normal one, so the scrolling line is normal too
   assert.match(css, /#replay-help p:last-child\{color:var\(--fg\)\}/);
   assert.doesNotMatch(css, /#replay-help p:(?!last-child)[^{]*\{[^}]*muted/);
@@ -817,4 +813,47 @@ test('drive round 25: a drag with the right button moves the zoomed timeline', (
   assert.match(upd, /RP\.followed = R\.time/);
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
   assert.ok(readme.includes('with Shift to move it left and right, or drag it with the right mouse button;'));
+});
+
+test('drive round 26: the map and the G chart have their own help panels', () => {
+  const layoutSrc = body('layout');
+  // the timeline's help lost the three lines (see the round-8 rule, adapted)
+  const gg = layoutSrc.slice(layoutSrc.indexOf("id: 'replayggbox'"), layoutSrc.indexOf("class: 'viewctl viewopts'"));
+  const bar = gg.slice(gg.indexOf("class: 'ggbar'"), gg.indexOf("h('canvas', { class: 'replaygg'"));
+  assert.ok(bar.indexOf("id: 'gg-helpbtn'") > 0 && bar.indexOf("id: 'gg-helpbtn'") < bar.indexOf("id: 'ggsize'"), 'before the size button, in the bar');
+  assert.ok(bar.includes("'aria-controls': 'gg-help'") && bar.includes("'aria-label': 'What the G chart shows'") && bar.includes("'aria-expanded': 'false'"));
+  const ggPanel = gg.slice(gg.indexOf("id: 'gg-help'"));
+  assert.match(ggPanel, /^id: 'gg-help', hidden: true/);
+  assert.equal([...ggPanel.matchAll(/h\('p', \{\}/g)].length, 1);
+  assert.ok(ggPanel.includes("h('p', {}, 'Double-click the G chart to clear the part you have played.')"));
+  const mapSrc = layoutSrc.slice(layoutSrc.indexOf("id: 'replaymapbox'"), layoutSrc.indexOf("id: 'replayggbox'"));
+  assert.ok(mapSrc.includes("id: 'map-helpbtn'") && mapSrc.includes("id: 'map-help'"));
+  assert.ok(mapSrc.includes("'aria-controls': 'map-help'") && mapSrc.includes("'aria-label': 'What the map shows'") && mapSrc.includes("'aria-expanded': 'false'"));
+  const mapPanel = mapSrc.slice(mapSrc.indexOf("id: 'map-help'"));
+  assert.equal([...mapPanel.matchAll(/h\('p', \{\}/g)].length, 2);
+  const m1 = mapPanel.indexOf("'Map colours: red where the car slows down, green where it speeds up.'");
+  const m2 = mapPanel.indexOf("'Click the line on the map to jump to that place.'");
+  assert.ok(m1 > 0 && m2 > m1, 'two lines in order');
+  // the map's pointer rules leave out the button as they do the Colours label
+  const pm = body('pointInMap');
+  assert.match(pm, /map-helpbtn/);
+  assert.match(pm, /mapcolwrap/);
+  // toggles, and closing or loading a drive closes both
+  assert.match(body('toggleBoxHelp'), /aria-expanded/);
+  const shut = body('closeBoxHelps');
+  for (const id of ['gg-help', 'map-help', 'gg-helpbtn', 'map-helpbtn']) assert.ok(shut.includes(id), id);
+  assert.match(shut, /hidden = true/);
+  assert.match(shut, /'aria-expanded', 'false'/);
+  assert.match(body('closeReplay'), /closeBoxHelps\(\)/);
+  assert.match(body('useReplay'), /closeBoxHelps\(\)/);
+  // css
+  assert.match(css, /#map-helpbtn\{[^}]*pointer-events:auto/);
+  assert.match(css, /\.replaymap\{[^}]*pointer-events:none/);
+  assert.match(css, /\.boxhelp\{[^}]*position:absolute/);
+  assert.match(css, /\.boxhelp p:last-child\{[^}]*margin:0/);
+  assert.doesNotMatch(css, /\.boxhelp p[^{]*\{[^}]*muted/);
+  assert.ok(!layoutSrc.includes("class: 'simhelp', id: 'gg-help'") && !layoutSrc.includes("class: 'simhelp', id: 'map-help'"), 'not .simhelp, whose last line is muted');
+  assert.match(css, /\.minihelp\{[^}]*width:18px/);
+  assert.match(css, /\.minihelp\[aria-expanded="true"\]/);
+  assert.match(css, /\.minihelp:focus-visible/);
 });
