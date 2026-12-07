@@ -1949,7 +1949,7 @@ function drawMoment() {
   for (const wh of mo.wheels) under[wh.w][wh.side] = wh.airborne ? null : wh.ground[1];
   // the level frame of the record drawn: the ground, the direction of travel and the map are in it
   const frame = levelFrame(R.cols, mo.index), motion = travel(R.cols, mo.index, frame);
-  view.set({ car: S.game, axles, pose: mo.pose, steer, under, ground: ground(R.cols, mo.index, { states: R.states }), travel: motion, accel: g });
+  view.set({ car: S.game, axles, pose: mo.pose, steer, under, ground: ground(R.cols, mo.index, { states: R.states }), travel: motion, accel: g, brake: R.cols.brake[mo.index] });
   renderReadout(snap, arb);
   // gear, speed, revs and the g of the record drawn (the slide angle is drawn by the view, at the arrow); the text is set only when it changed
   const dash = [['gear', gearText(R.cols.gear[mo.index])], ['speed', `${Math.round(R.cols.speedKmh[mo.index])} km/h`],

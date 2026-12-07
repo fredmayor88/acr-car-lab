@@ -3,7 +3,7 @@
      inline style (style="fill:var(--data)"), because SVG presentation attributes do not
      take var(). The one indexed list, the gear-set colours, lives in js/gearing.js. */
   --bg:#F5F2EB; --fg:#30353A; --fg-strong:#212529; --muted:#7B858E;
-  --data:#7A583B; --accent:#148FAC; --warn:#9C3B2E; --ok:#2F8F5B;
+  --data:#7A583B; --accent:#148FAC; --warn:#9C3B2E; --ok:#2F8F5B; --brake:#D0321F;
   /* warning text on the page ground: brand red in light; in dark the tooltip's red mix */
   --warn-text:#9C3B2E;
   /* text only: Steel and Deep Cyan darkened until text clears 4.5:1 on ground and panel.
@@ -33,7 +33,7 @@
   :root:not([data-theme="light"]){
     color-scheme:dark;
     --bg:#212529; --fg:#D5D3CE; --fg-strong:#F5F2EB; --muted:#A6ABAF;
-    --data:#B89873; --accent:#25C4E2; --warn:#9C3B2E; --ok:#57C785;
+    --data:#B89873; --accent:#25C4E2; --warn:#9C3B2E; --ok:#57C785; --brake:#FF4A36;
     --muted-text:#A6ABAF; --accent-text:#25C4E2;
     --link-text:#25C4E2; --link-line:transparent;
     --line:rgba(245,242,235,.13);
@@ -48,7 +48,7 @@
 :root[data-theme="dark"]{
   color-scheme:dark;
   --bg:#212529; --fg:#D5D3CE; --fg-strong:#F5F2EB; --muted:#A6ABAF;
-  --data:#B89873; --accent:#25C4E2; --warn:#9C3B2E; --ok:#57C785;
+  --data:#B89873; --accent:#25C4E2; --warn:#9C3B2E; --ok:#57C785; --brake:#FF4A36;
   --muted-text:#A6ABAF; --accent-text:#25C4E2;
   --link-text:#25C4E2; --link-line:transparent;
   --line:rgba(245,242,235,.13);

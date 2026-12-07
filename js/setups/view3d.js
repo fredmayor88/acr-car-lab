@@ -170,7 +170,7 @@ export class View3D {
     const col = name => css.getPropertyValue(name).trim();
     const colours = { grid: col('--line'), chassis: col('--muted'), link: col('--data'), stop: col('--fg-strong'), arb: col('--fg-strong'),
       tyre: col('--fg'), box: col('--warn'), crew: col('--muted-text'), disc: col('--warn'), spring: col('--accent'), text: col('--muted-text'), pill: col('--bg'),
-      mark: col('--accent-text'), ground: col('--fg'), travel: col('--accent'), accel: col('--fg-strong'),
+      mark: col('--accent-text'), ground: col('--fg'), travel: col('--accent'), accel: col('--fg-strong'), brake: col('--brake'),
       air: col('--accent'), bump: col('--warn') };
     if (!this.scene) return;
     const segs = buildScene(this.scene, this.exaggerate);
@@ -529,6 +529,10 @@ export function layout(scene) {
  *                does not move them). kinds (optional): per line one value per point, 0 plain, 1 a
  *                wheel in the air (accent), 2 on its bump stop (warn); a segment takes its second
  *                point's, and a coloured one is drawn 2 wide.
+ *   scene.brake  0 to 1, the brake pedal: with a pose, two bars on the rear face of the rearmost collision
+ *                box (x from 0.45 to 0.85 of its half width each side, at 0.2 of its half height above its
+ *                middle), placed with the body, `--brake` coloured, 2 + 3 brake px wide; none under 0.02,
+ *                for a value that is not a number, or without boxes.
  *   scene.accel { lat, long } | null: with a pose, the g the car feels (what gAt gives: lat positive to the
  *                car's left, long positive accelerating): an arrow flat on the ground from the frame's
  *                origin, 1.5 m per g (x to the left, z forward), with a two-stroke head; none under 0.05 g
@@ -742,6 +746,14 @@ export function buildScene(scene, k = 1) {
       segs.push({ a: tip, b: [tip[0] - TRAVEL_HEAD * (x * c + z * s), 0, tip[2] - TRAVEL_HEAD * (z * c - x * s)], kind: 'travel', width: 2 });
     }
   }
+  // brake lights: two bars on the rear face of the body's rearmost box, lit by the brake pedal (with a pose only)
+  if (pose && scene.brake >= BRAKE_MIN && car.boxes?.length) {
+    const box = car.boxes.reduce((r, b) => (b.centre[2] - b.half[2] < r.centre[2] - r.half[2] ? b : r));
+    const [cx, cy, cz] = box.centre, [hx, hy, hz] = box.half, P = bodyPoint(scene), y = cy + 0.2 * hy;
+    for (const s of [-1, 1]) {
+      segs.push({ a: P(cx + s * 0.45 * hx, y, cz - hz), b: P(cx + s * 0.85 * hx, y, cz - hz), kind: 'brake', width: 2 + 3 * scene.brake });
+    }
+  }
   // the g: an arrow flat on the ground, 1.5 m per g, where the tyres push the car (with a pose only)
   if (pose && scene.accel) {
     const { lat, long } = scene.accel, len = Math.hypot(lat, long) * ACCEL_M_PER_G;
@@ -757,6 +769,7 @@ export function buildScene(scene, k = 1) {
   }
   return segs;
 }
+const BRAKE_MIN = 0.02; // the brake pedal (0 to 1) from which the brake lights show
 const ACCEL_M_PER_G = 1.5, ACCEL_MIN_G = 0.05, ACCEL_HEAD = 0.2; // m per g, g, m
 const TRAVEL_ARROW = 1.5, TRAVEL_HEAD = 0.25, TRAVEL_HEAD_ANGLE = 25 * Math.PI / 180; // m, m, rad
 const TRAVEL_LABEL = 0.15; // the slide angle's label sits this far beyond the arrow's tip (m)

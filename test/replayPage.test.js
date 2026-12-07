@@ -615,3 +615,13 @@ test('drive round 10: the g the rows show is handed to the view as accel, from t
   assert.equal([...d.matchAll(/gAt\(/g)].length, 1);
   assert.match(d, /view\.set\(\{[^;]*accel: g[ ,}]/);
 });
+
+test('drive round 10: the recorded brake goes to the view, and --brake is in every theme block that has --warn', () => {
+  assert.match(body('drawMoment'), /view\.set\(\{[^;]*brake: R\.cols\.brake\[mo\.index\]/);
+  const warn = [...css.matchAll(/--warn:#[0-9A-Fa-f]{6};/g)].length;
+  const brake = [...css.matchAll(/--brake:#[0-9A-Fa-f]{6};/g)].length;
+  assert.ok(warn >= 3 && brake === warn, `${brake} --brake for ${warn} --warn`);
+  assert.ok(css.includes('--brake:#D0321F;') && css.includes('--brake:#FF4A36;'));
+  // each --brake sits in the same block as a --warn
+  for (const block of css.split('}')) if (block.includes('--warn:#')) assert.ok(block.includes('--brake:#'), block.slice(0, 60));
+});

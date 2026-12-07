@@ -399,3 +399,36 @@ test('the g arrow: flat on the ground from the middle of the car, 1.5 m per g, w
   const doc = src.slice(src.indexOf('The scene as line segments'), src.indexOf('export function buildScene'));
   assert.match(doc, /scene\.accel \{ lat, long \} \| null/);
 });
+
+test('brake lights: two bars on the rear face of the rearmost box, thicker the harder the brake, with a pose only', () => {
+  const boxes = [{ centre: [0, 0.1, -0.2], half: [0.8, 0.3, 1.5] }, { centre: [0.05, 0.2, -0.9], half: [0.7, 0.25, 1.0] }]; // the second reaches further back
+  const car = { ...scene.car, boxes };
+  const lit = (brake, extra = {}) => buildScene({ ...scene, car, pose: IDENTITY, brake, ...extra }).filter(x => x.kind === 'brake');
+  const bars = lit(1);
+  assert.equal(bars.length, 2);
+  // the same placing as boxSegs: with the identity pose a body-frame point differs from a corner by the offset only
+  const [cx, cy, cz] = boxes[1].centre, [hx, hy, hz] = boxes[1].half;
+  // the lower left rear corner is the one of the two with the smaller y at x = cx - hx, z = cz - hz
+  const rearLeft = boxSegs({ ...scene, car: { ...car, boxes: [boxes[1]] }, pose: IDENTITY }).flatMap(s => [s.a, s.b])
+    .filter(p => Math.abs(p[0] - (cx - hx)) < 1e-9 && Math.abs(p[2] - (cz - hz)) < 1e-9).sort((a, b) => a[1] - b[1])[0];
+  const at = (x, y) => [rearLeft[0] + (x - (cx - hx)), rearLeft[1] + (y - (cy - hy)), rearLeft[2]];
+  const y = cy + 0.2 * hy;
+  const want = [[cx - 0.45 * hx, cx - 0.85 * hx], [cx + 0.45 * hx, cx + 0.85 * hx]];
+  for (const [i, [x0, x1]] of want.entries()) {
+    near(bars[i].a, at(x0, y), 1e-9, `bar ${i} start`);
+    near(bars[i].b, at(x1, y), 1e-9, `bar ${i} end`);
+    assert.equal(bars[i].width, 5);
+  }
+  assert.equal(lit(0.5)[0].width, 3.5);
+  assert.equal(lit(0.02).length, 2);
+  assert.equal(lit(0.01).length, 0);
+  assert.equal(lit(undefined).length, 0);
+  assert.equal(lit(NaN).length, 0);
+  assert.equal(buildScene({ ...scene, car, brake: 1 }).filter(x => x.kind === 'brake').length, 0, 'no pose');
+  assert.equal(lit(1, { car: { ...scene.car, boxes: [] } }).length, 0, 'no boxes');
+  assert.equal(lit(1, { car: { ...scene.car, boxes: undefined } }).length, 0);
+  const src = readFileSync(new URL('../js/setups/view3d.js', import.meta.url), 'utf8');
+  assert.match(src, /brake: col\('--brake'\)/);
+  const doc = src.slice(src.indexOf('The scene as line segments'), src.indexOf('export function buildScene'));
+  assert.match(doc, /scene\.brake/);
+});
