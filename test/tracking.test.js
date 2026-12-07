@@ -66,12 +66,12 @@ test('calling flush() twice sends each event once', () => {
 // opening the save file to saving a setup through the companion app, and whether the 3D view is
 // touched. The names are what the GoatCounter
 // dashboard lists, so a rename here starts a new line there and ends the old one.
-test('the Setups page sends its eight events, and the README names them', () => {
+test('the Setups page sends its nine events, and the README names them', () => {
   const src = readFileSync(new URL('../js/setups/page.js', import.meta.url), 'utf8');
   const sent = new Set([...src.matchAll(/'(setups-[a-z-]+)'/g)].map(m => m[1]));
   const names = ['setups-open-save', 'setups-open-save-error', 'setups-pick-default',
     'setups-pick-own', 'setups-edit-value', 'setups-click-wireframe',
-    'setups-companion-connect', 'setups-save-direct'];
+    'setups-companion-connect', 'setups-companion-auto', 'setups-save-direct'];
   assert.deepEqual([...sent].sort(), [...names].sort());
   // `track` is a setup's stage in that file, and a parameter of that name hides the import:
   // the save function once called the stage's name and saving failed. So the import has

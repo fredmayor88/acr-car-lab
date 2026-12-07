@@ -123,11 +123,12 @@ How the numbers are made:
 ### What the page counts
 
 Like every page it is counted once per load (GoatCounter, under its own path
-`/<slug>/setups/`). It also sends eight events through `js/tracking.js`, each at most once per page
+`/<slug>/setups/`). It also sends nine events through `js/tracking.js`, each at most once per page
 view: `setups-open-save` (a save file opened), `setups-open-save-error` (the file picked was not
 the setups file, or could not be read), `setups-pick-default` and `setups-pick-own` (a setup
 picked from the list), `setups-edit-value` (a value changed), `setups-click-wireframe` (a click
-or touch on the 3D view), `setups-companion-connect` (a click on **Connect** that reached the companion app) and
+or touch on the 3D view), `setups-companion-connect` (a click on **Connect** that reached the companion app),
+`setups-companion-auto` (a visit that connected to the app by itself, having connected before) and
 `setups-save-direct` (a setup saved into the game through the companion app). No value, name or
 file content is sent, only the event's name.
 

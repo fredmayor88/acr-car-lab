@@ -3,7 +3,7 @@
      inline style (style="fill:var(--data)"), because SVG presentation attributes do not
      take var(). The one indexed list, the gear-set colours, lives in js/gearing.js. */
   --bg:#F5F2EB; --fg:#30353A; --fg-strong:#212529; --muted:#7B858E;
-  --data:#7A583B; --accent:#148FAC; --warn:#9C3B2E;
+  --data:#7A583B; --accent:#148FAC; --warn:#9C3B2E; --ok:#2F8F5B;
   /* warning text on the page ground: brand red in light; in dark the tooltip's red mix */
   --warn-text:#9C3B2E;
   /* text only: Steel and Deep Cyan darkened until text clears 4.5:1 on ground and panel.
@@ -33,7 +33,7 @@
   :root:not([data-theme="light"]){
     color-scheme:dark;
     --bg:#212529; --fg:#D5D3CE; --fg-strong:#F5F2EB; --muted:#A6ABAF;
-    --data:#B89873; --accent:#25C4E2; --warn:#9C3B2E;
+    --data:#B89873; --accent:#25C4E2; --warn:#9C3B2E; --ok:#57C785;
     --muted-text:#A6ABAF; --accent-text:#25C4E2;
     --link-text:#25C4E2; --link-line:transparent;
     --line:rgba(245,242,235,.13);
@@ -48,7 +48,7 @@
 :root[data-theme="dark"]{
   color-scheme:dark;
   --bg:#212529; --fg:#D5D3CE; --fg-strong:#F5F2EB; --muted:#A6ABAF;
-  --data:#B89873; --accent:#25C4E2; --warn:#9C3B2E;
+  --data:#B89873; --accent:#25C4E2; --warn:#9C3B2E; --ok:#57C785;
   --muted-text:#A6ABAF; --accent-text:#25C4E2;
   --link-text:#25C4E2; --link-line:transparent;
   --line:rgba(245,242,235,.13);
@@ -369,7 +369,7 @@ header:has(.tabs) .subs .sub{margin:0 0 3px}
 .gamebar .note{margin:0;color:var(--muted-text);max-width:900px}
 .gamebar .note b{color:var(--fg)}
 .conn{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.conn .ok{color:var(--accent-text)}
+.conn .ok{color:var(--ok)}
 .hint{font-size:11.5px;color:var(--muted-text)}
 .bad{color:var(--warn-text)}
 .busy{color:var(--muted-text)}
@@ -538,9 +538,15 @@ body.scrubbing,body.scrubbing *{cursor:ew-resize !important;user-select:none}
 .warnbox p.approx{font-weight:400;color:var(--muted-text);margin-top:6px}
 
 /* "Save setup as", on the right of the save-file line */
-.saveas{display:flex;align-items:center;gap:8px;margin-left:auto;flex-wrap:wrap}
+.saveas{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-left:auto;flex-wrap:wrap}
 .saveas .savemsg{margin:0;flex-basis:100%;max-width:560px;text-align:right;margin-left:auto}
 .saveas .savemsg:empty{display:none}
+/* why the page cannot save (no companion app): a notice, not small print */
+.saveas .savemsg.need{text-align:left;font-size:13.5px;line-height:1.45;color:var(--fg-strong);
+  background:var(--accent-wash);border:1px solid var(--accent-edge);border-left:3px solid var(--accent);
+  border-radius:2px;padding:10px 14px;margin-top:4px;animation:needin .9s ease-out}
+@keyframes needin{from{background:var(--accent-edge)}to{background:var(--accent-wash)}}
+@media (prefers-reduced-motion:reduce){.saveas .savemsg.need{animation:none}}
 /* the save dialog: name, stage and surface */
 .savedlg{border:1px solid var(--line);border-radius:3px;background:var(--bg);color:var(--fg);
   padding:22px 24px 18px;width:min(460px,92vw);font-size:13px}

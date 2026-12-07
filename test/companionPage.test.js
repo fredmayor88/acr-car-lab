@@ -191,7 +191,7 @@ test('Save setup… is there whenever a setup is, and without the app says why i
   assert.match(status, /onclick: saveClicked \}, 'Save setup…'\)/);
   assert.doesNotMatch(src, /onclick: openSaveDialog/);
   // the reason is not shown as a save (green)
-  assert.ok(status.includes("class: 'savemsg' + (S.saved && !Object.values(NO_SAVE).includes(S.saved) ? ' good' : '')"));
+  assert.ok(status.includes("class: 'savemsg' + (!S.saved ? '' : Object.values(NO_SAVE).includes(S.saved) ? ' need' : ' good')"));
   // three reasons: development mode, no app, and the browser in the way (the visitor has the app)
   assert.ok(src.includes("dev: 'Development mode reads the save file but never writes it.',"));
   assert.ok(src.includes("app: 'Saving a setup needs the companion app. Get the app, start it, then press Connect.',"));

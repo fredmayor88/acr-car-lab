@@ -533,7 +533,8 @@ async function connectCompanion({ click }) {
   applyCompanion(got);
   S.saved = '';
   localStorage.setItem(COMPANION_KEY, '1');
-  if (click) trackEvent('setups-companion-connect');
+  // a click that reached the app, or a visit that connected by itself (the app is in use)
+  trackEvent(click ? 'setups-companion-connect' : 'setups-companion-auto');
   renderAll();
 }
 
@@ -1195,10 +1196,10 @@ function renderStatus() {
       !DEV && h('button', { type: 'button', class: 'linkbtn', onclick: closeSaveFile, title: 'Stop using this file; the page forgets it' }, 'Close')],
     error: [openBtn('Open save file'), h('span', { class: 'bad' }, S.saveError)],
   }[S.saveStatus];
-  // green for a save; plain for why the page cannot save
+  // a save reads as done; why the page cannot save is a notice that stands out
   const saveAs = S.current && h('span', { class: 'saveas' },
     h('button', { type: 'button', class: 'act', onclick: saveClicked }, 'Save setup…'),
-    h('span', { class: 'savemsg' + (S.saved && !Object.values(NO_SAVE).includes(S.saved) ? ' good' : ''), id: 'save-msg', role: 'status' }, S.saved));
+    h('span', { class: 'savemsg' + (!S.saved ? '' : Object.values(NO_SAVE).includes(S.saved) ? ' need' : ' good'), id: 'save-msg', role: 'status' }, S.saved));
   // while connected the companion line takes the file picker's place, and Save setup… with it
   const connected = COMPANION && S.comp.state === 'connected';
   el.replaceChildren(...[COMPANION && companionLine(connected && saveAs),
