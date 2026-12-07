@@ -20,7 +20,7 @@ import { connectFailure, createCompanion, permissionState, refusalText, saveChan
   watchPermission } from './companion.js';
 import * as store from './store.js';
 import { RECORD_BYTES, columns, driveLine, drives, ground, join, marks } from './telemetry.js';
-import { FIT_MM, buildReplay, checkSetup } from './replay.js';
+import { buildReplay, checkSetup } from './replay.js';
 import { applyToSetups, compoundForSurface, isGearingParam, onChange as onSharedGearing,
   publish as publishGearing, read as readSharedGearing, readCurrent, recordFromSetups,
   writeCurrent } from '../gearSync.js';
@@ -1151,7 +1151,7 @@ const stopStepRepeat = () => { clearTimeout(stepTimer); stepTimer = 0; };
 // The list under "Replay a drive": state 'closed' | 'loading' | 'ready' | 'old' (an app without
 // the recorder) | 'failed'; drives as telemetry.drives gives them; stretches: the index's, for
 // the progress of a load; progress: while a drive loads, 0..1, else null.
-const RL = { state: 'closed', drives: [], stretches: [], error: '', progress: null };
+const RL = { state: 'closed', drives: [], stretches: [], progress: null };
 // The replay loop: on while a run is loaded. built: the setup the replay was built for
 // (replayKey); pending, changedAt: a change not built yet, and since when; corners: one
 // kinematics.Corner per wheel; forces: what the springs and stops hold, per mm of travel
@@ -1196,12 +1196,18 @@ function replayGiven() {
   return { car: S.game, axles: S.axles, setup, tyres, pressure };
 }
 
-/** The replay, its timeline marks and the setup check, for the setup on screen. */
+/**
+ * The replay, its timeline marks and the setup check, for the setup on screen: all three built
+ * before any is set, so a failure leaves the run as it was built for RP.built.
+ */
 function rebuildReplay() {
   const R = S.replay, given = replayGiven();
-  R.replay = buildReplay(R.cols, given);
-  R.marks = marks(R.cols, R.replay.travel, { front: S.axles.front.stopTravels().bump, rear: S.axles.rear.stopTravels().bump });
-  R.check = checkSetup(R.cols, given);
+  const replay = buildReplay(R.cols, given);
+  const mk = marks(R.cols, replay.travel, { front: S.axles.front.stopTravels().bump, rear: S.axles.rear.stopTravels().bump });
+  const check = checkSetup(R.cols, given);
+  R.replay = replay;
+  R.marks = mk;
+  R.check = check;
   RP.built = RP.pending = replayKey();
   RP.dirty = true;
 }
@@ -1268,7 +1274,6 @@ async function openReplayList() {
   if (!(COMPANION && S.comp.state === 'connected') || !S.game?.replay) return;
   const run = ++listRun;
   RL.state = 'loading';
-  RL.error = '';
   renderReplayBar();
   try {
     const index = await companion.telemetryIndex();
@@ -1301,7 +1306,7 @@ async function openReplayList() {
       return;
     }
     RL.state = e.code === 'no-telemetry' ? 'old' : 'failed';
-    RL.error = e.message;
+    if (RL.state === 'failed') console.warn('The drives could not be listed:', e);
   }
   renderReplayBar();
 }
@@ -1373,7 +1378,7 @@ async function loadDrive(d) {
     // gone from the app since the list was made: the list again, as it is now
     if (e.code === 'no-stretch') { openReplayList(); return; }
     RL.state = e.code === 'no-telemetry' ? 'old' : 'failed';
-    RL.error = e.message;
+    if (RL.state === 'failed') console.warn('The drive could not be loaded:', e);
     renderReplayBar();
   }
 }
@@ -1393,14 +1398,9 @@ function lengthText(s) {
 
 /** The setup check's sentence. */
 function checkText(c) {
-  if (!c) return '';
-  if (c.state === 'fits') return 'It fits this recording at standstill.';
-  if (c.state === 'unchecked') return 'This run has no standstill to check the setup against.';
-  // too much of the run held at an end of the travel, and no standstill to say by how much
-  // (a standstill that fits, with the travel held at an end too often, is no number to give)
-  if (c.mm === null || c.mm <= FIT_MM) return 'It does not fit this recording. Select the setup you drove.';
-  const n = c.mm >= 10 ? Math.round(c.mm) : c.mm.toFixed(1);
-  return `It does not fit this recording: the springs sit ${n} mm off at standstill. Select the setup you drove.`;
+  // said only when it does not fit (the springs off at standstill, or held at an end too often);
+  // a setup that fits, or a run with nothing to check it against, says nothing
+  return c?.state === 'off' ? 'This is most likely not the setup you drove.' : '';
 }
 
 /** The two lines under the timeline: what the run is drawn with and the check; an edited setup. */
@@ -1408,10 +1408,11 @@ function replayLines() {
   const R = S.replay;
   const tyres = S.data.compounds.find(c => c.id === S.compound)?.label ?? S.compound;
   const edited = changed(P(), S.current.values, S.current.base).size > 0;
+  const check = checkText(R.check);
   return [
     h('p', { class: 'replayline' },
-      `Drawn with the setup and tyres selected here: "${S.current.name}", ${tyres}. Select what you drove in this run.`, ' ',
-      h('span', { class: R.check?.state === 'off' ? 'bad' : null }, checkText(R.check))),
+      `Drawn with the setup and tyres selected here: "${S.current.name}", ${tyres}. Select what you drove in this run.`,
+      ...(check ? [' ', h('span', { class: 'bad' }, check)] : [])),
     edited && h('p', { class: 'replayline need' },
       'This is the recorded motion drawn with your edited setup, not a prediction of how the car would drive.'),
   ];
@@ -1423,7 +1424,7 @@ function replayList() {
   if (RL.state === 'closed') return null;
   if (RL.state === 'loading') return h('p', { class: 'replayline hint', role: 'status' }, 'Loading…');
   if (RL.state === 'old') return h('p', { class: 'replayline bad' }, 'This companion app is too old for replays. Get the current one.');
-  if (RL.state === 'failed') return h('p', { class: 'replayline bad' }, RL.error);
+  if (RL.state === 'failed') return h('p', { class: 'replayline bad' }, 'The companion app could not hand over the drives. Try again, or restart the app.');
   if (!RL.drives.length) {
     return h('p', { class: 'replayline hint' }, 'No drive recorded yet. The companion app keeps the last 15 minutes of driving while the game runs.');
   }
@@ -1487,7 +1488,7 @@ function renderReplayBar() {
             ? h('button', { type: 'button', class: 'linkbtn', id: 'replay-stage', 'aria-expanded': String(RL.state !== 'closed'),
               title: 'Replay another drive', onclick: toggleReplayList }, `${R.drive.track} ▾`)
             : h('span', { class: 'replaystage' }, R.drive.track),
-          h('button', { type: 'button', class: 'linkbtn', id: 'replay-close', title: 'Forget this drive and go back to press and lift',
+          h('button', { type: 'button', class: 'linkbtn', id: 'replay-close', title: 'Close this drive',
             onclick: closeReplay }, 'Close')),
         timeline),
       h('div', { id: 'replaylines' }, ...replayLines().filter(Boolean)),
@@ -1686,6 +1687,7 @@ function replayFrame(ts) {
   if (!R || !S.measures) return;
   const now = performance.now();
   const key = replayKey();
+  if (RP.failed !== null && RP.failed !== key) RP.failed = null; // another setup: tried afresh
   if (RP.failed === key) return; // this setup could not be drawn: nothing until it changes
   if (key !== RP.built && key !== RP.pending) { RP.pending = key; RP.changedAt = now; }
   let rebuilt = false;

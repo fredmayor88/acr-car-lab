@@ -19,16 +19,60 @@ test('every text of the replay is the approved wording, exactly', () => {
     'This companion app is too old for replays. Get the current one.',
     'No drive recorded yet. The companion app keeps the last 15 minutes of driving while the game runs.',
     'Replay is not available for this car yet.',
-    'It fits this recording at standstill.',
-    'This run has no standstill to check the setup against.',
+    'This is most likely not the setup you drove.',
     'This is the recorded motion drawn with your edited setup, not a prediction of how the car would drive.',
+    'The companion app could not hand over the drives. Try again, or restart the app.',
+    'Close this drive',
     'Replay a drive',
     'Close',
   ]) assert.ok(src.includes(`'${text}'`), text);
   // the ones with a value in them
   assert.match(src, /`\$\{[^`]+\}: replay is not available for this car yet\.`/);
   assert.match(src, /`Drawn with the setup and tyres selected here: "\$\{[^`]+\}", \$\{[^`]+\}\. Select what you drove in this run\.`/);
-  assert.match(src, /`It does not fit this recording: the springs sit \$\{[^`]+\} mm off at standstill\. Select the setup you drove\.`/);
+  // the wording the owner replaced does not come back
+  for (const gone of ['It fits this recording', 'the springs sit', 'no standstill to check', 'It does not fit this recording']) {
+    assert.ok(!src.includes(gone), gone);
+  }
+  assert.doesNotMatch(src, /title: '[^']*press and lift/);
+});
+
+test('the README says the check line warns, not whether the setup fits', () => {
+  // as one line of text: the paragraph is wrapped in the file
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
+  assert.ok(readme.includes('and a line under it warns when that is most likely not the setup that was driven (the check sees the adjuster ring and the spring rate only)'));
+  assert.ok(!readme.includes('says whether that setup fits'));
+});
+
+test('a list or a load that fails shows one fixed line; the detail goes to the console', () => {
+  assert.doesNotMatch(src, /RL\.error/);
+  const list = body('replayList');
+  assert.match(list, /RL\.state === 'failed'\) return h\('p', \{ class: 'replayline bad' \}, 'The companion app could not hand over the drives\. Try again, or restart the app\.'\)/);
+  for (const name of ['openReplayList', 'loadDrive']) {
+    const b = body(name);
+    const failed = b.indexOf("'failed'");
+    assert.ok(failed > 0, name);
+    assert.match(b.slice(failed - 200, failed + 200), /console\.warn\([^)]*\be\)/, `${name} warns with the error`);
+  }
+});
+
+test('the check line: shown only when the setup is most likely not the one driven, as a whole element', () => {
+  const r = body('replayLines');
+  assert.match(r, /const check = checkText\(R\.check\);/);
+  assert.match(r, /\.\.\.\(check \? \[' ', h\('span', \{ class: 'bad' \}, check\)\] : \[\]\)/);
+});
+
+test('a setup that failed is tried again once another one was drawn', () => {
+  const f = body('replayFrame');
+  const clear = f.indexOf('if (RP.failed !== null && RP.failed !== key) RP.failed = null;');
+  const guard = f.indexOf('if (RP.failed === key) return;');
+  assert.ok(clear > 0 && guard > clear, 'cleared for another setup, before the guard');
+});
+
+test('a rebuild sets the replay, its marks and its check together, or none of them', () => {
+  const b = body('rebuildReplay');
+  const build = b.indexOf('buildReplay('), check = b.indexOf('checkSetup('), assign = b.indexOf('R.replay =');
+  assert.ok(build > 0 && check > build && assign > check, 'all three built before any is set');
+  assert.match(b, /R\.replay = replay;\s*R\.marks = mk;\s*R\.check = check;/);
 });
 
 test('the speeds, and the one a run starts at', () => {
@@ -144,16 +188,13 @@ test('a moment that cannot be built or drawn pauses the replay once, until the s
   assert.match(body('closeReplay'), /RP\.failed = null;/);
 });
 
-test('the setup check line: no number when the springs are held and fit at standstill', () => {
-  assert.match(src, /import \{[^}]*\bFIT_MM\b[^}]*\} from '\.\/replay\.js';/);
-  const checkText = new Function('FIT_MM', `${body('checkText')}; return checkText;`)(3);
-  const none = 'It does not fit this recording. Select the setup you drove.';
-  assert.equal(checkText({ state: 'off', mm: null }), none);
-  assert.equal(checkText({ state: 'off', mm: 0.5 }), none);
-  assert.equal(checkText({ state: 'off', mm: 3 }), none);
-  assert.equal(checkText({ state: 'off', mm: 3.4 }), 'It does not fit this recording: the springs sit 3.4 mm off at standstill. Select the setup you drove.');
-  assert.equal(checkText({ state: 'off', mm: 20.2 }), 'It does not fit this recording: the springs sit 20 mm off at standstill. Select the setup you drove.');
-  assert.equal(checkText({ state: 'fits', mm: 0.5 }), 'It fits this recording at standstill.');
+test('the setup check line: one plain sentence when it does not fit, nothing otherwise', () => {
+  const checkText = new Function(`${body('checkText')}; return checkText;`)();
+  const off = 'This is most likely not the setup you drove.';
+  for (const mm of [null, 0.5, 3, 3.4, 20.2]) assert.equal(checkText({ state: 'off', mm }), off, `off, mm ${mm}`);
+  assert.equal(checkText({ state: 'fits', mm: 0.5 }), '');
+  assert.equal(checkText({ state: 'unchecked', mm: null }), '');
+  assert.equal(checkText(null), '');
 });
 
 test('a drive with no records is not loaded: the list is made again', () => {
