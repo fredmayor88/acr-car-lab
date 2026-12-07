@@ -682,8 +682,9 @@ body.vresizing,body.vresizing *{cursor:ns-resize !important;user-select:none}
    big chart never covers it); big, it is held to the view's width less the gear, speed and revs box's room */
 /* round 42: the G chart's box and the sideways chart's stand in one row, level at the bottom, 8 px apart; the row
    holds the place the G chart's box held alone (with the G chart off, the sideways box takes its place) */
-.replayboxes{position:absolute;left:10px;bottom:46px;display:flex;align-items:flex-end;gap:8px}
-.replayggbox,.replayslidebox{position:relative;box-sizing:border-box;background:var(--surface);
+/* the row is no hit area: the strip above the shorter box and the gap between them lets the pointer through to the view */
+.replayboxes{position:absolute;left:10px;bottom:46px;display:flex;align-items:flex-end;gap:8px;pointer-events:none}
+.replayggbox,.replayslidebox{position:relative;pointer-events:auto;box-sizing:border-box;background:var(--surface);
   border:1px solid var(--line);border-radius:2px}
 .replayggbox[hidden]{display:none}
 .replayslidebox[hidden]{display:none}
@@ -713,17 +714,19 @@ body.vresizing,body.vresizing *{cursor:ns-resize !important;user-select:none}
 #map-help{right:0;top:100%;margin-top:6px;pointer-events:auto}
 .replaygg{display:block;width:150px;aspect-ratio:1;touch-action:manipulation}
 .replayggbox.big .replaygg{width:min(300px, max(150px, calc(100cqw - 180px)))}
-.replayslide{display:block;width:150px;aspect-ratio:1;touch-action:manipulation}
-.replayslidebox.big .replayslide{width:min(300px, max(150px, calc(100cqw - 180px)))}
+.replayslidebox{--sw:150px}
+.replayslidebox.big{--sw:min(300px, max(150px, calc(100cqw - 180px)))}
+/* the canvas is the G chart canvas's width and shorter by the score line's 22 px, so the two boxes are equally tall */
+.replayslide{display:block;width:var(--sw);height:calc(var(--sw) - 22px);touch-action:manipulation}
 /* the sideways score under the canvas, styled like the header bar */
-.slidescore{font-size:11.5px;color:var(--muted-text);border-top:1px solid var(--line);padding:2px 6px}
+.slidescore{box-sizing:border-box;height:22px;line-height:17px;font-size:11.5px;color:var(--muted-text);border-top:1px solid var(--line);padding:2px 6px}
 .slidescore span{color:var(--fg-strong)}
 @container (max-width:800px){
   .viewctl:not(.viewopts){bottom:10px}
   .replaymapbox{position:absolute;bottom:0;right:calc(100cqw - 172px)}
   .replayboxes{left:170px}
   .replayggbox.big .replaygg{width:min(300px, max(150px, calc(100cqw - 340px)))}
-  .replayslidebox.big .replayslide{width:min(300px, max(150px, calc(100cqw - 340px)))}
+  .replayslidebox.big{--sw:min(300px, max(150px, calc(100cqw - 340px)))}
 }
 #replaytl{display:block;width:100%;height:34px;margin:8px 0 2px;cursor:pointer;touch-action:none}
 .replayline{margin:6px 0 0;color:var(--fg);line-height:1.45}

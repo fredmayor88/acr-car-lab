@@ -1365,8 +1365,10 @@ test('drive round 42: the sideways chart\'s css: the row, the square canvas in t
   assert.match(css, /\.replayboxes\{[^}]*position:absolute[^}]*display:flex[^}]*align-items:flex-end[^}]*gap:8px/);
   assert.match(css, /\.replayggbox,\.replayslidebox\{[^}]*position:relative/);
   assert.match(css, /\.replayslidebox\[hidden\]\{display:none\}/);
-  assert.match(css, /\.replayslide\{display:block;width:150px;aspect-ratio:1/);
-  assert.match(css, /\.replayslidebox\.big \.replayslide\{width:min\(300px, max\(150px, calc\(100cqw - 180px\)\)\)\}/);
+  // the width is the G chart canvas's (150 px, big the same min(...)); the height is in the next test
+  assert.match(css, /\.replayslidebox\{--sw:150px\}/);
+  assert.match(css, /\.replayslidebox\.big\{--sw:min\(300px, max\(150px, calc\(100cqw - 180px\)\)\)\}/);
+  assert.match(css, /@container \(max-width:800px\)\{[^@]*\.replayslidebox\.big\{--sw:min\(300px, max\(150px, calc\(100cqw - 340px\)\)\)\}/);
   assert.match(css, /\.slidescore\{[^}]*font-size:11\.5px[^}]*color:var\(--muted-text\)[^}]*border-top:1px solid var\(--line\)[^}]*padding:2px 6px/);
   assert.match(css, /\.slidescore span\{[^}]*color:var\(--fg-strong\)/);
   assert.match(css, /#slide-help\{left:-1px;bottom:100%;margin-bottom:6px\}/);
@@ -1376,4 +1378,28 @@ test('drive round 42: the README names the sideways chart and its score', () => 
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
   assert.ok(readme.includes('**Sideways chart**'));
   assert.ok(readme.includes('sideways score'));
+});
+
+test('drive round 42 fix 1: the sideways box is as tall as the G chart box: its canvas is shorter by the score line\'s fixed height', () => {
+  const line = /\.slidescore\{[^}]*box-sizing:border-box[^}]*;height:(\d+)px/.exec(css);
+  assert.ok(line, 'the score line has a fixed height, border box');
+  assert.match(css, /\.slidescore\{[^}]*line-height:\d+px/);
+  assert.match(css, new RegExp(String.raw`\.replayslide\{[^}]*display:block[^}]*width:var\(--sw\)[^}]*height:calc\(var\(--sw\) - ${line[1]}px\)`));
+  assert.doesNotMatch(css, /\.replayslide\{[^}]*aspect-ratio/);
+  // the G chart canvas stays square at the same width, so the boxes' heights differ by nothing
+  assert.match(css, /\.replaygg\{[^}]*width:150px;aspect-ratio:1/);
+  assert.match(css, /\.replayggbox\.big \.replaygg\{width:min\(300px, max\(150px, calc\(100cqw - 180px\)\)\)\}/);
+  // the drawing takes its scale and base line from the height, labels from the width
+  const g = body('drawSlide');
+  assert.match(g, /cy = H - 12, k = \(cy - 8\) \/ edge/);
+  assert.match(g, /\(cx - half\) \/ Math\.abs\(sin\)/);
+});
+
+test('drive round 42 fix 1: the row of boxes lets the pointer through; the two boxes take it', () => {
+  assert.match(css, /\.replayboxes\{[^}]*pointer-events:none/);
+  assert.match(css, /\.replayggbox,\.replayslidebox\{[^}]*pointer-events:auto/);
+  // the help panels and every control are inside the boxes
+  const l = body('layout');
+  const row = l.slice(l.indexOf("class: 'replayboxes'"), l.indexOf("class: 'viewctl viewopts'"));
+  for (const id of ['ggwhole', 'gg-helpbtn', 'ggsize', 'replaygg', 'gg-help', 'slidewhole', 'slide-helpbtn', 'slidesize', 'replayslide', 'slide-help']) assert.ok(row.includes(`id: '${id}'`), id);
 });
