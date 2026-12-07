@@ -21,6 +21,7 @@ import { connectFailure, createCompanion, permissionState, refusalText, saveChan
 import * as store from './store.js';
 import { RECORD_BYTES, columns, driveLine, drives, dragSpan, followSpan, gAt, gearText, ggClamp, ggPoints, ggScale, ggSpan, ground, join, mapAround, mapPick, marks, keyForReplay, mapPan, mapZoom, panSpan, playKey,
   playStep, speedStep, travel, wheelStates, wheelTurns, zoomSpan } from './telemetry.js';
+import { DRIVE_FILE_EXT, DriveFileError, decodeDrive, driveFileName, encodeDrive } from './drivefile.js';
 import { WHEELS, buildReplay, checkSetup, levelFrame } from './replay.js';
 import { applyToSetups, compoundForSurface, isGearingParam, keptInSaveOnly, onChange as onSharedGearing,
   publish as publishGearing, read as readSharedGearing, readCurrent, recordFromSetups,
@@ -1187,6 +1188,9 @@ function stopSim() {
 // page asks the app anything about recordings. The app is asked only when the list is opened or a
 // drive is loaded. The run loaded last is kept in the browser (store.js, key 'replay'): its columns
 // and its car, stage and start, never the raw records. While a run is loaded press and lift is off.
+// A loaded drive can also be saved to a file the player chooses (the browser's "Save as" dialog where it has one,
+// else a download) and opened again later with the ordinary file picker (js/setups/drivefile.js): all in the
+// page, the app is not asked, and the page keeps no list, handle or folder of those files.
 
 const REPLAY_SKIP_S = 5; // the skip buttons: seconds of the drive's own time
 const REPLAY_SPEEDS = [0.02, 0.05, 0.1, 0.25, 0.5, 1];
@@ -1400,6 +1404,9 @@ function closeBoxHelps() {
 
 /** A run onto the page: { cols, drive: { track, started } }. Starts paused, at its start. */
 function useReplay({ cols, drive }) {
+  DF.error = '';
+  DF.saveError = '';
+  DF.loading = 0;
   S.replay = { cols, drive, replay: null, marks: [], check: null, states: null, time: cols.t[0] ?? 0, playing: false, dir: 1, speed: replaySpeed() };
   RL.state = 'closed';
   RL.progress = null;
@@ -1452,6 +1459,9 @@ async function restoreReplay() {
 /** Close: the run is forgotten, here and in the browser, and press and lift is back. */
 function closeReplay() {
   replayRun++;
+  DF.error = '';
+  DF.saveError = '';
+  DF.loading = 0;
   stopStepRepeat();
   RP.on = false;
   cancelAnimationFrame(RP.frame);
@@ -1483,6 +1493,7 @@ function closeReplay() {
 async function openReplayList() {
   if (!(COMPANION && S.comp.state === 'connected') || !S.game?.replay) return;
   const run = ++listRun;
+  DF.error = '';
   RL.state = 'loading';
   renderReplayBar();
   try {
@@ -1524,6 +1535,7 @@ async function openReplayList() {
 /** The list open or closed (not while a drive loads). */
 function toggleReplayList() {
   if (RL.progress !== null) return;
+  DF.error = ''; // the list opens or closes: the file's line goes
   if (RL.state === 'closed') { openReplayList(); return; }
   listRun++;
   RL.state = 'closed';
@@ -1593,6 +1605,80 @@ async function loadDrive(d) {
   }
 }
 
+// What the page says about a drive file, nothing more: loading holds the replayRun of a file being read (so a later
+// load, restore or Close ends it), error the line under the open button, saveError the line under the timeline.
+const DF = { loading: 0, error: '', saveError: '' };
+
+/** Open a drive file: the ordinary file picker, then the same as a drive from the app. */
+async function openDriveFile() {
+  if (!S.game?.replay || S.replay) return;
+  const [file] = await pickFiles(DRIVE_FILE_EXT, false);
+  if (!file) return;
+  const run = ++replayRun;
+  listRun++; // a list still being made is not wanted now
+  DF.error = '';
+  DF.loading = run;
+  renderReplayBar();
+  try {
+    const drive = decodeDrive(await file.arrayBuffer());
+    if (run !== replayRun) return;
+    DF.loading = 0;
+    if (drive.carModel !== S.game.replay.carModel) {
+      DF.error = `This drive was recorded with another car: ${drive.carModel}.`;
+      renderReplayBar();
+      return;
+    }
+    useReplay({ cols: drive.cols, drive: { track: drive.track, started: drive.started } });
+    keepReplay();
+  } catch (e) {
+    if (run !== replayRun) return;
+    DF.loading = 0;
+    if (!(e instanceof DriveFileError)) console.warn('The drive file could not be read:', e);
+    DF.error = e instanceof DriveFileError && e.code === 'newer'
+      ? 'This file was saved by a newer version of this page. Reload the page, then open the file again.'
+      : 'This file is not a saved drive.';
+    renderReplayBar();
+  }
+}
+
+/** Save the loaded drive to a file the player chooses: the "Save as" dialog first (inside the click), where the
+ *  browser has it, else an ordinary download. The drive is the one loaded when the button was pressed. */
+async function saveDrive() {
+  const R = S.replay;
+  if (!R) return;
+  const drive = { cols: R.cols, carModel: S.game.replay.carModel, track: R.drive.track, started: R.drive.started };
+  DF.saveError = '';
+  showSaveError();
+  try {
+    if (typeof window.showSaveFilePicker === 'function') {
+      const handle = await window.showSaveFilePicker({ suggestedName: driveFileName(drive),
+        types: [{ description: 'ACR Car Lab drive', accept: { 'application/octet-stream': [DRIVE_FILE_EXT] } }] });
+      const file = await handle.createWritable();
+      await file.write(encodeDrive(drive));
+      await file.close();
+    } else {
+      const url = URL.createObjectURL(new Blob([encodeDrive(drive)], { type: 'application/octet-stream' }));
+      const link = h('a', { href: url, download: driveFileName(drive), hidden: true });
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    }
+  } catch (e) {
+    if (e?.name === 'AbortError') return; // the dialog was cancelled
+    console.warn('The drive could not be saved:', e);
+    if (S.replay !== R) return; // closed or replaced meanwhile: nothing to say on this page
+    DF.saveError = 'The drive could not be saved to that file.';
+    showSaveError();
+  }
+}
+
+/** The lines under the timeline, again (they hold the line about a save that failed). */
+function showSaveError() {
+  const lines = document.getElementById('replaylines');
+  if (lines && S.replay) lines.replaceChildren(...replayLines().filter(Boolean));
+}
+
 const progressText = () => `Loading… ${Math.floor(100 * (RL.progress ?? 0))}%`;
 
 /** m:ss.mmm */
@@ -1625,6 +1711,7 @@ function replayLines() {
       ...(check ? [' ', h('span', { class: 'bad' }, check)] : [])),
     edited && h('p', { class: 'replayline need' },
       'This is the recorded motion drawn with your edited setup, not a prediction of how the car would drive.'),
+    DF.saveError && h('p', { class: 'replayline bad' }, DF.saveError),
   ];
 }
 
@@ -1667,12 +1754,18 @@ function renderReplayBar() {
   const focused = bar.contains(document.activeElement) ? document.activeElement.id : null;
   const R = S.replay;
   if (!R) {
-    bar.replaceChildren(connected
-      ? h('div', { class: 'replayrow' },
-        h('button', { type: 'button', class: 'pushbtn', id: 'replay-open', 'aria-expanded': String(RL.state !== 'closed'),
-          onclick: toggleReplayList }, 'Replay a drive'))
-      : h('p', { class: 'replayline hint' }, 'Replay a drive: needs the companion app connected.'),
-    ...[connected && replayList()].filter(Boolean));
+    const openFile = h('button', { type: 'button', class: 'pushbtn', id: 'replay-openfile', onclick: openDriveFile }, 'Open a drive file…');
+    // about the file: being read, or why it was not opened
+    const fileLine = DF.loading && DF.loading === replayRun ? h('p', { class: 'replayline hint', role: 'status' }, 'Loading…')
+      : DF.error ? h('p', { class: 'replayline bad' }, DF.error) : null;
+    bar.replaceChildren(
+      h('div', { class: 'replayrow' },
+        ...(connected ? [h('button', { type: 'button', class: 'pushbtn', id: 'replay-open', 'aria-expanded': String(RL.state !== 'closed'),
+          onclick: toggleReplayList }, 'Replay a drive')] : []),
+        openFile),
+      ...(connected ? [] : [h('p', { class: 'replayline hint' }, 'Replay a drive from the game: needs the companion app connected.')]),
+      ...[fileLine].filter(Boolean),
+      ...[connected && replayList()].filter(Boolean));
   } else {
     const speed = h('select', { id: 'replay-speed', 'aria-label': 'Speed', title: 'Speed (- slower, + faster)',
       onchange: e => setReplaySpeed(Number(e.target.value)) },
@@ -1721,6 +1814,7 @@ function renderReplayBar() {
             ? h('button', { type: 'button', class: 'linkbtn', id: 'replay-stage', 'aria-expanded': String(RL.state !== 'closed'),
               title: 'Replay another drive', onclick: toggleReplayList }, `${R.drive.track} ▾`)
             : h('span', { class: 'replaystage' }, R.drive.track),
+          h('button', { type: 'button', class: 'linkbtn', id: 'replay-save', title: 'Save this drive to a file', onclick: saveDrive }, 'Save to a file…'),
           h('button', { type: 'button', class: 'linkbtn', id: 'replay-close', title: 'Close this drive',
             onclick: closeReplay }, 'Close')),
         timeline),

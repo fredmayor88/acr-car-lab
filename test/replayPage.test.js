@@ -16,7 +16,7 @@ function body(name) {
 
 test('every text of the replay is the approved wording, exactly', () => {
   for (const text of [
-    'Replay a drive: needs the companion app connected.',
+    'Replay a drive from the game: needs the companion app connected.',
     'This companion app is too old for replays. Get the current one.',
     'No drive recorded yet. The companion app keeps the last 15 minutes of driving while the game runs.',
     'Replay is not available for this car yet.',
@@ -1160,4 +1160,68 @@ test('drive round 37: the 3D view\'s help is there in a replay too, without the 
   // a press on the button or the panel is not the map's
   assert.match(body('pointInMap'), /\['mapcolwrap', 'map-helpbtn', 'helpbtn', 'simhelp'\]/);
   assert.match(css, /#simhelp\{[^}]*z-index:6/);
+});
+
+test('drive round 38: a drive is saved to a file and opened again, all in the page', () => {
+  const bar = body('renderReplayBar');
+  // the open button in both no-drive rows (one row, the connected one adds Replay a drive before it)
+  const noDrive = bar.slice(bar.indexOf('if (!R) {'), bar.indexOf('} else {'));
+  assert.match(noDrive, /h\('button', \{ type: 'button', class: 'pushbtn', id: 'replay-openfile', onclick: openDriveFile \}, 'Open a drive file…'\)/);
+  assert.match(noDrive, /h\('div', \{ class: 'replayrow' \},\s*\.\.\.\(connected \? \[h\('button'[^]*?'Replay a drive'\)\] : \[\]\),\s*openFile\)/, 'the open button in the row, with or without the app');
+  assert.match(noDrive, /\.\.\.\(connected \? \[\] : \[h\('p', \{ class: 'replayline hint' \}, 'Replay a drive from the game: needs the companion app connected\.'\)\]\)/);
+  assert.equal(src.split("'Replay a drive from the game: needs the companion app connected.'").length, 2);
+  assert.ok(!src.includes("'Replay a drive: needs the companion app connected.'"), 'the old hint is gone');
+  assert.match(noDrive, /DF\.loading && DF\.loading === replayRun \? h\('p', \{ class: 'replayline hint', role: 'status' \}, 'Loading…'\)/);
+  assert.match(noDrive, /DF\.error \? h\('p', \{ class: 'replayline bad' \}, DF\.error\)/);
+  // the save button directly before Close, in the control row; the open button is not there
+  const ctl = bar.slice(bar.indexOf('} else {'));
+  assert.match(ctl, /h\('button', \{ type: 'button', class: 'linkbtn', id: 'replay-save', title: 'Save this drive to a file', onclick: saveDrive \}, 'Save to a file…'\),\s*h\('button', \{ type: 'button', class: 'linkbtn', id: 'replay-close'/);
+  assert.ok(!ctl.includes('replay-openfile'), 'not shown with a drive');
+  // the four sentences, the labels and the dialog's type name, each once
+  for (const s of ["'This file is not a saved drive.'", "'This file was saved by a newer version of this page. Reload the page, then open the file again.'",
+    '`This drive was recorded with another car: ${drive.carModel}.`', "'The drive could not be saved to that file.'", "'Open a drive file…'", "'Save to a file…'",
+    "'Save this drive to a file'", "'ACR Car Lab drive'"]) assert.equal(src.split(s).length, 2, s);
+  // opening: the picker takes the extension from the module, one file; the car before useReplay; keepReplay; run guard; no app
+  const open = body('openDriveFile');
+  assert.match(open, /await pickFiles\(DRIVE_FILE_EXT, false\)/);
+  assert.ok(open.indexOf('S.game.replay.carModel') > 0 && open.indexOf('S.game.replay.carModel') < open.indexOf('useReplay('), 'the car is compared before useReplay');
+  assert.ok(open.indexOf('keepReplay()') > open.indexOf('useReplay('));
+  assert.match(open, /if \(run !== replayRun\) return;/);
+  assert.equal(open.split('run !== replayRun').length, 3, 'guarded after the read and in the catch');
+  assert.match(open, /e\.code === 'newer'/);
+  assert.ok(!/companion\./.test(open) && !/trackEvent/.test(open), 'the app is asked nothing, no new event');
+  assert.match(src, /import \{ DRIVE_FILE_EXT, DriveFileError, decodeDrive, driveFileName, encodeDrive \} from '\.\/drivefile\.js';/);
+  // saving: the dialog before the bytes, the name from the module, the download otherwise, an abort shows nothing
+  const save = body('saveDrive');
+  const dialog = save.indexOf('window.showSaveFilePicker({ suggestedName: driveFileName(drive),');
+  assert.ok(dialog > 0 && dialog < save.indexOf('encodeDrive('), 'the dialog is opened before the bytes are built');
+  assert.match(save, /typeof window\.showSaveFilePicker === 'function'/);
+  assert.match(save, /types: \[\{ description: 'ACR Car Lab drive', accept: \{ 'application\/octet-stream': \[DRIVE_FILE_EXT\] \} \}\]/);
+  assert.match(save, /createWritable\(\)[^]*?\.write\(encodeDrive\(drive\)\)[^]*?\.close\(\)/);
+  assert.match(save, /URL\.createObjectURL\(new Blob\(\[encodeDrive\(drive\)\][^]*?download: driveFileName\(drive\)[^]*?URL\.revokeObjectURL/);
+  assert.match(save, /if \(e\?\.name === 'AbortError'\) return;/);
+  assert.ok(save.indexOf("e?.name === 'AbortError'") < save.indexOf("DF.saveError = 'The drive could not be saved"), 'an abort sets no line');
+  assert.match(save, /console\.warn\(/);
+  assert.match(save, /const drive = \{ cols: R\.cols, carModel: S\.game\.replay\.carModel, track: R\.drive\.track, started: R\.drive\.started \};/);
+  assert.ok(!/companion\./.test(save), 'the app is asked nothing');
+  // no file handle or anything of the save is kept in the page's state or storage
+  assert.ok(!/(?:S|RL|RP)\.[a-zA-Z]*(?:handle|file|save)[a-zA-Z]* =/i.test(save + open), 'nothing stored in S, RL or RP');
+  assert.ok(!/store\.|localStorage/.test(save), 'nothing in store or localStorage from the save');
+  assert.ok(!/localStorage|store\.put|DF\.name|file\.name/.test(open), 'nothing about the opened file is kept');
+  assert.match(save, /const handle = await window\.showSaveFilePicker/, 'the handle is a local');
+  assert.ok(!/\.\s*handle\s*=|DF\.handle|\[[^\]]*handle[^\]]*\]\s*=/.test(save), 'and is not stored anywhere');
+  // the lines go with a new file, a drive loaded or closed, the list opening or closing
+  for (const name of ['useReplay', 'closeReplay']) {
+    assert.match(body(name), /DF\.error = '';\s*DF\.saveError = '';\s*DF\.loading = 0;/, name);
+  }
+  assert.match(body('toggleReplayList'), /DF\.error = '';/);
+  assert.match(body('openReplayList'), /DF\.error = '';/);
+  assert.match(open, /DF\.error = '';\s*DF\.loading = run;/);
+  assert.match(save, /DF\.saveError = '';\s*showSaveError\(\);/, 'gone at the next save');
+  assert.match(body('replayLines'), /DF\.saveError && h\('p', \{ class: 'replayline bad' \}, DF\.saveError\)/);
+  // css: Save sits right with Close after it; the old rule that pushed only Close is gone
+  assert.match(css, /#replay-save\{margin-left:auto\}/);
+  assert.ok(!css.includes('#replay-close{margin-left:auto}'));
+  // the section's comment says what is new
+  assert.match(src, /A loaded drive can also be saved to a file the player chooses/);
 });

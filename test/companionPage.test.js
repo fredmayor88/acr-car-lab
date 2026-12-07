@@ -179,9 +179,12 @@ test('a save calls showSaved once the new file is in use; it is not pick()', () 
 });
 
 test('saving goes only through the companion app: the page never downloads the save file', () => {
-  for (const gone of ['download(', 'Save and download', 'downloaded', 'URL.createObjectURL', "'setups-save'"]) {
+  for (const gone of ['download(', 'Save and download', 'downloaded', "'setups-save'"]) {
     assert.ok(!src.includes(gone), `no ${gone}`);
   }
+  // round 38: a saved drive (not the setup save file) goes out as a download where the browser has no Save as dialog
+  assert.equal(src.split('URL.createObjectURL').length, 2, 'one place makes a download');
+  assert.ok(body('saveDrive').includes('URL.createObjectURL'), 'and it is the drive file\'s');
   assert.match(body('saveToGame'), /return saveDirect\(/);
   assert.match(body('openSaveDialog'), /h\('button', \{ type: 'submit', class: 'act' \}, 'Save'\)/);
   assert.match(src, /const STOPPED = 'The companion app stopped answering\. Start it again, then press Connect\.';/);

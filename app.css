@@ -646,7 +646,7 @@ body.vresizing,body.vresizing *{cursor:ns-resize !important;user-select:none}
 .replaybar select{font-size:12px;padding:4px 6px;min-width:0}
 .replaytime{font:12px "SF Mono",Menlo,Consolas,monospace;color:var(--fg-strong);min-width:16ch}
 .replaystage{color:var(--fg)}
-#replay-close{margin-left:auto}
+#replay-save{margin-left:auto} /* Save and Close sit together at the right end of the row */
 #replay-rev,#replay-play{min-width:34px}
 /* the help of the timeline: the round ? in the panel's bottom right corner, the box in the flow under the lines;
    the panel keeps its right side free for the button, so it covers nothing */

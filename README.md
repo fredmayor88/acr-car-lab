@@ -106,8 +106,11 @@ running game; what differs on the other cars is listed under "What differs from 
   anywhere on the page, except in a field or on a control reached with Tab: Space pauses and plays in the direction set, Shift+Space turns the direction around and plays,
   Left and Right step, with Shift 0.1 s, - and + make it slower and faster. The -5 s and +5 s buttons jump 5 seconds back and forward. Press and lift is off while a drive is loaded; **Close** forgets the drive
   and brings it back. The page keeps the drive loaded last in the browser (IndexedDB,
-  `js/setups/store.js`), so it is there after a reload and without the app. The code:
-  `js/setups/telemetry.js` (the records, the drives, the marks, the ground), `js/setups/replay.js`
+  `js/setups/store.js`), so it is there after a reload and without the app. **Save to a file…** writes the drive to a file
+  you choose (`.acrdrive`; the browser's Save as dialog where it has one, else a download), and **Open a drive file…**
+  reads it again, with the app connected or not; the page keeps no list of those files. The code:
+  `js/setups/telemetry.js` (the records, the drives, the marks, the ground), `js/setups/drivefile.js` (the drive file),
+  `js/setups/replay.js`
   (a moment drawn with the setup, the check), the "replay" section of `js/setups/page.js`.
 
 The tab needs no game files from the player: the car (geometry, tyres, discs) ships with the
