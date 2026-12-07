@@ -504,8 +504,8 @@ a.act{text-decoration:none}
 /* the ? of the table of values: over the empty first head cell (lower when the warning line is above the table), and
    its panel under the box. The wrapper lets the pointer through, so both ask for it. No older rule reaches them: they
    are not inside .readout, .simtable or .viewctl; .minihelp has the look */
-#readout-helpbtn{position:absolute;left:10px;top:4px;pointer-events:auto}
-.readout.offsetup ~ #readout-helpbtn{top:22px}
+#readout-helpbtn{position:absolute;left:10px;top:6px;pointer-events:auto}
+.readout.offsetup ~ #readout-helpbtn{top:28px}
 #readout-help{left:0;top:100%;margin-top:6px;width:360px;pointer-events:auto}
 .readout[hidden] ~ .minihelp,.readout[hidden] ~ .boxhelp{display:none}
 /* push and pull help: behind the ? in the bottom left */

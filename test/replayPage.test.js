@@ -1028,9 +1028,9 @@ test('drive round 33: the table of values has its own help, kept apart from the 
   assert.deepEqual(drive, ['In a replay the game recorded two of these values: how far each spring is compressed, and the load on each tyre.',
     'The rest is worked out from them with the setup selected here: the travel from rest, the spring force, the stops and the anti-roll bars. They are right only with the setup you drove.']);
   assert.deepEqual(common, ['Suspension: how far the wheel has moved from where it rests.',
-    'Spring force: what the spring pushes with, measured at the wheel.',
+    "Spring force: the force of the spring at the wheel. The suspension's levers are taken into account: it is the force in the spring itself × the motion ratio.",
     'Tyre: the load on the tyre, and how far that load squashes it.',
-    'Stops: what a rubber bump stop or droop stop pushes with, measured at the wheel.',
+    'Stops: the force of a rubber bump stop or droop stop at the wheel, with the levers taken into account in the same way.',
     'Anti-roll bars: what each bar pushes with. It comes from the difference between the left and the right wheel.',
     'Bars on the right: where each wheel is in its travel, bump stop at the top and droop stop at the bottom. The line is the wheel now.',
     'kg is the weight of that many kilograms. Tick kN for kilonewtons.',
@@ -1044,6 +1044,9 @@ test('drive round 33: the table of values has its own help, kept apart from the 
   assert.ok(!body('closeBoxHelps').includes('readout-help'), 'a drive loaded or closed leaves it as it is');
   // css
   assert.match(css, /#readout-helpbtn\{[^}]*pointer-events:auto/);
+  // centred on the head row (measured: head cell centre 15 px, or 36.8 px under the warning line; the button is 18 px high)
+  assert.match(css, /#readout-helpbtn\{[^}]*top:6px/);
+  assert.match(css, /\.readout\.offsetup ~ #readout-helpbtn\{top:28px\}/);
   assert.match(css, /#readout-help\{[^}]*pointer-events:auto/);
   assert.match(css, /#readout-help\{[^}]*width:360px/);
   assert.match(css, /#readout-help\{[^}]*top:100%/);
