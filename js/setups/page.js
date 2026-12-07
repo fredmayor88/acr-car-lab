@@ -1154,6 +1154,7 @@ function stopSim() {
 // drive is loaded. The run loaded last is kept in the browser (store.js, key 'replay'): its columns
 // and its car, stage and start, never the raw records. While a run is loaded press and lift is off.
 
+const REPLAY_SKIP_S = 5; // the skip buttons: seconds of the drive's own time
 const REPLAY_SPEEDS = [0.02, 0.05, 0.1, 0.25, 0.5, 1];
 const REPLAY_FIRST_SPEED = 0.25;
 const SPEED_KEY = 'acr-car-lab-replayspeed'; // localStorage: the speed chosen last
@@ -1585,10 +1586,12 @@ function renderReplayBar() {
     bar.replaceChildren(
       h('div', { class: 'replayctl' },
         h('div', { class: 'replayrow' },
+          skipButton(-REPLAY_SKIP_S, '−5 s', 'replay-back5', 'Back 5 seconds'),
           stepButton(-1, '|◀', 'replay-back', 'Back one sample (Left arrow; Shift: 0.1 s)'),
           h('button', { type: 'button', class: 'pushbtn', id: 'replay-rev', onclick: () => togglePlay(-1) }),
           h('button', { type: 'button', class: 'pushbtn', id: 'replay-play', onclick: () => togglePlay(1) }),
           stepButton(1, '▶|', 'replay-fwd', 'Forward one sample (Right arrow; Shift: 0.1 s)'),
+          skipButton(REPLAY_SKIP_S, '+5 s', 'replay-fwd5', 'Forward 5 seconds'),
           speed,
           h('span', { class: 'replaytime', id: 'replaytime' }),
           connected
@@ -1732,6 +1735,20 @@ function jumpBy(dt) {
   R.playing = false;
   RP.dirty = true;
   updateReplayControls();
+}
+
+/** Move the time by `dt` seconds of the drive, within the run; playing or paused stays as it was. */
+function skipBy(dt) {
+  const R = S.replay;
+  if (!R) return;
+  R.time = Math.max(R.cols.t[0], Math.min(R.cols.t[R.cols.n - 1], R.time + dt));
+  RP.dirty = true;
+  updateReplayControls();
+}
+
+/** A button that skips `dt` seconds of the drive. */
+function skipButton(dt, label, id, title) {
+  return h('button', { type: 'button', class: 'pushbtn', id, title, 'aria-label': title, onclick: () => skipBy(dt) }, label);
 }
 
 /**

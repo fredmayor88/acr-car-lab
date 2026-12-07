@@ -104,7 +104,7 @@ running game; what differs on the other cars is listed under "What differs from 
   with marks where a wheel was in the air (top) and where a bump stop was touched (bottom); scroll
   over it to zoom, with Shift to move it left and right; the ? in the panel's corner says what it shows. Keys
   anywhere on the page, except in a field or on a control reached with Tab: Space pauses and plays in the direction set, Shift+Space turns the direction around and plays,
-  Left and Right step, with Shift 0.1 s, - and + make it slower and faster. Press and lift is off while a drive is loaded; **Close** forgets the drive
+  Left and Right step, with Shift 0.1 s, - and + make it slower and faster. The -5 s and +5 s buttons jump 5 seconds back and forward. Press and lift is off while a drive is loaded; **Close** forgets the drive
   and brings it back. The page keeps the drive loaded last in the browser (IndexedDB,
   `js/setups/store.js`), so it is there after a reload and without the app. The code:
   `js/setups/telemetry.js` (the records, the drives, the marks, the ground), `js/setups/replay.js`
