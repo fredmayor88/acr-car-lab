@@ -19,8 +19,9 @@ import { addSetup, listSetups, parseSave, serializeSave, valuesFromSave } from '
 import { connectFailure, createCompanion, permissionState, refusalText, saveChanged, saveThrough,
   watchPermission } from './companion.js';
 import * as store from './store.js';
-import { RECORD_BYTES, columns, driveLine, drives, gearText, ground, join, marks, playStep } from './telemetry.js';
-import { buildReplay, checkSetup } from './replay.js';
+import { RECORD_BYTES, columns, driveLine, drives, followSpan, gearText, ground, join, mapAround, marks, panSpan, playStep,
+  zoomSpan } from './telemetry.js';
+import { buildReplay, checkSetup, levelFrame } from './replay.js';
 import { applyToSetups, compoundForSurface, isGearingParam, onChange as onSharedGearing,
   publish as publishGearing, read as readSharedGearing, readCurrent, recordFromSetups,
   writeCurrent } from '../gearSync.js';
@@ -1141,6 +1142,8 @@ const REPLAY_SPEEDS = [0.05, 0.1, 0.25, 0.5, 1];
 const REPLAY_FIRST_SPEED = 0.25;
 const SPEED_KEY = 'acr-car-lab-replayspeed'; // localStorage: the speed chosen last
 const REPEAT_MS = [400, 60]; // a step button held: the first repeat after, then one every
+const MAP_RADIUS_M = 80; // the map: from the car in the middle to the middle of each edge (m)
+const TRACE_BLOCK = 32; // the timeline's trace: records per block of the per-block largest compression
 // The kept run's format: a kept run of another one (or none) is dropped, never shown.
 const REPLAY_KEPT_VERSION = 1;
 // A held step button's repeat. One for the page, not one per button: a button the bar's rebuild
@@ -1157,8 +1160,11 @@ const RL = { state: 'closed', drives: [], stretches: [], progress: null };
 // kinematics.Corner per wheel; forces: what the springs and stops hold, per mm of travel
 // (forcesKey: the setup they are for); help: the timeline's help box is open; trace: the timeline's trace, per pixel column; failed:
 // the setup (replayKey) a moment could not be built or drawn for, not tried again until it changes.
+// zoom: the timeline's visible span { from, to } (s of the run's time), null for the whole drive;
+// followed: the time the span was last made to follow; peaks: the run's largest compression per
+// record and per block of records, for the trace; map: the map's line around the moment drawn (mapAround).
 const RP = { on: false, frame: 0, last: 0, dirty: false, built: '', pending: '', changedAt: 0, corners: null,
-  forces: new Map(), forcesKey: '', trace: null, failed: null, help: false };
+  forces: new Map(), forcesKey: '', trace: null, failed: null, help: false, zoom: null, followed: null, peaks: null, map: null };
 // Counts loads, restores and Close: one that finishes after a newer one started applies nothing.
 let replayRun = 0;
 // The same for opening the list.
@@ -1218,6 +1224,9 @@ function useReplay({ cols, drive }) {
   RL.state = 'closed';
   RL.progress = null;
   RP.trace = null;
+  RP.peaks = null;
+  RP.map = null;
+  RP.zoom = null;
   RP.failed = null;
   RP.help = false;
   compute();
@@ -1261,6 +1270,9 @@ function closeReplay() {
   RP.on = false;
   cancelAnimationFrame(RP.frame);
   RP.trace = null; // it holds the run's columns
+  RP.peaks = null;
+  RP.map = null;
+  RP.zoom = null;
   RP.failed = null;
   RP.help = false;
   S.replay = null;
@@ -1469,8 +1481,8 @@ function renderReplayBar() {
     const speed = h('select', { id: 'replay-speed', 'aria-label': 'Speed', title: 'Speed',
       onchange: e => { R.speed = Number(e.target.value); localStorage.setItem(SPEED_KEY, String(R.speed)); } },
       ...REPLAY_SPEEDS.map(s => h('option', { value: s, selected: s === R.speed }, `${s}×`)));
-    const timeline = h('canvas', { id: 'replaytl', tabindex: 0, 'aria-label': 'Timeline. Click or drag to set the time.',
-      title: 'Click or drag to set the time' });
+    const timeline = h('canvas', { id: 'replaytl', tabindex: 0, 'aria-label': 'Timeline. Click or drag to set the time. Scroll to zoom.',
+      title: 'Click or drag to set the time. Scroll to zoom.' });
     timeline.addEventListener('pointerdown', e => {
       if (e.button !== 0) return;
       timeline.focus();
@@ -1478,6 +1490,8 @@ function renderReplayBar() {
       seekTo(e);
     });
     timeline.addEventListener('pointermove', e => { if (timeline.hasPointerCapture(e.pointerId)) seekTo(e); });
+    // not passive: the wheel zooms the timeline, it never scrolls the page
+    timeline.addEventListener('wheel', timelineWheel, { passive: false });
     bar.replaceChildren(
       h('div', { class: 'replayctl' },
         h('div', { class: 'replayrow' },
@@ -1502,7 +1516,8 @@ function renderReplayBar() {
         h('p', {}, 'The timeline is the whole drive, from start to end. The vertical line is the time shown now.'),
         h('p', {}, 'Grey shape: how far the suspension is pressed in, for the wheel that is pressed in the most. Higher means further in.'),
         h('p', {}, h('span', { class: 'swatch air' }), 'Along the top: a wheel is in the air.'),
-        h('p', {}, h('span', { class: 'swatch bump' }), 'Along the bottom: a wheel is on its bump stop, with the setup selected here.')));
+        h('p', {}, h('span', { class: 'swatch bump' }), 'Along the bottom: a wheel is on its bump stop, with the setup selected here.'),
+        h('p', {}, 'Scroll over the timeline to zoom in and out. Shift and scroll moves it.')));
     updateReplayControls();
   }
   if (focused) document.getElementById(focused)?.focus();
@@ -1559,6 +1574,35 @@ function updateReplayControls() {
   const time = document.getElementById('replaytime');
   const duration = R.replay?.duration ?? 0;
   if (time) time.textContent = `${clockText(R.time - R.cols.t[0])} / ${lengthText(duration)}`;
+  // zoomed in, the visible span follows the time when it moved (not when the span itself was zoomed or moved)
+  if (RP.followed !== R.time) {
+    RP.zoom = followSpan(RP.zoom, R.time);
+    RP.followed = R.time;
+  }
+  drawTimeline();
+}
+
+/**
+ * The wheel over the timeline: zooms in (up) and out around the time under the pointer, by 1.25
+ * a notch; Shift, or a sideways wheel, moves the visible span by a tenth of its width a notch. The
+ * page never scrolls from here.
+ */
+function timelineWheel(e) {
+  e.preventDefault();
+  const R = S.replay;
+  if (!R?.replay) return;
+  const T = R.cols.t, start = T[0], end = T[R.cols.n - 1];
+  // the wheel's turn in notches: given in pixels (about 100 a notch), lines (3) or pages
+  const notches = d => d * ([1 / 100, 1 / 3, 1][e.deltaMode] ?? 1 / 100);
+  const sideways = e.shiftKey ? e.deltaX || e.deltaY : Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : 0;
+  if (sideways) {
+    if (RP.zoom) RP.zoom = panSpan(RP.zoom, notches(sideways) * (RP.zoom.to - RP.zoom.from) / 10, start, end);
+  } else if (e.deltaY) {
+    const from = RP.zoom ? RP.zoom.from : start, to = RP.zoom ? RP.zoom.to : end;
+    const r = e.currentTarget.getBoundingClientRect();
+    const at = from + Math.max(0, Math.min(1, (e.clientX - r.left) / (r.width || 1))) * (to - from);
+    RP.zoom = zoomSpan(RP.zoom, at, 1.25 ** notches(e.deltaY), start, end);
+  }
   drawTimeline();
 }
 
@@ -1614,13 +1658,14 @@ function togglePlay(dir = 1) {
   updateReplayControls();
 }
 
-/** The time at a pointer on the timeline. */
+/** The time at a pointer on the timeline, within the visible span. */
 function seekTo(e) {
   const R = S.replay;
   if (!R?.replay) return;
   const r = e.currentTarget.getBoundingClientRect();
   const f = Math.max(0, Math.min(1, (e.clientX - r.left) / (r.width || 1)));
-  R.time = R.cols.t[0] + f * R.replay.duration;
+  const from = RP.zoom ? RP.zoom.from : R.cols.t[0], to = RP.zoom ? RP.zoom.to : R.cols.t[R.cols.n - 1];
+  R.time = from + f * (to - from);
   RP.dirty = true;
   updateReplayControls();
 }
@@ -1644,8 +1689,61 @@ function replayKeyUp(e) {
 }
 
 /**
+ * The run's largest spring compression of the four wheels, per record and per block of
+ * TRACE_BLOCK records, and its range over the whole drive: worked out once per run, so the trace
+ * of any visible span is found without walking all records.
+ */
+function tracePeaks(cols) {
+  const X = cols.suspensionTravel, n = cols.n;
+  const rec = new Float32Array(n), block = new Float32Array(Math.ceil(n / TRACE_BLOCK)).fill(-Infinity);
+  let lo = Infinity, hi = -Infinity;
+  for (let i = 0; i < n; i++) {
+    let v = -Infinity;
+    for (let k = 0; k < 4; k++) {
+      const x = X[i * 4 + k];
+      if (x > v) v = x;
+      if (x < lo) lo = x;
+    }
+    rec[i] = v;
+    if (v > hi) hi = v;
+    if (v > block[(i / TRACE_BLOCK) | 0]) block[(i / TRACE_BLOCK) | 0] = v;
+  }
+  return { cols, rec, block, lo, hi };
+}
+
+/** The number of values of a rising array below v. */
+function countBelow(A, v) {
+  let lo = 0, hi = A.length;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (A[m] < v) lo = m + 1; else hi = m; }
+  return lo;
+}
+
+/**
+ * The trace of the span [from, to] (s) in `cols` pixel columns: per column the largest compression
+ * among its records (peaks: tracePeaks), from the blocks where a column spans whole ones.
+ */
+function traceColumns(peaks, T, from, to, cols) {
+  const { rec, block } = peaks, peak = new Float32Array(cols), span = (to - from) || 1;
+  // the records of column p: [edge(p), edge(p + 1)); the last column takes the record at the span's end
+  const edge = p => (p === cols ? atOrBefore(T, to) + 1 : countBelow(T, from + p * span / cols));
+  for (let p = 0, a = edge(0); p < cols; p++) {
+    const b = edge(p + 1);
+    let v = -Infinity, r = a;
+    for (; r < b && r % TRACE_BLOCK; r++) if (rec[r] > v) v = rec[r];
+    for (; r + TRACE_BLOCK <= b; r += TRACE_BLOCK) if (block[r / TRACE_BLOCK] > v) v = block[r / TRACE_BLOCK];
+    for (; r < b; r++) if (rec[r] > v) v = rec[r];
+    // a column without a record of its own (zoomed in far): the one before it holds
+    peak[p] = b > a ? v : p ? peak[p - 1] : rec[Math.max(0, a - 1)];
+    a = b;
+  }
+  return peak;
+}
+
+/**
  * The timeline: the largest spring compression of the four wheels as a low trace, the marks
- * (a wheel in the air along the top, a bump stop touched along the bottom), and the time now.
+ * (a wheel in the air along the top, a bump stop touched along the bottom), and the time now, over
+ * the visible span (RP.zoom, or the whole drive). Zoomed in, a strip along the bottom shows which
+ * part of the drive is visible, and the bottom row of marks sits just above it.
  */
 function drawTimeline() {
   const c = document.getElementById('replaytl'), R = S.replay;
@@ -1659,40 +1757,37 @@ function drawTimeline() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, W, H);
   const css = getComputedStyle(c), col = name => css.getPropertyValue(name).trim();
-  const T = R.cols.t, span = R.replay.duration || 1;
-  const x = t => (t - T[0]) / span * W;
-  // per pixel column, the largest compression among its records (worked out once per width)
+  const T = R.cols.t, n = R.cols.n, start = T[0], end = T[n - 1];
+  const from = RP.zoom ? RP.zoom.from : start, to = RP.zoom ? RP.zoom.to : end, span = (to - from) || 1;
+  const x = t => (t - from) / span * W;
+  const strip = RP.zoom ? 2 : 0; // the strip along the bottom, zoomed in
+  // per pixel column, the largest compression among its records (worked out once per width and span)
   const cols = Math.max(1, Math.round(W));
-  if (!RP.trace || RP.trace.cols !== R.cols || RP.trace.n !== cols) {
-    const X = R.cols.suspensionTravel, n = R.cols.n, peak = new Float32Array(cols).fill(-Infinity);
-    let lo = Infinity, hi = -Infinity;
-    for (let i = 0; i < n; i++) {
-      const p = Math.min(cols - 1, Math.floor((T[i] - T[0]) / span * cols));
-      for (let k = 0; k < 4; k++) {
-        const v = X[i * 4 + k];
-        if (v > peak[p]) peak[p] = v;
-        if (v < lo) lo = v;
-        if (v > hi) hi = v;
-      }
-    }
-    for (let p = 1; p < cols; p++) if (peak[p] === -Infinity) peak[p] = peak[p - 1];
-    RP.trace = { cols: R.cols, n: cols, peak, lo, hi };
+  if (!RP.peaks || RP.peaks.cols !== R.cols) RP.peaks = tracePeaks(R.cols);
+  if (!RP.trace || RP.trace.cols !== R.cols || RP.trace.n !== cols || RP.trace.from !== from || RP.trace.to !== to) {
+    RP.trace = { cols: R.cols, n: cols, from, to, peak: traceColumns(RP.peaks, T, from, to, cols) };
   }
-  const { peak, lo, hi } = RP.trace;
+  const { peak } = RP.trace, { lo, hi } = RP.peaks; // the height scale is the whole drive's
   const band = H - 14; // between the two rows of marks
   ctx.fillStyle = col('--muted');
   for (let p = 0; p < cols; p++) {
     const v = peak[p] === -Infinity ? lo : peak[p];
     const hgt = Math.max(1, band * 0.7 * (hi > lo ? (v - lo) / (hi - lo) : 0));
-    ctx.fillRect(p * W / cols, H - 7 - hgt, W / cols + 0.5, hgt);
+    ctx.fillRect(p * W / cols, H - 7 - strip - hgt, W / cols + 0.5, hgt);
   }
   for (const m of R.marks) {
+    if (m.to < from || m.from > to) continue;
     ctx.fillStyle = col(m.kind === 'air' ? '--accent' : '--warn');
     const a = x(m.from);
-    ctx.fillRect(a, m.kind === 'air' ? 0 : H - 5, Math.max(2, x(m.to) - a), 5);
+    ctx.fillRect(a, m.kind === 'air' ? 0 : H - 5 - strip, Math.max(2, x(m.to) - a), 5);
   }
   ctx.fillStyle = col('--fg-strong');
   ctx.fillRect(Math.round(x(R.time)) - 1, 0, 2, H);
+  if (strip) {
+    const whole = (end - start) || 1, a = (from - start) / whole * W;
+    ctx.fillStyle = col('--fg');
+    ctx.fillRect(a, H - strip, Math.max(2, (to - from) / whole * W), strip);
+  }
 }
 
 /** Press and lift off, and the replay's own loop on. */
@@ -1819,6 +1914,46 @@ function drawMoment() {
     const v = document.getElementById(`replaydash-${name}`);
     if (v && v.textContent !== text) v.textContent = text;
   }
+  // the map of the line driven, around the record drawn
+  const frame = levelFrame(R.cols, mo.index);
+  RP.map = mapAround(R.cols, mo.index, frame, { radius: MAP_RADIUS_M });
+  drawMap();
+}
+
+/**
+ * The map: the line driven in this drive around the car, seen from above. The car is in the
+ * middle with its nose up (the map turns around it), MAP_RADIUS_M from it to the middle of each
+ * edge; the part already driven is muted, the part still ahead drawn over it.
+ */
+function drawMap() {
+  const c = document.getElementById('replaymap');
+  if (!c || !RP.map) return;
+  const dpr = window.devicePixelRatio || 1, W = c.clientWidth, H = c.clientHeight;
+  if (!W || !H) return;
+  if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) {
+    c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
+  }
+  const ctx = c.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  const css = getComputedStyle(c), col = name => css.getPropertyValue(name).trim();
+  const cx = W / 2, cy = H / 2, scale = Math.min(W, H) / 2 / MAP_RADIUS_M; // px per metre
+  ctx.lineWidth = 1.5;
+  ctx.lineJoin = 'round';
+  for (const [part, colour] of [['behind', '--muted-text'], ['ahead', '--fg-strong']]) {
+    ctx.strokeStyle = col(colour);
+    ctx.beginPath();
+    RP.map[part].forEach(([x, y], k) => (k ? ctx.lineTo(cx + x * scale, cy - y * scale) : ctx.moveTo(cx + x * scale, cy - y * scale)));
+    ctx.stroke();
+  }
+  // the car: a small triangle pointing up
+  ctx.fillStyle = col('--accent');
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - 5.5);
+  ctx.lineTo(cx + 3.5, cy + 3.5);
+  ctx.lineTo(cx - 3.5, cy + 3.5);
+  ctx.closePath();
+  ctx.fill();
 }
 
 // ------------------------------------------------------------------ rendering
@@ -1839,12 +1974,15 @@ function layout() {
                   ...['three', 'front', 'side', 'top'].map(v => h('button', { type: 'button', onclick: () => view.setView(v) },
                     { three: '3D', front: 'Front', side: 'Side', top: 'Top' }[v])),
                   h('label', { class: 'exag' }, h('input', { type: 'checkbox', id: 'exag', onchange: e => { view.exaggerate = e.target.checked ? 10 : 1; view.draw(); } }), 'Angles ×10')),
-                // gear, speed and revs of the moment drawn, while a run is loaded
+                // the map of the line driven around the car, while a run is loaded
+                h('canvas', { class: 'replaymap', id: 'replaymap', role: 'img', 'aria-label': 'Map of the driven line around the car', hidden: true })),
+              // the display and simulation options, bottom right, in one column with what stands
+              // above them: the warnings about the setup, then gear, speed and revs while a run is loaded
+              h('div', { class: 'viewctl viewopts' },
+                h('div', { class: 'warnbox', id: 'warnbox', hidden: true, role: 'status' }),
                 h('div', { class: 'replaydash', id: 'replaydash', hidden: true },
                   ...[['gear', 'Gear'], ['speed', 'Speed'], ['revs', 'Revs']].map(([name, label]) =>
-                    h('div', {}, h('span', {}, label), h('span', { class: 'v', id: `replaydash-${name}` }))))),
-              // the display and simulation options, bottom right
-              h('div', { class: 'viewctl viewopts' },
+                    h('div', {}, h('span', {}, label), h('span', { class: 'v', id: `replaydash-${name}` })))),
                 h('div', { class: 'viewrow' },
                   h('label', { class: 'exag weld', id: 'weldbox', hidden: true },
                     h('input', { type: 'checkbox', id: 'weld' }), 'Wheels welded'),
@@ -1864,7 +2002,6 @@ function layout() {
               h('div', { class: 'viewempty', id: 'viewempty' }),
               h('div', { class: 'readout', id: 'readout', hidden: true }),
               h('div', { class: 'simhelp', id: 'simhelp', hidden: true }),
-              h('div', { class: 'warnbox', id: 'warnbox', hidden: true, role: 'status' }),
               h('button', { type: 'button', class: 'helpbtn', id: 'helpbtn', hidden: true, 'aria-expanded': 'false',
                 'aria-controls': 'simhelp', 'aria-label': 'How the 3D view works', onclick: toggleHelp }, '?')),
             h('div', { class: 'replaybar', id: 'replaybar', onkeydown: replayKeys, onkeyup: replayKeyUp }),
@@ -1885,7 +2022,7 @@ function layout() {
   view.onRelease = () => SIM.sim?.release();
   view.onSlide = (x, z) => { SIM.sim?.moveGrab(x, z); SIM.dirty = true; };
   if (DEV) window.__setupsView = view; // local testing only: lets a script find the handles
-  onThemeChange(() => { view.draw(); drawTimeline(); });
+  onThemeChange(() => { view.draw(); drawTimeline(); drawMap(); });
 }
 let view;
 
@@ -1898,6 +2035,7 @@ function renderAll() {
     // the welding, the dampers and the help are press and lift's: off while a run is loaded
     for (const id of ['#weldbox', '#dampbox', '#helpbtn']) $(id).hidden = !!S.replay;
     $('#replaydash').hidden = !S.replay;
+    $('#replaymap').hidden = !S.replay;
     if (S.replay) startReplay();
     else startSim();
   }

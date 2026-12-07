@@ -294,3 +294,112 @@ test('drive round 2: gear, speed and revs in the view', () => {
   assert.match(src, /import \{[^}]*gearText[^}]*\} from '\.\/telemetry\.js'/);
   assert.match(d, /\.textContent !== /);
 });
+
+// ------------------------------------------------------------------ drive round 3
+
+const css = readFileSync(new URL('../app.css', import.meta.url), 'utf8');
+
+test('drive round 3: the map of the driven line, top right under the view buttons, drawn with the moment', () => {
+  const l = body('layout');
+  assert.ok(src.includes("'aria-label': 'Map of the driven line around the car'"));
+  assert.match(l, /h\('canvas', \{ class: 'replaymap', id: 'replaymap', role: 'img', 'aria-label': 'Map of the driven line around the car', hidden: true \}\)/);
+  // in the first .viewctl, after its row of buttons
+  const top = l.slice(l.indexOf("h('div', { class: 'viewctl' }"), l.indexOf("class: 'viewctl viewopts'"));
+  assert.ok(top.indexOf("id: 'replaymap'") > top.indexOf("class: 'viewrow'"), 'under the buttons');
+  assert.doesNotMatch(top, /replaydash/);
+  // drawn from mapAround, at the record of the moment, with the scale of the brief
+  assert.match(src, /\nconst MAP_RADIUS_M = 80;/);
+  const d = body('drawMoment');
+  assert.match(d, /mapAround\(R\.cols, mo\.index, frame, \{ radius: MAP_RADIUS_M \}\)/);
+  assert.match(d, /drawMap\(\)/);
+  const m = body('drawMap');
+  assert.match(m, /devicePixelRatio/);
+  assert.match(m, /MAP_RADIUS_M/);
+  for (const v of ['--fg-strong', '--muted-text', '--accent']) assert.ok(m.includes(`'${v}'`), v);
+  assert.ok(m.indexOf('behind') < m.indexOf('ahead'), 'the driven part first');
+  // shown only with a run, redrawn with the theme, no pointer events
+  assert.match(body('renderAll'), /\$\('#replaymap'\)\.hidden = !S\.replay;/);
+  assert.match(l, /onThemeChange\(\(\) => \{[^}]*drawMap\(\);[^}]*\}\)/);
+  assert.match(css, /\.replaymap\{[^}]*pointer-events:none/);
+  assert.match(css, /\.replaymap\{[^}]*width:150px;height:150px/);
+  // on a narrow view, where the readout would reach under it: the bottom left corner
+  assert.ok(css.includes('.viewstage{container-type:inline-size}'));
+  assert.ok(css.includes('.replaymap{position:absolute;bottom:0;right:calc(100cqw - 172px)}'));
+  assert.match(src, /import \{[^}]*mapAround[^}]*\} from '\.\/telemetry\.js'/);
+});
+
+test('drive round 3: gear, speed and revs bottom right above the options, the warnings above them', () => {
+  const l = body('layout');
+  const opts = l.slice(l.indexOf("class: 'viewctl viewopts'"), l.indexOf("id: 'viewempty'"));
+  const warn = opts.indexOf("id: 'warnbox'"), dash = opts.indexOf("id: 'replaydash'"), row = opts.indexOf("class: 'viewrow'");
+  assert.ok(warn > 0 && dash > warn && row > dash, 'warnings, then the dash, then the row of options, in one column');
+  // the warning box is in the column's flow, not placed by a guess of the row's height
+  assert.match(css, /\.viewopts \.warnbox\{position:static\}/);
+  // the column itself takes no pointer events (the view stays draggable beside the boxes), its rows do
+  assert.match(css, /\.viewctl\{[^}]*pointer-events:none/);
+  assert.match(css, /\.viewctl \.viewrow\{pointer-events:auto\}/);
+});
+
+test('drive round 3: the wheel zooms the timeline; the page does not scroll', () => {
+  const b = body('renderReplayBar');
+  assert.match(b, /timeline\.addEventListener\('wheel', timelineWheel, \{ passive: false \}\);/);
+  const w = body('timelineWheel');
+  const prevent = w.indexOf('e.preventDefault();');
+  assert.ok(prevent > 0, 'preventDefault');
+  assert.ok(!/return/.test(w.slice(0, prevent)), 'before any return');
+  assert.match(w, /zoomSpan\(/);
+  assert.match(w, /1\.25 \*\*/);
+  assert.match(w, /panSpan\(/);
+  assert.match(w, /e\.shiftKey/);
+  assert.match(w, /deltaX/);
+  // the visible span is used to seek and to draw, and follows the time
+  for (const name of ['seekTo', 'drawTimeline']) assert.match(body(name), /RP\.zoom/, name);
+  assert.match(body('updateReplayControls'), /RP\.zoom = followSpan\(RP\.zoom, R\.time\)/);
+  // the trace is kept per visible span and width; its height scale is the whole drive's
+  const draw = body('drawTimeline');
+  assert.match(draw, /RP\.trace\.from !== from \|\| RP\.trace\.to !== to/);
+  assert.match(draw, /\{ lo, hi \} = RP\.peaks/);
+  // zoomed in: the strip along the bottom, and the bottom row of marks just above it
+  assert.match(draw, /const strip = RP\.zoom \? 2 : 0;/);
+  assert.match(draw, /H - 5 - strip/);
+  assert.match(draw, /col\('--fg'\)/);
+  // a new run, a restored one and Close start at the whole drive
+  assert.match(src, /zoom: null/);
+  for (const name of ['useReplay', 'closeReplay']) assert.match(body(name), /RP\.zoom = null;/, name);
+  assert.match(src, /import \{[^}]*zoomSpan[^}]*\} from '\.\/telemetry\.js'/);
+});
+
+test('drive round 3: the timeline\'s title, label and the help\'s fifth line exactly', () => {
+  assert.ok(src.includes("title: 'Click or drag to set the time. Scroll to zoom.'"));
+  assert.ok(src.includes("'aria-label': 'Timeline. Click or drag to set the time. Scroll to zoom.'"));
+  const b = body('renderReplayBar');
+  const help = b.slice(b.indexOf("id: 'replay-help'"));
+  assert.ok(help.includes("h('p', {}, 'Scroll over the timeline to zoom in and out. Shift and scroll moves it.')"));
+  assert.ok(help.indexOf('Scroll over the timeline') > help.indexOf('Along the bottom'), 'the fifth line');
+});
+
+test('drive round 3: the trace of a span, per pixel column, is the largest compression of its records', () => {
+  const fns = ['atOrBefore', 'countBelow', 'tracePeaks', 'traceColumns'].map(body).join('\n');
+  const { tracePeaks, traceColumns } = new Function(`const TRACE_BLOCK = 32;\n${fns}\nreturn { tracePeaks, traceColumns };`)();
+  // 5000 records 3 ms apart, travel that wanders
+  const n = 5000, t = Float64Array.from({ length: n }, (_, i) => i * 0.003);
+  const cols = { n, t, suspensionTravel: Float32Array.from({ length: n * 4 }, (_, k) => Math.sin(k * 0.37) * 0.03 + Math.sin(k * 0.011) * 0.05) };
+  const peaks = tracePeaks(cols);
+  const each = i => Math.max(...[0, 1, 2, 3].map(w => cols.suspensionTravel[i * 4 + w]));
+  for (const [from, to, w] of [[0, t[n - 1], 300], [2.5, 4.1, 300], [7, 8, 777], [10, 10.2, 300]]) {
+    const peak = traceColumns(peaks, t, from, to, w);
+    // column p: the records from from + p x (to - from) / w on, up to the next column's (the last: up to to)
+    const want = new Float32Array(w).fill(-Infinity), at = p => from + p * (to - from) / w;
+    for (let i = 0; i < n; i++) {
+      for (let p = 0; p < w; p++) if (t[i] >= at(p) && (p === w - 1 ? t[i] <= to : t[i] < at(p + 1))) want[p] = Math.max(want[p], each(i));
+    }
+    for (let p = 0; p < w; p++) {
+      if (want[p] === -Infinity) want[p] = p ? want[p - 1] : each(Math.max(0, Math.ceil(from / 0.003) - 1));
+      assert.ok(Math.abs(peak[p] - want[p]) < 1e-6, `${from}-${to}, column ${p}: ${peak[p]} is not ${want[p]}`);
+    }
+  }
+  // the height scale: the whole drive's
+  let lo = Infinity, hi = -Infinity;
+  for (const v of cols.suspensionTravel) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  assert.ok(Math.abs(peaks.lo - lo) < 1e-9 && Math.abs(peaks.hi - hi) < 1e-9);
+});

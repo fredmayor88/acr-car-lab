@@ -403,8 +403,10 @@ a.act{text-decoration:none}
 .viewpanel{position:relative;padding:0;overflow:hidden}
 #view{display:block;width:100%;height:min(62vw,540px);touch-action:none;cursor:grab}
 #view:active{cursor:grabbing}
-.viewctl{position:absolute;top:10px;right:12px;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.viewctl{position:absolute;top:10px;right:12px;display:flex;flex-direction:column;align-items:flex-end;gap:6px;pointer-events:none}
 .viewrow{display:flex;gap:4px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+/* the column itself lets the pointer through to the 3D view beside its boxes; the rows of buttons take it */
+.viewctl .viewrow{pointer-events:auto}
 .viewctl button{font:11.5px -apple-system,"Segoe UI",sans-serif;color:var(--muted-text);background:var(--surface);
   border:1px solid var(--line);border-radius:2px;padding:4px 8px;cursor:pointer}
 .viewctl button:hover{color:var(--accent-text)}
@@ -529,8 +531,10 @@ body.scrubbing,body.scrubbing *{cursor:ew-resize !important;user-select:none}
 .tipbox p:last-child{margin:0}
 .tipbox b{color:var(--fg-strong)}
 
-/* warnings about the setup, bottom right of the 3D view */
+/* warnings about the setup, bottom right of the 3D view: in the options' column, above the options
+   (and above gear, speed and revs while a run is loaded), so a wrapped row of options moves them up */
 .viewctl.viewopts{top:auto;bottom:12px}
+.viewopts .warnbox{position:static}
 .warnbox{position:absolute;right:10px;bottom:44px;max-width:340px;padding:8px 11px;font-size:12px;line-height:1.4;
   color:var(--warn-text);background:var(--bg);border:1px solid var(--warn-text);border-radius:3px;pointer-events:none}
 .warnbox[hidden]{display:none}
@@ -625,12 +629,23 @@ body.vresizing,body.vresizing *{cursor:ns-resize !important;user-select:none}
 .swatch{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:7px;vertical-align:baseline}
 .swatch.air{background:var(--accent)}
 .swatch.bump{background:var(--warn)}
-/* gear, speed and revs: under the row of view buttons, same side; digits of equal width, so it keeps its width */
+/* gear, speed and revs: bottom right, directly above the row of options, in their column; digits of equal width, so it keeps its width */
 .replaydash{min-width:132px;box-sizing:border-box;padding:6px 9px;font-size:11.5px;color:var(--muted-text);
   background:var(--surface);border:1px solid var(--line);border-radius:2px;pointer-events:none}
 .replaydash[hidden]{display:none}
 .replaydash>div{display:flex;justify-content:space-between;gap:14px}
 .replaydash .v{font:12px "SF Mono",Menlo,Consolas,monospace;color:var(--fg-strong);text-align:right;min-width:9ch}
+/* the map of the line driven: top right, under the row of view buttons. On a narrow view the readout
+   (top left, 77ch wide) would reach under it, so there it sits in the bottom left corner, which is free
+   while a run is loaded (the push and pull help is off) */
+.viewstage{container-type:inline-size}
+.replaymap{display:block;width:150px;height:150px;box-sizing:border-box;background:var(--surface);
+  border:1px solid var(--line);border-radius:2px;pointer-events:none}
+.replaymap[hidden]{display:none}
+@container (max-width:800px){
+  .viewctl:not(.viewopts){bottom:10px}
+  .replaymap{position:absolute;bottom:0;right:calc(100cqw - 172px)}
+}
 #replaytl{display:block;width:100%;height:34px;margin:8px 0 2px;cursor:pointer;touch-action:none}
 .replayline{margin:6px 0 0;color:var(--fg);line-height:1.45}
 .replayline.hint{margin:0}

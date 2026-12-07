@@ -3,7 +3,8 @@
 // game's "physics" memory page, also little endian. Here those bytes become typed arrays, one per
 // field, with one value (or a few) per record. Time comes from the packet numbers, not the clock.
 // Also here: the app's stretches cut and joined into the drives the page lists, the columns of a
-// drive's parts joined into one, the marks for the timeline, and the ground the wheels ran on.
+// drive's parts joined into one, the marks for the timeline, the ground the wheels ran on, the
+// line driven for the map, and the timeline's zoom.
 
 import { levelFrame } from './replay.js';
 
@@ -389,6 +390,50 @@ export function ground(cols, i, { behind = 4, ahead = 4, crossEvery = 0.5 } = {}
   return { lines: sides.map(s => s.line), cross };
 }
 
+// ------------------------------------------------------------------ the map
+
+const MAP_STEP_M = 1; // the map's line keeps one point per this much of the front pair's path (m)
+const MAP_LINES = new WeakMap(); // cols -> mapLine
+
+/** The line the car drove, for the map: the world position (the mean of the four contact points,
+ *  x and z) at one record per metre of the front pair's path, the first and the last record always
+ *  included. -> { x: Float32Array, z: Float32Array, record: Int32Array (rising) }. Worked out once per cols. */
+export function mapLine(cols) {
+  let m = MAP_LINES.get(cols);
+  if (m) return m;
+  const n = cols.n, P = cols.tyreContactPoint, { front } = paths(cols);
+  const kept = [];
+  for (let i = 0, next = 0; i < n; i++) {
+    if (front[i] >= next || i === n - 1) {
+      kept.push(i);
+      next = (Math.floor(front[i] / MAP_STEP_M) + 1) * MAP_STEP_M;
+    }
+  }
+  m = { x: new Float32Array(kept.length), z: new Float32Array(kept.length), record: Int32Array.from(kept) };
+  kept.forEach((r, k) => {
+    for (let w = 0; w < 4; w++) { m.x[k] += P[r * 12 + w * 3] / 4; m.z[k] += P[r * 12 + w * 3 + 2] / 4; }
+  });
+  MAP_LINES.set(cols, m);
+  return m;
+}
+
+/** The map's line around record i, in the car's frame of that record (frame: levelFrame(cols, i)):
+ *  [x, y] with x metres to the car's right and y metres forward. The points of mapLine within
+ *  reach x radius metres of the front pair's path before record i (`behind`, ending with the car's
+ *  own point [0, 0]) and after it (`ahead`, starting with it). */
+export function mapAround(cols, i, frame, { radius = 80, reach = 3 } = {}) {
+  const m = mapLine(cols), { front } = paths(cols), R = m.record, far = reach * radius;
+  const at = k => {
+    const dx = m.x[k] - frame.origin[0], dz = m.z[k] - frame.origin[2];
+    return [-(dx * frame.left[0] + dz * frame.left[2]), dx * frame.forward[0] + dz * frame.forward[2]];
+  };
+  const k = lastAtMost(R, i, 0, R.length - 1); // the last point at or before record i
+  const behind = [[0, 0]], ahead = [[0, 0]];
+  for (let j = R[k] === i ? k - 1 : k; j >= 0 && front[R[j]] >= front[i] - far; j--) behind.push(at(j));
+  for (let j = k + 1; j < R.length && front[R[j]] <= front[i] + far; j++) ahead.push(at(j));
+  return { behind: behind.reverse(), ahead };
+}
+
 // ------------------------------------------------------------------ playing
 
 /** The gear as shown: the game counts 0 reverse, 1 neutral, 2 first gear, 3 second, and so on. */
@@ -401,4 +446,32 @@ export function gearText(gear) {
 export function playStep(time, seconds, dir, speed, start, end) {
   const t = Math.max(start, Math.min(end, time + seconds * speed * dir));
   return { time: t, playing: dir > 0 ? t < end : t > start };
+}
+
+// ------------------------------------------------------------------ the timeline's zoom
+
+/** The timeline's visible span zoomed by `factor` (< 1: in) around the time `at`, which keeps its
+ *  share of the span. span: { from, to } (s), or null for the whole drive [start, end]. The result
+ *  is kept inside [start, end] and at least `min` wide; null when it covers the whole drive (also
+ *  for a drive shorter than min). */
+export function zoomSpan(span, at, factor, start, end, min = 1) {
+  const from = span ? span.from : start, to = span ? span.to : end;
+  const width = Math.max(min, (to - from) * factor);
+  if (width >= end - start) return null;
+  const share = to > from ? Math.max(0, Math.min(1, (at - from) / (to - from))) : 0.5;
+  const a = Math.max(start, Math.min(end - width, at - share * width));
+  return { from: a, to: a + width };
+}
+
+/** The span moved by the least amount that brings `time` into it, keeping its width (null stays null). */
+export function followSpan(span, time) {
+  if (!span || (time >= span.from && time <= span.to)) return span;
+  return time < span.from ? { from: time, to: span.to - (span.from - time) } : { from: span.from + (time - span.to), to: time };
+}
+
+/** The span moved by `by` seconds, keeping its width, within [start, end] (null stays null). */
+export function panSpan(span, by, start, end) {
+  if (!span) return span;
+  const width = span.to - span.from, a = Math.max(start, Math.min(end - width, span.from + by));
+  return { from: a, to: a + width };
 }

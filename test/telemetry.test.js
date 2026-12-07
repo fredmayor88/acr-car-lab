@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { columns, slice, join, staticNames, drives, driveLine, marks, ground, gearText, playStep, FIELDS, RECORD_BYTES, PACKET_BYTES } from '../js/setups/telemetry.js';
+import { columns, slice, join, staticNames, drives, driveLine, marks, ground, gearText, playStep, mapLine, mapAround, zoomSpan, followSpan, panSpan,
+  FIELDS, RECORD_BYTES, PACKET_BYTES } from '../js/setups/telemetry.js';
 import { levelFrame } from '../js/setups/replay.js';
 
 const still = () => readFileSync(new URL('./fixtures/replay-still.bin', import.meta.url));
@@ -481,4 +482,87 @@ test('playStep moves the time by seconds x speed x direction, within the run', (
     const x = playStep(t, 50, dir, 1, 0, 100).time;
     assert.ok(x >= 0 && x <= 100);
   }
+});
+
+// ------------------------------------------------------------------ the map
+
+test('mapLine: one point per metre of the front pair\'s path, the first and last records included, cached', () => {
+  const c = driven({ h: 0, travel: [0, 0, 1] }); // 400 records 5 cm apart: 19.95 m
+  const m = mapLine(c);
+  assert.ok(m.x instanceof Float32Array && m.z instanceof Float32Array && m.record instanceof Int32Array);
+  assert.equal(m.record.length, 21); // 0 m, 1 m, ... 19 m, and the last record
+  assert.equal(m.record[0], 0);
+  assert.equal(m.record.at(-1), 399);
+  for (let k = 1; k < m.record.length; k++) assert.ok(m.record[k] > m.record[k - 1], 'rising');
+  for (let k = 0; k < m.record.length; k++) {
+    near(m.x[k], 0, 1e-6, `x ${k}`);
+    near(m.z[k], 0.05 * m.record[k], 1e-5, `z ${k}`); // the middle of the four contact points
+    if (k && k < m.record.length - 1) near(m.z[k] - m.z[k - 1], 1, 0.051, `metre ${k}`);
+  }
+  assert.equal(mapLine(c), m);
+});
+
+test('mapAround: the line around a moving car in its own frame, nose up, left on the left', () => {
+  const c = fixture('replay-drive.bin');
+  let i = 500;
+  while (c.speedKmh[i] < 20) i++;
+  const frame = levelFrame(c, i);
+  const radius = 10, reach = 3;
+  const { behind, ahead } = mapAround(c, i, frame, { radius, reach });
+  assert.deepEqual(behind.at(-1), [0, 0]);
+  assert.deepEqual(ahead[0], [0, 0]);
+  assert.ok(ahead[1][1] > 0, 'the line ahead goes up');
+  assert.ok(behind.at(-2)[1] < 0, 'the line driven comes from below');
+  // the front left contact point: forward and on the left (x is metres to the right)
+  const P = c.tyreContactPoint, d = [P[i * 12] - frame.origin[0], P[i * 12 + 2] - frame.origin[2]];
+  const fl = [-(d[0] * frame.left[0] + d[1] * frame.left[2]), d[0] * frame.forward[0] + d[1] * frame.forward[2]];
+  assert.ok(fl[0] < 0 && fl[1] > 0, `front left at ${fl}`);
+  // exactly the points of mapLine within reach x radius of the front pair's path before and after
+  const path = new Float64Array(c.n);
+  for (let r = 1; r < c.n; r++) {
+    let s = 0;
+    for (const w of [0, 1]) s += Math.hypot(P[r * 12 + w * 3] - P[(r - 1) * 12 + w * 3], P[r * 12 + w * 3 + 2] - P[(r - 1) * 12 + w * 3 + 2]) / 2;
+    path[r] = path[r - 1] + s;
+  }
+  const rec = [...mapLine(c).record];
+  const want = (r, on) => Math.abs(path[r] - path[i]) <= reach * radius + 1e-9 && on(r);
+  assert.equal(behind.length - 1, rec.filter(r => want(r, x => x < i)).length);
+  assert.equal(ahead.length - 1, rec.filter(r => want(r, x => x > i)).length);
+  assert.ok(behind.length > 5 && ahead.length > 5);
+  for (const p of [...behind, ...ahead]) assert.ok(Math.hypot(p[0], p[1]) <= reach * radius + 1e-6, `${p} is too far`);
+  // the default: 80 m, three times that of path each way
+  const wide = mapAround(c, i, frame);
+  assert.ok(wide.behind.length > behind.length && wide.ahead.length > ahead.length);
+  assert.ok([...wide.behind, ...wide.ahead].every(p => Math.hypot(p[0], p[1]) <= 240 + 1e-6));
+});
+
+// ------------------------------------------------------------------ the timeline's zoom
+
+test('zoomSpan: in around a time that keeps its share, out to the whole drive, never under min, never outside', () => {
+  const same = (a, b, what) => { near(a.from, b.from, 1e-9, `${what} from`); near(a.to, b.to, 1e-9, `${what} to`); };
+  same(zoomSpan(null, 50, 0.5, 0, 100), { from: 25, to: 75 }, 'the middle halves evenly');
+  same(zoomSpan(null, 20, 0.5, 0, 100), { from: 10, to: 60 }, 'a time at a fifth stays at a fifth');
+  same(zoomSpan({ from: 10, to: 60 }, 20, 1 / 1.25, 0, 100), { from: 12, to: 52 }, 'zoomed further');
+  assert.equal(zoomSpan({ from: 25, to: 75 }, 50, 4, 0, 100), null, 'out past the whole drive');
+  assert.equal(zoomSpan({ from: 0, to: 80 }, 40, 1.25, 0, 100), null, 'out to exactly the whole drive');
+  same(zoomSpan({ from: 10, to: 12 }, 11, 0.25, 0, 100), { from: 10.5, to: 11.5 }, 'never under min');
+  same(zoomSpan({ from: 10, to: 12 }, 11, 0.25, 0, 100, 0.2), { from: 10.75, to: 11.25 }, 'another min');
+  same(zoomSpan({ from: 80, to: 100 }, 95, 1.8, 0, 100), { from: 64, to: 100 }, 'kept inside at the end');
+  same(zoomSpan({ from: 0, to: 20 }, 5, 1.8, 0, 100), { from: 0, to: 36 }, 'kept inside at the start');
+  assert.equal(zoomSpan(null, 0.3, 0.5, 0, 0.6), null, 'a drive shorter than min');
+});
+
+test('followSpan: the span moves by the least amount that brings the time in, keeping its width', () => {
+  assert.deepEqual(followSpan({ from: 10, to: 20 }, 15), { from: 10, to: 20 });
+  assert.deepEqual(followSpan({ from: 10, to: 20 }, 10), { from: 10, to: 20 });
+  assert.deepEqual(followSpan({ from: 10, to: 20 }, 25), { from: 15, to: 25 });
+  assert.deepEqual(followSpan({ from: 10, to: 20 }, 4), { from: 4, to: 14 });
+  assert.equal(followSpan(null, 4), null);
+});
+
+test('panSpan: the span moved by some seconds, keeping its width, within the drive', () => {
+  assert.deepEqual(panSpan({ from: 10, to: 20 }, 1, 0, 100), { from: 11, to: 21 });
+  assert.deepEqual(panSpan({ from: 90, to: 100 }, 5, 0, 100), { from: 90, to: 100 });
+  assert.deepEqual(panSpan({ from: 2, to: 12 }, -5, 0, 100), { from: 0, to: 10 });
+  assert.equal(panSpan(null, 5, 0, 100), null);
 });

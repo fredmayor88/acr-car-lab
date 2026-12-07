@@ -77,28 +77,29 @@ running game; what differs on the other cars is listed under "What differs from 
   which the game also accepts. It adds the setup to `CarSetupsDataSaveSlot.sav` as a new entry;
   nothing already in the file changes. The page then shows the setup just saved (its values are
   no longer unsaved changes).
-- **Replay a drive** (the Lancia Stratos only, for now; every other car's page says so and asks
-  the app nothing): a row under the 3D view, part of its panel. While the game runs, the
-  [companion app](#companion-app) keeps the last 15 minutes of the game's driving data; with the
-  app connected, **Replay a drive** lists the drives in it, newest first: the stage, when the drive
-  started, how long it took and how far it went (a pause in the game is left out; a drive of
-  another car is listed but cannot be loaded here). A loaded drive plays, forward or backwards, in the 3D view in slow
-  motion (0.05× to 1×, 0.25× at first): each wheel's travel, the front wheels' steering, the
+- **Replay a drive** (the Lancia Stratos only, for now; every other car's page says so and asks the
+  app nothing): a row under the 3D view, part of its panel. While the game runs, the [companion
+  app](#companion-app) keeps the last 15 minutes of the game's driving data; with the app connected,
+  **Replay a drive** lists the drives in it, newest first: the stage, when the drive started, how
+  long it took and how far it went (a pause in the game is left out; a drive of another car is
+  listed but cannot be loaded here). A loaded drive plays, forward or backwards, in the 3D view in
+  slow motion (0.05× to 1×, 0.25× at first): each wheel's travel, the front wheels' steering, the
   body's pitch and roll, the ground each wheel ran on, and the numbers in the top left at that
-  moment (the tyre's load as recorded), and the gear, speed and revs in a box top right. The recording holds how far each spring is compressed, not
-  the setup, so the drive is drawn with the setup and tyres selected on the page, and a line
+  moment (the tyre's load as recorded), the gear, speed and revs in a box bottom right, and a map of
+  the line driven around the car top right. The recording holds how far each spring is compressed,
+  not the setup, so the drive is drawn with the setup and tyres selected on the page, and a line
   under it warns when that is most likely not the setup that was driven (the check sees the adjuster
   ring and the spring rate only). A changed setup draws the same recorded motion with other
   geometry; it is not a prediction. Step one sample (3 ms) back or forward (held, it repeats), or
-  click or drag on the timeline: a trace of the largest spring compression of the four wheels,
-  with marks where a wheel was in the air (top) and where a bump stop was touched (bottom); the ?
-  in the panel's corner says what it shows. Keys while the controls have focus: Space plays and pauses,
-  Shift+Space plays backwards, Left and Right step, with Shift 0.1 s.
-  Press and lift is off while a drive is loaded; **Close** forgets the drive and brings it back.
-  The page keeps the drive loaded last in the browser (IndexedDB, `js/setups/store.js`), so it is
-  there after a reload and without the app. The code: `js/setups/telemetry.js` (the records,
-  the drives, the marks, the ground), `js/setups/replay.js` (a moment drawn with the setup, the
-  check), the "replay" section of `js/setups/page.js`.
+  click or drag on the timeline: a trace of the largest spring compression of the four wheels, with
+  marks where a wheel was in the air (top) and where a bump stop was touched (bottom); scroll over
+  it to zoom, with Shift to move along; the ? in the panel's corner says what it shows. Keys while
+  the controls have focus: Space plays and pauses, Shift+Space plays backwards, Left and Right step,
+  with Shift 0.1 s. Press and lift is off while a drive is loaded; **Close** forgets the drive and
+  brings it back. The page keeps the drive loaded last in the browser (IndexedDB,
+  `js/setups/store.js`), so it is there after a reload and without the app. The code:
+  `js/setups/telemetry.js` (the records, the drives, the marks, the ground), `js/setups/replay.js`
+  (a moment drawn with the setup, the check), the "replay" section of `js/setups/page.js`.
 
 The tab needs no game files from the player: the car (geometry, tyres, discs) ships with the
 site as `setups-data/<slug>.game.json`. The save file can come from the player's PC through an
