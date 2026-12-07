@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { columns, slice, join, staticNames, drives, driveLine, marks, ground, FIELDS, RECORD_BYTES, PACKET_BYTES } from '../js/setups/telemetry.js';
+import { columns, slice, join, staticNames, drives, driveLine, marks, ground, gearText, playStep, FIELDS, RECORD_BYTES, PACKET_BYTES } from '../js/setups/telemetry.js';
 import { levelFrame } from '../js/setups/replay.js';
 
 const still = () => readFileSync(new URL('./fixtures/replay-still.bin', import.meta.url));
@@ -368,5 +368,40 @@ test('ground: cross lines join the two front lines every 0.5 m', () => {
     assert.ok(toLine(a, g.wheels[0]) < 0.01 && toLine(b, g.wheels[1]) < 0.01, `cross ${k} ends on the front lines`);
     assert.ok(a[0] > b[0], 'left on +x');
     if (k) near(Math.hypot(...[0, 2].map(q => mid(g.cross[k])[q] - mid(g.cross[k - 1])[q])), 0.5, 0.05, `cross ${k} spacing`);
+  }
+});
+
+test('gearText: the game counts 0 reverse, 1 neutral, 2 first gear', () => {
+  assert.equal(gearText(0), 'R');
+  assert.equal(gearText(1), 'N');
+  assert.equal(gearText(2), '1');
+  assert.equal(gearText(6), '5');
+});
+
+test('playStep moves the time by seconds x speed x direction, within the run', () => {
+  // forward: moves on, playing
+  let r = playStep(10, 0.02, 1, 0.25, 0, 100);
+  assert.ok(Math.abs(r.time - 10.005) < 1e-12);
+  assert.equal(r.playing, true);
+  // forward: stops at the end
+  r = playStep(99.999, 0.1, 1, 1, 0, 100);
+  assert.deepEqual(r, { time: 100, playing: false });
+  r = playStep(100, 0.1, 1, 1, 0, 100);
+  assert.deepEqual(r, { time: 100, playing: false });
+  // backwards: moves down, playing
+  r = playStep(10, 0.02, -1, 0.5, 0, 100);
+  assert.ok(Math.abs(r.time - 9.99) < 1e-12);
+  assert.equal(r.playing, true);
+  // backwards: stops at the start
+  r = playStep(0.001, 0.1, -1, 1, 0, 100);
+  assert.deepEqual(r, { time: 0, playing: false });
+  // backwards from the end is not "arrived" at the end
+  assert.equal(playStep(100, 0.1, -1, 1, 0, 100).playing, true);
+  // forward from the start is not "arrived" at the start
+  assert.equal(playStep(0, 0.1, 1, 1, 0, 100).playing, true);
+  // never leaves [start, end]
+  for (const dir of [1, -1]) for (const t of [0, 3, 100]) {
+    const x = playStep(t, 50, dir, 1, 0, 100).time;
+    assert.ok(x >= 0 && x <= 100);
   }
 });

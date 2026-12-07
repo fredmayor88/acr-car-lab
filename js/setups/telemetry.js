@@ -351,3 +351,17 @@ export function ground(cols, i, { behind = 4, ahead = 4, crossEvery = 0.5 } = {}
   }
   return { wheels, cross };
 }
+
+// ------------------------------------------------------------------ playing
+
+/** The gear as shown: the game counts 0 reverse, 1 neutral, 2 first gear, 3 second, and so on. */
+export function gearText(gear) {
+  return gear === 0 ? 'R' : gear === 1 ? 'N' : String(gear - 1);
+}
+
+/** The time after `seconds` of playing at `speed`, forward (dir 1) or backwards (dir -1), kept within
+ *  [start, end]. -> { time, playing }; playing is false on arriving at end going forward, or at start going backwards. */
+export function playStep(time, seconds, dir, speed, start, end) {
+  const t = Math.max(start, Math.min(end, time + seconds * speed * dir));
+  return { time: t, playing: dir > 0 ? t < end : t > start };
+}

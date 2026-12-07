@@ -19,7 +19,7 @@ import { addSetup, listSetups, parseSave, serializeSave, valuesFromSave } from '
 import { connectFailure, createCompanion, permissionState, refusalText, saveChanged, saveThrough,
   watchPermission } from './companion.js';
 import * as store from './store.js';
-import { RECORD_BYTES, columns, driveLine, drives, ground, join, marks } from './telemetry.js';
+import { RECORD_BYTES, columns, driveLine, drives, gearText, ground, join, marks, playStep } from './telemetry.js';
 import { buildReplay, checkSetup } from './replay.js';
 import { applyToSetups, compoundForSurface, isGearingParam, onChange as onSharedGearing,
   publish as publishGearing, read as readSharedGearing, readCurrent, recordFromSetups,
@@ -1155,10 +1155,10 @@ const RL = { state: 'closed', drives: [], stretches: [], progress: null };
 // The replay loop: on while a run is loaded. built: the setup the replay was built for
 // (replayKey); pending, changedAt: a change not built yet, and since when; corners: one
 // kinematics.Corner per wheel; forces: what the springs and stops hold, per mm of travel
-// (forcesKey: the setup they are for); trace: the timeline's trace, per pixel column; failed:
+// (forcesKey: the setup they are for); help: the timeline's help box is open; trace: the timeline's trace, per pixel column; failed:
 // the setup (replayKey) a moment could not be built or drawn for, not tried again until it changes.
 const RP = { on: false, frame: 0, last: 0, dirty: false, built: '', pending: '', changedAt: 0, corners: null,
-  forces: new Map(), forcesKey: '', trace: null, failed: null };
+  forces: new Map(), forcesKey: '', trace: null, failed: null, help: false };
 // Counts loads, restores and Close: one that finishes after a newer one started applies nothing.
 let replayRun = 0;
 // The same for opening the list.
@@ -1214,11 +1214,12 @@ function rebuildReplay() {
 
 /** A run onto the page: { cols, drive: { track, started } }. Starts paused, at its start. */
 function useReplay({ cols, drive }) {
-  S.replay = { cols, drive, replay: null, marks: [], check: null, time: cols.t[0] ?? 0, playing: false, speed: replaySpeed() };
+  S.replay = { cols, drive, replay: null, marks: [], check: null, time: cols.t[0] ?? 0, playing: false, dir: 1, speed: replaySpeed() };
   RL.state = 'closed';
   RL.progress = null;
   RP.trace = null;
   RP.failed = null;
+  RP.help = false;
   compute();
   if (S.measures) rebuildReplay();
   renderAll();
@@ -1261,6 +1262,7 @@ function closeReplay() {
   cancelAnimationFrame(RP.frame);
   RP.trace = null; // it holds the run's columns
   RP.failed = null;
+  RP.help = false;
   S.replay = null;
   RL.state = 'closed';
   RL.progress = null;
@@ -1480,7 +1482,8 @@ function renderReplayBar() {
       h('div', { class: 'replayctl' },
         h('div', { class: 'replayrow' },
           stepButton(-1, '|◀', 'replay-back', 'Back one sample (Left arrow; Shift: 0.1 s)'),
-          h('button', { type: 'button', class: 'pushbtn', id: 'replay-play', onclick: togglePlay }),
+          h('button', { type: 'button', class: 'pushbtn', id: 'replay-rev', onclick: () => togglePlay(-1) }),
+          h('button', { type: 'button', class: 'pushbtn', id: 'replay-play', onclick: () => togglePlay(1) }),
           stepButton(1, '▶|', 'replay-fwd', 'Forward one sample (Right arrow; Shift: 0.1 s)'),
           speed,
           h('span', { class: 'replaytime', id: 'replaytime' }),
@@ -1492,7 +1495,14 @@ function renderReplayBar() {
             onclick: closeReplay }, 'Close')),
         timeline),
       h('div', { id: 'replaylines' }, ...replayLines().filter(Boolean)),
-      ...[connected && replayList()].filter(Boolean));
+      ...[connected && replayList()].filter(Boolean),
+      h('button', { type: 'button', class: 'helpbtn', id: 'replay-helpbtn', 'aria-expanded': String(RP.help),
+        'aria-controls': 'replay-help', 'aria-label': 'What the timeline shows', onclick: toggleReplayHelp }, '?'),
+      h('div', { class: 'simhelp', id: 'replay-help', hidden: !RP.help },
+        h('p', {}, 'The timeline is the whole drive, from start to end. The vertical line is the time shown now.'),
+        h('p', {}, 'Grey shape: how far the suspension is pressed in, for the wheel that is pressed in the most. Higher means further in.'),
+        h('p', {}, h('span', { class: 'swatch air' }), 'Along the top: a wheel is in the air.'),
+        h('p', {}, h('span', { class: 'swatch bump' }), 'Along the bottom: a wheel is on its bump stop, with the setup selected here.')));
     updateReplayControls();
   }
   if (focused) document.getElementById(focused)?.focus();
@@ -1522,17 +1532,28 @@ function stepButton(dir, label, id, title) {
     onclick: e => { if (e.detail === 0) stepRecord(dir); } }, label);
 }
 
-/** The play button, the time and the timeline, as the run is now. Nothing is rebuilt. */
+/** Open or close the timeline's help box; kept in RP.help, so a rebuilt bar shows it as it was. */
+function toggleReplayHelp() {
+  RP.help = !RP.help;
+  $('#replay-help').hidden = !RP.help;
+  $('#replay-helpbtn').setAttribute('aria-expanded', String(RP.help));
+  sizeView(); // the box can change the panel's height
+}
+
+/** The play buttons, the time and the timeline, as the run is now. Nothing is rebuilt. */
 function updateReplayControls() {
   const R = S.replay;
   if (!R) return;
-  const play = document.getElementById('replay-play');
-  if (play) {
-    const label = R.playing ? 'Pause (Space)' : 'Play (Space)';
-    if (play.title !== label) {
-      play.textContent = R.playing ? '❚❚' : '▶';
-      play.title = label;
-      play.setAttribute('aria-label', label);
+  // the button of the direction being played pauses, the other one plays that way
+  for (const [id, dir, arrow, play] of [['replay-rev', -1, '◀', 'Play backwards (Shift+Space)'], ['replay-play', 1, '▶', 'Play (Space)']]) {
+    const button = document.getElementById(id);
+    if (!button) continue;
+    const pause = R.playing && R.dir === dir;
+    const label = pause ? 'Pause (Space)' : play;
+    if (button.title !== label) {
+      button.textContent = pause ? '❚❚' : arrow;
+      button.title = label;
+      button.setAttribute('aria-label', label);
     }
   }
   const time = document.getElementById('replaytime');
@@ -1570,15 +1591,25 @@ function jumpBy(dt) {
   updateReplayControls();
 }
 
-/** Play or pause; Play at the end starts again from the start. */
-function togglePlay() {
+/**
+ * Play in direction dir (1 forward, -1 backwards), or pause. Pressed while playing that way: pause.
+ * Pressed while playing the other way: that way, with no pause between. Play forward at the end
+ * starts again from the start; play backwards at the start, from the end.
+ */
+function togglePlay(dir = 1) {
   const R = S.replay;
   if (!R) return;
-  if (!R.playing) {
-    if (R.time >= R.cols.t[R.cols.n - 1]) R.time = R.cols.t[0];
-    trackEvent('setups-replay-play');
+  if (R.playing && R.dir === dir) {
+    R.playing = false;
+  } else {
+    if (!R.playing) {
+      if (dir > 0 && R.time >= R.cols.t[R.cols.n - 1]) R.time = R.cols.t[0];
+      if (dir < 0 && R.time <= R.cols.t[0]) R.time = R.cols.t[R.cols.n - 1];
+      trackEvent('setups-replay-play');
+    }
+    R.dir = dir;
+    R.playing = true;
   }
-  R.playing = !R.playing;
   RP.dirty = true;
   updateReplayControls();
 }
@@ -1594,12 +1625,12 @@ function seekTo(e) {
   updateReplayControls();
 }
 
-/** Keys while the controls have focus: Space play/pause, Left/Right one sample, with Shift 0.1 s. */
+/** Keys while the controls have focus: Space play/pause, Shift+Space the same backwards, Left/Right one sample, with Shift 0.1 s. */
 function replayKeys(e) {
   if (!S.replay || !e.target.closest?.('.replayctl') || e.target.tagName === 'SELECT') return;
   if (e.key === ' ') {
     e.preventDefault(); // not also a click on the focused button
-    if (!e.repeat) togglePlay();
+    if (!e.repeat) togglePlay(e.shiftKey ? -1 : 1);
   } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
     e.preventDefault();
     const dir = e.key === 'ArrowRight' ? 1 : -1;
@@ -1699,9 +1730,9 @@ function replayFrame(ts) {
       if (lines) lines.replaceChildren(...replayLines().filter(Boolean));
     }
     if (R.playing) {
-      const end = R.cols.t[R.cols.n - 1];
-      R.time = Math.min(end, R.time + (RP.last ? Math.min(0.1, (ts - RP.last) / 1000) : 0) * R.speed);
-      if (R.time >= end) R.playing = false;
+      const step = playStep(R.time, RP.last ? Math.min(0.1, (ts - RP.last) / 1000) : 0, R.dir, R.speed, R.cols.t[0], R.cols.t[R.cols.n - 1]);
+      R.time = step.time;
+      R.playing = step.playing;
       RP.dirty = true;
     }
     RP.last = ts;
@@ -1781,6 +1812,13 @@ function drawMoment() {
   for (const wh of mo.wheels) under[wh.w][wh.side] = wh.airborne ? null : wh.ground[1];
   view.set({ car: S.game, axles, pose: mo.pose, steer, under, ground: ground(R.cols, mo.index) });
   renderReadout(snap, arb);
+  // gear, speed and revs of the record drawn; the text is set only when it changed
+  const dash = [['gear', gearText(R.cols.gear[mo.index])], ['speed', `${Math.round(R.cols.speedKmh[mo.index])} km/h`],
+    ['revs', `${Math.round(R.cols.rpms[mo.index])} rpm`]];
+  for (const [name, text] of dash) {
+    const v = document.getElementById(`replaydash-${name}`);
+    if (v && v.textContent !== text) v.textContent = text;
+  }
 }
 
 // ------------------------------------------------------------------ rendering
@@ -1800,7 +1838,11 @@ function layout() {
                 h('div', { class: 'viewrow' },
                   ...['three', 'front', 'side', 'top'].map(v => h('button', { type: 'button', onclick: () => view.setView(v) },
                     { three: '3D', front: 'Front', side: 'Side', top: 'Top' }[v])),
-                  h('label', { class: 'exag' }, h('input', { type: 'checkbox', id: 'exag', onchange: e => { view.exaggerate = e.target.checked ? 10 : 1; view.draw(); } }), 'Angles ×10'))),
+                  h('label', { class: 'exag' }, h('input', { type: 'checkbox', id: 'exag', onchange: e => { view.exaggerate = e.target.checked ? 10 : 1; view.draw(); } }), 'Angles ×10')),
+                // gear, speed and revs of the moment drawn, while a run is loaded
+                h('div', { class: 'replaydash', id: 'replaydash', hidden: true },
+                  ...[['gear', 'Gear'], ['speed', 'Speed'], ['revs', 'Revs']].map(([name, label]) =>
+                    h('div', {}, h('span', {}, label), h('span', { class: 'v', id: `replaydash-${name}` }))))),
               // the display and simulation options, bottom right
               h('div', { class: 'viewctl viewopts' },
                 h('div', { class: 'viewrow' },
@@ -1855,6 +1897,7 @@ function renderAll() {
   if (S.measures) {
     // the welding, the dampers and the help are press and lift's: off while a run is loaded
     for (const id of ['#weldbox', '#dampbox', '#helpbtn']) $(id).hidden = !!S.replay;
+    $('#replaydash').hidden = !S.replay;
     if (S.replay) startReplay();
     else startSim();
   }

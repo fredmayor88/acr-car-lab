@@ -227,3 +227,70 @@ test('the replay is rebuilt for a changed setup only once the value stops changi
   const key = body('replayKey');
   for (const k of ['AdjusterRing', 'SpringStiffness', 'Toe', 'TyrePressure', 'S.compound']) assert.ok(key.includes(k), k);
 });
+
+test('drive round 2: the controls row is back, reverse, play, forward; the three titles exactly', () => {
+  const b = body('renderReplayBar');
+  const at = id => b.indexOf(`'${id}'`);
+  assert.ok(at('replay-back') > 0 && at('replay-rev') > at('replay-back') && at('replay-play') > at('replay-rev') && at('replay-fwd') > at('replay-play'),
+    'back, reverse, play, forward');
+  assert.ok(src.includes("'Play backwards (Shift+Space)'"));
+  assert.ok(src.includes("'Play (Space)'"));
+  assert.ok(src.includes("'Pause (Space)'"));
+  // the button of the direction being played shows the pause, the other its arrow
+  assert.match(body('updateReplayControls'), /R\.dir/);
+});
+
+test('drive round 2: the loop moves the time with playStep, and the direction starts forward', () => {
+  assert.match(body('replayFrame'), /playStep\(/);
+  assert.match(src, /import \{[^}]*playStep[^}]*\} from '\.\/telemetry\.js'/);
+  assert.match(body('useReplay'), /dir: 1/);
+  assert.doesNotMatch(body('keepReplay'), /dir/);
+});
+
+test('drive round 2: Shift+Space plays backwards, Space forward, both through the one tracked call', () => {
+  const k = body('replayKeys');
+  assert.match(k, /e\.shiftKey/);
+  assert.match(k, /togglePlay\(e\.shiftKey \? -1 : 1\)/);
+  assert.equal([...src.matchAll(/trackEvent\('setups-replay-play'\)/g)].length, 1);
+  assert.equal([...src.matchAll(/trackEvent\(/g)].length, 12);
+});
+
+test('drive round 2: the help of the timeline, its four lines and its label exactly', () => {
+  for (const text of [
+    'The timeline is the whole drive, from start to end. The vertical line is the time shown now.',
+    'Grey shape: how far the suspension is pressed in, for the wheel that is pressed in the most. Higher means further in.',
+    'Along the top: a wheel is in the air.',
+    'Along the bottom: a wheel is on its bump stop, with the setup selected here.',
+    'What the timeline shows',
+  ]) assert.ok(src.includes(`'${text}'`), text);
+  const b = body('renderReplayBar');
+  assert.match(b, /id: 'replay-helpbtn'/);
+  assert.match(b, /'aria-controls': 'replay-help'/);
+  assert.match(b, /id: 'replay-help'/);
+  assert.match(b, /RP\.help/);
+  // closed by default, closed with the run
+  assert.match(src, /help: false/);
+  assert.match(body('closeReplay'), /RP\.help = false;/);
+  assert.match(body('useReplay'), /RP\.help = false;/);
+  // the swatches take the marks' own colours, as the timeline does
+  assert.match(src, /class: 'swatch air'/);
+  assert.match(src, /class: 'swatch bump'/);
+  const css = readFileSync(new URL('../app.css', import.meta.url), 'utf8');
+  assert.match(css, /\.swatch\.air\{[^}]*var\(--accent\)/);
+  assert.match(css, /\.swatch\.bump\{[^}]*var\(--warn\)/);
+});
+
+test('drive round 2: gear, speed and revs in the view', () => {
+  const l = body('layout');
+  assert.match(l, /id: 'replaydash'/);
+  assert.match(l, /id: 'replaydash'[^)]*hidden: true|hidden: true[^)]*id: 'replaydash'/);
+  const f = body('renderAll');
+  assert.match(f, /replaydash/);
+  const d = body('drawMoment');
+  assert.match(d, /gearText\(/);
+  assert.match(d, /speedKmh/);
+  assert.match(d, /rpms/);
+  assert.match(d, /moment\.index|mo\.index/);
+  assert.match(src, /import \{[^}]*gearText[^}]*\} from '\.\/telemetry\.js'/);
+  assert.match(d, /\.textContent !== /);
+});
