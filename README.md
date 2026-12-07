@@ -98,7 +98,7 @@ running game; what differs on the other cars is listed under "What differs from 
   wheel shows. The recording holds how far each spring is
   compressed, not the setup, so the drive is drawn with the setup and tyres selected on the page,
   and a line under it warns when that is most likely not the setup that was driven (the check sees
-  the adjuster ring and the spring rate only). A changed setup draws the same recorded motion with
+  the adjuster ring and the spring rate only); the table of values says it too and greys the values worked out from the setup. A changed setup draws the same recorded motion with
   other geometry; it is not a prediction. Step one sample (3 ms) back or forward (held, it repeats),
   or click or drag on the timeline: a trace of the largest spring compression of the four wheels,
   with marks where a wheel was in the air (top) and where a bump stop was touched (bottom); scroll

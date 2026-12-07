@@ -972,3 +972,32 @@ test('drive round 31: a double-click on an empty place of the map centres the ca
   assert.match(branch[1], /e\.stopPropagation\(\);/);
   assert.ok(!/preventDefault|stopPropagation|RP\.mapPan|RP\.dirty/.test(dbl.replace(branch[0], '')), 'nothing outside that branch');
 });
+
+test('drive round 32: the table of values says when the setup is not the one driven, and greys what depends on it', () => {
+  assert.equal(src.split('This is most likely not the setup you drove.').length, 2, 'the sentence is written once');
+  const b = body('renderReadout');
+  assert.match(b, /const warn = S\.replay \? checkText\(S\.replay\.check\) : '';/);
+  assert.match(b, /box\.classList\.toggle\('offsetup', Boolean\(warn\)\);/);
+  const line = b.indexOf("h('p', { class: 'readwarn bad' }, warn)");
+  assert.ok(line > 0, 'the line is built from the text');
+  assert.match(b, /\.\.\.\(warn \? \[h\('p', \{ class: 'readwarn bad' \}, warn\)\] : \[\]\)/, 'only when the text is not empty');
+  assert.ok(line < b.indexOf("h('div', { class: 'readrow' }"), 'before the table');
+  assert.ok(b.indexOf('const warn') < b.indexOf('box.replaceChildren('));
+  // css
+  const rules = [...css.replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{}]+)\{([^}]*)\}/g)].map(m => [m[1].trim(), m[2]]).filter(([sel]) => sel.includes('.offsetup'));
+  const grey = rules.filter(([, body]) => body.includes('var(--muted-text)') && body.includes('opacity:.55'));
+  const names = grey.flatMap(([sel]) => sel.split(',').map(s => s.trim()));
+  for (const n of [2, 3, 5]) assert.ok(names.includes(`.readout.offsetup .simtable td:nth-child(${n})`), `cell ${n}`);
+  assert.ok(names.includes('.readout.offsetup .arbline'));
+  assert.ok(names.includes('.readout.offsetup .tbars'));
+  assert.ok(!rules.some(([sel]) => /nth-child\(4\)|nth-child\(1\)|thead|\bth\b|\.readwarn/.test(sel)), 'the load column, the names, the head and the warning stay');
+  const stop = rules.find(([sel]) => sel.includes('td.onstop'));
+  assert.ok(stop, 'a stop cell rule under .offsetup');
+  assert.match(stop[0], /^\.readout\.offsetup \.simtable td\.onstop$/); // 0,4,1 against .simtable td.onstop 0,2,1
+  assert.match(stop[1], /font-weight:400/);
+  assert.match(stop[1], /color:var\(--muted-text\)/);
+  assert.match(css, /\.readout \.readwarn\{[^}]*margin:0 0 4px/);
+  assert.doesNotMatch(css.match(/\.readout \.readwarn\{[^}]*\}/)[0], /color/, 'the colour is .bad\'s');
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
+  assert.ok(readme.includes('the table of values says it too and greys the values worked out from the setup.'));
+});

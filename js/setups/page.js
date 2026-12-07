@@ -1039,7 +1039,10 @@ function renderReadout(snap, arb) {
       h('div', { class: 'tzone droopzone', style: `bottom:0;top:calc(100% - ${y(droop)})` }),
       h('div', { class: 'tnow', style: `bottom:${y(t)}` }));
   };
-  box.replaceChildren(h('div', { class: 'readrow' },
+  // a drive that does not fit the selected setup: the sentence of the bar again, and what the setup decides is greyed
+  const warn = S.replay ? checkText(S.replay.check) : '';
+  box.classList.toggle('offsetup', Boolean(warn));
+  box.replaceChildren(...(warn ? [h('p', { class: 'readwarn bad' }, warn)] : []), h('div', { class: 'readrow' },
     h('div', {}, h('table', { class: 'simtable' },
       // fixed widths, wide enough for the longest values ("100 mm compressed", "12.00 kN, 50.0 mm",
       // "droop 11.66 kN"), so the panel keeps its size as the numbers change
