@@ -1,0 +1,227 @@
+// The Setups tab's 3D view (js/setups/view3d.js) drawing a moment of a recorded drive: a rigid pose
+// for the whole car, steered front hubs and the ground the wheels ran on. buildScene is pure; the
+// scene here is the Stratos at rest on its default tarmac setup, built the way the page builds it.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { Axle } from '../js/setups/derived.js';
+import { Corner, rotation } from '../js/setups/kinematics.js';
+import { View3D, boxSegs, buildScene, crewSegs, layout } from '../js/setups/view3d.js';
+
+const json = p => JSON.parse(readFileSync(new URL(`../${p}`, import.meta.url), 'utf8'));
+
+/** The Stratos as the page shows it at rest (useGame and compute in page.js). */
+function stratosScene() {
+  const data = json('setups-data/lancia-stratos.json');
+  const game = json('setups-data/lancia-stratos.game.json').car;
+  const body = data.body;
+  const wb = game.wheelbase, zAt = { front: wb * (1 - game.frontWeight), rear: -wb * game.frontWeight };
+  const slope = body.floorSlope || 0;
+  const floor0 = Math.min(...body.boxes.map(b => b.centre[1] - b.half[1] - slope * b.centre[2]));
+  const tyre0 = Object.values(game.compounds)[0];
+  const clear = w => floor0 + slope * zAt[w] - (game.baseY[w] - tyre0[w].tyre.radius);
+  const hasFloor = Math.min(clear('front'), clear('rear')) > 0.04;
+  game.floor = hasFloor ? { y0: floor0, slope } : null;
+  game.rideRef = body.pickup ? { front: body.pickup.front[1] - game.baseY.front, rear: body.pickup.rear[1] - game.baseY.rear } : null;
+  game.boxes = body.boxes;
+  game.crew = { driverEye: body.driverEye, coDriverEye: body.coDriverEye, fuelTank: body.fuelTank, floorY: hasFloor ? floor0 : null };
+  const v = data.setups.find(s => s.surface === 'Tarmac').values;
+  const comp = game.compounds[data.defaultCompound.Tarmac];
+  const axles = {};
+  for (const w of ['front', 'rear']) {
+    const W = w[0].toUpperCase() + w.slice(1);
+    const axle = new Axle(game, w);
+    const given = { ring: v[`Suspensions.${W}.AdjusterRing`], k: v[`Suspensions.${W}.SpringStiffness`], camber: v[`Wheels.${W}.Camber`], toe: v[`Wheels.${W}.Toe`] };
+    axle.setDefault(given);
+    const tyre = comp[w].tyre;
+    const stiffness = tyre.stiffnessDeflated + (tyre.stiffnessPerPsi || 0) * (v[`Wheels.${W}.TyrePressure`] ?? tyre.pressureIdeal ?? 25);
+    const loadedRadius = tyre.radius - (axle.load + (axle.hub.Mass || 0) * 9.81) / stiffness;
+    axles[w] = { axle, m: axle.measure(given, loadedRadius), tyre, disc: game.discs[v[`Brakes.${W}.Disc`]] ?? null, loadedRadius };
+  }
+  return { car: game, axles };
+}
+const scene = stratosScene();
+
+const IDENTITY = { R: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], t: [0, 0, 0] };
+const apply = (pose, p) => [0, 1, 2].map(r => pose.R[r][0] * p[0] + pose.R[r][1] * p[1] + pose.R[r][2] * p[2] + pose.t[r]);
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
+const unit = a => { const l = Math.hypot(...a); return a.map(x => x / l); };
+const mul = (R, p) => [0, 1, 2].map(r => R[r][0] * p[0] + R[r][1] * p[1] + R[r][2] * p[2]);
+function near(a, b, tol, what) {
+  for (let k = 0; k < 3; k++) assert.ok(Math.abs(a[k] - b[k]) <= tol, `${what}: ${JSON.stringify(a)} vs ${JSON.stringify(b)}`);
+}
+const samePoints = (got, want, tol, what) => {
+  assert.equal(got.length, want.length, `${what}: count`);
+  got.forEach((s, i) => { near(s.a, want[i].a, tol, `${what} ${i} a`); near(s.b, want[i].b, tol, `${what} ${i} b`); });
+};
+
+/**
+ * Each wheel's frame from its outer tyre ring (28 segments from its foremost point, then the inner
+ * ring): FL, FR, RL, RR. Its centre, its forward and its up direction.
+ */
+function wheels(segs) {
+  const rings = segs.filter(s => s.kind === 'tyre' && s.width === 1.4);
+  assert.equal(rings.length, 8 * 28);
+  return [0, 1, 2, 3].map(w => {
+    const outer = rings.slice(56 * w, 56 * w + 28), inner = rings.slice(56 * w + 28, 56 * w + 56);
+    const co = mid(outer[0].a, outer[14].a), ci = mid(inner[0].a, inner[14].a);
+    return { centre: mid(co, ci), fwd: unit(sub(outer[0].a, outer[14].a)), up: unit(sub(outer[7].a, co)), segs: [...outer, ...inner] };
+  });
+}
+
+/** The steering axis of a front corner in the view's frame at rest: from SteerRefBottom to SteerRefUpper on the hub. */
+function steeringAxis(sc, side) {
+  const L = layout(sc), ax = sc.axles.front, susp = sc.car.suspension.front;
+  const half = sc.car.track.front / 2, yc = L.bodyY(L.zf);
+  const W = p => [side * (half - p[0]), yc + p[1], L.zf + p[2]];
+  const st = ax.m.state;
+  const from = W(Corner.at(st, 'hub', susp.SteerRefBottom)), to = W(Corner.at(st, 'hub', susp.SteerRefUpper));
+  return { from, n: unit(sub(to, from)) };
+}
+/** A point turned by `angle` about the axis (right-handed in the view's frame: x left, y up, z forward). */
+const turnAbout = (axis, angle, p) => {
+  const R = rotation(axis.n.map(x => x * angle));
+  const d = mul(R, sub(p, axis.from));
+  return [axis.from[0] + d[0], axis.from[1] + d[1], axis.from[2] + d[2]];
+};
+
+// Sampled from the code at commit 4f07302, before the pose, the steering and the ground: the
+// Stratos at rest, k = 1; 20 segments at index round(i * (count - 1) / 19): [index, kind, width, a, b].
+const BEFORE = {
+  count: 1426,
+  samples: [[0,"link",1.4,[0.39149998903274535,0.2975080815558775,1.3743400382137299],[0.5915254077384755,0.3111064081237205,1.396860415345377]],[75,"stop",1.3,[0.4483646037467086,0.31382386161987597,1.2640071160842659],[0.4419979810506171,0.308679448590301,1.2585371321719914]],[150,"spring",1.2,[0.44945584181455434,0.3075591346064602,1.251215505242056],[0.46012656874231717,0.3131752621364368,1.2606506650215972]],[225,"tyre",1.4,[0.8404483483908016,0.00200354738605657,1.347766938688224],[0.839641454313016,0.02388092950242615,1.4103301969112172]],[300,"disc",1.6,[0.6381340410788567,0.37786893125529375,1.3762659528042063],[0.6373667074423615,0.3990705190453168,1.348617070985209]],[375,"stop",1.3,[-0.37152762417008106,0.34816441365157574,1.2818420822777397],[-0.37273270116987073,0.34913756828264264,1.2740575786873198]],[450,"spring",1.2,[-0.3544992028781523,0.37813781423301035,1.2512077499169094],[-0.346766009424728,0.3688840916229733,1.2606414066063234]],[525,"spring",1.2,[-0.464709493428274,0.2417279987307412,1.3124826342642495],[-0.47765341236181547,0.24918040110817707,1.315850749926161]],[600,"tyre",1.4,[-0.603627112271085,0,1.2159952809132994],[-0.603886213316289,0,1.2818615220733907]],[675,"disc",1.6,[-0.6089053369394467,0.4113796320876536,1.3164146958371798],[-0.6087455562898222,0.4159255221381404,1.2818623276786656]],[750,"chassis",1.4,[0.5519007374728954,0.6607766502954442,-0.8749665787575798],[0.5589557430656752,0.6616617073763598,-0.8856078984062451]],[825,"spring",1.2,[0.5143974022494662,0.6548798718153961,-0.8675272575335082],[0.5031448736312583,0.6495357283595511,-0.8769615514195251]],[900,"tyre",1.4,[0.8787265657366801,0.3557169977587999,-0.6095826192753926],[0.876648878850767,0.4182458817732807,-0.6314744918975104]],[975,"chassis",1,[0.8745870014534405,0.480282058124912,-0.8981612755037481],[0.8748024490576741,0.47379450824495206,-0.9474663040902032]],[1050,"stop",1.3,[-0.5229371111916358,0.7828938031906701,-0.9214707694313964],[-0.5310590819807063,0.7839126933551701,-0.9160013044385509]],[1125,"stop",1.3,[-0.5620031209633927,0.5811877750035115,-0.8885046664535214],[-0.5565761935843312,0.5805069618643457,-0.8803190359545481]],[1200,"spring",1.2,[-0.5572713572963038,0.5501475124289416,-0.8675273680742587],[-0.5694952656944732,0.5477484726824554,-0.8769616588518383]],[1275,"tyre",1.4,[-0.5639003077859521,0.34525631890018654,-0.6095818969789211],[-0.5618226209000391,0.40778520291466736,-0.6314737696010388]],[1350,"disc",1.6,[-0.651321768567149,0.34904537568312854,-1.0137751502392802],[-0.6523909739834335,0.3168654782026016,-1.02711185858464]],[1425,"grid",0.6,[-1.5,0,2.4],[1.5,0,2.4]]],
+  // the crew and the collision boxes, sampled the same way, 5 each
+  crew: { count: 102, samples: [[0,[0.34903,0.914781843290403,-0.09269],[0.34141795325112867,0.953050186526912,-0.09269]],[27,[0.24903,0.822374784500008,-0.13095834323650904],[0.24903,0.814781843290403,-0.09269000000000001]],[48,[-0.210761656763491,1.0071697965415316,-0.09269],[-0.24903,1.014781843290403,-0.09269]],[80,[-0.05903,0.6747468956643616,-0.16269],[-0.12903,0.21529200789427305,-0.31269]],[101,[0.3,0.7300026666217672,-0.732],[0.3,0.7302273299320332,-0.28200000000000003]]] },
+  box: { count: 36, samples: [[0,[-0.83728,0.09477176255546732,-1.35474],[-0.83728,0.09590686144929073,0.91886]],[9,[0.83728,0.09477176255546732,-1.35474],[0.83728,1.2554517625554673,-1.35474]],[18,[-0.84604,0.8801968664418087,0.91887],[0.84604,0.8801968664418087,0.91887]],[26,[-0.79529,0.21781207171174033,-1.91496],[0.79529,0.21781207171174033,-1.91496]],[35,[0.79529,0.8483120717117403,-1.91496],[0.79529,0.8485917625554673,-1.3547399999999998]]] },
+};
+
+test('without the new fields the segments are exactly as before', () => {
+  const segs = buildScene(scene);
+  assert.equal(segs.length, BEFORE.count);
+  for (const [i, kind, width, a, b] of BEFORE.samples) {
+    assert.equal(segs[i].kind, kind, `segment ${i}`);
+    assert.equal(segs[i].width, width, `segment ${i}`);
+    near(segs[i].a, a, 1e-9, `segment ${i} a`);
+    near(segs[i].b, b, 1e-9, `segment ${i} b`);
+  }
+  for (const [list, want] of [[crewSegs(scene), BEFORE.crew], [boxSegs(scene), BEFORE.box]]) {
+    assert.equal(list.length, want.count);
+    for (const [i, a, b] of want.samples) { near(list[i].a, a, 1e-9, `${i} a`); near(list[i].b, b, 1e-9, `${i} b`); }
+  }
+});
+
+test('pose identity moves nothing but drops the grid and ride-height markers', () => {
+  const plain = buildScene(scene);
+  const posed = buildScene({ ...scene, pose: IDENTITY });
+  assert.ok(plain.some(s => s.kind === 'grid') && plain.some(s => s.kind === 'mark'));
+  assert.ok(!posed.some(s => s.kind === 'grid' || s.kind === 'mark'));
+  const kept = plain.filter(s => s.kind !== 'grid' && s.kind !== 'mark');
+  assert.equal(posed.length, kept.length);
+  posed.forEach((s, i) => {
+    assert.equal(s.kind, kept[i].kind); assert.equal(s.width, kept[i].width);
+    // the tyres are no longer flattened at y = 0: the same points, above the ground
+    const flat = p => (s.kind === 'tyre' ? [p[0], Math.max(0, p[1]), p[2]] : p);
+    near(flat(s.a), kept[i].a, 1e-12, `${i} a`); near(flat(s.b), kept[i].b, 1e-12, `${i} b`);
+  });
+  samePoints(crewSegs({ ...scene, pose: IDENTITY }), crewSegs(scene), 1e-12, 'crew');
+  samePoints(boxSegs({ ...scene, pose: IDENTITY }), boxSegs(scene), 1e-12, 'boxes');
+});
+
+test('pose with t = [0, 0.1, 0] lifts every car segment by 0.1', () => {
+  const lift = { R: IDENTITY.R, t: [0, 0.1, 0] };
+  const up = p => [p[0], p[1] + 0.1, p[2]];
+  // with a pose the body's own small press-and-lift angles are not used
+  const body = { y: 0.03, p: 0.02, r: -0.01 };
+  const at = sc => ({ ...scene, ...sc });
+  const want = buildScene(at({ pose: IDENTITY })).map(s => ({ a: up(s.a), b: up(s.b) }));
+  samePoints(buildScene(at({ pose: lift, body })), want, 1e-12, 'scene');
+  samePoints(crewSegs(at({ pose: lift, body })), crewSegs(at({ pose: IDENTITY })).map(s => ({ a: up(s.a), b: up(s.b) })), 1e-12, 'crew');
+  samePoints(boxSegs(at({ pose: lift, body })), boxSegs(at({ pose: IDENTITY })).map(s => ({ a: up(s.a), b: up(s.b) })), 1e-12, 'boxes');
+});
+
+test('pose rolled 0.2 rad: the left wheel centre is lower than the right by about track × sin 0.2', () => {
+  // roll left side down positive: a rotation about z by -0.2
+  const c = Math.cos(0.2), s = Math.sin(0.2);
+  const roll = { R: [[c, s, 0], [-s, c, 0], [0, 0, 1]], t: [0, 0, 0] };
+  const segs = buildScene({ ...scene, pose: roll });
+  const [fl, fr, rl, rr] = wheels(segs);
+  for (const [left, right, which] of [[fl, fr, 'front'], [rl, rr, 'rear']]) {
+    const drop = right.centre[1] - left.centre[1];
+    assert.ok(Math.abs(drop - scene.car.track[which] * Math.sin(0.2)) < 0.01, `${which}: ${drop}`);
+  }
+  // and every car point is the rest point rotated
+  samePoints(segs, buildScene({ ...scene, pose: IDENTITY }).map(q => ({ a: apply(roll, q.a), b: apply(roll, q.b) })), 1e-12, 'rolled');
+});
+
+test('with a pose a tyre below y = 0 is not flattened', () => {
+  // at rest the tyre is squashed: its unloaded radius reaches below the ground
+  const low = list => Math.min(...list.filter(s => s.kind === 'tyre').flatMap(s => [s.a[1], s.b[1]]));
+  assert.equal(low(buildScene(scene)), 0);
+  const squash = scene.axles.front.tyre.radius - scene.axles.front.loadedRadius;
+  assert.ok(squash > 0.002);
+  assert.ok(low(buildScene({ ...scene, pose: IDENTITY })) < -squash / 2);
+});
+
+test('steer 0.3 rad on the front left turns that wheel\'s forward by 0.3 about the steering axis and leaves the other three alone; the steering rod ends on the turned hub point', () => {
+  for (const k of [1, 10]) { // "Angles ×10" never scales the steering
+    const before = buildScene({ ...scene, pose: IDENTITY }, k);
+    const after = buildScene({ ...scene, pose: IDENTITY, steer: { front: { 1: 0.3, [-1]: 0 } } }, k);
+    const w0 = wheels(before), w1 = wheels(after);
+    const axis = steeringAxis(scene, 1);
+    const R = rotation(axis.n.map(x => x * 0.3));
+    near(w1[0].fwd, mul(R, w0[0].fwd), 1e-9, `k ${k}: forward`);
+    near(w1[0].up, mul(R, w0[0].up), 1e-9, `k ${k}: up`);
+    near(w1[0].centre, turnAbout(axis, 0.3, w0[0].centre), 1e-9, `k ${k}: centre`);
+    // positive turns the front of the wheel to the car's left (+x)
+    assert.ok(w1[0].fwd[0] - w0[0].fwd[0] > 0.25, `k ${k}: to the left`);
+    for (const w of [1, 2, 3]) samePoints(w1[w].segs, w0[w].segs, 0, `k ${k}: wheel ${w}`);
+    // the steering rod: its body end stays, its hub end is turned with the hub. The rods in order:
+    // front left, front right, and the rear's toe rods
+    const rod = list => list.filter(s => s.kind === 'link' && s.width === 1.4);
+    const [r0, r1] = [rod(before), rod(after)];
+    assert.equal(r1.length, 4);
+    near(r1[0].a, r0[0].a, 0, 'rod body end');
+    near(r1[0].b, turnAbout(axis, 0.3, r0[0].b), 1e-9, 'rod hub end');
+    assert.ok(Math.hypot(...sub(r1[0].b, r0[0].b)) > 0.01);
+    samePoints(r1.slice(1), r0.slice(1), 0, 'the other rods');
+  }
+});
+
+test('steer on the front right also turns its front to the car\'s left', () => {
+  const before = wheels(buildScene(scene)), after = wheels(buildScene({ ...scene, steer: { front: { [-1]: 0.3 } } }));
+  const axis = steeringAxis(scene, -1);
+  assert.ok(axis.n[1] > 0.9);
+  near(after[1].fwd, mul(rotation(axis.n.map(x => x * 0.3)), before[1].fwd), 1e-9, 'forward');
+  assert.ok(after[1].fwd[0] - before[1].fwd[0] > 0.25);
+  samePoints(after[0].segs, before[0].segs, 0, 'the left wheel');
+});
+
+test('ground lines come out as given, not moved by the pose', () => {
+  const line = (x, y0) => Array.from({ length: 9 }, (_, i) => [x, y0 + 0.01 * i, -4 + i]);
+  const wheelsGiven = [line(0.7, 0.01), line(-0.7, -0.02), line(0.72, 0.03), line(-0.72, 0)];
+  const cross = [[[0.7, 0.01, 0], [-0.7, -0.02, 0]], [[0.7, 0.015, 0.5], [-0.7, -0.015, 0.5]]];
+  const copy = JSON.parse(JSON.stringify({ wheelsGiven, cross }));
+  const c = Math.cos(0.2), s = Math.sin(0.2);
+  const pose = { R: [[c, s, 0], [-s, c, 0], [0, 0, 1]], t: [0.1, 0.2, 0.3] };
+  const segs = buildScene({ ...scene, pose, ground: { wheels: wheelsGiven, cross } });
+  const ground = segs.filter(s => s.kind === 'ground');
+  assert.deepEqual(ground, wheelsGiven.flatMap(pts => pts.slice(1).map((b, i) => ({ a: pts[i], b, kind: 'ground', width: 1.4 }))));
+  assert.deepEqual(segs.filter(s => s.kind === 'grid'), cross.map(([a, b]) => ({ a, b, kind: 'grid', width: 0.6 })));
+  assert.deepEqual({ wheelsGiven, cross }, copy, 'the given lines are not changed');
+});
+
+test('the view keeps where it looks while a pose is drawn', () => {
+  globalThis.window ??= {};
+  globalThis.ResizeObserver ??= class { observe() {} };
+  const canvas = { getContext: () => ({}), addEventListener() {}, clientWidth: 0, clientHeight: 0 };
+  const view = new View3D(canvas);
+  view.set(scene);
+  const L = layout(scene);
+  assert.deepEqual(view.target, [0, 0.3, (L.zf + L.zr) / 2]);
+  view.target = [1, 2, 3];
+  view.set({ ...scene, pose: IDENTITY });
+  assert.deepEqual(view.target, [1, 2, 3]);
+  view.set(scene);
+  assert.deepEqual(view.target, [0, 0.3, (L.zf + L.zr) / 2]);
+});

@@ -5,9 +5,11 @@
 // centre of gravity. Each corner is built from its solved kinematic state (kinematics.js) in
 // the suspension's own frame (x inboard), mirrored for the left side.
 
-import { Corner } from './kinematics.js';
+import { Corner, add, len, rotation, scale, sub } from './kinematics.js';
 
 const TAU = Math.PI * 2;
+const rotate = (R, v) => [R[0][0] * v[0] + R[0][1] * v[1] + R[0][2] * v[2], R[1][0] * v[0] + R[1][1] * v[1] + R[1][2] * v[2],
+  R[2][0] * v[0] + R[2][1] * v[1] + R[2][2] * v[2]];
 const VIEWS = {
   three: { yaw: -0.75, pitch: 0.32 },
   front: { yaw: 0, pitch: 0.06 }, // yaw 0: the camera ahead of the car, looking back at it
@@ -126,10 +128,14 @@ export class View3D {
     this.draw();
   }
 
-  /** scene: { car, axles: { front: {axle, m, tyre, disc, camberSet}, rear: {...} } } */
+  /**
+   * scene: { car, axles: { front: {axle, m, tyre, disc, camberSet}, rear: {...} } }, and for a moment
+   * of a recorded drive pose, steer and ground (see buildScene). With a pose the view keeps where it
+   * looks, so it does not jump while a drive plays.
+   */
   set(scene) {
     this.scene = scene;
-    if (scene) { const L = layout(scene); this.target = [0, 0.3, (L.zf + L.zr) / 2]; }
+    if (scene && !(scene.pose && this.target)) { const L = layout(scene); this.target = [0, 0.3, (L.zf + L.zr) / 2]; }
     this.draw();
   }
 
@@ -164,7 +170,7 @@ export class View3D {
     const col = name => css.getPropertyValue(name).trim();
     const colours = { grid: col('--line'), chassis: col('--muted'), link: col('--data'), stop: col('--fg-strong'), arb: col('--fg-strong'),
       tyre: col('--fg'), box: col('--warn'), crew: col('--muted-text'), disc: col('--warn'), spring: col('--accent'), text: col('--muted-text'), pill: col('--bg'),
-      mark: col('--accent-text') };
+      mark: col('--accent-text'), ground: col('--fg') };
     if (!this.scene) return;
     const segs = buildScene(this.scene, this.exaggerate);
     const lines = [];
@@ -194,10 +200,11 @@ export class View3D {
       ctx.stroke();
     }
     ctx.setLineDash([]);
-    // ride heights: for each axle, the label on the side nearer the camera, on a solid pill
+    // ride heights: for each axle, the label on the side nearer the camera, on a solid pill (none
+    // with a pose, which has no ride-height markers)
     ctx.font = '600 12px "SF Mono",Menlo,Consolas,monospace';
     const near = new Map();
-    for (const lab of labels(this.scene)) {
+    for (const lab of this.scene.pose ? [] : labels(this.scene)) {
       const p = this.project(lab.at, W, H);
       if (p && (!near.has(lab.axle) || p[2] < near.get(lab.axle).p[2])) near.set(lab.axle, { lab, p });
     }
@@ -370,19 +377,33 @@ const centreY = H => H - 0.48 * Math.min(H, ZOOM_REF_H) - 0.35 * Math.max(0, H -
 const LIFT_HEIGHT = 0.36; // above the body's reference: about the tops of the wheels
 const CG_SNAP = 9; // pixels: how close a grab or a slide comes to a centre-of-mass point to take it
 
-/** A body-frame point (x, y up from the centre of gravity, z forward) on the body as it sits now. */
-function bodyPoint(scene) {
+/**
+ * A body-frame point (x, y up from the centre of gravity, z forward) on the body as it sits now.
+ * With a pose (scene.pose) the body's own small angles (scene.body) are not used: the point is
+ * where it is at rest, placed by the pose unless `posed` is false.
+ */
+function bodyPoint(scene, posed = true) {
   const L = layout(scene);
-  const b = scene.body || { y: 0, p: 0, r: 0 };
+  const b = (!scene.pose && scene.body) || { y: 0, p: 0, r: 0 };
   const baseY = z => scene.car.baseY.rear + (scene.car.baseY.front - scene.car.baseY.rear) * (z - L.zr) / (L.zf - L.zr);
-  return (x, y, z) => [x, L.bodyY(z) - baseY(z) + y + b.y + b.p * z + b.r * x, z];
+  const at = (x, y, z) => [x, L.bodyY(z) - baseY(z) + y + b.y + b.p * z + b.r * x, z];
+  if (!scene.pose || !posed) return at;
+  const place = placer(scene.pose);
+  return (x, y, z) => place(at(x, y, z));
+}
+
+/** The pose's map from the car's frame to the level frame: p -> R·p + t, as a new point. */
+function placer(pose) {
+  const [[r00, r01, r02], [r10, r11, r12], [r20, r21, r22]] = pose.R, [tx, ty, tz] = pose.t;
+  return p => [r00 * p[0] + r01 * p[1] + r02 * p[2] + tx, r10 * p[0] + r11 * p[1] + r12 * p[2] + ty,
+    r20 * p[0] + r21 * p[1] + r22 * p[2] + tz];
 }
 
 /**
  * The driver and co-driver as schematic seated figures, heads at their eyes (the game's first-person
  * camera, mirrored for the co-driver), and the fuel tank as a box of its capacity at its position.
  */
-function crewSegs(scene) {
+export function crewSegs(scene) {
   const crew = scene?.car?.crew;
   if (!crew) return [];
   const P = bodyPoint(scene);
@@ -431,16 +452,13 @@ function crewSegs(scene) {
 
 /**
  * The game's collision boxes (scene.car.boxes, body frame: x, y up from the centre of gravity,
- * z forward), placed on the body as it sits now: 12 edges each.
+ * z forward), placed on the body as it sits now (or by the pose): 12 edges each.
  */
-function boxSegs(scene) {
+export function boxSegs(scene) {
   const boxes = scene?.car?.boxes;
   if (!boxes) return [];
-  const L = layout(scene);
-  const b = scene.body || { y: 0, p: 0, r: 0 };
-  const baseY = z => scene.car.baseY.rear + (scene.car.baseY.front - scene.car.baseY.rear) * (z - L.zr) / (L.zf - L.zr);
   // a body-frame point in the view: the wheel-centre line, up to the origin (-BaseY), then up y
-  const P = (x, y, z) => [x, L.bodyY(z) - baseY(z) + y + b.y + b.p * z + b.r * x, z];
+  const P = bodyPoint(scene);
   const segs = [];
   for (const box of boxes) {
     const [cx, cy, cz] = box.centre, [hx, hy, hz] = box.half;
@@ -477,8 +495,19 @@ export function layout(scene) {
   return { zf, zr, bodyY };
 }
 
+/**
+ * The scene as line segments. Optional, for a moment of a recorded drive:
+ *   scene.pose   { R, t }: every part of the car is placed by p -> R·p + t, from the car's frame at
+ *                rest into the level frame. Then there is no ground grid, no ride-height marker,
+ *                no tyre flattened at y = 0, and scene.body is not used.
+ *   scene.steer  { front: { 1: rad, [-1]: rad } }: each front hub, and everything on it, turned about
+ *                its steering axis (SteerRefBottom to SteerRefUpper), positive to the left. Never
+ *                scaled by k.
+ *   scene.ground { wheels: [polylines], cross: [[a, b], ...] }: lines in the level frame, drawn as
+ *                they are (the pose does not move them).
+ */
 export function buildScene(scene, k = 1) {
-  const { car, axles } = scene;
+  const { car, axles, pose } = scene;
   const L = layout(scene);
   const segs = [];
   const carPoints = { front: [], rear: [] };
@@ -494,8 +523,21 @@ export function buildScene(scene, k = 1) {
       // body height (tyre radius less the travel, so the wheel stays on the ground)
       const yc = ax.heights?.[side] ?? L.bodyY(z0);
       const W = p => [side * (half - p[0]), yc + p[1], z0 + p[2]];
-      const at = (body, p) => W(Corner.at(st, body, p));
       const susp = ax.axle.susp;
+      // the steering: the hub turned about the line through its two steering points, in the view's
+      // frame (x left, y up, z forward), where positive about an upward axis turns the front to the
+      // left on either side (the suspension frame is mirrored on the left, the view's frame is not)
+      const steer = which === 'front' ? scene.steer?.front?.[side] : 0;
+      let turn = null, turned = null;
+      if (steer) {
+        const o = W(Corner.at(st, 'hub', susp.SteerRefBottom));
+        const n = sub(W(Corner.at(st, 'hub', susp.SteerRefUpper)), o);
+        turn = rotation(scale(n, steer / len(n)));
+        turned = p => add(o, rotate(turn, sub(p, o)));
+      }
+      const at = turned
+        ? (body, p) => (body === 'hub' ? turned(W(Corner.at(st, body, p))) : W(Corner.at(st, body, p)))
+        : (body, p) => W(Corner.at(st, body, p));
       // links
       const live = ax.axle.corner.axle; // a live axle: { name, width }
       for (const j of susp.Joints) {
@@ -560,11 +602,14 @@ export function buildScene(scene, k = 1) {
       const rz = rotZ(camber), ry = rotY(-toeOut);
       axis = ry(rz(axis)); up = ry(rz(up)); fwd = ry(fwd);
       const mirror = p => [side * -p[0], p[1], p[2]];
-      const A = mirror(axis), F = mirror(fwd), U = mirror(up);
+      let A = mirror(axis), F = mirror(fwd), U = mirror(up);
+      // steered, the wheel turns with its hub (its centre already has)
+      if (turn) { A = rotate(turn, A); F = rotate(turn, F); U = rotate(turn, U); }
       const { width, radius, rimDiameter } = ax.tyre;
       const off = (c, d) => [c[0] + A[0] * d, c[1] + A[1] * d, c[2] + A[2] * d];
-      // the tyre squashed flat where it meets the ground
-      const ground = pts => pts.map(q => [q[0], Math.max(0, q[1]), q[2]]);
+      // the tyre squashed flat where it meets the ground; with a pose it is drawn round, so a gap
+      // to the ground shows
+      const ground = pose ? pts => pts : pts => pts.map(q => [q[0], Math.max(0, q[1]), q[2]]);
       const outer = ground(circle(off(centre, -width / 2), F, U, radius));
       const inner = ground(circle(off(centre, width / 2), F, U, radius));
       segs.push(...polyline(outer, 'tyre', 1.4), ...polyline(inner, 'tyre', 1.4));
@@ -586,8 +631,8 @@ export function buildScene(scene, k = 1) {
         arbEnds[which].push(end);
       }
       // ride-height marker, outboard of the tyre: ground to the body's reference height, and a
-      // short tick in towards the body at the top
-      if (car.rideRef) {
+      // short tick in towards the body at the top (not with a pose: there is no flat ground)
+      if (car.rideRef && !pose) {
         const xo = side * (half + ax.tyre.width / 2 + RH_OUT);
         const yRef = yc + car.rideRef[which];
         segs.push({ a: [xo, 0, z0], b: [xo, yRef, z0], kind: 'mark', width: 1.2, dash: [3, 3] },
@@ -609,7 +654,7 @@ export function buildScene(scene, k = 1) {
   // sit lower on the body than the front ones, and look like pitch.
   const floorBoxes = !car.floor ? [] : (car.boxes || []).filter(bx => Math.abs((bx.centre[1] - bx.half[1]) - Math.min(...car.boxes.map(q => q.centre[1] - q.half[1]))) < 0.01);
   if (floorBoxes.length) {
-    const P = bodyPoint(scene);
+    const P = bodyPoint(scene, false); // placed by the pose below, with the rest of the car
     const y = Math.min(...floorBoxes.map(bx => bx.centre[1] - bx.half[1]));
     const hx = Math.max(...floorBoxes.map(bx => bx.half[0]));
     const zr0 = Math.min(...floorBoxes.map(bx => bx.centre[2] - bx.half[2]));
@@ -624,9 +669,23 @@ export function buildScene(scene, k = 1) {
       segs.push({ a: f, b: r, kind: 'chassis', width: 0.8 });
     }
   }
-  // ground grid
-  for (let x = -1.5; x <= 1.5001; x += 0.5) segs.push({ a: [x, 0, -2.4], b: [x, 0, 2.4], kind: 'grid', width: 0.6 });
-  for (let z = -2.4; z <= 2.4001; z += 0.4) segs.push({ a: [-1.5, 0, z], b: [1.5, 0, z], kind: 'grid', width: 0.6 });
+  if (pose) {
+    // the whole car placed by the pose. Segments share end points (a polyline's, a wheel centre),
+    // so each end gets a new point rather than being moved where it is.
+    const place = placer(pose);
+    for (const s of segs) { s.a = place(s.a); s.b = place(s.b); }
+  } else {
+    // ground grid
+    for (let x = -1.5; x <= 1.5001; x += 0.5) segs.push({ a: [x, 0, -2.4], b: [x, 0, 2.4], kind: 'grid', width: 0.6 });
+    for (let z = -2.4; z <= 2.4001; z += 0.4) segs.push({ a: [-1.5, 0, z], b: [1.5, 0, z], kind: 'grid', width: 0.6 });
+  }
+  // the ground the wheels ran on, already in the level frame
+  if (scene.ground) {
+    for (const pts of scene.ground.wheels) {
+      for (let i = 1; i < pts.length; i++) segs.push({ a: pts[i - 1], b: pts[i], kind: 'ground', width: 1.4 });
+    }
+    for (const [a, b] of scene.ground.cross) segs.push({ a, b, kind: 'grid', width: 0.6 });
+  }
   return segs;
 }
 
