@@ -255,7 +255,7 @@ test('drive round 2: Space and Shift+Space act through playKey with the set dire
   assert.match(k, /togglePlay\(key\.dir\)/);
   assert.match(src, /import \{[^}]*playKey[^}]*\} from '\.\/telemetry\.js'/);
   assert.equal([...src.matchAll(/trackEvent\('setups-replay-play'\)/g)].length, 1);
-  assert.equal([...src.matchAll(/trackEvent\(/g)].length, 12);
+  assert.equal([...src.matchAll(/trackEvent\(/g)].length, 15);
 });
 
 test('drive round 7: the five titles of the two play buttons, and the direction set is pressed', () => {
@@ -1197,7 +1197,8 @@ test('drive round 38: a drive is saved to a file and opened again, all in the pa
   assert.match(open, /if \(run !== replayRun\) return;/);
   assert.equal(open.split('run !== replayRun').length, 3, 'guarded after the read and in the catch');
   assert.match(open, /e\.code === 'newer'/);
-  assert.ok(!/companion\./.test(open) && !/trackEvent/.test(open), 'the app is asked nothing, no new event');
+  assert.ok(!/companion\./.test(open), 'the app is asked nothing');
+  assert.deepEqual([...open.matchAll(/trackEvent\(('[^']*')\)/g)].map(m => m[1]), ["'setups-replay-open-file'"], 'the one event of round 58, no other');
   assert.match(src, /import \{ DRIVE_FILE_EXT, DriveFileError, decodeDrive, driveFileName, encodeDrive \} from '\.\/drivefile\.js';/);
   // saving: the dialog before the bytes, the name from the module, the download otherwise, an abort shows nothing
   const save = body('saveDrive');
@@ -1534,7 +1535,7 @@ test('drive round 50: the score line ends with a button that opens and closes th
   const row = l.slice(l.indexOf("class: 'replayboxes'"), l.indexOf("class: 'viewctl viewopts'"));
   const box = row.slice(row.indexOf("id: 'replayslidebox'"));
   // the button after the number, inside the score line
-  assert.match(box, /h\('div', \{ class: 'slidescore', id: 'slidescore' \}, 'Sideways score: ', h\('span', \{ id: 'slidescoreval' \}, '–'\),\s*h\('button', \{ type: 'button', class: 'ggsize', id: 'slidelistbtn', 'aria-controls': 'slidelist', 'aria-expanded': 'false',\s*'aria-label': 'List of the slides', title: 'List of the slides', onclick: \(\) => setSlideList\(\$\('#slidelist'\)\.hidden\) \}, '▸'\)\),/);
+  assert.match(box, /h\('div', \{ class: 'slidescore', id: 'slidescore' \}, 'Sideways score: ', h\('span', \{ id: 'slidescoreval' \}, '–'\),\s*h\('button', \{ type: 'button', class: 'ggsize', id: 'slidelistbtn', 'aria-controls': 'slidelist', 'aria-expanded': 'false',\s*'aria-label': 'List of the slides', title: 'List of the slides', onclick: \(\) => \{ const open = \$\('#slidelist'\)\.hidden; setSlideList\(open\); if \(open\) trackEvent\('setups-slide-list-open'\); \} \}, '▸'\)\),/);
   // the panel: in the box, after the score line, hidden at first
   assert.match(box, /h\('div', \{ class: 'slidelist', id: 'slidelist', hidden: true \}\)/);
   assert.ok(box.indexOf("id: 'slidescore'") < box.indexOf("id: 'slidelist'") && box.indexOf("id: 'slidelist'") < box.indexOf("id: 'slide-help'"));
@@ -1568,7 +1569,7 @@ test('drive round 50: the rows are built from slides() once per drive, not when 
   assert.match(f, /const best = slides\(cols, Infinity\);/);
   assert.match(f, /h\('div', \{ class: 'slidelisthead' \}, 'Slides'\)/);
   assert.ok(!src.includes("'Best slides'"), 'the old heading and button text are gone');
-  assert.match(f, /h\('button', \{ type: 'button', class: 'sliderow', title: 'Jump to the start of this slide', onclick: \(\) => jumpToSlide\(cols\.t\[s\.from\]\) \}/);
+  assert.match(f, /h\('button', \{ type: 'button', class: 'sliderow', title: 'Jump to the start of this slide', onclick: \(\) => \{ trackEvent\('setups-slide-jump'\); jumpToSlide\(cols\.t\[s\.from\]\); \} \}/);
   assert.match(f, /slideRowTexts\(k, cols\.t\[s\.from\] - cols\.t\[0\], s\.score\)/);
   assert.match(f, /h\('span', \{ class: 'place' \}, place\), h\('span', \{\}, start\), h\('span', \{ class: 'score' \}, score\)/);
   assert.match(f, /best\.length \?[^]*: \[h\('div', \{ class: 'slidenone' \}, 'No slides in this drive\.'\)\]/);
@@ -1781,4 +1782,36 @@ test('drive round 52: the list scrolls under a sticky, opaque heading; the place
   const place = /\n\.sliderow \.place\{([^}]*)\}/.exec(css);
   for (const d of ['flex:0 0 3ch', 'text-align:right', 'color:var(--muted-text)']) assert.ok(place[1].includes(d), d);
   assert.doesNotMatch(place[1], /min-width/);
+});
+
+// ------------------------------------------------------------------ round 58: three more counted events
+
+test('drive round 58: a drive put on the page from a file sends setups-replay-open-file, once, right after keepReplay()', () => {
+  const f = body('openDriveFile');
+  assert.equal([...src.matchAll(/'setups-replay-open-file'/g)].length, 1);
+  assert.equal([...f.matchAll(/trackEvent\(/g)].length, 1);
+  const keep = f.indexOf('keepReplay();');
+  const ev = f.indexOf("trackEvent('setups-replay-open-file');");
+  assert.ok(keep > 0 && ev > keep, 'after keepReplay()');
+  assert.match(f.slice(keep, ev), /^keepReplay\(\);\s*$/, 'directly after it');
+  // not before a file is known, not before the other-car return, not in the catch
+  assert.ok(ev > f.indexOf('if (!file) return;'), 'a file was picked');
+  assert.ok(ev > f.indexOf('another car'), 'after the other-car return');
+  assert.ok(ev > f.indexOf('useReplay('), 'after the drive is on the page');
+  assert.ok(ev < f.indexOf('} catch (e) {'), 'not in the catch');
+});
+
+test('drive round 58: the click that opens the slide list sends setups-slide-list-open, a click that closes it does not, the page itself does not', () => {
+  assert.equal([...src.matchAll(/'setups-slide-list-open'/g)].length, 1);
+  const l = body('layout');
+  assert.match(l, /id: 'slidelistbtn'[^]*?onclick: \(\) => \{ const open = \$\('#slidelist'\)\.hidden; setSlideList\(open\); if \(open\) trackEvent\('setups-slide-list-open'\); \} \}, '▸'\)\),/);
+  // setSlideList is also what the page calls from the kept choice: it sends nothing
+  assert.doesNotMatch(body('setSlideList'), /trackEvent/);
+  assert.match(l, /setSlideList\(localStorage\.getItem\(SLIDE_LIST_KEY\) === 'open', false\);/);
+});
+
+test('drive round 58: a click on a row of the slide list sends setups-slide-jump, jumpToSlide itself does not', () => {
+  assert.equal([...src.matchAll(/'setups-slide-jump'/g)].length, 1);
+  assert.match(body('fillSlideList'), /class: 'sliderow', title: 'Jump to the start of this slide', onclick: \(\) => \{ trackEvent\('setups-slide-jump'\); jumpToSlide\(cols\.t\[s\.from\]\); \} \}/);
+  assert.doesNotMatch(body('jumpToSlide'), /trackEvent/);
 });

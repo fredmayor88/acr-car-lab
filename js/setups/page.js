@@ -1644,6 +1644,7 @@ async function openDriveFile() {
     }
     useReplay({ cols: drive.cols, drive: { track: drive.track, started: drive.started } });
     keepReplay();
+    trackEvent('setups-replay-open-file');
   } catch (e) {
     if (run !== replayRun) return;
     DF.loading = 0;
@@ -2682,7 +2683,7 @@ function fillSlideList(cols) {
   list.replaceChildren(h('div', { class: 'slidelisthead' }, 'Slides'),
     ...(best.length ? best.map((s, k) => {
       const [place, start, score] = slideRowTexts(k, cols.t[s.from] - cols.t[0], s.score);
-      return h('button', { type: 'button', class: 'sliderow', title: 'Jump to the start of this slide', onclick: () => jumpToSlide(cols.t[s.from]) },
+      return h('button', { type: 'button', class: 'sliderow', title: 'Jump to the start of this slide', onclick: () => { trackEvent('setups-slide-jump'); jumpToSlide(cols.t[s.from]); } },
         h('span', { class: 'place' }, place), h('span', {}, start), h('span', { class: 'score' }, score));
     }) : [h('div', { class: 'slidenone' }, 'No slides in this drive.')]));
 }
@@ -2875,7 +2876,7 @@ function layout() {
                   'aria-label': 'Sideways chart of the part of the drive played so far' }),
                 h('div', { class: 'slidescore', id: 'slidescore' }, 'Sideways score: ', h('span', { id: 'slidescoreval' }, '–'),
                   h('button', { type: 'button', class: 'ggsize', id: 'slidelistbtn', 'aria-controls': 'slidelist', 'aria-expanded': 'false',
-                    'aria-label': 'List of the slides', title: 'List of the slides', onclick: () => setSlideList($('#slidelist').hidden) }, '▸')),
+                    'aria-label': 'List of the slides', title: 'List of the slides', onclick: () => { const open = $('#slidelist').hidden; setSlideList(open); if (open) trackEvent('setups-slide-list-open'); } }, '▸')),
                 // the list of the slides, to the right of the box (filled by fillSlideList)
                 h('div', { class: 'slidelist', id: 'slidelist', hidden: true }),
                 h('div', { class: 'boxhelp', id: 'slide-help', hidden: true },
