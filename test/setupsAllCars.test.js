@@ -145,6 +145,8 @@ test('the loaded weight: each car measured on a recording runs at its own weight
     ['hyundai-i20-rally2-2021', { extraKg: 316.9, frontShare: 0.5510 }, 1100.3, 0, { front: 3320.2, rear: 2705.6 }, { front: 73.2, rear: 59.6 }, 1],
     ['peugeot-206-wrc-1999', { extraKg: 286.8, frontShare: 0.5745 }, 1108.0, 20, { front: 3400.1, rear: 2518.5 }, { front: 61.3, rear: 61.2 }, 1],
     ['volkswagen-polo-gti-r5-2018', { extraKg: 314.1, frontShare: 0.5686 }, 1080.72, 20, { front: 3344.9, rear: 2537.9 }, { front: 64.2, rear: 50.1 }, 1],
+    // the Alfa's rear is a live axle: its springs hold the weight less the hubs and half of its 50 kg axle
+    ['alfa-romeo-gta-1300-junior-1972', { extraKg: 246.4, frontShare: 0.5000 }, 676.5, 20, { front: 1869.3, rear: 1869.3 }, { front: 25.0, rear: 71.9 }, 1],
   ];
   for (const [slug, running, dataMass, litres, springN, recorded, margin] of cases) {
     const { data, game, axles } = load(slug);
@@ -170,24 +172,25 @@ test('the loaded weight: each car measured on a recording runs at its own weight
 const MEASURED = ['skoda-fabia-rs-rally2-2022', 'fiat-131-abarth-1976', 'mini-cooper-s-1964', 'peugeot-306-ii-maxi-1997',
   'peugeot-208-rally4', 'lancia-037-evoluzione-2-1984', 'fiat-124-abarth-rally-16v-1974', 'lancia-delta-s4-1986',
   'audi-quattro-gr4-1981', 'lancia-delta-integrale-evoluzione-1992', 'subaru-impreza-555-s3-1993', 'citroen-xsara-wrc-2003',
-  'lancia-delta-s4-evo2-italtecnica-2021', 'hyundai-i20-rally2-2021', 'peugeot-206-wrc-1999', 'volkswagen-polo-gti-r5-2018'];
+  'lancia-delta-s4-evo2-italtecnica-2021', 'hyundai-i20-rally2-2021', 'peugeot-206-wrc-1999', 'volkswagen-polo-gti-r5-2018',
+  'alfa-romeo-gta-1300-junior-1972'];
 
 test('the loaded weight of every car without a measurement of its own: exactly the old formula', () => {
-  // 4 cars (the Stratos, the Alpine A110, the Alfa Romeo GTA, the Lancia Fulvia): none has a
-  // `running` entry; each takes the 230.7 kg constant. What the tyres carry on their own is the
-  // hubs, and on the two with a live axle half of its body a side as well (unsprungKg)
+  // 3 cars (the Stratos, the Alpine A110, the Lancia Fulvia): none has a `running` entry; each
+  // takes the 230.7 kg constant. What the tyres carry on their own is the hubs, and on the Fulvia,
+  // with a live axle, half of its body a side as well (unsprungKg)
   let seen = 0;
   for (const slug of cars) {
     const { game } = load(slug);
     if (MEASURED.includes(slug)) continue;
     assert.equal(game.running, undefined, slug);
-    const axle = { 'alfa-romeo-gta-1300-junior-1972': 25, 'lancia-fulvia-coupe-hf-1970': 15 }[slug] ?? 0;
+    const axle = { 'lancia-fulvia-coupe-hf-1970': 15 }[slug] ?? 0;
     const hubs = 2 * ((game.hub.front.Mass || 0) + ((game.hub.rear.Mass || 0) + axle));
     const sprung = game.mass + (game.fuel?.litres ?? 0) * (game.fuel?.density ?? 0.74) + CREW_KG - hubs;
     assert.deepEqual(sprungLoads(game), { front: sprung * game.frontWeight * 9.81 / 2, rear: sprung * (1 - game.frontWeight) * 9.81 / 2 }, slug);
     seen++;
   }
-  assert.equal(seen, 4);
+  assert.equal(seen, 3);
 });
 
 test('what a tyre carries on its own: the hub, and half of a live axle; on the 18 cars without a live axle exactly the hub', () => {
@@ -402,6 +405,18 @@ test("the body simulation balances about where the sprung loads balance: the cen
   assert.ok(bodyOf('lancia-037-evoluzione-2-1984').z0 > 0);
   assert.ok(bodyOf('lancia-delta-s4-1986').z0 > 0);
   assert.ok(bodyOf('lancia-delta-s4-evo2-italtecnica-2021').z0 > 0);
+});
+
+test('the bodies of the cars measured last, left alone for a few seconds, stay within 0.1 mm of their static rest at all four corners', () => {
+  for (const slug of ['alfa-romeo-gta-1300-junior-1972']) {
+    const { data, axles } = load(slug);
+    const v = data.setups[0].values, sim = bodyOf(slug);
+    sim.advance(3);
+    for (const c of sim.snapshot()) {
+      const rest = axles[c.w].measure(given(v, c.w), 0.3).travel;
+      assert.ok(Math.abs(c.travel - rest) < 1e-4, `${slug} ${c.w} ${c.side}: ${(c.travel - rest) * 1000} mm`);
+    }
+  }
 });
 
 test('the body of the Skoda, left alone for a few seconds, stays within 0.1 mm of its static rest at all four corners', () => {

@@ -44,6 +44,7 @@ const REPLAY = {
   'hyundai-i20-rally2-2021': { carModel: 'Hyundai i20N Rally2' },
   'peugeot-206-wrc-1999': { carModel: 'Peugeot 206 WRC' },
   'volkswagen-polo-gti-r5-2018': { carModel: 'VW Polo GTI R5' },
+  'alfa-romeo-gta-1300-junior-1972': { carModel: 'Alfa_Romeo_GTA' },
 };
 
 // What a recording of the running game measured about a car, written into it as `car.running`:
@@ -60,6 +61,11 @@ const REPLAY = {
 // Citroën Xsara WRC: the same again, on the same recording date, each on its untouched Tarmac default.
 // The Lancia Delta S4 Evo2, the Hyundai i20 Rally2, the Peugeot 206 WRC and the VW Polo R5: the same
 // again, on the same recording date, each on its untouched Tarmac default.
+// The Alfa Romeo GTA: the same again (2026-12-08, its untouched Tarmac default). Its rear is a live
+// axle, whose own body (50 kg) rides on the wheels: its `frontShare` is the front axle's share of the
+// weight on the springs, the hubs and half that axle a side taken off (derived.js unsprungKg). With
+// these numbers the page's rest is within 0.9 mm (front) and 0.4 mm (rear) of the recorded springs,
+// so it needs no measured springExtra.
 const RUNNING = {
   'skoda-fabia-rs-rally2-2022': { extraKg: 322.8, frontShare: 0.5557 },
   'fiat-131-abarth-1976': { extraKg: 268.4, frontShare: 0.5199 },
@@ -77,6 +83,7 @@ const RUNNING = {
   'hyundai-i20-rally2-2021': { extraKg: 316.9, frontShare: 0.5510 },
   'peugeot-206-wrc-1999': { extraKg: 286.8, frontShare: 0.5745 },
   'volkswagen-polo-gti-r5-2018': { extraKg: 314.1, frontShare: 0.5686 },
+  'alfa-romeo-gta-1300-junior-1972': { extraKg: 246.4, frontShare: 0.5000 },
 };
 
 const read = p => JSON.parse(readFileSync(new URL(p, ROOT), 'utf8'));

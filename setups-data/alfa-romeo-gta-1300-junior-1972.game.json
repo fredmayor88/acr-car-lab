@@ -853,6 +853,13 @@
     "thickness": 0.009499999694526196,
     "effRadius": 0.11500000208616257
    }
+  },
+  "running": {
+   "extraKg": 246.4,
+   "frontShare": 0.5
+  },
+  "replay": {
+   "carModel": "Alfa_Romeo_GTA"
   }
  },
  "stages": [
