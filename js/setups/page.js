@@ -22,7 +22,7 @@ import * as store from './store.js';
 import { RECORD_BYTES, columns, driveLine, drives, dragSpan, followSpan, gAt, gearText, ggClamp, ggPoints, ggScale, ggSpan, ground, join, mapAround, mapPick, marks, keyForReplay, mapPan, mapReach, mapZoom, panSpan, playKey,
   playStep, sidewaysScore, slideAt, slidePoints, slideBlock, slideRing, slideScale, slides, speedStep, travel, wheelStates, wheelTurns, zoomSpan } from './telemetry.js';
 import { DRIVE_FILE_EXT, DriveFileError, decodeDrive, driveFileName, encodeDrive, readDriveSetup } from './drivefile.js';
-import { driveSetupChoice, driveSetupOwn } from './drivesetup.js';
+import { acceptedValues, driveSetupChoice, driveSetupOwn } from './drivesetup.js';
 import { WHEELS, buildReplay, checkSetup, levelFrame } from './replay.js';
 import { applyToSetups, compoundForSurface, isGearingParam, keptInSaveOnly, onChange as onSharedGearing,
   publish as publishGearing, read as readSharedGearing, readCurrent, recordFromSetups,
@@ -157,7 +157,13 @@ function restoreCurrent(kept) {
   if (!kept || (kept.kind !== 'default' && kept.kind !== 'save' && kept.kind !== 'drive') || typeof kept.key !== 'string') return;
   let src = { kind: kept.kind, key: kept.key }, own;
   if (src.kind === 'drive') {
-    own = driveSetupAsOwn(driveSetupOwn(readDriveSetup(kept.setup), driveCar()));
+    // held to the car's ranges like a file's (drivesetup.js); whatever goes wrong here, the page boots on as if nothing was kept
+    try {
+      own = driveSetupAsOwn(driveSetupOwn(readDriveSetup(kept.setup), driveCar()));
+    } catch (e) {
+      console.warn('The kept setup from a drive file could not be restored:', e);
+      own = null;
+    }
     if (!own) return;
     src = { kind: 'drive', key: own.entry.key };
   } else {
@@ -167,8 +173,10 @@ function restoreCurrent(kept) {
     own = setupOf(src);
   }
   const edits = kept.values && typeof kept.values === 'object' ? kept.values : {};
-  const known = Object.fromEntries(S.data.params.filter(p => Object.prototype.hasOwnProperty.call(edits, p.id))
-    .map(p => [p.id, edits[p.id]]));
+  // a drive file's setup: its kept edits held to the same rule as its values (a value refused keeps the setup's own)
+  const known = src.kind === 'drive' ? acceptedValues(paramsFor(own.surface), edits)
+    : Object.fromEntries(S.data.params.filter(p => Object.prototype.hasOwnProperty.call(edits, p.id))
+      .map(p => [p.id, edits[p.id]]));
   S.current = { ...src, ...own, base: { ...own.values }, values: settle(paramsFor(own.surface), { ...own.values, ...known }) };
   S.compound = S.data.compounds.some(c => c.id === kept.compound) ? kept.compound : own.entry?.compound ?? compoundFor(own.surface);
   S.notes = {}; S.errors = {}; S.saved = ''; S.saveName = null;
@@ -424,6 +432,19 @@ const stageName = id => S.stages.find(st => st.id === id)?.name ?? id;
 /** Every surface a setup can be saved for: the stages' own, in the order they first appear. */
 const allSurfaces = () => [...new Set(S.stages.flatMap(st => st.surfaces))];
 
+// The longest name a setup is saved under: the save dialog's name box allows no more (maxlength), its first name is cut
+// to it (defaultSaveName), and the save cuts what it reads from the box to it (fitSaveName).
+const SAVE_NAME_MAX = 40;
+
+/**
+ * The name the save writes, from the name box: no spaces at the ends, at most SAVE_NAME_MAX characters. Cut rather than
+ * refused: typing cannot go past the box's maxlength, so only a value the page put in could be longer, and a cut needs
+ * no message of its own.
+ */
+function fitSaveName(text) {
+  return text.trim().slice(0, SAVE_NAME_MAX).trim();
+}
+
 /**
  * The save dialog: the setup's name, the stage it is for and its surface. The stage starts at the
  * edited setup's own (for a game default, the most recent setup's), the surface at the setup's
@@ -435,7 +456,7 @@ function openSaveDialog() {
   renderStatus();
   const target = saveTarget();
   const stage = id => S.stages.find(st => st.id === id);
-  const name = h('input', { type: 'text', id: 'save-name', maxlength: 40, autocomplete: 'off',
+  const name = h('input', { type: 'text', id: 'save-name', maxlength: SAVE_NAME_MAX, autocomplete: 'off',
     value: S.saveName ?? defaultSaveName(), oninput: e => { S.saveName = e.target.value; } });
   const locations = [...new Set(S.stages.map(st => st.location))];
   const stageSel = h('select', { id: 'save-stage' }, ...locations.map(loc => h('optgroup', { label: loc ?? '' },
@@ -458,7 +479,7 @@ function openSaveDialog() {
       if (submit.disabled) return; // a save is under way: a second click must not add the setup twice
       submit.disabled = true;
       try {
-        if (await saveToGame({ name: name.value.trim(), track: stageSel.value, surface: surfSel.value }, err)) dlg.close();
+        if (await saveToGame({ name: fitSaveName(name.value), track: stageSel.value, surface: surfSel.value }, err)) dlg.close();
       } finally {
         submit.disabled = false;
       }
@@ -488,9 +509,11 @@ function saveTarget() {
 }
 
 /** The save dialog's first name: an own setup's (or a drive file's, which is one too) with "(edited)", a default's
- *  with "Car Lab" before it. */
+ *  with "Car Lab" before it. Never longer than SAVE_NAME_MAX: the setup's own name is cut, the rest stays whole. */
 function defaultSaveName() {
-  return S.current.kind === 'save' || S.current.kind === 'drive' ? `${S.current.name} (edited)` : `Car Lab ${S.current.name}`;
+  const own = S.current.kind === 'save' || S.current.kind === 'drive';
+  const before = own ? '' : 'Car Lab ', after = own ? ' (edited)' : '';
+  return before + S.current.name.slice(0, SAVE_NAME_MAX - before.length - after.length).trimEnd() + after;
 }
 
 function cmpVersion(a, b) {
@@ -864,10 +887,10 @@ function selectDriveSetup() {
  * the Gearing tab, except at boot (which shares only after applying the Gearing tab's). -> switched?
  */
 function pick(src, { boot = false, compound = null } = {}) {
+  const own = setupOf(src);
+  if (!own) return false; // a drive file's entry that is gone: nothing to switch to, nothing to ask
   if (S.current && changed(P(), S.current.values, S.current.base).size
       && !confirm('Your changes to this setup are not saved. Switch anyway?')) return false;
-  const own = setupOf(src);
-  if (!own) return false;
   S.current = { ...src, ...own, base: { ...own.values } };
   S.compound = compound ?? own.entry?.compound ?? compoundFor(own.surface);
   S.notes = {}; S.errors = {}; S.saved = ''; S.saveName = null;

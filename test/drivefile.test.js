@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { columns, FIELDS } from '../js/setups/telemetry.js';
-import { DRIVE_FILE_VERSION, DRIVE_FILE_EXT, DriveFileError, encodeDrive, decodeDrive, driveFileName } from '../js/setups/drivefile.js';
+import { DRIVE_FILE_VERSION, DRIVE_FILE_EXT, DriveFileError, encodeDrive, decodeDrive, driveFileName, readDriveSetup } from '../js/setups/drivefile.js';
 
 const cols = () => columns(readFileSync(new URL('./fixtures/replay-drive.bin', import.meta.url)));
 const started = new Date(Date.UTC(2026, 11, 7, 17, 5, 9, 123));
@@ -359,4 +359,35 @@ test('started must give a valid date', () => {
     refused(header(goodHeader({ started: s }), goodBody()), 'not-a-drive');
   }
   assert.equal(decodeDrive(header(goodHeader({ started: 8.64e15 }), goodBody())).started.getTime(), 8.64e15);
+});
+
+// ------------------------------------------------------------------ round 61, fix 1: the limits
+
+test('round 61 fix 1: a surface, a tyres id or a text value longer than 100 characters makes the setup malformed; 100 is fine', () => {
+  const s = setup(), long = 'x'.repeat(101), max = 'x'.repeat(100);
+  for (const bad of [{ ...s, surface: long }, { ...s, compound: long }, { ...s, values: { ...s.values, a: long } }]) {
+    const r = decodeDrive(header(goodHeader({ setup: bad }), goodBody()));
+    assert.equal(r.setup, null);
+    assert.equal(r.cols.n, 1);
+  }
+  const ok = { ...s, surface: max, compound: max, values: { ...s.values, a: max } };
+  assert.deepEqual(decodeDrive(header(goodHeader({ setup: ok }), goodBody())).setup, ok);
+});
+
+test('round 61 fix 1: the number of values is counted before any value is read', () => {
+  const keys = Array.from({ length: 201 }, (_, k) => `p${k}`);
+  let reads = 0;
+  const values = new Proxy(Object.fromEntries(keys.map(k => [k, 1])), { get(t, k, r) { reads++; return Reflect.get(t, k, r); } });
+  assert.equal(readDriveSetup({ ...setup(), values }), null);
+  assert.equal(reads, 0, 'no value read for a setup with too many');
+});
+
+test('round 61 fix 1: the setup\'s part of the file\'s name is at most 60 characters, its ends cleaned again', () => {
+  const at = new Date(2026, 0, 2, 3, 4, 5);
+  assert.equal(driveFileName({ track: 'T', started: at, setupName: 'a'.repeat(60) }), `T - ${'a'.repeat(60)} 2026-01-02 03-04.acrdrive`);
+  assert.equal(driveFileName({ track: 'T', started: at, setupName: 'b'.repeat(61) }), `T - ${'b'.repeat(60)} 2026-01-02 03-04.acrdrive`);
+  // cut after cleaning: the leading dots are gone first, then the cut, then a space or dot at the new end goes
+  assert.equal(driveFileName({ track: 'T', started: at, setupName: ` ..${'c'.repeat(58)} .d${'e'.repeat(30)}` }), `T - ${'c'.repeat(58)} 2026-01-02 03-04.acrdrive`);
+  // the car and the track are not cut
+  assert.equal(driveFileName({ track: 't'.repeat(90), started: at }), `${'t'.repeat(90)} 2026-01-02 03-04.acrdrive`);
 });

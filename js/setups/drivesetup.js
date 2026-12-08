@@ -6,11 +6,33 @@
 // for), paramsFor(surface) (the settings with that surface's ranges), compoundFor(surface) (the tyres a setup for that
 // surface starts on) }.
 
-import { changed, isNumeric, settle } from './model.js';
+import { allOptions, changed, check, isNumeric, settle } from './model.js';
 
-// a value of the type its setting takes: a number for a range, an option's id for a choice
-const fits = (p, v) => (isNumeric(p) ? typeof v === 'number' && Number.isFinite(v)
-  : p.kind === 'bool' ? typeof v === 'number' || typeof v === 'boolean' : typeof v === 'string');
+/**
+ * A file's value for the setting `p` (with its surface's range) as the page would take it, or undefined when the page
+ * would not: a number goes through model.js `check`, the check of a typed value (in the range, a whole number where it
+ * must be one; between two steps it becomes the nearest step, as a typed value does); an option must be one of the
+ * setting's options (a choice that depends on another is made legal by `settle` after).
+ */
+function accepted(p, v) {
+  if (isNumeric(p)) {
+    if (typeof v !== 'number' || !Number.isFinite(v)) return undefined;
+    const c = check(p, v);
+    return c.ok ? c.value : undefined;
+  }
+  if (p.kind === 'bool') return typeof v === 'number' || typeof v === 'boolean' ? v : undefined;
+  return typeof v === 'string' && allOptions(p).some(o => o.id === v) ? v : undefined;
+}
+
+/** Of `values`, those of the settings in `params` that the page would accept (`accepted`), as accepted: a new object. */
+export function acceptedValues(params, values) {
+  const out = {};
+  for (const p of params) {
+    const v = Object.hasOwn(values, p.id) ? accepted(p, values[p.id]) : undefined;
+    if (v !== undefined) out[p.id] = v;
+  }
+  return out;
+}
 
 /** A string that names the setup by all it holds: two setups with the same key are the same setup. */
 export function driveSetupKey({ name, surface, values, compound }) {
@@ -20,16 +42,16 @@ export function driveSetupKey({ name, surface, values, compound }) {
 /**
  * A drive file's setup as a setup of the page: { key, name, surface, values, compound }. Its values over the default
  * values of its surface (the first default setup when the car has none for it, as for an own setup), settled: the ids
- * the car does not know and the values of another type are dropped, the missing ones take the default's. The file's
- * tyres, or the surface's own when the car has no such tyres. Null when there is no setup, or its surface is not one
- * the car has.
+ * the car does not know and the values the page would not accept for that setting on that surface (`accepted`) are
+ * dropped, the missing ones take the default's. A setup the page saved itself comes back unchanged. The file's tyres,
+ * or the surface's own when the car has no such tyres. Null when there is no setup, or its surface is not one the car
+ * has.
  */
 export function driveSetupOwn(file, car) {
   if (!file || !car.surfaces.includes(file.surface)) return null;
   const def = car.setups.find(d => d.surface === file.surface) ?? car.setups[0];
-  const known = {};
-  for (const p of car.params) if (Object.hasOwn(file.values, p.id) && fits(p, file.values[p.id])) known[p.id] = file.values[p.id];
-  const values = settle(car.paramsFor(file.surface), { ...def.values, ...known });
+  const params = car.paramsFor(file.surface);
+  const values = settle(params, { ...def.values, ...acceptedValues(params, file.values) });
   const compound = car.compounds.some(c => c.id === file.compound) ? file.compound : car.compoundFor(file.surface);
   const own = { name: file.name, surface: file.surface, values, compound };
   return { key: driveSetupKey(own), ...own };

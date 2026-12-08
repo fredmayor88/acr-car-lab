@@ -69,20 +69,24 @@ const whole = v => Number.isInteger(v);
 // the most values a setup in a file may hold (a car has about 45 settings today)
 const SETUP_VALUES_MAX = 200;
 const plain = v => !!v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype;
+// a text of the setup (its surface, its tyres, an option's id) no longer than the names may be
+const shortText = v => typeof v === 'string' && v.length <= NAME_MAX;
 // a setup's value on the page: a number for a range, an option's id for a choice (true or false for a switch)
-const setupValue = v => typeof v === 'string' || typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v));
+const setupValue = v => shortText(v) || typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v));
 
 /**
  * A drive file's setup, checked: { name (cut to 100 characters), surface, values, compound } as new objects, or null
- * when `v` is not a well-formed setup (not a plain object, a field missing or of another type, a value that is not a
- * string, a finite number or true/false, more than 200 values).
+ * when `v` is not a well-formed setup (not a plain object, a field missing or of another type, a surface, tyres id or
+ * text value longer than 100 characters, a value that is not a text, a finite number or true/false, more than 200
+ * values). Whether a value is legal for the car is drivesetup.js's to decide.
  */
 export function readDriveSetup(v) {
   if (!plain(v)) return null;
   const { name, surface, values, compound } = v;
-  if (typeof name !== 'string' || typeof surface !== 'string' || typeof compound !== 'string' || !plain(values)) return null;
+  if (typeof name !== 'string' || !shortText(surface) || !shortText(compound) || !plain(values)) return null;
+  if (Object.keys(values).length > SETUP_VALUES_MAX) return null; // counted before any value is read
   const entries = Object.entries(values);
-  if (entries.length > SETUP_VALUES_MAX || !entries.every(([, x]) => setupValue(x))) return null;
+  if (!entries.every(([, x]) => setupValue(x))) return null;
   return { name: name.slice(0, NAME_MAX), surface, values: Object.fromEntries(entries), compound };
 }
 
@@ -147,12 +151,16 @@ export function decodeDrive(bytes) {
 /** a name made safe for a file name: the characters Windows does not allow become '-', spaces and dots at both ends go;
  *  anything that is not a string counts as empty */
 const cleanName = v => (typeof v === 'string' ? v : '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-').replace(/^[ .]+|[ .]+$/g, '');
+// the most characters of the setup's name in the file's name (a saved name can be long; a whole path has a limit)
+const FILE_SETUP_MAX = 60;
 
 /** -> the file's name: '<car> - <track> - <setup> <date> <time>', e.g.
  *  'Lancia Stratos HF - Greece Loutraki - Aghii Theodori - Gravel · Balanced 2026-12-07 17-05.acrdrive' (the start in local time).
- *  A car, a track or a setup name that is empty after cleaning (or not given) is left out, with its ' - '; with none, 'drive'. */
+ *  A car, a track or a setup name that is empty after cleaning (or not given) is left out, with its ' - '; with none, 'drive'.
+ *  The setup's name is cut to 60 characters after cleaning, and its ends cleaned again. */
 export function driveFileName({ carModel, track, started, setupName }) {
-  const name = [carModel, track, setupName].map(cleanName).filter(Boolean).join(' - ') || 'drive';
+  const setup = cleanName(cleanName(setupName).slice(0, FILE_SETUP_MAX));
+  const name = [cleanName(carModel), cleanName(track), setup].filter(Boolean).join(' - ') || 'drive';
   const p = n => String(n).padStart(2, '0');
   return `${name} ${started.getFullYear()}-${p(started.getMonth() + 1)}-${p(started.getDate())} ${p(started.getHours())}-${p(started.getMinutes())}${DRIVE_FILE_EXT}`;
 }

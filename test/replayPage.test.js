@@ -2183,9 +2183,10 @@ test('drive round 61: opening a file puts its setup on screen through pick (aske
   assert.match(src, /\{ choose: true \}/);
   assert.equal(src.split('{ choose: true }').length, 2, 'only a drive file just opened chooses');
   assert.match(body('selectDriveSetup'), /const choice = loadedDriveChoice\(\);\s*if \(choice\) pick\(choice\.src, \{ compound: choice\.compound \}\);/);
-  // the question comes before anything changes, and a refusal changes nothing
+  // the question comes before anything changes, and a refusal changes nothing; a gone entry is not asked about (fix 1)
   const pick = body('pick');
-  assert.ok(pick.indexOf("confirm('Your changes to this setup are not saved. Switch anyway?')") < pick.indexOf('setupOf(src)'));
+  const asked = pick.indexOf("confirm('Your changes to this setup are not saved. Switch anyway?')");
+  assert.ok(pick.indexOf('if (!own) return false;') < asked && asked < pick.indexOf('S.current = {'));
   // the app's drives have no setup; the kept drive brings its own back and selects nothing
   assert.match(body('loadDrive'), /useReplay\(\{ cols, drive: \{ track: d\.track, started: d\.started \} \}\);/);
   assert.match(body('restoreReplay'), /useReplay\(\{ cols: kept\.cols, drive: \{ track: kept\.track, started: new Date\(kept\.started\) \}, setup: readDriveSetup\(kept\.setup\) \}\);/);
@@ -2221,25 +2222,30 @@ test('drive round 61: pick takes the tyres given, else a drive setup\'s own, els
   // an entry that is gone: nothing switches, nothing throws
   const gone = run({ kind: 'drive', key: 'k' }, {}, { own: null });
   assert.deepEqual([gone.ok, gone.S.current.key, gone.calls], [false, 'x', []]);
+  // fix 1: with unsaved changes too, and the question is not asked for it
+  const goneEdited = run({ kind: 'drive', key: 'k' }, {}, { edited: true, own: null });
+  assert.deepEqual([goneEdited.ok, goneEdited.S.current.key, goneEdited.calls], [false, 'x', []]);
 });
 
 test('drive round 61: a drive file\'s setup on screen comes back after a reload with its edits, kept with itself', async () => {
   const { readDriveSetup } = await import('../js/setups/drivefile.js');
-  const { driveSetupOwn } = await import('../js/setups/drivesetup.js');
+  const { acceptedValues, driveSetupOwn: realOwn } = await import('../js/setups/drivesetup.js');
   const { settle } = await import('../js/setups/model.js');
   const data = JSON.parse(readFileSync(new URL('../setups-data/lancia-stratos.json', import.meta.url), 'utf8'));
   const paramsFor = () => data.params;
   const compoundFor = s => data.defaultCompound[s];
-  let stored = null;
+  let stored = null, throwing = false;
+  const driveSetupOwn = (...a) => { if (throwing) throw new Error('rebuild failed'); return realOwn(...a); };
+  const warned = [];
   const S = { data, mine: [], current: null, compound: null, notes: {}, errors: {}, saved: '', saveName: null };
-  const fns = new Function('S', 'slug', 'writeCurrent', 'readDriveSetup', 'driveSetupOwn', 'settle', 'paramsFor', 'compoundFor', 'allSurfaces', 'setupOf', 'standIn',
+  const fns = new Function('S', 'slug', 'writeCurrent', 'readDriveSetup', 'driveSetupOwn', 'acceptedValues', 'settle', 'paramsFor', 'compoundFor', 'allSurfaces', 'setupOf', 'standIn', 'console',
     `${body('rememberCurrent')}\n${body('restoreCurrent')}\n${body('driveCar')}\n${body('driveSetupAsOwn')}\nreturn { rememberCurrent, restoreCurrent, driveSetupAsOwn, driveCar };`)(
-    S, 'car', (_, v) => { stored = JSON.parse(JSON.stringify(v)); }, readDriveSetup, driveSetupOwn, settle, paramsFor, compoundFor, () => ['Snow'],
-    () => { throw new Error('setupOf is not for a drive setup'); }, null);
+    S, 'car', (_, v) => { stored = JSON.parse(JSON.stringify(v)); }, readDriveSetup, driveSetupOwn, acceptedValues, settle, paramsFor, compoundFor, () => ['Snow'],
+    () => { throw new Error('setupOf is not for a drive setup'); }, null, { warn: (...a) => warned.push(a) });
   const gravel = data.setups.find(d => d.surface === 'Gravel');
   const entry = driveSetupOwn({ name: 'From a file', surface: 'Gravel', values: { ...gravel.values, 'Suspensions.Front.SpringStiffness': 57500 }, compound: 'GravelHard' }, fns.driveCar());
   const own = fns.driveSetupAsOwn(entry);
-  S.current = { kind: 'drive', key: entry.key, ...own, base: { ...own.values }, values: { ...own.values, 'Suspensions.Rear.SpringStiffness': 65000 } };
+  S.current = { kind: 'drive', key: entry.key, ...own, base: { ...own.values }, values: { ...own.values, 'Suspensions.Rear.SpringStiffness': 50000 } };
   S.compound = 'GravelMedium';
   fns.rememberCurrent();
   assert.deepEqual(stored.setup, { name: 'From a file', surface: 'Gravel', values: entry.values, compound: 'GravelHard' });
@@ -2250,7 +2256,7 @@ test('drive round 61: a drive file\'s setup on screen comes back after a reload 
   assert.equal(S.current.key, entry.key);
   assert.equal(S.current.name, 'From a file');
   assert.deepEqual(S.current.base, entry.values);
-  assert.equal(S.current.values['Suspensions.Rear.SpringStiffness'], 65000, 'the edit is back, as an edit');
+  assert.equal(S.current.values['Suspensions.Rear.SpringStiffness'], 50000, 'the edit is back, as an edit');
   assert.equal(S.current.base['Suspensions.Rear.SpringStiffness'], entry.values['Suspensions.Rear.SpringStiffness']);
   assert.equal(S.compound, 'GravelMedium');
   assert.deepEqual(S.current.entry, entry);
@@ -2260,16 +2266,58 @@ test('drive round 61: a drive file\'s setup on screen comes back after a reload 
     fns.restoreCurrent({ ...stored, setup });
     assert.equal(S.current, null, JSON.stringify(setup));
   }
+  // fix 1: kept values the page would not accept (kept before the fix) are not restored: the setup's and the edits'
+  const bad = JSON.parse(JSON.stringify(stored));
+  bad.setup.values['Wheels.Front.TyrePressure'] = -1e6;
+  bad.values['Suspensions.Front.SpringStiffness'] = 1e308;
+  bad.values['Gearbox.GearboxMain.GearsSet'] = 'NoSuchSet';
+  fns.restoreCurrent(bad);
+  assert.equal(S.current.base['Wheels.Front.TyrePressure'], gravel.values['Wheels.Front.TyrePressure']);
+  assert.equal(S.current.values['Suspensions.Front.SpringStiffness'], 57500, 'a refused edit keeps the setup\'s own value');
+  assert.equal(S.current.values['Gearbox.GearboxMain.GearsSet'], entry.values['Gearbox.GearboxMain.GearsSet']);
+  assert.equal(S.current.values['Suspensions.Rear.SpringStiffness'], 50000, 'the good edit stays');
+  // fix 1: a rebuild that throws at boot: as if nothing was kept, and the page goes on
+  throwing = true;
+  S.current = null;
+  assert.doesNotThrow(() => fns.restoreCurrent(stored));
+  assert.equal(S.current, null);
+  assert.equal(warned.length, 1);
+  throwing = false;
   // the other kinds keep no setup with them
   S.current = { kind: 'default', key: 'Gravel · Balanced', values: {}, entry: undefined };
   fns.rememberCurrent();
   assert.ok(!('setup' in stored));
 });
 
+test('drive round 61 fix 1: no name longer than the name box allows reaches the save', () => {
+  assert.match(src, /\nconst SAVE_NAME_MAX = 40;/);
+  const dlg = body('openSaveDialog');
+  assert.match(dlg, /maxlength: SAVE_NAME_MAX,/);
+  assert.match(dlg, /saveToGame\(\{ name: fitSaveName\(name\.value\), track:/);
+  assert.equal(src.split('saveToGame(').length, 3, 'defined once, called only from the dialog, which cuts the name');
+  const fit = new Function('SAVE_NAME_MAX', `${body('fitSaveName')}\nreturn fitSaveName;`)(40);
+  assert.equal(fit('  abc  '), 'abc');
+  assert.equal(fit('x'.repeat(50)), 'x'.repeat(40));
+  assert.equal(fit(`${'y'.repeat(39)}  zz`), 'y'.repeat(39), 'cut, then no space at the end');
+  // the first name: at most 40 for every kind; the setup's own name is cut, "(edited)" and "Car Lab" stay whole
+  const first = current => new Function('S', 'SAVE_NAME_MAX', `${body('defaultSaveName')}\nreturn defaultSaveName();`)({ current }, 40);
+  for (const kind of ['save', 'drive']) {
+    assert.equal(first({ kind, name: 'Loose' }), 'Loose (edited)');
+    assert.equal(first({ kind, name: 'n'.repeat(31) }), `${'n'.repeat(31)} (edited)`);
+    assert.equal(first({ kind, name: 'n'.repeat(100) }), `${'n'.repeat(31)} (edited)`);
+    assert.equal(first({ kind, name: `${'n'.repeat(30)} more` }), `${'n'.repeat(30)} (edited)`, 'no space before the ending');
+  }
+  assert.equal(first({ kind: 'default', name: 'Gravel · Balanced' }), 'Car Lab Gravel · Balanced');
+  assert.equal(first({ kind: 'default', name: 'd'.repeat(60) }), `Car Lab ${'d'.repeat(32)}`);
+  for (const kind of ['save', 'drive', 'default']) for (const n of [0, 1, 31, 32, 33, 100, 109]) {
+    assert.ok(first({ kind, name: 'q'.repeat(n) }).length <= 40, `${kind} ${n}`);
+  }
+});
+
 test('drive round 61: every place that reads a setup\'s kind knows the drive file\'s', () => {
   assert.match(body('setupOf'), /if \(src\.kind === 'drive'\) return driveSetupAsOwn\(driveEntries\(\)\.find\(e => e\.key === src\.key\)\);/);
   assert.match(body('pick'), /const own = setupOf\(src\);\s*if \(!own\) return false;/);
-  assert.match(body('defaultSaveName'), /S\.current\.kind === 'save' \|\| S\.current\.kind === 'drive' \? `\$\{S\.current\.name\} \(edited\)`/);
+  assert.match(body('defaultSaveName'), /const own = S\.current\.kind === 'save' \|\| S\.current\.kind === 'drive';/);
   // Close of the save file and Disconnect leave it on screen: it is not in the save file
   for (const name of ['closeSaveFile', 'disconnectCompanion']) assert.match(body(name), /if \(S\.current\?\.kind === 'save'\) \{/, name);
   // saved into the game like an own setup: no template of its own, then showSaved makes it the saved setup

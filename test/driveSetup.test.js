@@ -98,3 +98,67 @@ test('the key: the same for the same setup, another for any difference, whatever
   }
   assert.equal(driveSetupOwn(file(), car).key, driveSetupOwn(file(), car).key);
 });
+
+// ------------------------------------------------------------------ fix 1: a file's values held to the car's ranges
+
+const valuesOf = over => driveSetupOwn(file({ values: { ...gravel.values, ...over } }), car).values;
+
+test('fix 1: a value the page would not accept is dropped and takes the default\'s: far out of range, an unknown option', () => {
+  const v = valuesOf({ 'Wheels.Front.TyrePressure': -1e6, 'Suspensions.Front.SpringStiffness': 1e308, 'Gearbox.GearboxMain.GearsSet': 'NoSuchSet',
+    'Brakes.Front.Caliper': 'NoSuchCaliper' });
+  for (const id of ['Wheels.Front.TyrePressure', 'Suspensions.Front.SpringStiffness', 'Gearbox.GearboxMain.GearsSet', 'Brakes.Front.Caliper']) {
+    assert.equal(v[id], gravel.values[id], id);
+  }
+});
+
+test('fix 1: just outside either end of a range is dropped, on the end is kept', () => {
+  const S = 'Suspensions.Front.SpringStiffness', P = 'Wheels.Front.TyrePressure';
+  assert.equal(valuesOf({ [S]: 35000 - 1 })[S], gravel.values[S]);
+  assert.equal(valuesOf({ [S]: 80000 + 1 })[S], gravel.values[S]);
+  assert.equal(valuesOf({ [S]: 35000 })[S], 35000);
+  assert.equal(valuesOf({ [S]: 80000 })[S], 80000);
+  assert.equal(valuesOf({ [P]: 9.999 })[P], gravel.values[P]);
+  assert.equal(valuesOf({ [P]: 40.001 })[P], gravel.values[P]);
+  assert.equal(valuesOf({ [P]: 10 })[P], 10);
+  assert.equal(valuesOf({ [P]: 40 })[P], 40);
+  // a whole-number setting with a fraction: refused, as typed
+  const L = 'Differentials.Rear.LSDFrictionPlates';
+  assert.equal(valuesOf({ [L]: 2.5 })[L], gravel.values[L]);
+  assert.equal(valuesOf({ [L]: 4 })[L], 4);
+});
+
+test('fix 1: a value between two steps goes to the nearest step, as a typed one does (model.js check)', () => {
+  const S = 'Suspensions.Front.SpringStiffness';
+  assert.equal(valuesOf({ [S]: 36000 })[S], 35000);
+  assert.equal(valuesOf({ [S]: 40000 })[S], 42500);
+  assert.equal(valuesOf({ 'Wheels.Front.TyrePressure': 24.4 })['Wheels.Front.TyrePressure'], 24);
+});
+
+test('fix 1: the ranges are the surface\'s own', () => {
+  const i20 = load('hyundai-i20-rally2-2021'), c = carOf(i20);
+  const g = i20.setups.find(d => d.surface === 'Gravel'), t = i20.setups.find(d => d.surface === 'Tarmac');
+  const S = 'Suspensions.Front.SpringStiffness';
+  const tarmacOnly = i20.params.find(p => p.id === S).max; // legal on tarmac, above the gravel range
+  assert.ok(tarmacOnly > i20.params.find(p => p.id === S).bySurface.Gravel.max);
+  assert.equal(driveSetupOwn({ name: 'x', surface: 'Gravel', values: { ...g.values, [S]: tarmacOnly }, compound: 'GravelSoft' }, c).values[S], g.values[S]);
+  assert.equal(driveSetupOwn({ name: 'x', surface: 'Tarmac', values: { ...t.values, [S]: tarmacOnly }, compound: 'TarmacSoft' }, c).values[S], tarmacOnly);
+});
+
+test('fix 1: every default setup of two cars, written to a drive file and read back, comes back unchanged', async () => {
+  const { columns } = await import('../js/setups/telemetry.js');
+  const { decodeDrive, encodeDrive } = await import('../js/setups/drivefile.js');
+  const cols = columns(readFileSync(new URL('./fixtures/replay-drive.bin', import.meta.url)));
+  for (const slug of ['lancia-stratos', 'hyundai-i20-rally2-2021']) {
+    const data = load(slug), c = carOf(data);
+    for (const d of data.setups) {
+      const saved = { name: d.name, surface: d.surface, values: { ...d.values }, compound: c.compoundFor(d.surface) };
+      const back = decodeDrive(encodeDrive({ cols, carModel: 'm', track: 't', started: new Date(0), setup: saved })).setup;
+      const own = driveSetupOwn(back, c);
+      assert.deepEqual(own.values, d.values, `${slug} ${d.name}`);
+      assert.equal(own.compound, saved.compound);
+      // and the list setup is found again
+      const listed = data.setups.map(x => ({ src: { kind: 'default', key: x.name }, name: x.name, surface: x.surface, values: { ...x.values } }));
+      assert.deepEqual(driveSetupChoice(back, c, listed).src, { kind: 'default', key: d.name }, `${slug} ${d.name}`);
+    }
+  }
+});
