@@ -279,8 +279,10 @@ CAR_PAGE_DIR = 'gears'
 CAR_ROOT = '../../'
 # What the site is, in the served HTML of every page that may be indexed. A car page's h1
 # is the car, and the line app.js builds under it is the car's numbers, so without this
-# nothing a crawler reads says what the site does. The picker's h1 is this line itself.
+# nothing a crawler reads says what the site does.
 TAGLINE = 'Gearing calculator for Assetto Corsa Rally'
+# The picker leads to both of a car's pages, so its own h1 and title name both.
+HOME_TAGLINE = 'Gearing and setups for Assetto Corsa Rally'
 # The car's drivetrain notes: a static page beside gears/, built by drivetrain_page.py.
 DRIVETRAIN_PAGE_DIR = 'drivetrain'
 # <slug>/changelog/: what changed in the car's data between game releases, from the
@@ -358,8 +360,8 @@ INDEX_PAGE = """<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 {theme_head}
 <title>{tagline} — ACR Car Lab</title>
-<meta name="description" content="{tagline}: gear ratios, final drive and power for \
-{count} cars, read from the game files.">
+<meta name="description" content="Gearing calculator and setup editor for Assetto Corsa \
+Rally: gear ratios, power, suspension and a replay of your drive, read from the game files.">
 <link rel="canonical" href="./">
 <link rel="stylesheet" href="app.css">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -375,7 +377,7 @@ INDEX_PAGE = """<!doctype html>
       {theme_button}
     </div>
     <h1>{tagline}</h1>
-    <p class="sub">Gearing, final drive and power, read from the game files.</p>
+    <p class="sub">Gearing, power and setups, read from the game files.</p>
   </header>
   <ul class="carlist">
 {items}
@@ -636,9 +638,9 @@ def render_index_page(cars, publish_drivetrain=None):
         for c in listed)
     section = (DRIVETRAIN_SECTION.format(drivetrain_items=drivetrain_items)
                if publish_drivetrain else '')
-    return INDEX_PAGE.format(items=items, drivetrain_section=section, count=len(cars),
+    return INDEX_PAGE.format(items=items, drivetrain_section=section,
                              analytics=ANALYTICS,
-                             tagline=TAGLINE, theme_head=THEME_HEAD,
+                             tagline=HOME_TAGLINE, theme_head=THEME_HEAD,
                              theme_button=THEME_BUTTON)
 
 

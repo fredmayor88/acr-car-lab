@@ -44,12 +44,18 @@ test('no generated page and not the README says average or names a person', () =
 // What the site is, in the served HTML of every page a crawler is allowed to read. The line
 // under a car's name on screen ("5 speed · 3 gear sets · rev limit ...") is built in JS, so it
 // is the car's numbers and not the site's purpose; this one is static and says the purpose.
-test('every indexed page names itself a gearing calculator for the game', () => {
+test('every indexed page says what it is for the game', () => {
   const TAGLINE = 'Gearing calculator for Assetto Corsa Rally';
+  const HOME = 'Gearing and setups for Assetto Corsa Rally';
   const home = read('index.html');
-  assert.ok(home.includes(`<h1>${TAGLINE}</h1>`));
-  assert.ok(home.includes(`<title>${TAGLINE} — ACR Car Lab</title>`));
-  assert.ok(description(home).startsWith(`${TAGLINE}:`));
+  assert.ok(home.includes(`<h1>${HOME}</h1>`));
+  assert.ok(home.includes(`<title>${HOME} — ACR Car Lab</title>`));
+  assert.ok(home.includes('<p class="sub">Gearing, power and setups, read from the game files.</p>'));
+  assert.equal(description(home), 'Gearing calculator and setup editor for Assetto Corsa Rally: '
+    + 'gear ratios, power, suspension and a replay of your drive, read from the game files.');
+  assert.ok(description(home).length <= 155);
+  // no number of cars in the home page's copy: the list under it is the count
+  assert.doesNotMatch(home.slice(0, home.indexOf('<ul')), /[0-9]+ cars/);
   for (const slug of slugs) {
     const p = `${slug}/gears/index.html`;
     const { name } = load(slug);

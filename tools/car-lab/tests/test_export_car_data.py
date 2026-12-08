@@ -494,12 +494,17 @@ class RenderPages(unittest.TestCase):
                                 {'slug': 'a', 'name': 'Alpha'}])
         self.assertEqual([c['slug'] for c in doc['cars']], ['a', 'b'])
 
-    def test_index_page_states_the_car_count_it_actually_lists(self):
-        # the count is whatever was exported, never a claim about the whole game
+    def test_index_page_names_gearing_and_setups_and_no_car_count(self):
+        # no number of cars in the copy: the list under it is the count
         cars = [{'slug': f's{i}', 'name': f'Car {i}'} for i in range(3)]
         html = render_index_page(cars)
-        self.assertIn('<h1>Gearing calculator for Assetto Corsa Rally</h1>', html)
-        self.assertIn('for 3 cars, read from the game files.', html)
+        self.assertIn('<h1>Gearing and setups for Assetto Corsa Rally</h1>', html)
+        self.assertIn('<title>Gearing and setups for Assetto Corsa Rally — ACR Car Lab</title>',
+                      html)
+        self.assertIn('<p class="sub">Gearing, power and setups, read from the game files.</p>',
+                      html)
+        self.assertIn('a replay of your drive, read from the game files.">', html)
+        self.assertNotRegex(html.split('<ul')[0], '[0-9]+ cars')
         self.assertNotIn('every car', html.lower())
 
     def test_index_page_links_every_car(self):
