@@ -102,6 +102,41 @@ test('the loaded weight: on the Stratos it is what its springs hold at the desig
   }
 });
 
+test('the loaded weight: the Skoda runs at its own measured weight and front share, and rests where it was recorded', () => {
+  const { data, game, axles } = load('skoda-fabia-rs-rally2-2022');
+  assert.deepEqual(game.running, { extraKg: 322.8, frontShare: 0.5557 });
+  const total = game.mass + game.fuel.litres * game.fuel.density + game.running.extraKg;
+  assert.ok(Math.abs(total - (1097.42 + 322.8)) < 0.01, String(total));
+  const loads = sprungLoads(game);
+  assert.ok(Math.abs(loads.front - 3348.7) < 1, `front ${loads.front}`);
+  assert.ok(Math.abs(loads.rear - 2677.3) < 1, `rear ${loads.rear}`);
+  for (const w of ['front', 'rear']) assert.equal(axles[w].load, loads[w]);
+  // the spring compression at rest by the model, against the recorded axle means at standstill
+  // (2026-12-08: the Tarmac default on an Alsace stage, the Gravel default on Greece Loutraki)
+  for (const [name, recorded] of [['Tarmac · Balanced', { front: 63.19, rear: 56.24 }], ['Gravel · Balanced', { front: 150.05, rear: 133.03 }]]) {
+    const v = data.setups.find(s => s.name === name).values;
+    for (const w of ['front', 'rear']) {
+      const g = given(v, w), m = axles[w].measure(g, 0.3);
+      const x = axles[w].forces(m.travel, 0, g.ring, g.k).x * 1000;
+      assert.ok(Math.abs(x - recorded[w]) < 1, `${name} ${w}: ${x} mm against ${recorded[w]}`);
+    }
+  }
+});
+
+test('the loaded weight of every car without a measurement of its own: exactly the old formula', () => {
+  let seen = 0;
+  for (const slug of cars) {
+    const { game } = load(slug);
+    if (slug === 'skoda-fabia-rs-rally2-2022') continue;
+    assert.equal(game.running, undefined, slug);
+    const hubs = 2 * ((game.hub.front.Mass || 0) + (game.hub.rear.Mass || 0));
+    const sprung = game.mass + (game.fuel?.litres ?? 0) * (game.fuel?.density ?? 0.74) + CREW_KG - hubs;
+    assert.deepEqual(sprungLoads(game), { front: sprung * game.frontWeight * 9.81 / 2, rear: sprung * (1 - game.frontWeight) * 9.81 / 2 }, slug);
+    seen++;
+  }
+  assert.equal(seen, 19);
+});
+
 test('the static travel under another load: left out, the axle load; more load, more travel', () => {
   const { axles } = load('lancia-stratos');
   for (const w of ['front', 'rear']) {

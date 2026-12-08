@@ -806,6 +806,13 @@
     "thickness": 0.03200000151991844,
     "effRadius": 0.15399999916553497
    }
+  },
+  "running": {
+   "extraKg": 322.8,
+   "frontShare": 0.5557
+  },
+  "replay": {
+   "carModel": "Skoda Fabia RS Rally2"
   }
  },
  "stages": [

@@ -37,19 +37,23 @@ const G = 9.81;
  * What the running game adds to a car's data mass besides its fuel: driver, co-driver and the
  * rest (kg). Measured on the Stratos (ACR 0.7): its total reads 1036.9 kg against 822.1 in the
  * data and 34.0 of fuel, and its springs, which sit at their design length on its default setup,
- * carry 922 kg; less the 164.8 kg of hubs that leaves 230.7 kg for this. The other cars are
+ * carry 922 kg; less the 164.8 kg of hubs that leaves 230.7 kg for this. It is the value for a
+ * car without a measurement of its own (`car.running`, from a recording): the other cars are
  * taken to carry the same.
  */
 export const CREW_KG = 230.7;
 
 /**
  * What one spring of each axle holds up (N), with the car as the game runs it: its data mass,
- * its fuel and the crew, less the four hubs, split front to rear by its centre of gravity.
+ * its fuel and the crew, less the four hubs, split front to rear by its centre of gravity. A car
+ * measured on a recording (`car.running`: extraKg in place of the crew, frontShare the front
+ * axle's share of the sprung weight) runs at its own numbers.
  */
 export function sprungLoads(car) {
   const hubs = 2 * ((car.hub.front.Mass || 0) + (car.hub.rear.Mass || 0));
-  const sprung = car.mass + (car.fuel?.litres ?? 0) * (car.fuel?.density ?? 0.74) + CREW_KG - hubs;
-  return { front: sprung * car.frontWeight * G / 2, rear: sprung * (1 - car.frontWeight) * G / 2 };
+  const sprung = car.mass + (car.fuel?.litres ?? 0) * (car.fuel?.density ?? 0.74) + (car.running?.extraKg ?? CREW_KG) - hubs;
+  const front = car.running?.frontShare ?? car.frontWeight;
+  return { front: sprung * front * G / 2, rear: sprung * (1 - front) * G / 2 };
 }
 
 /**

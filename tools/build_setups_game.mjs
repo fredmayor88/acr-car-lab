@@ -25,7 +25,20 @@ if (!existsSync(PAKS)) throw new Error(`No game install at ${PAKS}: pass --paks 
 // The cars whose page offers the replay of a recorded drive, with the car's name as the game's
 // recordings give it (`carModel`). Not read from the game: switched on per car once a recording of
 // it has confirmed the page's model.
-const REPLAY = { 'lancia-stratos': { carModel: 'Lancia Stratos HF' } };
+const REPLAY = {
+  'lancia-stratos': { carModel: 'Lancia Stratos HF' },
+  'skoda-fabia-rs-rally2-2022': { carModel: 'Skoda Fabia RS Rally2' },
+};
+
+// What a recording of the running game measured about a car, written into it as `car.running`:
+// `extraKg`, what the running car weighs over its data mass and its stored fuel; `frontShare`, the
+// front axle's share of the sprung weight. Not read from the game. A car without an entry is taken
+// to carry CREW_KG (js/setups/derived.js) and to split by its data's centre of gravity.
+// The Skoda: the recorded wheel loads at six standstills on two surfaces (2026-12-08), less the
+// hubs, over the cosine of the slope: 3348.7 N on each front spring and 2677.3 N on each rear one.
+const RUNNING = {
+  'skoda-fabia-rs-rally2-2022': { extraKg: 322.8, frontShare: 0.5557 },
+};
 
 const read = p => JSON.parse(readFileSync(new URL(p, ROOT), 'utf8'));
 const slugs = args.length ? args
@@ -43,6 +56,7 @@ for (const slug of slugs) {
   // every disc a setup can pick, so the page can size whichever one is chosen
   const discs = data.params.filter(p => p.suffix === 'Disc').flatMap(p => p.options.map(o => o.id));
   const car = await loadCar(paks, schemas, { asset: data.asset, wheelsSet: data.wheelsSet, discs });
+  if (RUNNING[slug]) car.running = RUNNING[slug];
   if (REPLAY[slug]) car.replay = REPLAY[slug];
   // the game version is the one build_setups_data.py read from this same install
   const doc = { slug, gameVersion: data.gameVersion, car, stages };

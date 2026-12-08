@@ -78,7 +78,7 @@ running game; what differs on the other cars is listed under "What differs from 
   which the game also accepts. It adds the setup to `CarSetupsDataSaveSlot.sav` as a new entry;
   nothing already in the file changes. The page then shows the setup just saved (its values are
   no longer unsaved changes).
-- **Replay a drive** (the Lancia Stratos only, for now; every other car's page says so and asks the
+- **Replay a drive** (the Lancia Stratos and the Skoda Fabia RS Rally2, for now; every other car's page says so and asks the
   app nothing): a row under the 3D view, part of its panel. While the game runs, the [companion
   app](#companion-app) keeps the last 15 minutes of the game's driving data; with the app connected,
   **Replay a drive** lists the drives in it, newest first: the stage, when the drive started, how
