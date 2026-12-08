@@ -686,7 +686,7 @@ test('drive round 14: the scroll wheel zooms the map, caught on the stage before
   const guardRun = w.indexOf('!S.replay'), rect = w.indexOf('getBoundingClientRect()'), prevent = w.indexOf('e.preventDefault()'), stop = w.indexOf('e.stopPropagation()');
   assert.ok(guardRun > 0 && rect > guardRun && prevent > rect && stop > rect, 'run and rectangle are checked before anything is prevented');
   assert.match(w, /replaymapbox/);
-  assert.match(w, /mapZoom\(RP\.mapRadius, e\.deltaY, e\.deltaMode\)/);
+  assert.match(w, /mapZoom\(RP\.mapRadius, e\.deltaY, e\.deltaMode, mapReach\(S\.replay\.cols\)\)/);
   // stored and redrawn only when the radius changed
   const changed = w.indexOf('!== RP.mapRadius') > 0 ? w.indexOf('!== RP.mapRadius') : w.indexOf('=== RP.mapRadius');
   assert.ok(changed > w.indexOf('e.stopPropagation()'), 'checked after the event is taken');
@@ -1480,4 +1480,19 @@ test('drive round 43: the best slides are an orange band under the line of the m
   assert.match(css, /\.mapchecks\{[^}]*position:absolute[^}]*left:1px[^}]*bottom:1px[^}]*display:flex[^}]*pointer-events:none/);
   assert.match(css, /#map-helpbtn\{position:absolute;right:1px;bottom:1px/);
   assert.match(l, /h\('div', \{ class: 'mapchecks' \},\s*h\('label', \{ class: 'mapcolwrap', id: 'mapcolwrap'/);
+});
+
+test('drive round 48: the map zooms out to the drive\'s own size: the wheel and a kept radius are limited by mapReach', () => {
+  assert.match(src, /import \{[^}]*\bmapReach\b[^}]*\} from '\.\/telemetry\.js'/);
+  // the wheel
+  assert.match(body('mapWheel'), /mapZoom\(RP\.mapRadius, e\.deltaY, e\.deltaMode, mapReach\(S\.replay\.cols\)\)/);
+  // a kept radius is read without an upper limit (no drive yet), then limited when a drive is loaded
+  assert.match(body('storedMapRadius'), /mapZoom\([^\n]*, 0, 0, MAP_RADIUS_KEPT_MAX\);/);
+  assert.ok(src.includes('const MAP_RADIUS_KEPT_MAX = 1e6;'));
+  assert.match(body('useReplay'), /RP\.mapRadius = mapZoom\(RP\.mapRadius, 0, 0, mapReach\(cols\)\);/);
+  // the kept value is written only after a wheel turn, as before
+  assert.equal([...src.matchAll(/localStorage\.setItem\(MAPRADIUS_KEY/g)].length, 1);
+  assert.ok(body('mapWheel').includes('localStorage.setItem(MAPRADIUS_KEY'));
+  // no other call of mapZoom
+  assert.equal([...src.matchAll(/mapZoom\(/g)].length, 3, 'storedMapRadius, mapWheel, useReplay');
 });

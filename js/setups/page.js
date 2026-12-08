@@ -19,7 +19,7 @@ import { addSetup, listSetups, parseSave, serializeSave, valuesFromSave } from '
 import { connectFailure, createCompanion, permissionState, refusalText, saveChanged, saveThrough,
   connectsOnLoad, watchPermission } from './companion.js';
 import * as store from './store.js';
-import { RECORD_BYTES, columns, driveLine, drives, dragSpan, followSpan, gAt, gearText, ggClamp, ggPoints, ggScale, ggSpan, ground, join, mapAround, mapPick, marks, keyForReplay, mapPan, mapZoom, panSpan, playKey,
+import { RECORD_BYTES, columns, driveLine, drives, dragSpan, followSpan, gAt, gearText, ggClamp, ggPoints, ggScale, ggSpan, ground, join, mapAround, mapPick, marks, keyForReplay, mapPan, mapReach, mapZoom, panSpan, playKey,
   playStep, sidewaysScore, slideAt, slidePoints, slideRing, slideScale, speedStep, travel, wheelStates, wheelTurns, zoomSpan } from './telemetry.js';
 import { DRIVE_FILE_EXT, DriveFileError, decodeDrive, driveFileName, encodeDrive } from './drivefile.js';
 import { WHEELS, buildReplay, checkSetup, levelFrame } from './replay.js';
@@ -1207,6 +1207,7 @@ const SLIDE_WHOLE_KEY = 'acr-car-lab-slidewhole'; // 'shown' | 'hidden': the who
 const SLIDE_SIZE_KEY = 'acr-car-lab-slidesize'; // 'big' | 'small'
 const MAP_RADIUS_M = 80; // the map: from the car in the middle to the middle of each edge (m), at first
 const MAPRADIUS_KEY = 'acr-car-lab-mapradius'; // localStorage: the map's radius after zooming it with the wheel (m)
+const MAP_RADIUS_KEPT_MAX = 1e6; // a kept radius is read with this upper limit: no drive is loaded yet, useReplay limits it to the drive's
 const TRACE_BLOCK = 32; // the timeline's trace: records per block of the per-block largest compression
 // The kept run's format: a kept run of another one (or none) is dropped, never shown.
 const REPLAY_KEPT_VERSION = 1;
@@ -1235,10 +1236,11 @@ let replayRun = 0;
 // The same for opening the list.
 let listRun = 0;
 
-/** The map's radius kept from an earlier visit, within its range; MAP_RADIUS_M when there is none. */
+/** The map's radius kept from an earlier visit, within its range (the upper limit is the drive's, applied by
+ *  useReplay); MAP_RADIUS_M when there is none. */
 function storedMapRadius() {
   const v = Number(localStorage.getItem(MAPRADIUS_KEY));
-  return mapZoom(Number.isFinite(v) && v > 0 ? v : MAP_RADIUS_M, 0);
+  return mapZoom(Number.isFinite(v) && v > 0 ? v : MAP_RADIUS_M, 0, 0, MAP_RADIUS_KEPT_MAX);
 }
 
 /** The wheel over the map zooms it (not the 3D view under it, not the page): caught on the stage before
@@ -1250,7 +1252,7 @@ function mapWheel(e) {
   if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return;
   e.preventDefault();
   e.stopPropagation();
-  const radius = mapZoom(RP.mapRadius, e.deltaY, e.deltaMode);
+  const radius = mapZoom(RP.mapRadius, e.deltaY, e.deltaMode, mapReach(S.replay.cols));
   if (radius === RP.mapRadius) return; // a sideways scroll, or the limit: nothing to store or draw
   RP.mapRadius = radius;
   RP.mapPan = mapPan(RP.mapPan, 0, 0, 1, radius); // the car stays within the new radius
@@ -1423,6 +1425,7 @@ function useReplay({ cols, drive }) {
   RP.failed = null;
   RP.help = false;
   RP.mapPan = { x: 0, y: 0 };
+  RP.mapRadius = mapZoom(RP.mapRadius, 0, 0, mapReach(cols)); // a kept radius larger than this drive allows becomes its largest
   RP.mapDrag = null;
   setMapDragCursor(false);
   closeBoxHelps();

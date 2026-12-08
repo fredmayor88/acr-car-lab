@@ -512,23 +512,57 @@ export function mapPan(pan, dx, dy, scale, radius) {
 /** The map's radius after a wheel event: zoomed by 1.25 for a full notch (deltaY 100 pixels, 3 lines, or
  *  1 page, towards the reader: out; away: in), by a part of that for a smaller turn (a trackpad sends
  *  many small ones), never by more than one notch an event. deltaMode: 0 pixels, 1 lines, 2 pages (any
- *  other counts as 0). Unchanged for deltaY 0 or not a number; kept within 25 m and 400 m. A radius
- *  that is not a finite positive number counts as 80. */
-export function mapZoom(radius, deltaY, deltaMode = 0) {
+ *  other counts as 0). Unchanged for deltaY 0 or not a number; kept within 25 m and `most` (a drive's
+ *  mapReach; a `most` that is not a finite number, or is under 400, counts as 400). A radius that is
+ *  not a finite positive number counts as 80. */
+export function mapZoom(radius, deltaY, deltaMode = 0, most = 400) {
   const r = Number.isFinite(radius) && radius > 0 ? radius : 80;
   const turn = Number.isFinite(deltaY) ? Math.max(-1, Math.min(1, deltaMode === 1 ? deltaY / 3 : deltaMode === 2 ? deltaY : deltaY / 100 * MAP_PIXEL_BOOST)) : 0;
-  return Math.max(25, Math.min(400, r * 1.25 ** turn));
+  const top = typeof most === 'number' && Number.isFinite(most) && most >= 400 ? most : 400;
+  return Math.max(25, Math.min(top, r * 1.25 ** turn));
+}
+
+const MAP_REACHES = new WeakMap(); // cols -> mapReach
+const MAP_FLOOR_M = 400; // the map's radius can always grow to this much
+const MAP_BOX_SLACK_M = 10; // mapAround: more than a point's distance to the next, so a segment out of the box is kept
+const MAP_THIN_PX = 150; // the map's box, in pixels, when mapAround is not told
+
+/** The largest radius the map zooms out to for this drive, in metres: the diagonal of the bounding box of
+ *  mapLine(cols) (an upper bound of the largest distance between two points of it, at most 1.41 times too
+ *  large), times 1.05, up to the next 10 m, never under 400. With the car anywhere on the line and the map
+ *  not moved, a radius of this shows every point of the drive inside the box. Worked out once per cols. */
+export function mapReach(cols) {
+  let r = MAP_REACHES.get(cols);
+  if (r !== undefined) return r;
+  const m = mapLine(cols);
+  let diag = 0;
+  if (m.x.length) {
+    const wx = Math.max(...m.x) - Math.min(...m.x), wz = Math.max(...m.z) - Math.min(...m.z);
+    diag = Math.hypot(wx, wz);
+  }
+  r = Math.max(MAP_FLOOR_M, Math.ceil(diag * 1.05 / 10 - 1e-9) * 10);
+  MAP_REACHES.set(cols, r);
+  return r;
 }
 
 /** The map's line around record i, in the car's frame of that record (frame: levelFrame(cols, i)):
  *  [x, y] with x metres to the car's right and y metres forward. The points of mapLine within
  *  reach x radius metres of the front pair's path before record i (`behind`, ending with the car's
- *  own point [0, 0]) and after it (`ahead`, starting with it). `behindKinds` and `aheadKinds`: the
+ *  own point [0, 0]) and after it (`ahead`, starting with it), and farther out as far as the line comes into
+ *  the box again: the part reaches out to the farthest point still within 2 x radius + 10 m of the car in
+ *  both directions (the box, moved by up to a radius), with the one point after it. So no part of the line
+ *  that can be inside the box is missing, however the line winds; at a radius of half of mapReach(cols), the
+ *  whole line is handed over. `behindKinds` and `aheadKinds`: the
  *  mapKinds value of each of those points (the car's own point: that of record i). `behindSlides` and
  *  `aheadSlides`: the mapSlides value of each of those points (the car's own point: the value of the slide record i lies within, else 0). `behindRecords` and
- *  `aheadRecords`: the record each point belongs to (the car's own point: record i). */
-export function mapAround(cols, i, frame, { radius = 80, reach = 3 } = {}) {
-  const m = mapLine(cols), { front } = paths(cols), R = m.record, far = reach * radius;
+ *  `aheadRecords`: the record each point belongs to (the car's own point: record i).
+ *  Thinned: where a pixel of the box (`box` pixels wide, 150 at first) is 2 m of the map or more, a point
+ *  is kept only when it is a pixel's path after the one kept before it, except that the car's own point,
+ *  the last point of each part and every point next to a change of the colour value or the slide value
+ *  stay, so the colours and the slides are exactly where they were. */
+export function mapAround(cols, i, frame, { radius = 80, reach = 3, box = MAP_THIN_PX } = {}) {
+  const m = mapLine(cols), { front } = paths(cols), R = m.record;
+  const far = reach * radius, pixelM = 2 * radius / box, bound = 2 * radius + MAP_BOX_SLACK_M;
   const at = k => {
     const dx = m.x[k] - frame.origin[0], dz = m.z[k] - frame.origin[2];
     return [-(dx * frame.left[0] + dz * frame.left[2]), dx * frame.forward[0] + dz * frame.forward[2]];
@@ -536,12 +570,34 @@ export function mapAround(cols, i, frame, { radius = 80, reach = 3 } = {}) {
   const k = lastAtMost(R, i, 0, R.length - 1); // the last point at or before record i
   const kinds = mapKinds(cols), own = ggPoints(cols).long.length ? kindAt(cols, ggPoints(cols), i) : 0;
   const sl = mapSlides(cols), ownSlide = slideShare(slides(cols), i);
-  const behind = [[0, 0]], ahead = [[0, 0]], behindKinds = [own], aheadKinds = [own], behindRecords = [i], aheadRecords = [i];
-  const behindSlides = [ownSlide], aheadSlides = [ownSlide];
-  for (let j = R[k] === i ? k - 1 : k; j >= 0 && front[R[j]] >= front[i] - far; j--) { behind.push(at(j)); behindKinds.push(kinds[j]); behindSlides.push(sl[j]); behindRecords.push(R[j]); }
-  for (let j = k + 1; j < R.length && front[R[j]] <= front[i] + far; j++) { ahead.push(at(j)); aheadKinds.push(kinds[j]); aheadSlides.push(sl[j]); aheadRecords.push(R[j]); }
-  return { behind: behind.reverse(), ahead, behindKinds: behindKinds.reverse(), aheadKinds, behindSlides: behindSlides.reverse(), aheadSlides,
-    behindRecords: behindRecords.reverse(), aheadRecords };
+  // one part, walking out from the car: [{ j (the point of mapLine, -1 the car's), pos (path), kind, slide }], thinned
+  const walk = (from, dir) => {
+    const all = [{ j: -1, pos: front[i], kind: own, slide: ownSlide }];
+    let end = from; // the last point of the part
+    while (end >= 0 && end < R.length && Math.abs(front[R[end]] - front[i]) <= far) end += dir;
+    end -= dir;
+    for (let j = dir > 0 ? R.length - 1 : 0; dir > 0 ? j > end : j < end; j -= dir) { // beyond the path window: as far as a point is in the box
+      const [x, y] = at(j);
+      if (Math.abs(x) <= bound && Math.abs(y) <= bound) { end = Math.max(0, Math.min(R.length - 1, j + dir)); break; }
+    }
+    for (let j = from; dir > 0 ? j <= end : j >= end; j += dir) all.push({ j, pos: front[R[j]], kind: kinds[j], slide: sl[j] });
+    if (pixelM < 2 * MAP_STEP_M) return all;
+    const differs = (a, b) => a.kind !== b.kind || a.slide !== b.slide;
+    const out = [];
+    let last = all[0].pos;
+    all.forEach((p, q) => {
+      const edge = q === 0 || q === all.length - 1, change = (q > 0 && differs(p, all[q - 1])) || (q + 1 < all.length && differs(p, all[q + 1]));
+      if (edge || change || Math.abs(p.pos - last) >= pixelM) { out.push(p); last = p.pos; }
+    });
+    return out;
+  };
+  const part = (from, dir) => {
+    const w = walk(from, dir);
+    return { pts: w.map(p => (p.j < 0 ? [0, 0] : at(p.j))), kinds: w.map(p => p.kind), slides: w.map(p => p.slide), records: w.map(p => (p.j < 0 ? i : R[p.j])) };
+  };
+  const b = part(R[k] === i ? k - 1 : k, -1), a = part(k + 1, 1);
+  return { behind: b.pts.reverse(), ahead: a.pts, behindKinds: b.kinds.reverse(), aheadKinds: a.kinds, behindSlides: b.slides.reverse(), aheadSlides: a.slides,
+    behindRecords: b.records.reverse(), aheadRecords: a.records };
 }
 
 /** The place on the map's line nearest to (x, y), in the map's metres (mapAround's result `map`), when it

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { columns, slice, join, staticNames, drives, driveLine, marks, ground, gearText, playStep, playKey, travel, wheelStates, mapLine, mapAround, zoomSpan, followSpan, panSpan, gAt, ggPoints, ggSpan, ggScale, ggClamp, slideAt, slidePoints, slideScale, slideRing, isSlid, sidewaysScore, slides, mapSlides, keyForReplay, mapKinds, mapZoom, mapPick, mapPan, dragSpan, wheelTurns, speedStep,
+import { columns, slice, join, staticNames, drives, driveLine, marks, ground, gearText, playStep, playKey, travel, wheelStates, mapLine, mapAround, zoomSpan, followSpan, panSpan, gAt, ggPoints, ggSpan, ggScale, ggClamp, slideAt, slidePoints, slideScale, slideRing, isSlid, sidewaysScore, slides, mapSlides, keyForReplay, mapKinds, mapZoom, mapReach, mapPick, mapPan, dragSpan, wheelTurns, speedStep,
   FIELDS, RECORD_BYTES, PACKET_BYTES } from '../js/setups/telemetry.js';
 import { levelFrame } from '../js/setups/replay.js';
 
@@ -1402,4 +1402,134 @@ test('mapAround: a slide mark per point, the own point of the car from its recor
   const b = mapAround(c, outside, levelFrame(c, outside), { radius: 80 });
   assert.equal(b.behindSlides.at(-1), 0, 'the car is not');
   assert.ok(b.aheadSlides.includes(1), 'the slide is ahead');
+});
+
+// ------------------------------------------------------------------ the map zooms out to the whole drive
+
+/** A drive along the given points (x, z in metres), one record each, 1 s apart; the nose does not turn.
+ *  `long(i)`: the longitudinal g of record i. */
+const trackDrive = (xs, zs, long = () => 0) => {
+  const n = xs.length, c = { n, heading: new Float32Array(n), speedKmh: new Float32Array(n).fill(36), accG: new Float32Array(n * 3),
+    tyreContactPoint: new Float32Array(n * 12), t: Float64Array.from({ length: n }, (_, i) => i) };
+  for (let r = 0; r < n; r++) {
+    for (const [w, along, across] of [[0, 1.1, 0.7], [1, 1.1, -0.7], [2, -1.1, 0.7], [3, -1.1, -0.7]]) {
+      c.tyreContactPoint[r * 12 + w * 3] = xs[r] + across;
+      c.tyreContactPoint[r * 12 + w * 3 + 2] = zs[r] + along;
+    }
+    c.accG[r * 3 + 2] = long(r);
+  }
+  return c;
+};
+const line = (n, dx, dz) => [Array.from({ length: n }, (_, i) => i * dx), Array.from({ length: n }, (_, i) => i * dz)];
+
+test('mapReach: the drive\'s own size times 1.05, up to the next 10 m, never under 400; once per drive', () => {
+  assert.equal(mapReach(trackDrive(...line(100, 1, 0))), 400, 'a short one: the floor');
+  assert.equal(mapReach(trackDrive(...line(2001, 1, 0))), 2100, 'a straight 2000 m');
+  const lShape = trackDrive([...Array(1001).keys(), ...Array(1000).fill(1000)], [...Array(1001).fill(0), ...Array.from({ length: 1000 }, (_, i) => i + 1)]);
+  const reach = mapReach(lShape); // the farthest two points are 1414 m apart; the bounding box's diagonal is that too
+  assert.ok(reach >= 1414.2 * 1.05 && reach <= 1414.3 * 1.05 * 1.5 && reach % 10 === 0, `L-shaped: ${reach}`);
+  assert.equal(reach, 1490);
+  const c = trackDrive(...line(2001, 1, 0));
+  assert.equal(mapReach(c), mapReach(c));
+  assert.equal(mapReach(trackDrive(...line(2001, 0, 1))), 2100, 'along z too');
+});
+
+test('mapZoom: the upper limit is `most`; under 400 or not a number counts as 400; the old limit stays without it', () => {
+  assert.equal(mapZoom(400, 100), 400);
+  assert.equal(mapZoom(400, 100, 0, 1000), 500);
+  assert.equal(mapZoom(900, 100, 0, 1000), 1000, 'stops at it');
+  assert.equal(mapZoom(1000, 100, 0, 1000), 1000);
+  assert.equal(mapZoom(5000, 0, 0, 1000), 1000, 'a kept radius above it comes down to it');
+  for (const most of [300, 399.9, NaN, Infinity, undefined, -1, '1000', null]) assert.equal(mapZoom(390, 100, 0, most), 400, `most ${most}`);
+  assert.equal(mapZoom(26, -100, 0, 1000), 25, 'the lower limit is unchanged');
+  assert.ok(Math.abs(mapZoom(80, 100, 0, 1000) - 100) < 1e-9, 'the step is unchanged');
+});
+
+test('mapAround: at half of mapReach or more the whole line is handed over, from any record; below it the 3 x radius of path', () => {
+  const c = trackDrive(...line(2001, 1, 0)), reach = mapReach(c);
+  const mid = mapAround(c, 1000, levelFrame(c, 1000), { radius: reach / 2, box: 1e9 });
+  const recs = [...mid.behindRecords, ...mid.aheadRecords.slice(1)];
+  assert.equal(recs[0], 0, 'the first point');
+  assert.equal(recs.at(-1), 2000, 'the last point');
+  assert.equal(recs.length, mapLine(c).record.length, 'all of them');
+  const start = mapAround(c, 0, levelFrame(c, 0), { radius: reach / 2, box: 1e9 });
+  assert.equal(start.aheadRecords.at(-1), 2000);
+  const near = mapAround(c, 1000, levelFrame(c, 1000), { radius: 100, box: 1e9 });
+  assert.equal(near.aheadRecords.at(-1), 1300, '3 x 100 m ahead');
+  assert.equal(near.behindRecords[0], 700);
+});
+
+test('mapAround: a line that winds inside the box is handed over whole, however much path it is; one that leaves the box is cut where it does', () => {
+  // 30 circles of 30 m radius: 5650 m of path in a box of 60 m
+  const n = 5700, xs = Array.from({ length: n }, (_, k) => 30 * Math.sin(k / 30)), zs = Array.from({ length: n }, (_, k) => 30 * (1 - Math.cos(k / 30)));
+  const c = trackDrive(xs, zs), i = 10;
+  const w = mapAround(c, i, levelFrame(c, i), { radius: 100 });
+  assert.equal(w.aheadRecords.at(-1), n - 1, 'the last record, 5600 m of path away');
+  const b = mapAround(c, n - 10, levelFrame(c, n - 10), { radius: 100 });
+  assert.equal(b.behindRecords[0], 0, 'and behind');
+  // a straight line: the part stops one point after it leaves the box (2 x 80 + 10 m), not at the end of the drive
+  const l = trackDrive(...line(3001, 1, 0)), j = 1500, a = mapAround(l, j, levelFrame(l, j), { radius: 80, reach: 1 });
+  assert.equal(a.aheadRecords.at(-1), j + 171, 'the window of 1 x 80 m is widened to the box: 170 m and the next point');
+  const far = mapAround(l, j, levelFrame(l, j), { radius: 80 });
+  assert.equal(far.aheadRecords.at(-1), j + 240, 'the window of 3 x 80 m: the box (170 m) is inside it');
+});
+
+test('mapAround: thinned to about one point per pixel; the car, the ends, every change of colour and every slide\'s ends stay', () => {
+  const pieces = slideRuns(...[40, 60, 80, 100, 120].map((gap, k) => [gap, 12 + 4 * k, 30]), [150, 8, 30]);
+  const c = slideDrive(Array.from({ length: 6 * 200 }, (_, k) => pieces[k] ?? 0)); // 0.5 m of path per piece
+  for (let r = 0; r < c.n; r++) c.accG[r * 3 + 2] = Math.floor(r / 20 / 37) % 3 === 1 ? -0.5 : Math.floor(r / 20 / 37) % 3 === 2 ? 0.4 : 0;
+  const i = Math.floor(c.n / 2), frame = levelFrame(c, i);
+  assert.ok(slides(c).length >= 5);
+  const full = mapAround(c, i, frame, { radius: 1000, box: 1e9 });
+  const thin = mapAround(c, i, frame, { radius: 1000 }); // 150 px: 13 m of path a point
+  const walk = m => [[m.behind, m.behindKinds, m.behindSlides, m.behindRecords], [m.ahead, m.aheadKinds, m.aheadSlides, m.aheadRecords]];
+  assert.ok(full.behind.length + full.ahead.length > 600, 'a long line');
+  assert.ok(thin.behind.length + thin.ahead.length < (full.behind.length + full.ahead.length) / 3, `far fewer points: ${thin.behind.length + thin.ahead.length}`);
+  const nThin = thin.behind.length + thin.ahead.length - 2, path = full.behind.length + full.ahead.length - 2; // path: metres, a point each
+  assert.ok(nThin >= path / 13.4 * 0.9, `about one point per pixel (13.3 m): ${nThin} of ${path}`);
+  assert.deepEqual(thin.behind.at(-1), [0, 0]);
+  assert.deepEqual(thin.ahead[0], [0, 0]);
+  assert.equal(thin.behindRecords.at(-1), i);
+  assert.equal(thin.aheadRecords[0], i);
+  walk(full).forEach(([pts, kinds, sl, recs], part) => {
+    const [tp, tk, ts, tr] = walk(thin)[part];
+    assert.equal(tr.length, tp.length);
+    assert.equal(tr[0], recs[0], 'the far end stays');
+    assert.equal(tr.at(-1), recs.at(-1));
+    assert.ok(tr.every(r => recs.includes(r)), 'only points of the line');
+    const kept = new Set(tr);
+    const q = recs.map((r, j) => [r, j]);
+    for (const [r, j] of q) {
+      const changes = (j > 0 && (kinds[j] !== kinds[j - 1] || sl[j] !== sl[j - 1])) || (j + 1 < recs.length && (kinds[j + 1] !== kinds[j] || sl[j + 1] !== sl[j]));
+      if (changes) assert.ok(kept.has(r), `part ${part}: record ${r} (a change) stays`);
+    }
+    tr.forEach((r, k) => { assert.equal(tk[k], kinds[recs.indexOf(r)]); assert.equal(ts[k], sl[recs.indexOf(r)]); });
+  });
+  assert.ok(new Set([...thin.aheadSlides, ...thin.behindSlides]).size >= 3, 'the slides are still there');
+});
+
+test('mapAround: with no change of colour a part has one point a pixel: 2000 m at 13.3 m a pixel is about 150 points, the ends included', () => {
+  const c = trackDrive(...line(2001, 1, 0)), i = 0, a = mapAround(c, i, levelFrame(c, i), { radius: 1000 });
+  assert.ok(a.ahead.length >= 140 && a.ahead.length <= 152, `${a.ahead.length}`);
+  assert.equal(a.aheadRecords.at(-1), 2000);
+});
+
+test('mapAround: a radius that shows few metres a pixel is not thinned', () => {
+  const c = trackDrive(...line(400, 1, 0)), i = 200;
+  const a = mapAround(c, i, levelFrame(c, i), { radius: 80 }), b = mapAround(c, i, levelFrame(c, i), { radius: 80, box: 1e9 });
+  assert.deepEqual(a, b);
+});
+
+test('mapPick: on a thinned line the time is within one metre of path of the answer on the whole line', () => {
+  // a circle of 300 m radius, one record per metre
+  const n = 1800, R = 300, xs = Array.from({ length: n }, (_, k) => R * Math.sin(k / R)), zs = Array.from({ length: n }, (_, k) => R * (1 - Math.cos(k / R)));
+  const c = trackDrive(xs, zs), i = 900, frame = levelFrame(c, i);
+  const full = mapAround(c, i, frame, { radius: 1000, box: 1e9 }), thin = mapAround(c, i, frame, { radius: 1000 });
+  assert.ok(thin.ahead.length < full.ahead.length / 3);
+  for (const k of [10, 77, 140, 301, 555]) {
+    const [x, y] = full.ahead[k];
+    const f = mapPick(c, full, x, y, 1), t = mapPick(c, thin, x, y, 1);
+    assert.ok(f && t, `point ${k} found`);
+    assert.ok(Math.abs(f.time - t.time) <= 1, `point ${k}: ${f.time} vs ${t.time}`);
+  }
 });
