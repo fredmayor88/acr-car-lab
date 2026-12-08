@@ -960,29 +960,31 @@ test('slideScale: the largest sideways speed, up to the next ring, at least 20; 
   assert.equal(slideRing(100), 20);
 });
 
-test('sidewaysScore: the metres moved sideways while sliding over 5 degrees, a total, speed counts', () => {
+test('sidewaysScore: the sum of the slides\' scores, a total; the angle and the speed count', () => {
   const dir = deg => [Math.sin(deg * DEG), 0, Math.cos(deg * DEG)];
-  // 1201 records of 0.05 s: 60 s
+  // 1201 records of 0.05 s: 60 s, the whole drive one slide at a constant angle (smooth 1):
+  // its sideways metres times the angle / 10
   const score = opts => sidewaysScore(slideDriven({ h: 0, n: 1201, kmh: 60, ...opts }));
   const s0 = score({ travel: [0, 0, 1] });
   near(s0.distance, 1000, 1e-6, 'distance: 60 s at 60 km/h');
-  near(s0.sideways, 0, 1e-6);
+  assert.equal(s0.total, 0);
   assert.equal(s0.score, 0, 'straight');
   assert.ok(!('seconds' in s0), 'no time is worked out any more');
+  assert.ok(!('sideways' in s0), 'no sideways metres any more');
   assert.equal(score({ travel: dir(5) }).score, 0, 'exactly 5 degrees do not count');
-  assert.equal(score({ travel: dir(5) }).sideways, 0, 'not a metre of it');
-  assert.equal(score({ travel: dir(-5) }).sideways, 0, 'to the right either');
-  near(score({ travel: dir(5.1) }).sideways, 60 / 3.6 * Math.sin(5.1 * DEG) * 60, 0.01, '5.1 degrees count');
+  assert.equal(score({ travel: dir(5) }).total, 0);
+  assert.equal(score({ travel: dir(-5) }).total, 0, 'to the right either');
+  near(score({ travel: dir(5.1) }).total, 60 / 3.6 * Math.sin(5.1 * DEG) * 60 * 0.51, 0.01, '5.1 degrees count');
   assert.equal(score({ travel: dir(4) }).score, 0, '4 degrees do not count');
-  assert.equal(score({ travel: dir(4) }).sideways, 0);
+  assert.equal(score({ travel: dir(4) }).total, 0);
   const s30 = score({ travel: dir(30) });
-  assert.equal(s30.score, 500, '30 km/h sideways for 60 s is 500 m');
-  near(s30.sideways, 500, 0.01);
-  assert.equal(score({ travel: dir(30), n: 2401 }).score, 1000, 'twice the time, twice the metres: a total, not a rate');
-  assert.equal(score({ travel: dir(30), kmh: 120 }).score, 1000, 'twice the speed, twice the score');
-  assert.equal(score({ travel: dir(30), kmh: 30 }).score, 250);
-  assert.equal(score({ travel: dir(-30) }).score, 500, 'to the right');
-  near(score({ travel: dir(6) }).score, 60 / 3.6 * Math.sin(6 * DEG) * 60, 1, '6 degrees count');
+  assert.equal(s30.score, 1500, '30 km/h sideways for 60 s is 500 m, times 30 / 10');
+  near(s30.total, 1500, 0.01);
+  assert.equal(score({ travel: dir(30), n: 2401 }).score, 3000, 'twice the time, twice the score: a total, not a rate');
+  assert.equal(score({ travel: dir(30), kmh: 120 }).score, 3000, 'twice the speed, twice the score');
+  assert.equal(score({ travel: dir(30), kmh: 30 }).score, 750);
+  assert.equal(score({ travel: dir(-30) }).score, 1500, 'to the right');
+  near(score({ travel: dir(6) }).score, 60 / 3.6 * Math.sin(6 * DEG) * 60 * 0.6, 1, '6 degrees count');
   assert.equal(score({ travel: [0, 0, -1] }).score, 0, 'backwards, nose first');
   assert.equal(score({ travel: [0, 0, 1], n: 40 }), null, 'under 100 m');
   assert.equal(score({ travel: [0, 0, 1], kmh: 3 }), null, 'creeping: 50 m');
@@ -991,21 +993,20 @@ test('sidewaysScore: the metres moved sideways while sliding over 5 degrees, a t
   for (let i = 600; i < stand.n; i++) stand.speedKmh[i] = 3;
   const sr = sidewaysScore(stand);
   assert.ok(sr.distance > 100);
-  assert.equal(sr.score, 250, 'as the moving half alone');
+  assert.equal(sr.score, 750, 'as the moving half alone');
   assert.equal(sr.score, sidewaysScore(slideDriven({ h: 0, travel: dir(30), kmh: 60, n: 601 })).score, 'the same as a drive of only that half');
   // cached
   const c = slideDriven({ h: 0, travel: [0, 0, 1], kmh: 60, n: 1201 });
   assert.strictEqual(sidewaysScore(c), sidewaysScore(c));
-  // a hole of 0.5 s in the time: the record after it is left out
+  // the distance: a hole of 0.5 s in the time, the record after it is left out
   const hole = slideDriven({ h: 0, travel: dir(30), kmh: 60, n: 1201 });
   for (let i = 600; i < hole.n; i++) hole.t[i] += 0.5;
   const h = sidewaysScore(hole);
-  near(h.sideways, 500 - 30 / 3.6 * 0.05, 1e-3, 'the record after the hole is not counted');
   near(h.distance, 1000 - 60 / 3.6 * 0.05, 1e-6);
   // a time that goes back is left out too, and the step after it (1.1 s)
   const back = slideDriven({ h: 0, travel: dir(30), kmh: 60, n: 1201 });
   back.t[600] = back.t[599] - 1;
-  near(sidewaysScore(back).sideways, 500 - 2 * 30 / 3.6 * 0.05, 1e-3, 'the step back and the step after it are both out');
+  near(sidewaysScore(back).distance, 1000 - 2 * 60 / 3.6 * 0.05, 1e-6, 'the step back and the step after it are both out');
   // a speed that is not a number is left out too
   const bad = slideDriven({ h: 0, travel: [0, 0, 1], kmh: 60, n: 1201 });
   bad.speedKmh[600] = NaN;
@@ -1023,8 +1024,8 @@ test('slidePoints and sidewaysScore on the recorded drive: finite pieces, an edg
   const r = sidewaysScore(c);
   assert.ok(r, 'the fixture is a drive of more than 100 m');
   assert.ok(Number.isInteger(r.score) && r.score >= 0, `${r.score}`);
-  assert.equal(r.score, Math.round(r.sideways));
-  assert.ok(!('seconds' in r));
+  assert.equal(r.score, Math.round(r.total));
+  assert.ok(!('seconds' in r) && !('sideways' in r));
 });
 
 test('ggClamp: a point beyond the edge goes on the edge in the same direction; NaN to the middle', () => {
@@ -1259,17 +1260,18 @@ test('slides: straight driving has none, nothing driven has none', () => {
   assert.deepEqual(slides(slideDrive([])), []);
 });
 
-test('slides: one slide has the first record of its first piece, the last of its last, the metres it moved to its side and its peak angle', () => {
+test('slides: one slide has the first record of its first piece, the last of its last, its score, its peak angle and its smoothness', () => {
   const c = slideDrive(slideRuns([10, 20, 30])); // pieces 10 to 29 at 30 degrees
   const r = slides(c);
   assert.equal(r.length, 1);
   assert.equal(r[0].from, 200, 'the first record of piece 10');
   assert.equal(r[0].to, 599, 'the last record of piece 29');
-  near(r[0].score, 20 * 0.25 * 1, 0.4, '20 pieces x 18 km/h / 3.6 x 0.05 s = 5 m');
+  near(r[0].score, 20 * 0.25 * 3, 1.2, '20 pieces x 18 km/h / 3.6 x 0.05 s = 5 m, x 30 / 10');
   near(r[0].peak, 30, 0.5, 'peak');
+  assert.equal(r[0].smooth, 1, 'a constant angle');
   const sp = slidePoints(c);
   let sum = 0;
-  for (let p = 10; p < 30; p++) sum += Math.abs(sp.side[p]) / 3.6 * sp.step;
+  for (let p = 10; p < 30; p++) sum += Math.abs(sp.side[p]) / 3.6 * sp.step * Math.atan2(Math.abs(sp.side[p]), Math.abs(sp.ahead[p])) / DEG / 10;
   near(r[0].score, sum, 1e-6, 'the sum over its pieces');
   assert.deepEqual(slides(c), r, 'the same again');
 });
@@ -1371,6 +1373,107 @@ test('slides: only those with at least a quarter of the score of the best one; e
   assert.equal(slides(slideDrive(slideRuns(...Array(9).fill([12, 10, 30])))).length, 7);
   // under a quarter of the best: fewer than 7, even with many slides
   assert.equal(slides(slideDrive(slideRuns([12, 40, 30], ...Array(8).fill([12, 6, 30])))).length, 1, 'the small ones are under a quarter');
+});
+
+// round 50: the score weighs the sideways metres by the angle and by how smooth the slide is
+/** The slide angle of every piece of slidePoints(c), in degrees. */
+const pieceAngles = c => { const sp = slidePoints(c); return [...sp.side].map((s, p) => Math.atan2(Math.abs(s), Math.abs(sp.ahead[p])) / DEG); };
+/** The pieces of a slide of slideDrive (20 records a piece): [its first piece, the piece after its last]. */
+const slidePieces = s => [Math.round(s.from / 20), Math.round((s.to + 1) / 20)];
+/** A slide's sideways metres: the sum over its pieces of |side| / 3.6 x step. */
+const metresOf = (c, s) => {
+  const sp = slidePoints(c), [a, b] = slidePieces(s);
+  let m = 0;
+  for (let p = a; p < b; p++) m += Math.abs(sp.side[p]) / 3.6 * sp.step;
+  return m;
+};
+/** A slide's score before its smoothness: the sum over its pieces of |side| / 3.6 x step x angle / 10. */
+const rawOf = (c, s) => {
+  const sp = slidePoints(c), ang = pieceAngles(c), [a, b] = slidePieces(s);
+  let m = 0;
+  for (let p = a; p < b; p++) m += Math.abs(sp.side[p]) / 3.6 * sp.step * ang[p] / 10;
+  return m;
+};
+const straight = Array(10).fill(0);
+
+test('round 50: slides: the angle weighs the sideways metres, at 10 degrees once, at 20 degrees twice', () => {
+  const c10 = slideDrive(slideRuns([10, 20, 10])), c20 = slideDrive(slideRuns([10, 20, 20]));
+  const [s10] = slides(c10), [s20] = slides(c20);
+  assert.equal(s10.smooth, 1, 'a constant angle');
+  assert.equal(s20.smooth, 1);
+  const m10 = metresOf(c10, s10), m20 = metresOf(c20, s20);
+  near(s10.score, m10, 0.01 * m10, 'at 10 degrees the score is the sideways metres');
+  near(s20.score, 2 * m20, 0.01 * 2 * m20, 'at 20 degrees twice the sideways metres');
+  near(s20.score / s10.score, (2 * m20) / m10, 0.03, 'the two relate as the metres x 1 and x 2');
+  near(s10.score, rawOf(c10, s10), 1e-9, 'the sum over its pieces');
+  near(s20.score, rawOf(c20, s20), 1e-9);
+});
+
+test('round 50: slides: an angle that rises piece by piece to its peak and falls again is smooth (1)', () => {
+  const c = slideDrive([...straight, 6, 9, 12, 15, 18, 21, 24, 27, 30, 27, 24, 21, 18, 15, 12, 9, 6, ...straight]);
+  const r = slides(c);
+  assert.equal(r.length, 1);
+  const [s] = r, ang = pieceAngles(c), [a, b] = slidePieces(s);
+  const top = ang.indexOf(Math.max(...ang.slice(a, b)));
+  for (let p = a + 1; p <= top; p++) assert.ok(ang[p] > ang[p - 1], `rises at piece ${p}`);
+  for (let p = top + 1; p < b; p++) assert.ok(ang[p] < ang[p - 1], `falls at piece ${p}`);
+  near(s.peak, ang[top], 1e-9, 'peak');
+  assert.equal(s.smooth, 1);
+  near(s.score, rawOf(c, s), 1e-9, 'the score is the weighed metres in full');
+});
+
+test('round 50: slides: an angle going 5 -> 20 -> 10 -> 20 -> 5 has a smoothness of 30 / 50, and its score is the weighed metres times it', () => {
+  const c = slideDrive([...straight, 5.5, 8, 11, 14, 17, 20, 20, 17, 14, 11, 10, 10, 11, 14, 17, 20, 20, 17, 14, 11, 8, 5.5, ...straight]);
+  const r = slides(c);
+  assert.equal(r.length, 1);
+  const [s] = r, ang = pieceAngles(c), [a, b] = slidePieces(s);
+  assert.equal(b - a, 22, 'every piece of it');
+  const peak = Math.max(...ang.slice(a, b));
+  let moved = 0;
+  for (let p = a + 1; p < b; p++) moved += Math.abs(ang[p] - ang[p - 1]);
+  near(s.peak, peak, 1e-9);
+  near(s.smooth, 2 * (peak - 5) / moved, 1e-9, 'needed / moved');
+  near(s.smooth, 30 / 50, 0.03, 'about 0.6');
+  assert.ok(s.smooth < 1);
+  near(s.score, rawOf(c, s) * s.smooth, 1e-9, 'score = raw x smooth');
+});
+
+test('round 50: slides: a short slide at a high angle beats a longer, shallower one that moved more metres sideways', () => {
+  const c = slideDrive(slideRuns([10, 30, 10], [10, 10, 30]));
+  const r = slides(c);
+  assert.equal(r.length, 2);
+  assert.ok(r[0].from > r[1].from, 'the later, short one first');
+  assert.equal(Math.round((r[0].to - r[0].from + 1) / 20), 10);
+  assert.ok(metresOf(c, r[1]) > metresOf(c, r[0]), 'the longer one moved more metres sideways');
+  assert.ok(r[0].score > r[1].score);
+});
+
+test('round 50: sidewaysScore: the total of every slide, those under the quarter and beyond the seventh too; a run under 0.3 s adds nothing', () => {
+  // one big slide and eight small ones under a quarter of it: the list has one, the total all nine
+  const c = slideDrive(slideRuns([30, 40, 30], ...Array(8).fill([30, 6, 30])));
+  assert.equal(slides(c, 20).length, 1, 'the small ones are under a quarter');
+  const big = slides(slideDrive(slideRuns([30, 40, 30])))[0].score, small = slides(slideDrive(slideRuns([30, 6, 30])))[0].score;
+  const r = sidewaysScore(c);
+  near(r.total, big + 8 * small, 1e-3, 'all nine');
+  assert.ok(r.total > big + 1);
+  assert.equal(r.score, Math.round(r.total));
+  assert.ok(!('sideways' in r));
+  // nine equal slides: the list has seven, the total all nine
+  const c9 = slideDrive(slideRuns(...Array(9).fill([20, 10, 30])));
+  assert.equal(slides(c9).length, 7);
+  const nine = slides(c9, 20);
+  assert.equal(nine.length, 9);
+  near(sidewaysScore(c9).total, nine.reduce((t, s) => t + s.score, 0), 1e-6, 'beyond the seventh');
+  // a run over 5 degrees of 5 pieces (0.25 s) is no slide and adds nothing
+  const short = sidewaysScore(slideDrive(slideRuns([200, 5, 30])));
+  assert.ok(short.distance > 100);
+  assert.equal(short.total, 0);
+  assert.equal(short.score, 0);
+  const both = slideDrive(slideRuns([200, 20, 30], [10, 5, 30]));
+  near(sidewaysScore(both).total, slides(both)[0].score, 1e-9, 'the short run beside a slide adds nothing');
+  assert.ok(sidewaysScore(slideDrive(slideRuns([200, 6, 30]))).total > 0, '6 pieces are a slide');
+  // under 100 m: still null
+  assert.equal(sidewaysScore(slideDrive(slideRuns([10, 20, 30]))), null);
 });
 
 test('mapSlides: inside a marked slide its score divided by the best score (1 for the best, not under 0.25), 0 elsewhere', () => {

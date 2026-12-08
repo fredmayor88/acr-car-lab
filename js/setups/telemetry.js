@@ -711,7 +711,7 @@ export function ggClamp(lat, long, edge) {
 
 const SLIDE_PIECES = new WeakMap(); // cols -> slidePoints
 const SLIDE_SCORES = new WeakMap(); // cols -> sidewaysScore
-const SLIDE_HOLE_S = 0.1; // sidewaysScore: a gap in the recording longer than this is left out
+const SLIDE_HOLE_S = 0.1; // sidewaysScore's distance: a gap in the recording longer than this is left out
 const SLIDE_COUNT_DEG = 5; // sidewaysScore and slides: only a slide angle over this counts (degrees)
 const SLIDE_COUNT_MARGIN_DEG = 0.001; // isSlid: float rounding of the recorded positions is about 0.0001 degrees
 
@@ -773,69 +773,92 @@ export function slideScale(points) {
   return Math.max(20, Math.ceil(top / step - 1e-9) * step);
 }
 
-/** One number for the whole drive: the metres the car moved to its side while sliding, a total over
- *  the drive (the sum over the moments with a slide angle over 5 degrees of sin(angle) x speed x time,
- *  so the same angle at twice the speed scores twice). Over the records after the first, with dt from
- *  0 to 0.1 s (a larger one is a hole in the recording, a negative one is out too) and a speed that is
- *  a number: `distance` is the sum of speed / 3.6 * dt, `sideways` the sum of |side| / 3.6 * dt over
- *  the moments over 5 degrees, `score` the sideways metres rounded. null when under 100 m were driven.
- *  Worked out once per cols. -> { score, sideways (m), distance (m) } | null */
+/** One number for the whole drive: the sum of the scores of every slide of the drive (see slides: all
+ *  of them, also those the list leaves out), so a bigger angle, a higher speed and a longer slide score
+ *  more, and a slide whose angle goes up and down more than once scores less. A moment over 5 degrees
+ *  that is not part of a slide (a run under 0.3 s) adds nothing. `total` is that sum, `score` the total
+ *  rounded. `distance`: over the records after the first, with dt from 0 to 0.1 s (a larger one is a
+ *  hole in the recording, a negative one is out too) and a speed that is a number, the sum of speed /
+ *  3.6 * dt. null when under 100 m were driven. Worked out once per cols. -> { score, total, distance (m) } | null */
 export function sidewaysScore(cols) {
   if (SLIDE_SCORES.has(cols)) return SLIDE_SCORES.get(cols);
-  let sideways = 0, distance = 0;
+  let distance = 0;
   for (let i = 1; i < cols.n; i++) {
     const dt = cols.t[i] - cols.t[i - 1], speed = cols.speedKmh[i];
     if (!(dt >= 0 && dt <= SLIDE_HOLE_S) || !Number.isFinite(speed)) continue;
-    const s = slideAt(cols, i);
     distance += speed / 3.6 * dt;
-    if (isSlid(s.side, s.ahead)) sideways += Math.abs(s.side) / 3.6 * dt;
   }
-  const r = distance < SLIDE_MIN_M ? null : { score: Math.round(sideways), sideways, distance };
+  let r = null;
+  if (distance >= SLIDE_MIN_M) {
+    let total = 0;
+    for (const s of allSlides(cols)) total += s.score;
+    r = { score: Math.round(total), total, distance };
+  }
   SLIDE_SCORES.set(cols, r);
   return r;
 }
 
+const SLIDE_ALL = new WeakMap(); // cols -> every slide of the drive, in drive order
 const SLIDE_LISTS = new WeakMap(); // cols -> the slides at or above a quarter of the best one's score, best first
 const MAP_SLIDES = new WeakMap(); // cols -> mapSlides
 const SLIDE_MIN_PIECES = 6; // slides: at least this many neighbouring pieces (0.3 s)
 const SLIDE_MIN_SHARE = 0.25; // slides: a slide scoring under this share of the best one's score is left out
+const SLIDE_WEIGHT_DEG = 10; // slides: a piece at this angle counts its sideways metres once, at twice it twice (degrees)
+
+/** Every slide of the drive, in drive order: [{ from, to, score, peak, smooth }] (see slides).
+ *  Worked out once per cols; slides and sidewaysScore both read it. */
+function allSlides(cols) {
+  let all = SLIDE_ALL.get(cols);
+  if (all) return all;
+  all = [];
+  const sp = slidePoints(cols), count = sp.side.length, T = cols.t;
+  const first = new Int32Array(count).fill(-1), last = new Int32Array(count).fill(-1);
+  for (let i = 0; i < cols.n; i++) {
+    const p = Math.min(count - 1, Math.floor((T[i] - T[0]) / GG_STEP_S + 1e-9));
+    if (first[p] < 0) first[p] = i;
+    last[p] = i;
+  }
+  const angle = p => Math.atan2(Math.abs(sp.side[p]), Math.abs(sp.ahead[p])) * 180 / Math.PI;
+  for (let a = 0; a < count;) {
+    if (!isSlid(sp.side[a], sp.ahead[a])) { a++; continue; }
+    let b = a, raw = 0, peak = 0, moved = 0, from = -1, to = -1;
+    for (; b < count && isSlid(sp.side[b], sp.ahead[b]); b++) {
+      const deg = angle(b);
+      raw += Math.abs(sp.side[b]) / 3.6 * sp.step * deg / SLIDE_WEIGHT_DEG;
+      peak = Math.max(peak, deg);
+      if (b > a) moved += Math.abs(deg - angle(b - 1));
+      if (first[b] >= 0) { if (from < 0) from = first[b]; to = last[b]; }
+    }
+    if (b - a >= SLIDE_MIN_PIECES && from >= 0) {
+      const needed = 2 * (peak - SLIDE_COUNT_DEG), smooth = moved > needed ? needed / moved : 1;
+      all.push({ from, to, score: raw * smooth, peak, smooth });
+    }
+    a = b;
+  }
+  SLIDE_ALL.set(cols, all);
+  return all;
+}
 
 /** The parts of the drive where the car slid the most, best first, at most `most`:
- *  [{ from, to, score, peak }]. A slide is a run of neighbouring pieces of slidePoints whose slide angle
- *  atan2(|side|, |ahead|) is over 5 degrees (SLIDE_COUNT_DEG, as in the score), at least 6 pieces (0.3 s) long. from: the first record
+ *  [{ from, to, score, peak, smooth }]. A slide is a run of neighbouring pieces of slidePoints whose slide angle
+ *  atan2(|side|, |ahead|) is over 5 degrees (SLIDE_COUNT_DEG), at least 6 pieces (0.3 s) long. from: the first record
  *  of its first piece, to: the last record of its last piece (a record belongs to the piece slidePoints
- *  puts it in; a run whose pieces hold no record is no slide). score: the metres the car moved to its
- *  side in it, the sum over its pieces of |side| / 3.6 * step. peak: its largest angle in degrees.
- *  Equal scores: the earlier one first. Only slides with at least a quarter (SLIDE_MIN_SHARE) of the best
- *  one's score are listed, so none of them is much weaker than the best. Worked out once per cols. */
+ *  puts it in; a run whose pieces hold no record is no slide). peak: its largest angle in degrees.
+ *  smooth: how smooth the slide is, above 0 to 1: the angle has to go from 5 degrees up to the peak and
+ *  back, 2 x (peak - 5) degrees; if the sum of the angle's changes from piece to piece is larger than
+ *  that, smooth is that need divided by the sum, else 1 (one rise and one fall, or a constant angle).
+ *  score: the sum over its pieces of |side| / 3.6 * step * angle / 10 (the sideways metres, counted once
+ *  at 10 degrees and twice at 20), times smooth. Equal scores: the earlier one first. Only slides with
+ *  at least a quarter (SLIDE_MIN_SHARE) of the best one's score are listed, so none of them is much
+ *  weaker than the best. Worked out once per cols. */
 export function slides(cols, most = 7) {
-  let all = SLIDE_LISTS.get(cols);
-  if (!all) {
-    all = [];
-    const sp = slidePoints(cols), count = sp.side.length, T = cols.t;
-    const first = new Int32Array(count).fill(-1), last = new Int32Array(count).fill(-1);
-    for (let i = 0; i < cols.n; i++) {
-      const p = Math.min(count - 1, Math.floor((T[i] - T[0]) / GG_STEP_S + 1e-9));
-      if (first[p] < 0) first[p] = i;
-      last[p] = i;
-    }
-    const angle = p => Math.atan2(Math.abs(sp.side[p]), Math.abs(sp.ahead[p])) * 180 / Math.PI;
-    for (let a = 0; a < count;) {
-      if (!isSlid(sp.side[a], sp.ahead[a])) { a++; continue; }
-      let b = a, score = 0, peak = 0, from = -1, to = -1;
-      for (; b < count && isSlid(sp.side[b], sp.ahead[b]); b++) {
-        score += Math.abs(sp.side[b]) / 3.6 * sp.step;
-        peak = Math.max(peak, angle(b));
-        if (first[b] >= 0) { if (from < 0) from = first[b]; to = last[b]; }
-      }
-      if (b - a >= SLIDE_MIN_PIECES && from >= 0) all.push({ from, to, score, peak });
-      a = b;
-    }
-    all.sort((x, y) => y.score - x.score || x.from - y.from);
-    if (all.length) all = all.filter(s => s.score >= SLIDE_MIN_SHARE * all[0].score);
-    SLIDE_LISTS.set(cols, all);
+  let best = SLIDE_LISTS.get(cols);
+  if (!best) {
+    best = allSlides(cols).slice().sort((x, y) => y.score - x.score || x.from - y.from);
+    if (best.length) best = best.filter(s => s.score >= SLIDE_MIN_SHARE * best[0].score);
+    SLIDE_LISTS.set(cols, best);
   }
-  return all.slice(0, most).map(s => ({ ...s }));
+  return best.slice(0, most).map(s => ({ ...s }));
 }
 
 /** One value per point of mapLine(cols): 0 outside the slides(cols); inside one, that slide's score divided

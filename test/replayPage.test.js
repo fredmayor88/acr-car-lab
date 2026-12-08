@@ -836,7 +836,7 @@ test('drive round 26: the map and the G chart have their own help panels', () =>
   const mapPanel = mapSrc.slice(mapSrc.indexOf("id: 'map-help'"));
   assert.equal([...mapPanel.matchAll(/h\('p', \{\}/g)].length, 6); // round 31: a fifth line, round 43: a sixth
   const m1 = mapPanel.indexOf("'Map colours: red where the car slows down, green where it speeds up.'");
-  const m1b = mapPanel.indexOf("'Orange edge on the line: the best slides of the drive, 7 at most. The stronger the colour, the more the car moved sideways in that slide.'");
+  const m1b = mapPanel.indexOf("'Orange edge on the line: the best slides of the drive, 7 at most. The stronger the colour, the higher that slide\\'s score.'");
   assert.ok(m1b > m1 && m1b < mapPanel.indexOf("'Click the line"), 'round 43: the slides line straight after the colours line');
   const m2 = mapPanel.indexOf("'Click the line on the map to jump to that place.'");
   const m3 = mapPanel.indexOf("'Scroll over the map to zoom in and out.'");
@@ -1285,7 +1285,7 @@ test('drive round 42: the sideways box is built in layout beside the G chart box
   assert.match(panel, /^id: 'slide-help', hidden: true/);
   assert.equal([...panel.matchAll(/h\('p', \{\}/g)].length, 3);
   const p1 = panel.indexOf("'The triangle at the bottom is the car. The dot moves away from it when the car slides: to the left in a left turn, to the right in a right turn. The dot\\'s angle from the middle line is the slide angle, and its distance from the triangle is how fast the car moves sideways, in km/h.'");
-  const p2 = panel.indexOf("'Sideways score: one number for the whole drive. Every slide adds to it: the bigger the slide angle and the higher the speed, the more it adds. Only moments with a slide angle over 5° count.'");
+  const p2 = panel.indexOf("'Sideways score: one number for the whole drive. Every slide adds to it: the bigger the slide angle and the higher the speed, the more it adds. A smooth slide counts in full: the angle goes up once and comes down once. If the angle goes up and down more than that, the slide loses part of its score. A slide counts when its angle is over 5° for at least 0.3 s.'");
   const p3 = panel.indexOf("'Double-click the sideways chart to clear the part you have played.'");
   assert.ok(p1 > 0 && p2 > p1 && p3 > p2, 'three paragraphs in order');
   assert.ok(!l.includes("class: 'simhelp', id: 'slide-help'"));
@@ -1402,6 +1402,10 @@ test('drive round 42: the README names the sideways chart and its score', () => 
   assert.ok(!readme.includes('metres moved sideways'), 'not metres');
   assert.ok(!readme.includes('every minute'), 'not per minute');
   assert.ok(!readme.includes('against where its nose points'), 'the first wording is gone');
+  // round 50: smooth slides count in full; a slide is over 5° for at least 0.3 s
+  assert.ok(readme.includes('a smooth slide counts in full'), 'smooth');
+  assert.ok(readme.includes('over 5° for at least 0.3 s'), 'what counts as a slide');
+  assert.ok(!readme.includes('counting only a slide angle over 5°'), 'the old wording is gone');
 });
 
 test('drive round 42 fix 1: the sideways box is as tall as the G chart box: its canvas is shorter by the score line\'s fixed height', () => {
@@ -1436,7 +1440,7 @@ test('drive round 42 fix 1: the row of boxes lets the pointer through; the two b
 test('drive round 43: the best slides are an orange band under the line of the map, with a Slides checkbox beside Colours and a line in the help', () => {
   const l = body('layout');
   // the checkbox: directly after Colours, the same look, its key and its title
-  assert.match(l, /h\('label', \{ class: 'mapcolwrap', id: 'mapslidewrap', title: 'Orange edge: the best slides of the drive\. The stronger the colour, the more the car moved sideways\.' \},\s*h\('input', \{ type: 'checkbox', id: 'mapslides'[^]*'Slides'\)/);
+  assert.match(l, /h\('label', \{ class: 'mapcolwrap', id: 'mapslidewrap', title: 'Orange edge: the best slides of the drive\. The stronger the colour, the higher the slide\\'s score\.' \},\s*h\('input', \{ type: 'checkbox', id: 'mapslides'[^]*'Slides'\)/);
   assert.ok(l.indexOf("id: 'mapslidewrap'") > l.indexOf("'Colours'") && l.indexOf("id: 'mapslidewrap'") < l.indexOf("id: 'map-helpbtn'"), 'between Colours and the ?');
   assert.ok(src.includes("const MAPSLIDES_KEY = 'acr-car-lab-mapslides';"));
   assert.match(l, /checked: localStorage\.getItem\(MAPSLIDES_KEY\) !== '0'/);
@@ -1444,7 +1448,8 @@ test('drive round 43: the best slides are an orange band under the line of the m
   // the help: one more paragraph straight after the colours one
   const mapSrc = l.slice(l.indexOf("id: 'replaymapbox'"), l.indexOf("id: 'replayggbox'"));
   const panel = mapSrc.slice(mapSrc.indexOf("id: 'map-help'"));
-  assert.match(panel, /'Map colours: red where the car slows down, green where it speeds up\.'\),\s*h\('p', \{\}, 'Orange edge on the line: the best slides of the drive, 7 at most\. The stronger the colour, the more the car moved sideways in that slide\.'\),\s*h\('p', \{\}, 'Click the line/);
+  assert.match(panel, /'Map colours: red where the car slows down, green where it speeds up\.'\),\s*h\('p', \{\}, 'Orange edge on the line: the best slides of the drive, 7 at most\. The stronger the colour, the higher that slide\\'s score\.'\),\s*h\('p', \{\}, 'Click the line/);
+  assert.ok(!src.includes('the more the car moved sideways'), 'round 50: the old texts are gone');
   // the drawing: before the line; --slide, 9.5 px, round joins and caps; alpha 0.4 + 0.55 v on both parts
   const m = body('drawMap');
   assert.match(m, /getElementById\('mapslides'\)\?\.checked/);
