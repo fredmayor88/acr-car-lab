@@ -2281,9 +2281,10 @@ test('drive round 61: a drive file\'s setup on screen comes back after a reload 
   const warned = [];
   const S = { data, mine: [], current: null, compound: null, notes: {}, errors: {}, saved: '', saveName: null };
   const fns = new Function('S', 'slug', 'writeCurrent', 'readDriveSetup', 'driveSetupOwn', 'acceptedValues', 'settle', 'paramsFor', 'compoundFor', 'allSurfaces', 'setupOf', 'standIn', 'console',
+    'forgetShareFallback', // round 79 fix 1 (tested in shareLinkPage.test.js)
     `${body('rememberCurrent')}\n${body('restoreCurrent')}\n${body('driveCar')}\n${body('driveSetupAsOwn')}\nreturn { rememberCurrent, restoreCurrent, driveSetupAsOwn, driveCar };`)(
     S, 'car', (_, v) => { stored = JSON.parse(JSON.stringify(v)); }, readDriveSetup, driveSetupOwn, acceptedValues, settle, paramsFor, compoundFor, () => ['Snow'],
-    () => { throw new Error('setupOf is not for a drive setup'); }, null, { warn: (...a) => warned.push(a) });
+    () => { throw new Error('setupOf is not for a drive setup'); }, null, { warn: (...a) => warned.push(a) }, () => {});
   const gravel = data.setups.find(d => d.surface === 'Gravel');
   const entry = driveSetupOwn({ name: 'From a file', surface: 'Gravel', values: { ...gravel.values, 'Suspensions.Front.SpringStiffness': 57500 }, compound: 'GravelHard' }, fns.driveCar());
   const own = fns.driveSetupAsOwn(entry);

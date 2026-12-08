@@ -39,10 +39,9 @@ test('the wording, word for word', () => {
   for (const t of ['Share setup', 'Copied', 'From a link', 'From a link.', 'This link does not hold a setup for this car.']) {
     assert.ok(src.includes(`'${t}'`), t);
   }
-  // the fallback's wording is not approved yet: one constant, used in one place
-  assert.equal(src.split("'The link is in the address bar'").length, 2);
-  assert.match(constant('SHARE_REFUSED'), /= 'The link is in the address bar';/);
-  assert.equal(src.split('SHARE_REFUSED').length, 3, 'defined, and used once');
+  // the fallback's wording is not approved yet: one constant, the text nowhere else
+  assert.equal(src.split('The link is in the address bar').length, 2);
+  assert.match(constant('SHARE_REFUSED'), /= 'The link is in the address bar\.';/);
 });
 
 /** openLink, addLink and driveCar from the page, with the address bar, history and the rest stood in for. */
@@ -148,16 +147,18 @@ test('a link\'s setup on screen comes back after a reload with its edits, and in
   let stored = null;
   const S = { data, mine: [], links: [], current: null, compound: null, notes: {}, errors: {}, saved: '', saveName: null };
   const fns = new Function('S', 'slug', 'writeCurrent', 'readDriveSetup', 'driveSetupOwn', 'acceptedValues', 'settle', 'paramsFor', 'compoundFor',
-    'allSurfaces', 'setupOf', 'standIn', 'console',
+    'allSurfaces', 'setupOf', 'standIn', 'console', 'forgetShareFallback',
     `${body('rememberCurrent')}\n${body('restoreCurrent')}\n${body('driveCar')}\n${body('driveSetupAsOwn')}\n${body('addLink')}\nreturn { rememberCurrent, restoreCurrent, driveSetupAsOwn, driveCar };`)(
     S, 'car', (_, v) => { stored = JSON.parse(JSON.stringify(v)); }, readDriveSetup, driveSetupOwn, acceptedValues, settle, paramsFor, compoundFor,
-    () => ['Snow'], () => { throw new Error('setupOf is not for a link\'s setup'); }, null, console);
+    () => ['Snow'], () => { throw new Error('setupOf is not for a link\'s setup'); }, null, console, () => { forgot++; });
+  let forgot = 0;
   const got = decodeShare(goodHash, data.params);
   const entry = driveSetupOwn(readDriveSetup(got), fns.driveCar());
   const own = fns.driveSetupAsOwn(entry);
   S.current = { kind: 'link', key: entry.key, ...own, base: { ...own.values }, values: { ...own.values, 'Suspensions.Rear.SpringStiffness': 50000 } };
   S.compound = 'GravelMedium';
   fns.rememberCurrent();
+  assert.equal(forgot, 1, 'a change of the setup on screen: Share setup\'s fallback is forgotten');
   assert.equal(stored.kind, 'link');
   assert.deepEqual(stored.setup, { name: 'Loose & fast', surface: 'Gravel', values: entry.values, compound: 'GravelHard' });
   // the reload
@@ -196,24 +197,30 @@ test('the save dialog\'s first name for a link\'s setup: its name as it is, cut 
   assert.equal(first({ kind: 'default', name: 'Gravel · Balanced' }), 'Car Lab Gravel · Balanced');
 });
 
-/** shareClicked and shareHash from the page, with the clipboard, the address bar and the timer stood in for. */
+/** shareClicked, shareHash and forgetShareFallback from the page, with the clipboard, the address bar, the status bar
+ *  and the timer stood in for. */
 function sharePage({ clipboard }) {
-  const events = [], replaced = [], timers = [];
+  const events = [], replaced = [], timers = [], rendered = [];
   const S = { data, current: { kind: 'default', name: 'Gravel · Balanced', surface: 'Gravel', values: { ...gravel.values, 'Dampers.Front.SlowBump': 3000 } },
-    compound: 'GravelMedium' };
-  const fn = new Function('S', 'navigator', 'location', 'history', 'setTimeout', 'trackEvent', 'encodeShare', 'SHARE_LABEL', 'SHARE_REFUSED',
-    `${body('shareHash')}\n${body('shareClicked')}\nreturn shareClicked;`)(
-    S, { clipboard }, { origin: 'https://site.test', pathname: '/lancia-stratos/setups/', search: '?dev' },
-    { state: { b: 2 }, replaceState: (st, _, url) => replaced.push([st, url]) }, (f, ms) => timers.push([f, ms]), e => events.push(e), encodeShare,
-    'Share setup', 'The link is in the address bar');
+    compound: 'GravelMedium', saved: '' };
+  const location = { origin: 'https://site.test', pathname: '/lancia-stratos/setups/', search: '?dev', hash: '' };
+  const history = { state: { b: 2 }, replaceState: (st, _, url) => {
+    replaced.push([st, url]);
+    location.hash = url.startsWith('#') ? url : '';
+  } };
   const button = { textContent: 'Share setup', offsetWidth: 97, style: { minWidth: '' } };
-  return { S, fn, button, events, replaced, timers };
+  const fns = new Function('S', 'navigator', 'location', 'history', 'setTimeout', 'trackEvent', 'encodeShare', 'SHARE_LABEL', 'SHARE_REFUSED', '$',
+    'renderStatus',
+    `${src.match(/\nlet sharedInAddress = null;\n/)[0]}${body('shareHash')}\n${body('shareClicked')}\n${body('forgetShareFallback')}\nreturn { shareClicked, forgetShareFallback };`)(
+    S, { clipboard }, location, history, (f, ms) => timers.push([f, ms]), e => events.push(e), encodeShare,
+    'Share setup', 'The link is in the address bar.', sel => (sel === '#share-setup' ? button : null), () => rendered.push(S.saved));
+  return { S, fn: fns.shareClicked, forget: fns.forgetShareFallback, button, events, replaced, timers, rendered, location };
 }
 
 test('Share setup: the link of the setup on screen, with its edits and tyres, to the clipboard; "Copied" for a moment', async () => {
   const copied = [];
   const t = sharePage({ clipboard: { writeText: async s => { copied.push(s); } } });
-  await t.fn({ currentTarget: t.button });
+  await t.fn();
   assert.deepEqual(t.events, ['setups-share']);
   assert.equal(copied.length, 1);
   const url = new URL(copied[0]);
@@ -221,6 +228,7 @@ test('Share setup: the link of the setup on screen, with its edits and tyres, to
   const got = decodeShare(url.hash, data.params);
   assert.deepEqual(got, { name: 'Gravel · Balanced', surface: 'Gravel', values: t.S.current.values, compound: 'GravelMedium' });
   assert.deepEqual(t.replaced, []);
+  assert.deepEqual([t.S.saved, t.rendered], ['', []], 'no line, nothing drawn again');
   assert.equal(t.button.textContent, 'Copied');
   assert.equal(t.button.style.minWidth, '97px', 'not narrower meanwhile');
   assert.equal(t.timers.length, 1);
@@ -229,24 +237,70 @@ test('Share setup: the link of the setup on screen, with its edits and tyres, to
   assert.deepEqual([t.button.textContent, t.button.style.minWidth], ['Share setup', '']);
 });
 
-test('Share setup where the browser refuses the clipboard: the link into the address bar, and the button says so', async () => {
+test('Share setup where the browser refuses the clipboard: the link into the address bar, a line beside the buttons', async () => {
   for (const clipboard of [{ writeText: async () => { throw new Error('denied'); } }, undefined]) {
     const t = sharePage({ clipboard });
-    await t.fn({ currentTarget: t.button });
+    await t.fn();
     assert.deepEqual(t.events, ['setups-share'], 'counted too');
     assert.equal(t.replaced.length, 1);
     assert.deepEqual(t.replaced[0][0], { b: 2 });
     assert.ok(t.replaced[0][1].startsWith('#setup=1&n=Gravel+%C2%B7+Balanced&s=Gravel&t=GravelMedium&'));
-    assert.equal(t.button.textContent, 'The link is in the address bar');
-    t.timers[0][0]();
-    assert.equal(t.button.textContent, 'Share setup');
+    assert.equal(t.location.hash, t.replaced[0][1]);
+    // the button keeps its text and width; the line says it
+    assert.deepEqual([t.button.textContent, t.button.style.minWidth, t.timers], ['Share setup', '', []]);
+    assert.equal(t.S.saved, 'The link is in the address bar.');
+    assert.deepEqual(t.rendered, ['The link is in the address bar.']);
   }
 });
 
+test('the refused clipboard\'s link leaves the address, and its line goes, once the setup on screen changes', async () => {
+  const t = sharePage({ clipboard: undefined });
+  await t.fn();
+  const hash = t.location.hash;
+  t.forget();
+  assert.equal(t.S.saved, '');
+  assert.deepEqual(t.replaced.at(-1), [{ b: 2 }, '/lancia-stratos/setups/?dev'], 'the path and the query stay');
+  assert.equal(t.location.hash, '');
+  t.forget();
+  assert.equal(t.replaced.length, 2, 'once');
+  // the same link put into the address later by the visitor is theirs: a later change leaves it
+  t.location.hash = hash;
+  t.forget();
+  assert.equal(t.replaced.length, 2);
+  assert.equal(t.location.hash, hash);
+  // the address holds something else by then (another link pasted, or the visitor's own): left alone
+  const u = sharePage({ clipboard: undefined });
+  await u.fn();
+  u.location.hash = '#setup=1&n=Other&s=Tarmac';
+  u.forget();
+  assert.equal(u.replaced.length, 1);
+  assert.equal(u.location.hash, '#setup=1&n=Other&s=Tarmac');
+  assert.equal(u.S.saved, '');
+  // another message beside the buttons is not Share setup's to clear
+  const v = sharePage({ clipboard: undefined });
+  v.S.saved = 'Saved "X" into the game.';
+  v.forget();
+  assert.equal(v.S.saved, 'Saved "X" into the game.');
+  assert.equal(hash.startsWith('#setup=1&'), true);
+});
+
+test('the next click on Share setup takes the refused clipboard\'s line away first', async () => {
+  let refuse = true;
+  const t = sharePage({ clipboard: { writeText: async () => { if (refuse) throw new Error('denied'); } } });
+  await t.fn();
+  assert.equal(t.S.saved, 'The link is in the address bar.');
+  refuse = false;
+  await t.fn();
+  assert.equal(t.S.saved, '');
+  assert.deepEqual(t.rendered, ['The link is in the address bar.', '']);
+  assert.equal(t.button.textContent, 'Copied');
+});
+
 test('the status bar: Share setup next to Save setup…, with and without the companion app connected; the link\'s message', () => {
-  const run = (connected, linkMsg = '') => {
+  let saveMsg = null;
+  const run = (connected, linkMsg = '', saved = '') => {
     let out = null;
-    const S = { current: { kind: 'default' }, mine: [], saveFile: null, saveStatus: 'idle', saved: '', saveError: '', linkMsg,
+    const S = { current: { kind: 'default' }, mine: [], saveFile: null, saveStatus: 'idle', saved, saveError: '', linkMsg,
       comp: { state: connected ? 'connected' : 'idle' } };
     new Function('$', 'h', 'S', 'DEV', 'COMPANION', 'SAVE_FILE', 'SAVES_PATH', 'NO_SAVE', 'openSaveFile', 'closeSaveFile', 'saveClicked',
       'shareClicked', 'companionLine', 'SHARE_LABEL', `${body('renderStatus')}\nreturn renderStatus;`)(
@@ -258,6 +312,7 @@ test('the status bar: Share setup next to Save setup…, with and without the co
     const buttons = find(saveAs[0], n => n.tag === 'button');
     assert.deepEqual(buttons.map(b => [text(b), b.attrs.class]), [['Share setup', 'act'], ['Save setup…', 'act']]);
     assert.equal(buttons[0].attrs.onclick, 'share!');
+    saveMsg = find(saveAs[0], n => n.attrs.id === 'save-msg')[0];
     const msg = find(saveAs[0], n => n.attrs.id === 'link-msg')[0];
     assert.equal(msg.attrs.role, 'status');
     assert.equal(msg.attrs.class, 'savemsg bad');
@@ -266,6 +321,11 @@ test('the status bar: Share setup next to Save setup…, with and without the co
   assert.equal(run(true), '');
   assert.equal(run(false), '');
   assert.equal(run(false, 'This link does not hold a setup for this car.'), 'This link does not hold a setup for this car.');
+  // the refused clipboard's line: where the page says why it cannot save, looking like a done message, in both layouts
+  for (const connected of [true, false]) {
+    run(connected, '', 'The link is in the address bar.');
+    assert.deepEqual([text(saveMsg), saveMsg.attrs.class, saveMsg.attrs.role], ['The link is in the address bar.', 'savemsg good', 'status']);
+  }
 });
 
 test('picking a setup clears the link\'s message', () => {
@@ -287,4 +347,27 @@ test('a link\'s setup as setupOf gives it: from the list of links, with its entr
   assert.deepEqual(own, { name: 'Loose & fast', values: entry.values, surface: 'Gravel', track: null, version: null, index: null, entry });
   assert.notEqual(own.values, entry.values, 'a copy: an edit does not change the link\'s values');
   assert.equal(setupOf({ kind: 'link', key: 'gone' }), null);
+});
+
+test('a drive file opened while a link setup is listed: the same setup is matched to the link entry', async () => {
+  const { driveSetupChoice } = await import('../js/setups/drivesetup.js');
+  const car = { params: data.params, setups: data.setups, compounds: data.compounds, surfaces: ['Tarmac', 'Gravel', 'Snow'], paramsFor, compoundFor };
+  const entry = driveSetupOwn(readDriveSetup(decodeShare(goodHash, data.params)), car);
+  const page = links => {
+    const S = { data, mine: [], links };
+    return new Function('S', 'driveEntries', 'settle', 'paramsFor', 'valuesFromSave',
+      [body('setupOf'), body('driveSetupAsOwn'), body('listForDrive'), 'return listForDrive;'].join('\n'))(S, () => [], settle, paramsFor, () => ({}));
+  };
+  // the setup a drive file saved with the link's setup on screen holds (saveDrive): its name, surface, values, tyres
+  const file = { name: entry.name, surface: entry.surface, values: { ...entry.values }, compound: 'GravelMedium' };
+  const list = page([entry])();
+  assert.deepEqual(list[0].src, { kind: 'link', key: entry.key }, 'first, as in the list');
+  assert.deepEqual(driveSetupChoice(file, car, list), { src: { kind: 'link', key: entry.key }, compound: 'GravelMedium' });
+  // a drive with another value: its own entry, as before
+  const other = { ...file, values: { ...file.values, 'Dampers.Front.SlowBump': 3000 } };
+  assert.equal(driveSetupChoice(other, car, list).src.kind, 'drive');
+  // no link opened: the list handed over is the defaults (and the own setups), exactly as before
+  const none = page([])();
+  assert.deepEqual(none.map(x => x.src), data.setups.map(d => ({ kind: 'default', key: d.name })));
+  assert.equal(driveSetupChoice(file, car, none).src.kind, 'drive');
 });

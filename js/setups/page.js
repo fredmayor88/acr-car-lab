@@ -151,6 +151,7 @@ let standIn = null;
 function rememberCurrent() {
   if (!S.current) return;
   standIn = null; // what is on screen is now what the browser keeps
+  forgetShareFallback(); // the setup on screen changed: a link Share setup left in the address is no longer it
   const e = S.current.kind === 'drive' || S.current.kind === 'link' ? S.current.entry : null;
   writeCurrent(slug, { kind: S.current.kind, key: S.current.key, values: S.current.values, compound: S.compound,
     ...(e ? { setup: { name: e.name, surface: e.surface, values: e.values, compound: e.compound } } : {}) });
@@ -869,9 +870,11 @@ function driveCar() {
     surfaces: [...new Set([...S.data.setups.map(d => d.surface), ...allSurfaces()])], paramsFor, compoundFor };
 }
 
-/** The page's list setups, in the list's order, as drivesetup.js compares them: { src, name, surface, values }. */
+/** The page's list setups, in the list's order, as drivesetup.js compares them: { src, name, surface, values }. A
+ *  link's setups come first, as in the list; with none opened, the defaults and the own setups as before. */
 function listForDrive() {
-  return [...S.data.setups.map(d => ({ kind: 'default', key: d.name })), ...S.mine.map(s => ({ kind: 'save', key: s.time.getTime() + s.name }))]
+  return [...S.links.map(e => ({ kind: 'link', key: e.key })),
+    ...[...S.data.setups.map(d => ({ kind: 'default', key: d.name })), ...S.mine.map(s => ({ kind: 'save', key: s.time.getTime() + s.name }))]]
     .map(src => ({ src, ...setupOf(src) }));
 }
 
@@ -909,7 +912,7 @@ function selectDriveSetup() {
 
 const SHARE_LABEL = 'Share setup';
 // where the browser refuses the clipboard (the link is put into the address bar): not approved yet, kept here alone
-const SHARE_REFUSED = 'The link is in the address bar';
+const SHARE_REFUSED = 'The link is in the address bar.';
 const LINK_BAD = 'This link does not hold a setup for this car.';
 
 /** The hash of a link that holds the setup on screen: its name, its surface, the tyres selected and its values as
@@ -919,25 +922,42 @@ function shareHash() {
     S.data.params);
 }
 
+// The hash Share setup put into the address bar itself (the clipboard refused), while it may still be there; else null.
+let sharedInAddress = null;
+
 /**
- * Share setup: the link to the clipboard, and "Copied" on the button for a moment (as app.js copyButton); where the
- * browser refuses the clipboard, the link into the address bar and the button says so for a moment. Not narrower
- * meanwhile, so nothing next to it moves. Also while a drive is loaded: it changes nothing on the page.
+ * Share setup: the link to the clipboard, and "Copied" on the button for a moment (as app.js copyButton), not narrower
+ * meanwhile, so nothing next to it moves. Where the browser refuses the clipboard, the link goes into the address bar
+ * and the line beside the buttons says so (the button keeps its text) until the setup on screen changes or the next
+ * click. Also while a drive is loaded: it changes nothing on the page.
  */
-async function shareClicked(e) {
-  const button = e.currentTarget;
+async function shareClicked() {
   trackEvent('setups-share');
+  if (S.saved === SHARE_REFUSED) { S.saved = ''; renderStatus(); } // the next click: that line goes
   const hash = shareHash();
-  let text = 'Copied';
   try {
     await navigator.clipboard.writeText(`${location.origin}${location.pathname}${hash}`);
   } catch {
     history.replaceState(history.state, '', hash);
-    text = SHARE_REFUSED;
+    sharedInAddress = hash;
+    S.saved = SHARE_REFUSED;
+    renderStatus();
+    return;
   }
+  const button = $('#share-setup'); // the bar may have been drawn again meanwhile
+  if (!button) return;
   button.style.minWidth = `${button.offsetWidth}px`;
-  button.textContent = text;
+  button.textContent = 'Copied';
   setTimeout(() => { button.textContent = SHARE_LABEL; button.style.minWidth = ''; }, 1500);
+}
+
+/** The setup on screen changed (rememberCurrent): the line about a link in the address bar goes, and so does that link
+ *  from the address if the address still holds exactly the hash Share setup put there (a reload would open it). */
+function forgetShareFallback() {
+  if (S.saved === SHARE_REFUSED) S.saved = '';
+  if (sharedInAddress === null) return;
+  if (location.hash === sharedInAddress) history.replaceState(history.state, '', location.pathname + location.search);
+  sharedInAddress = null;
 }
 
 /** A link's setup into the list: first, once (by its key). */

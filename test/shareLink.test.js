@@ -201,6 +201,21 @@ test('reading: unknown keys are ignored; a number the page would not take, or no
   assert.equal(open(`${base}&fss=${p.min + p.step * 2 + p.step * 0.1}`, stratos).values[fss], p.min + p.step * 2);
 });
 
+test('reading: a number too large to be finite (1e400) is left out, and the rest of the link is still read', () => {
+  const fss = 'Suspensions.Front.SpringStiffness', rss = 'Suspensions.Rear.SpringStiffness', rlf = 'Differentials.Rear.LSDFrictionPlates';
+  for (const v of ['1e400', '-1e400', '1E400']) {
+    const hash = `#setup=1&n=Big&s=Gravel&t=GravelHard&fss=${v}&rss=50000&rlf=3`;
+    assert.deepEqual(decodeShare(hash, stratos.params).values, { [rss]: 50000, [rlf]: 3 }, v);
+    const own = open(hash, stratos);
+    assert.ok(own, `${v}: the link still holds a setup`);
+    assert.equal(own.name, 'Big');
+    assert.equal(own.compound, 'GravelHard');
+    assert.equal(own.values[fss], gravel.values[fss], `${v}: the default in its place`);
+    assert.equal(own.values[rss], 50000);
+    assert.equal(own.values[rlf], 3);
+  }
+});
+
 test('a link the page cannot use, and a hash that is no setup link', () => {
   const ok = encodeShare(shown(stratos, gravel), stratos.params);
   assert.ok(open(ok, stratos));
@@ -249,4 +264,11 @@ test('the name: cut to 100 characters, and every character comes back', () => {
   // a name cut in the middle of an emoji is still written
   const cut = `${'b'.repeat(99)}🚗`.slice(0, 100);
   assert.doesNotThrow(() => encodeShare({ ...shown(stratos, gravel), name: cut }, stratos.params));
+});
+
+test('the module and its tests hold no replacement character, only its escape', () => {
+  for (const path of ['../js/setups/sharelink.js', './shareLink.test.js', './shareLinkPage.test.js']) {
+    assert.ok(!readFileSync(new URL(path, import.meta.url), 'utf8').includes(String.fromCharCode(0xfffd)), path);
+  }
+  assert.ok(readFileSync(new URL('../js/setups/sharelink.js', import.meta.url), 'utf8').includes("'" + String.fromCharCode(92) + "uFFFD'"));
 });

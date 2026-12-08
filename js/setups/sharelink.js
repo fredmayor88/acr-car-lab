@@ -90,7 +90,7 @@ const KEY_OF = new Map(Object.entries(SHARE_KEYS));
 export const shareKey = id => KEY_OF.get(id) ?? id;
 
 /** A text without lone surrogates (a name cut in the middle of an emoji), which encodeURIComponent refuses. */
-const wellFormed = s => s.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '�');
+const wellFormed = s => s.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '\uFFFD');
 
 /** A text as a query string writes it (a space as `+`), except that `/` stays as it is: an option id such as `39//8`. */
 function enc(s) {
@@ -144,10 +144,14 @@ function writeValue(p, v) {
 
 const NUMBER = /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i; // as model.js parse reads a typed number
 
-/** A value read from the link (already decoded), or undefined when it is not one of the setting's kind. Whether the
- *  car accepts it on the surface is the page's to decide (drivesetup.js). */
+/** A value read from the link (already decoded), or undefined when it is not one of the setting's kind (a number too
+ *  large to be finite, 1e400, is none either). Whether the car accepts it on the surface is the page's to decide
+ *  (drivesetup.js). */
 function readValue(p, text) {
-  if (isNumeric(p)) return NUMBER.test(text) ? Number(text) : undefined;
+  if (isNumeric(p)) {
+    const v = NUMBER.test(text) ? Number(text) : NaN;
+    return Number.isFinite(v) ? v : undefined;
+  }
   if (p.kind === 'bool') return text === '1' || text === 'true' ? true : text === '0' || text === 'false' ? false : undefined;
   if (allOptions(p).some(o => o.id === text)) return text;
   return codesOf(p).get(text);
