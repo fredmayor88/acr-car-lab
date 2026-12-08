@@ -1193,7 +1193,7 @@ function renderReadout(snap, arb) {
       h('td', { class: stop ? 'onstop' : 'dim' }, stop || '—'));
   };
   const order = [['front', 1], ['front', -1], ['rear', 1], ['rear', -1]]; // left before right
-  // a drive that does not fit the selected setup: the sentence of the bar again, and what the setup decides is greyed
+  // a drive that does not fit the selected setup: the sentence of the bar again, and every value of the table is greyed (the row names and the head stay)
   const warn = S.replay ? checkText(S.replay.check) : '';
   box.classList.toggle('offsetup', Boolean(warn));
   // collapsed: one short line, room for the button (outside the box), the word, and the warning whenever there is one

@@ -1015,9 +1015,16 @@ test('drive round 32: the table of values says when the setup is not the one dri
   const rules = [...css.replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{}]+)\{([^}]*)\}/g)].map(m => [m[1].trim(), m[2]]).filter(([sel]) => sel.includes('.offsetup'));
   const grey = rules.filter(([, body]) => body.includes('var(--muted-text)') && body.includes('opacity:.55'));
   const names = grey.flatMap(([sel]) => sel.split(',').map(s => s.trim()));
-  for (const n of [2, 3, 5]) assert.ok(names.includes(`.readout.offsetup .simtable td:nth-child(${n})`), `cell ${n}`);
+  for (const n of [2, 3, 4, 5]) assert.ok(names.includes(`.readout.offsetup .simtable td:nth-child(${n})`), `cell ${n}`);
   assert.ok(names.includes('.readout.offsetup .arbline'));
-  assert.ok(!rules.some(([sel]) => /nth-child\(4\)|nth-child\(1\)|thead|\bth\b|\.readwarn/.test(sel)), 'the load column, the names, the head and the warning stay');
+  assert.ok(!rules.some(([sel]) => /nth-child\(1\)|thead|\bth\b|\.readwarn/.test(sel)), 'the names, the head and the warning stay');
+  // round 66: the tyre column is greyed through the same rule (one rule with these declarations), and `in the air` loses its accent
+  assert.equal(grey.length, 1, 'one grey rule, no second rule with the same declarations');
+  const air = rules.find(([sel]) => /\.air\b/.test(sel));
+  assert.ok(air, 'a rule under .offsetup for .air');
+  assert.match(air[0], /^\.readout\.offsetup \.simtable \.air$/); // 0,4,0 against .simtable .air 0,2,0
+  assert.match(air[1], /color:var\(--muted-text\)/);
+  assert.doesNotMatch(air[1], /opacity/, 'the cell is greyed already');
   const stop = rules.find(([sel]) => sel.includes('td.onstop'));
   assert.ok(stop, 'a stop cell rule under .offsetup');
   assert.match(stop[0], /^\.readout\.offsetup \.simtable td\.onstop$/); // 0,4,1 against .simtable td.onstop 0,2,1

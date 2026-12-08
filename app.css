@@ -514,16 +514,17 @@ a.act{text-decoration:none}
 .readout[hidden]{display:none}
 .readout .arbline{margin:4px 0 0;font:11px "SF Mono",Menlo,Consolas,monospace;color:var(--muted-text)}
 /* a drive that does not fit the selected setup: the warning line over the table, and what the setup decides greyed
-   (travel and its bar, spring force, stops, anti-roll bars); the load column is recorded and stays. Each selector
-   has three classes and a pseudo-class or more, so it wins over `.simtable td.onstop` / `td.dim` (0,2,1) and
-   `.readout .arbline` (0,2,0) */
+   (travel and its bar, spring force, stops, the tyre's load and squash, anti-roll bars); only the row names, the head
+   and the warning line stay. Each selector has three classes and a pseudo-class or more, so it wins over
+   `.simtable td.onstop` / `td.dim` (0,2,1), `.simtable .air` (0,2,0) and `.readout .arbline` (0,2,0) */
 .readout .readwarn{margin:0;font-size:11.5px}
 /* round 60: open, the warning line starts after the collapse button, which stays in the box's top left corner. Fix 1: its
    text on an 18 px line, the button's height, and 6 px under it, as under the head row's text; the head row is under it,
    at 7 + 24 px */
 .readout > .readwarn{padding-left:22px;line-height:18px;padding-bottom:6px}
-.readout.offsetup .simtable td:nth-child(2),.readout.offsetup .simtable td:nth-child(3),.readout.offsetup .simtable td:nth-child(5),
+.readout.offsetup .simtable td:nth-child(2),.readout.offsetup .simtable td:nth-child(3),.readout.offsetup .simtable td:nth-child(4),.readout.offsetup .simtable td:nth-child(5),
 .readout.offsetup .arbline{color:var(--muted-text);opacity:.55}
+.readout.offsetup .simtable .air{color:var(--muted-text)}
 .readout.offsetup .simtable td.onstop{color:var(--muted-text);font-weight:400}
 /* the ? of the table of values: over the empty first head cell (lower when the warning line is above the table), and
    its panel under the box. The wrapper lets the pointer through, so both ask for it. No older rule reaches them: they
