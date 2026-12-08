@@ -905,6 +905,13 @@
     "thickness": 0.02539999969303608,
     "effRadius": 0.13300000131130219
    }
+  },
+  "running": {
+   "extraKg": 316.1,
+   "frontShare": 0.6018
+  },
+  "replay": {
+   "carModel": "Lancia Delta Integrale Evo"
   }
  },
  "stages": [

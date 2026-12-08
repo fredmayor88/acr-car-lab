@@ -911,6 +911,13 @@
     "thickness": 0.029999999329447746,
     "effRadius": 0.16699999570846558
    }
+  },
+  "running": {
+   "extraKg": 288.6,
+   "frontShare": 0.5604
+  },
+  "replay": {
+   "carModel": "Citroen Xsara WRC"
   }
  },
  "stages": [

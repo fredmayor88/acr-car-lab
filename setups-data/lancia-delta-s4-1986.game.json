@@ -827,6 +827,13 @@
     "thickness": 0.02539999969303608,
     "effRadius": 0.12600000202655792
    }
+  },
+  "running": {
+   "extraKg": 273.8,
+   "frontShare": 0.4437
+  },
+  "replay": {
+   "carModel": "Lancia Delta S4"
   }
  },
  "stages": [

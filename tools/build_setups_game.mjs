@@ -34,6 +34,11 @@ const REPLAY = {
   'peugeot-208-rally4': { carModel: 'Peugeot 208 Rally4' },
   'lancia-037-evoluzione-2-1984': { carModel: 'Lancia 037' },
   'fiat-124-abarth-rally-16v-1974': { carModel: 'FIAT Abarth 124 Rally' },
+  'lancia-delta-s4-1986': { carModel: 'Lancia Delta S4' },
+  'audi-quattro-gr4-1981': { carModel: 'Audi Quattro Gr4' },
+  'lancia-delta-integrale-evoluzione-1992': { carModel: 'Lancia Delta Integrale Evo' },
+  'subaru-impreza-555-s3-1993': { carModel: 'Subaru Impreza S3' },
+  'citroen-xsara-wrc-2003': { carModel: 'Citroen Xsara WRC' },
 };
 
 // What a recording of the running game measured about a car, written into it as `car.running`:
@@ -46,6 +51,8 @@ const REPLAY = {
 // tarmac stage (2026-12-08), on each car's untouched `Tarmac · Balanced` setup.
 // The Peugeot 306 Maxi, the Peugeot 208 Rally4, the Lancia 037 and the Fiat 124 Abarth: the same
 // recording date, one standstill each, the last two seconds of it, once the car had settled.
+// The Lancia Delta S4, the Audi Quattro, the Lancia Delta Integrale, the Subaru Impreza and the
+// Citroën Xsara WRC: the same again, on the same recording date, each on its untouched Tarmac default.
 const RUNNING = {
   'skoda-fabia-rs-rally2-2022': { extraKg: 322.8, frontShare: 0.5557 },
   'fiat-131-abarth-1976': { extraKg: 268.4, frontShare: 0.5199 },
@@ -54,6 +61,11 @@ const RUNNING = {
   'peugeot-208-rally4': { extraKg: 254.7, frontShare: 0.5425 },
   'lancia-037-evoluzione-2-1984': { extraKg: 263.8, frontShare: 0.4454 },
   'fiat-124-abarth-rally-16v-1974': { extraKg: 203.0, frontShare: 0.5705 },
+  'lancia-delta-s4-1986': { extraKg: 273.8, frontShare: 0.4437 },
+  'audi-quattro-gr4-1981': { extraKg: 289.3, frontShare: 0.5983 },
+  'lancia-delta-integrale-evoluzione-1992': { extraKg: 316.1, frontShare: 0.6018 },
+  'subaru-impreza-555-s3-1993': { extraKg: 295.1, frontShare: 0.5867 },
+  'citroen-xsara-wrc-2003': { extraKg: 288.6, frontShare: 0.5604 },
 };
 
 const read = p => JSON.parse(readFileSync(new URL(p, ROOT), 'utf8'));

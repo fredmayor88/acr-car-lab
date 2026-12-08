@@ -850,6 +850,13 @@
     "thickness": 0.02539999969303608,
     "effRadius": 0.13699999451637268
    }
+  },
+  "running": {
+   "extraKg": 295.1,
+   "frontShare": 0.5867
+  },
+  "replay": {
+   "carModel": "Subaru Impreza S3"
   }
  },
  "stages": [

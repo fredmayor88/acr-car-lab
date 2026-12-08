@@ -814,6 +814,13 @@
     "thickness": 0.02800000086426735,
     "effRadius": 0.12700000405311584
    }
+  },
+  "running": {
+   "extraKg": 289.3,
+   "frontShare": 0.5983
+  },
+  "replay": {
+   "carModel": "Audi Quattro Gr4"
   }
  },
  "stages": [

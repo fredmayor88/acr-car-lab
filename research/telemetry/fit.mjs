@@ -96,7 +96,7 @@ if (dh.length > 100) {
   console.log(`   heading against the contact points' forward: half within ${deg(q(dh, .5))} deg, 95% within ${deg(q(dh, .95))}   (expected under 0.5: heading = atan2(-forward.x, forward.z); a wrong formula gives 90 or 180)`);
   console.log(`   pitch against the ground's slope: r ${P.r.toFixed(2)}, slope ${P.slope.toFixed(2)}   (expected both positive, near 1 on a hilly stage: pitch positive = nose up)`);
   console.log(`   roll against the ground's side slope: r ${R.r.toFixed(2)}, slope ${R.slope.toFixed(2)}   (expected both positive: roll positive = left side down; near 1 on a cambered road, lower where the body rolls on its springs)`);
-  console.log(`   front wheels' steering against steerAngle: r ${S.r.toFixed(3)}, ${deg(S.slope)} deg per unit   (expected r near -1 and between about -25 and -35 depending on the car: steerAngle positive = to the right; tyreContactHeading points backwards)`);
+  console.log(`   front wheels' steering against steerAngle: r ${S.r.toFixed(3)}, ${deg(S.slope)} deg per unit   (expected r near -1 and between about -21 and -35 depending on the car: steerAngle positive = to the right; tyreContactHeading points backwards)`);
 }
 
 // the tyre: damping and stiffness, fitted

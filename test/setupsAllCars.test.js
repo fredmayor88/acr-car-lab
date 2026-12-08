@@ -125,10 +125,10 @@ test('the loaded weight: the Skoda runs at its own measured weight and front sha
 
 test('the loaded weight: each car measured on a recording runs at its own weight and front share, and rests where it was recorded', () => {
   // the spring compression at rest by the model, against the recorded axle means at standstill
-  // (2026-12-08: the Tarmac default on an Alsace stage). The Mini's springs and its rear ring are
-  // the car's own, taken as the page takes them. A case: the slug, its running weight, its data
-  // mass and its fuel in litres, each spring's load in N, the recorded rest in mm
-  // and the margin for it in mm
+  // (2026-12-08: the Tarmac default on an Alsace stage). Only the Mini's spring rate is the car's
+  // own (its setup has none), taken as the page takes it; both of its rings are in its setups. A
+  // case: the slug, its running weight, its data mass and its fuel in litres, each spring's load in
+  // N, the recorded rest in mm and the margin for it in mm
   const cases = [
     ['fiat-131-abarth-1976', { extraKg: 268.4, frontShare: 0.5199 }, 875.1, 46, { front: 2528.8, rear: 2335.0 }, { front: 71.5, rear: 97.6 }, 2.5],
     ['mini-cooper-s-1964', { extraKg: 193.8, frontShare: 0.6034 }, 588.0, 20, { front: 2061.5, rear: 1355.1 }, { front: 16.3, rear: 10.9 }, 1],
@@ -136,6 +136,11 @@ test('the loaded weight: each car measured on a recording runs at its own weight
     ['peugeot-208-rally4', { extraKg: 254.7, frontShare: 0.5425 }, 984.6, 20, { front: 2931.4, rear: 2472.5 }, { front: 66.4, rear: 62.1 }, 1],
     ['lancia-037-evoluzione-2-1984', { extraKg: 263.8, frontShare: 0.4454 }, 870.1, 46, { front: 2134.5, rear: 2658.1 }, { front: 43.9, rear: 67.4 }, 1],
     ['fiat-124-abarth-rally-16v-1974', { extraKg: 203.0, frontShare: 0.5705 }, 860.6, 20, { front: 2633.2, rear: 1982.3 }, { front: 35.1, rear: 45.9 }, 1],
+    ['lancia-delta-s4-1986', { extraKg: 273.8, frontShare: 0.4437 }, 870.1, 46, { front: 2128.4, rear: 2668.2 }, { front: 43.2, rear: 60.8 }, 1.5],
+    ['audi-quattro-gr4-1981', { extraKg: 289.3, frontShare: 0.5983 }, 1065.35, 20, { front: 3423.9, rear: 2299.2 }, { front: 71.9, rear: 48.9 }, 1],
+    ['lancia-delta-integrale-evoluzione-1992', { extraKg: 316.1, frontShare: 0.6018 }, 1054.7, 0, { front: 3484.8, rear: 2306.2 }, { front: 55.9, rear: 48.6 }, 1],
+    ['subaru-impreza-555-s3-1993', { extraKg: 295.1, frontShare: 0.5867 }, 1097.7, 20, { front: 3508.4, rear: 2472.0 }, { front: 62.4, rear: 51.7 }, 1],
+    ['citroen-xsara-wrc-2003', { extraKg: 288.6, frontShare: 0.5604 }, 1128.5, 0, { front: 3393.6, rear: 2661.9 }, { front: 76.7, rear: 57.7 }, 1.2],
   ];
   for (const [slug, running, dataMass, litres, springN, recorded, margin] of cases) {
     const { data, game, axles } = load(slug);
@@ -159,10 +164,11 @@ test('the loaded weight: each car measured on a recording runs at its own weight
 });
 
 const MEASURED = ['skoda-fabia-rs-rally2-2022', 'fiat-131-abarth-1976', 'mini-cooper-s-1964', 'peugeot-306-ii-maxi-1997',
-  'peugeot-208-rally4', 'lancia-037-evoluzione-2-1984', 'fiat-124-abarth-rally-16v-1974'];
+  'peugeot-208-rally4', 'lancia-037-evoluzione-2-1984', 'fiat-124-abarth-rally-16v-1974', 'lancia-delta-s4-1986',
+  'audi-quattro-gr4-1981', 'lancia-delta-integrale-evoluzione-1992', 'subaru-impreza-555-s3-1993', 'citroen-xsara-wrc-2003'];
 
 test('the loaded weight of every car without a measurement of its own: exactly the old formula', () => {
-  // 13 cars, the Stratos with them: it has no `running` entry either; its 230.7 kg is the constant
+  // 8 cars, the Stratos with them: it has no `running` entry either; its 230.7 kg is the constant
   let seen = 0;
   for (const slug of cars) {
     const { game } = load(slug);
@@ -173,7 +179,7 @@ test('the loaded weight of every car without a measurement of its own: exactly t
     assert.deepEqual(sprungLoads(game), { front: sprung * game.frontWeight * 9.81 / 2, rear: sprung * (1 - game.frontWeight) * 9.81 / 2 }, slug);
     seen++;
   }
-  assert.equal(seen, 13);
+  assert.equal(seen, 8);
 });
 
 test('the static travel under another load: left out, the axle load; more load, more travel', () => {
@@ -291,7 +297,8 @@ test('the spring: the Mini alone rises in rate, the others are straight', () => 
 test('press and lift: every car settles where the static measurement puts it, and a live axle rolls softer than it heaves', () => {
   for (const slug of ['alfa-romeo-gta-1300-junior-1972', 'mini-cooper-s-1964', 'subaru-impreza-555-s3-1993', 'alpine-a110-1-8-1973',
     'skoda-fabia-rs-rally2-2022', 'fiat-131-abarth-1976', 'peugeot-306-ii-maxi-1997', 'peugeot-208-rally4',
-    'lancia-037-evoluzione-2-1984', 'fiat-124-abarth-rally-16v-1974']) {
+    'lancia-037-evoluzione-2-1984', 'fiat-124-abarth-rally-16v-1974', 'lancia-delta-s4-1986', 'audi-quattro-gr4-1981',
+    'lancia-delta-integrale-evoluzione-1992', 'citroen-xsara-wrc-2003']) {
     const { data, game, axles } = load(slug);
     const v = data.setups[0].values, sims = {}, rest = {};
     for (const w of ['front', 'rear']) {
@@ -329,8 +336,9 @@ function bodyOf(slug) {
 
 test("the body simulation balances about where the sprung loads balance: the centre of the data for a car without a measured split, wheelbase × (measured share − data's share) from it for one with", () => {
   // sprungLoads splits by running.frontShare and the positions are zf = wb (1 - frontWeight), zr = -wb frontWeight,
-  // so the balance point is exactly wb (frontShare - frontWeight). The Lancia 037 is the one car so far whose
-  // measured share is above its data's: its balance point is in front of the data's centre.
+  // so the balance point is exactly wb (frontShare - frontWeight). The Lancia 037 and the Lancia Delta S4
+  // are the cars whose measured share is above their data's: their balance point is in front of the
+  // data's centre.
   for (const slug of cars) {
     const { game } = load(slug);
     const z0 = bodyOf(slug).z0;
@@ -340,6 +348,7 @@ test("the body simulation balances about where the sprung loads balance: the cen
   const skoda = bodyOf('skoda-fabia-rs-rally2-2022').z0;
   assert.ok(skoda > -0.030 && skoda < -0.028, `Skoda ${skoda}`);
   assert.ok(bodyOf('lancia-037-evoluzione-2-1984').z0 > 0);
+  assert.ok(bodyOf('lancia-delta-s4-1986').z0 > 0);
 });
 
 test('the body of the Skoda, left alone for a few seconds, stays within 0.1 mm of its static rest at all four corners', () => {

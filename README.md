@@ -78,10 +78,9 @@ checked against the running game; what differs on the other cars is listed under
   which the game also accepts. It adds the setup to `CarSetupsDataSaveSlot.sav` as a new entry;
   nothing already in the file changes. The page then shows the setup just saved (its values are
   no longer unsaved changes).
-- **Replay a drive** (eight cars for now: the Lancia Stratos, the Lancia 037, the Skoda Fabia RS Rally2, the Fiat
-  131 Abarth, the Fiat 124 Abarth, the Mini Cooper S, the Peugeot 306 Maxi and the Peugeot 208
-  Rally4; every other car's page says so and asks the
-  app nothing): a row under the 3D view, part of its panel. While the game runs, the [companion
+- **Replay a drive** (13 of the 20 cars for now; not yet the Alpine A110, the Alfa Romeo GTA, the Lancia Fulvia, the
+  Lancia Delta S4 Evo2, the Hyundai i20 Rally2, the Peugeot 206 WRC and the VW Polo R5; every
+  other car's page says so and asks the app nothing): a row under the 3D view, part of its panel. While the game runs, the [companion
   app](#companion-app) keeps the last 20 minutes of the game's driving data (15 with app 0.2.0); with the app connected,
   **Replay a drive** lists the drives in it, newest first: the stage, when the drive started, how
   long it took and how far it went (a pause in the game is left out; a drive of another car is
@@ -147,7 +146,7 @@ How the numbers are made:
 - **Weight.** Each car carries its data mass, the fuel its data starts it with, and the crew: 230.7
   kg, measured on the Stratos in the running game (its total, less its data mass and its fuel, plus
   what its springs hold beyond that at rest) and taken to be the same on every car that was not
-  measured. Seven more cars were measured too, each with its own weight (193.8 to 322.8 kg) and its
+  measured. Twelve more cars were measured too, each with its own weight (193.8 to 322.8 kg) and its
   own front share of the sprung weight; the table "Cars measured in the running game" in
   [`research/game-assumptions.md`](research/game-assumptions.md) has each car's numbers. Less the
   four hubs, split front to rear by the car's centre of gravity (on a measured car, its measured
