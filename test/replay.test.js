@@ -350,6 +350,51 @@ test('the bar pushes up on the more compressed side of its axle and down on the 
   assert.ok(right < none && none < wrong, `${right} < ${none} < ${wrong}`);
 });
 
+// The Mini Cooper S (ACR 0.7, 2026-12-08), standing at the start line of a tarmac stage on its
+// `Tarmac · Balanced` default (soft tarmac tyres). Its springs (a progressive rate) and its rear
+// ring are the car's own: the setup has neither, and the page takes them from the car.
+const miniStill = fixture('replay-mini-still.bin');
+const miniCar = JSON.parse(readFileSync(new URL('../setups-data/mini-cooper-s-1964.game.json', import.meta.url), 'utf8')).car;
+const miniTarmac = JSON.parse(readFileSync(new URL('../setups-data/mini-cooper-s-1964.json', import.meta.url), 'utf8'))
+  .setups.find(s => s.name === 'Tarmac · Balanced').values;
+const miniAxles = { front: new Axle(miniCar, 'front'), rear: new Axle(miniCar, 'rear') };
+const mini = (kScale = 1) => ({
+  car: miniCar,
+  axles: miniAxles,
+  setup: Object.fromEntries(['Front', 'Rear'].map(A => {
+    const w = A.toLowerCase(), ax = miniAxles[w];
+    return [w, { ring: miniTarmac[`Suspensions.${A}.AdjusterRing`] ?? ax.ring0, k: (miniTarmac[`Suspensions.${A}.SpringStiffness`] ?? ax.k0) * kScale, rod: 0,
+      arb: miniTarmac[`Axles.${A}.ARBStiffness`] }];
+  })),
+  tyres: { front: miniCar.compounds.TarmacSoft.front.tyre, rear: miniCar.compounds.TarmacSoft.rear.tyre },
+  pressure: { front: miniTarmac['Wheels.Front.TyrePressure'], rear: miniTarmac['Wheels.Rear.TyrePressure'] },
+});
+
+test('the Mini fixture: a standstill on tarmac, on its Tarmac · Balanced values and the own spring rate of the car', () => {
+  assert.equal(miniStill.n, 450);
+  for (let i = 0; i < miniStill.n; i++) assert.ok(miniStill.speedKmh[i] < 0.5);
+  assert.equal(miniTarmac['Suspensions.Front.SpringStiffness'], undefined);
+  assert.equal(miniTarmac['Suspensions.Front.AdjusterRing'] > 0, true);
+  const m = mini();
+  assert.equal(m.setup.front.k, miniAxles.front.k0);
+  assert.equal(m.setup.rear.k, miniAxles.rear.k0);
+  assert.deepEqual([m.setup.front.arb, m.setup.rear.arb], [2500, 3500]);
+});
+
+test('the Mini: with the own spring rate of the car the driven setup fits, under 3 mm', () => {
+  const c = checkSetup(miniStill, mini());
+  assert.equal(c.state, 'fits');
+  assert.ok(c.mm < 3, `${c.mm} mm`);
+  assert.equal(c.held, 0);
+});
+
+test('the Mini: a spring rate 1.5 times its own is off, by 4 to 6 mm', () => {
+  // not 20 % higher: the Mini's spring is stiff, and 20 % moves its rest by 2.3 mm, inside FIT_MM
+  const c = checkSetup(miniStill, mini(1.5));
+  assert.equal(c.state, 'off');
+  assert.ok(c.mm > 4 && c.mm < 6, `${c.mm} mm`);
+});
+
 test('the body frame sits at the loaded radius of the tyres at the setup pressure, as the page draws it at rest', () => {
   // the static squash of a front tyre: the corner's sprung load and its hub's weight, at k for this psi
   const axle = given.axles.front, tyre = given.tyres.front, load = axle.load + axle.hub.Mass * 9.81;

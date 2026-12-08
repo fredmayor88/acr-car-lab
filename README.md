@@ -16,7 +16,7 @@ factor is fitted, not read — see below.
 ## Setups tab
 
 **`<slug>/setups/`**, reached by the **Gearing · Setups** tabs under the car's name. All 20 cars
-have one. The Lancia Stratos is the car it was built on; it and the Skoda Fabia RS Rally2 are the two
+have one. The Lancia Stratos is the car it was built on; each car that offers the replay of a drive was
 checked against the running game; what differs on the other cars is listed under "What differs from car to car".
 
 - **Left:** a collapsible list: the game's default setups, and the player's own from the save
@@ -78,7 +78,8 @@ checked against the running game; what differs on the other cars is listed under
   which the game also accepts. It adds the setup to `CarSetupsDataSaveSlot.sav` as a new entry;
   nothing already in the file changes. The page then shows the setup just saved (its values are
   no longer unsaved changes).
-- **Replay a drive** (the Lancia Stratos and the Skoda Fabia RS Rally2, for now; every other car's page says so and asks the
+- **Replay a drive** (four cars for now: the Lancia Stratos, the Skoda Fabia RS Rally2, the Fiat 131 Abarth and the
+  Mini Cooper S; every other car's page says so and asks the
   app nothing): a row under the 3D view, part of its panel. While the game runs, the [companion
   app](#companion-app) keeps the last 20 minutes of the game's driving data (15 with app 0.2.0); with the app connected,
   **Replay a drive** lists the drives in it, newest first: the stage, when the drive started, how
@@ -144,9 +145,11 @@ How the numbers are made:
   kinematics turn it into degrees.
 - **Weight.** Each car carries its data mass, the fuel its data starts it with, and the crew:
   230.7 kg, measured on the Stratos in the running game (its total, less its data mass and its
-  fuel, plus what its springs hold beyond that at rest) and taken to be the same on every car that was not measured. The Skoda Fabia RS Rally2 was
-  measured too: 322.8 kg, with 55.6 % of the sprung weight in front (its data says 56.7 %).
-  Less the four hubs, split front to rear by the car's centre of gravity (on the Skoda, its
+  fuel, plus what its springs hold beyond that at rest) and taken to be the same on every car that was not measured. Three more cars were
+  measured too, each with its own front share of the sprung weight: the Skoda Fabia RS Rally2
+  322.8 kg and 55.6 % (its data says 56.7 %), the Fiat 131 Abarth 268.4 kg and 52.0 % (53.7 %), the
+  Mini Cooper S 193.8 kg and 60.3 % (62.6 %).
+  Less the four hubs, split front to rear by the car's centre of gravity (on a measured car, its
   measured split), that is what the
   springs hold (`sprungLoads` in `js/setups/derived.js`).
 - **Ride height** follows the game's code (`research/game-files/FINDINGS.md`): the spring's free
@@ -235,7 +238,7 @@ shares nothing. Values applied from the other tab are not counted as events.
   and ring (its physics data) hold at the design position, so those rest within a few
   millimetres of it on the matching default setup. The Lancia Fulvia and the Mini carry far more
   than that (their data springs hold about the dry car), and the page puts them lower, their
-  front ends on the bump rubbers. Only the rests of the Stratos and the Skoda Fabia RS Rally2 were measured in the running game.
+  front ends on the bump rubbers. Only the rests of the cars that offer the replay were measured in the running game.
 - **No ride-height points.** Ten cars' Blueprints have none (Audi Quattro, Fiat 124, Hyundai
   i20, Lancia 037, Delta Integrale, both Delta S4s, Fulvia, Mini, Subaru Impreza); the game then
   measures at the body's origin. Their collision boxes cannot stand in (their bottoms sit from

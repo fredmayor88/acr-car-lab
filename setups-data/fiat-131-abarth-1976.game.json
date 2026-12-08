@@ -829,6 +829,13 @@
     "thickness": 0.02,
     "effRadius": 0.10300000011920929
    }
+  },
+  "running": {
+   "extraKg": 268.4,
+   "frontShare": 0.5199
+  },
+  "replay": {
+   "carModel": "FIAT 131 Abarth"
   }
  },
  "stages": [

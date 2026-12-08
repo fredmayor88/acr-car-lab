@@ -28,6 +28,8 @@ if (!existsSync(PAKS)) throw new Error(`No game install at ${PAKS}: pass --paks 
 const REPLAY = {
   'lancia-stratos': { carModel: 'Lancia Stratos HF' },
   'skoda-fabia-rs-rally2-2022': { carModel: 'Skoda Fabia RS Rally2' },
+  'fiat-131-abarth-1976': { carModel: 'FIAT 131 Abarth' },
+  'mini-cooper-s-1964': { carModel: 'Mini Cooper S 1275' },
 };
 
 // What a recording of the running game measured about a car, written into it as `car.running`:
@@ -36,8 +38,12 @@ const REPLAY = {
 // to carry CREW_KG (js/setups/derived.js) and to split by its data's centre of gravity.
 // The Skoda: the recorded wheel loads at six standstills on two surfaces (2026-12-08), less the
 // hubs, over the cosine of the slope: 3348.7 N on each front spring and 2677.3 N on each rear one.
+// The Fiat 131 Abarth and the Mini Cooper S: the same, from one standstill each on an Alsace
+// tarmac stage (2026-12-08), on each car's untouched `Tarmac · Balanced` setup.
 const RUNNING = {
   'skoda-fabia-rs-rally2-2022': { extraKg: 322.8, frontShare: 0.5557 },
+  'fiat-131-abarth-1976': { extraKg: 268.4, frontShare: 0.5199 },
+  'mini-cooper-s-1964': { extraKg: 193.8, frontShare: 0.6034 },
 };
 
 const read = p => JSON.parse(readFileSync(new URL(p, ROOT), 'utf8'));

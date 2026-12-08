@@ -733,6 +733,13 @@
     "thickness": 0.009999999776482582,
     "effRadius": 0.08900000154972076
    }
+  },
+  "running": {
+   "extraKg": 193.8,
+   "frontShare": 0.6034
+  },
+  "replay": {
+   "carModel": "Mini Cooper S 1275"
   }
  },
  "stages": [

@@ -123,19 +123,47 @@ test('the loaded weight: the Skoda runs at its own measured weight and front sha
   }
 });
 
+test('the loaded weight: the Fiat 131 Abarth and the Mini Cooper S run at their own measured weight and front share, and rest where they were recorded', () => {
+  // the spring compression at rest by the model, against the recorded axle means at standstill
+  // (2026-12-08: the Tarmac default on an Alsace stage). The Mini's springs and its rear ring are
+  // the car's own, taken as the page takes them
+  const cases = [
+    ['fiat-131-abarth-1976', { extraKg: 268.4, frontShare: 0.5199 }, 875.1, { front: 2528.8, rear: 2335.0 }, { front: 71.5, rear: 97.6 }, 2.5],
+    ['mini-cooper-s-1964', { extraKg: 193.8, frontShare: 0.6034 }, null, { front: 2061.5, rear: 1355.1 }, { front: 16.3, rear: 10.9 }, 1],
+  ];
+  for (const [slug, running, dataMass, springN, recorded, margin] of cases) {
+    const { data, game, axles } = load(slug);
+    assert.deepEqual(game.running, running, slug);
+    if (dataMass) assert.ok(Math.abs(game.mass - dataMass) < 0.05, `${slug}: ${game.mass}`);
+    const total = game.mass + game.fuel.litres * game.fuel.density + game.running.extraKg;
+    assert.ok(Math.abs(total - (game.mass + game.fuel.litres * game.fuel.density + running.extraKg)) < 1e-9);
+    const loads = sprungLoads(game);
+    for (const w of ['front', 'rear']) {
+      assert.ok(Math.abs(loads[w] - springN[w]) < 1, `${slug} ${w}: ${loads[w]}`);
+      assert.equal(axles[w].load, loads[w]);
+    }
+    const v = data.setups.find(s => s.name === 'Tarmac · Balanced').values;
+    for (const w of ['front', 'rear']) {
+      const g = axles[w].values(given(v, w)), m = axles[w].measure(g, 0.3);
+      const x = axles[w].forces(m.travel, 0, g.ring, g.k).x * 1000;
+      assert.ok(Math.abs(x - recorded[w]) < margin, `${slug} ${w}: ${x} mm against ${recorded[w]}`);
+    }
+  }
+});
+
 test('the loaded weight of every car without a measurement of its own: exactly the old formula', () => {
-  // 19 cars, the Stratos with them: it has no `running` entry either; its 230.7 kg is the constant
+  // 17 cars, the Stratos with them: it has no `running` entry either; its 230.7 kg is the constant
   let seen = 0;
   for (const slug of cars) {
     const { game } = load(slug);
-    if (slug === 'skoda-fabia-rs-rally2-2022') continue;
+    if (['skoda-fabia-rs-rally2-2022', 'fiat-131-abarth-1976', 'mini-cooper-s-1964'].includes(slug)) continue;
     assert.equal(game.running, undefined, slug);
     const hubs = 2 * ((game.hub.front.Mass || 0) + (game.hub.rear.Mass || 0));
     const sprung = game.mass + (game.fuel?.litres ?? 0) * (game.fuel?.density ?? 0.74) + CREW_KG - hubs;
     assert.deepEqual(sprungLoads(game), { front: sprung * game.frontWeight * 9.81 / 2, rear: sprung * (1 - game.frontWeight) * 9.81 / 2 }, slug);
     seen++;
   }
-  assert.equal(seen, 19);
+  assert.equal(seen, 17);
 });
 
 test('the static travel under another load: left out, the axle load; more load, more travel', () => {
