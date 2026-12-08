@@ -18,8 +18,8 @@ const VIEWS = {
   rear: { yaw: Math.PI, pitch: 0.06 },
 };
 
-const DIST = 5; // the camera's distance when the view opens and after 3D, Front and Side (m)
-const DIST_TOP = 5.4; // the Top view looks from a little further
+const DIST = 5.6; // the camera's distance when the view opens and after 3D, Front and Side (m)
+const DIST_TOP = 6.3; // the Top view looks from a little further
 
 function rotY(a) { const c = Math.cos(a), s = Math.sin(a); return p => [c * p[0] + s * p[2], p[1], -s * p[0] + c * p[2]]; }
 function rotZ(a) { const c = Math.cos(a), s = Math.sin(a); return p => [c * p[0] - s * p[1], s * p[0] + c * p[1], p[2]]; }
