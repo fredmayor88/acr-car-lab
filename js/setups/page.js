@@ -2762,7 +2762,7 @@ function layout() {
                     'aria-controls': 'map-help', 'aria-label': 'What the map shows', onclick: () => toggleBoxHelp('map-helpbtn', 'map-help') }, '?'),
                   h('div', { class: 'boxhelp', id: 'map-help', hidden: true },
                     h('p', {}, 'Map colours: red where the car slows down, green where it speeds up.'),
-                    h('p', {}, 'Orange edge on the line: the best slides of the drive, 5 at most. The stronger the colour, the more the car moved sideways in that slide.'),
+                    h('p', {}, 'Orange edge on the line: the best slides of the drive, 7 at most. The stronger the colour, the more the car moved sideways in that slide.'),
                     h('p', {}, 'Click the line on the map to jump to that place.'),
                     h('p', {}, 'Scroll over the map to zoom in and out.'),
                     h('p', {}, 'Drag with the right mouse button to move the map.'),

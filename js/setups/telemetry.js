@@ -537,8 +537,13 @@ export function mapReach(cols) {
   const m = mapLine(cols);
   let diag = 0;
   if (m.x.length) {
-    const wx = Math.max(...m.x) - Math.min(...m.x), wz = Math.max(...m.z) - Math.min(...m.z);
-    diag = Math.hypot(wx, wz);
+    let x0 = m.x[0], x1 = x0, z0 = m.z[0], z1 = z0; // a plain loop: a spread of every point overflows the stack on a long line
+    for (let k = 1; k < m.x.length; k++) {
+      const x = m.x[k], z = m.z[k];
+      if (x < x0) x0 = x; else if (x > x1) x1 = x;
+      if (z < z0) z0 = z; else if (z > z1) z1 = z;
+    }
+    diag = Math.hypot(x1 - x0, z1 - z0);
   }
   r = Math.max(MAP_FLOOR_M, Math.ceil(diag * 1.05 / 10 - 1e-9) * 10);
   MAP_REACHES.set(cols, r);
@@ -803,7 +808,7 @@ const SLIDE_MIN_SHARE = 0.25; // slides: a slide scoring under this share of the
  *  side in it, the sum over its pieces of |side| / 3.6 * step. peak: its largest angle in degrees.
  *  Equal scores: the earlier one first. Only slides with at least a quarter (SLIDE_MIN_SHARE) of the best
  *  one's score are listed, so none of them is much weaker than the best. Worked out once per cols. */
-export function slides(cols, most = 5) {
+export function slides(cols, most = 7) {
   let all = SLIDE_LISTS.get(cols);
   if (!all) {
     all = [];

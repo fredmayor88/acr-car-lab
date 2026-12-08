@@ -1324,16 +1324,16 @@ test('slides: a slide to the right counts the same, backwards driving is not a s
   assert.equal(slides(c).length, 0);
 });
 
-test('slides: seven slides give the best five, the largest score first, and `most` cuts it shorter', () => {
-  // lengths in pieces, in drive order: 8, 14, 7, 20, 11, 6, 17
-  const lens = [8, 14, 7, 20, 11, 6, 17];
+test('slides: nine slides give the best seven, the largest score first, and `most` cuts it shorter', () => {
+  // lengths in pieces, in drive order: 8, 14, 7, 20, 11, 16, 17, 12, 25 (all at least a quarter of the best, 25)
+  const lens = [8, 14, 7, 20, 11, 16, 17, 12, 25];
   const c = slideDrive(slideRuns(...lens.map(len => [12, len, 30])));
-  const five = slides(c);
-  assert.equal(five.length, 5);
-  assert.deepEqual(five.map(s => Math.round((s.to - s.from + 1) / 20)), [20, 17, 14, 11, 8]);
-  for (let k = 1; k < five.length; k++) assert.ok(five[k - 1].score > five[k].score);
-  assert.deepEqual(slides(c, 3).map(s => s.from), five.slice(0, 3).map(s => s.from));
-  assert.equal(slides(c, 10).length, 7);
+  const seven = slides(c);
+  assert.equal(seven.length, 7, 'the default is 7');
+  assert.deepEqual(seven.map(s => Math.round((s.to - s.from + 1) / 20)), [25, 20, 17, 16, 14, 12, 11], 'the two weakest (8 and 7) are left out');
+  for (let k = 1; k < seven.length; k++) assert.ok(seven[k - 1].score > seven[k].score);
+  assert.deepEqual(slides(c, 3).map(s => s.from), seven.slice(0, 3).map(s => s.from));
+  assert.equal(slides(c, 20).length, 9);
 });
 
 test('slides: equal scores, the earlier one first', () => {
@@ -1354,7 +1354,7 @@ test('mapSlides: 1 for the points of the line inside the only slide, 0 for the o
   assert.ok(mapSlides(slideDrive(Array(40).fill(0))).every(v => v === 0));
 });
 
-test('slides: only those with at least a quarter of the score of the best one; exactly a quarter stays, a hair under goes; 5 at most', () => {
+test('slides: only those with at least a quarter of the score of the best one; exactly a quarter stays, a hair under goes; 7 at most', () => {
   // two identical slides, the second driven at a quarter of the speed (a power of two: its score is exactly a quarter)
   const make = kmh => {
     const c = slideDrive(slideRuns([10, 12, 30], [10, 12, 30]), true);
@@ -1367,8 +1367,10 @@ test('slides: only those with at least a quarter of the score of the best one; e
   assert.equal(quarter[1].score, quarter[0].score / 4);
   assert.equal(slides(make(24.9)).length, 1, 'under a quarter goes');
   assert.equal(slides(make(100)).length, 2, 'equal ones stay');
-  // many equal slides: still 5 at most
-  assert.equal(slides(slideDrive(slideRuns(...Array(8).fill([12, 10, 30])))).length, 5);
+  // many equal slides: still 7 at most
+  assert.equal(slides(slideDrive(slideRuns(...Array(9).fill([12, 10, 30])))).length, 7);
+  // under a quarter of the best: fewer than 7, even with many slides
+  assert.equal(slides(slideDrive(slideRuns([12, 40, 30], ...Array(8).fill([12, 6, 30])))).length, 1, 'the small ones are under a quarter');
 });
 
 test('mapSlides: inside a marked slide its score divided by the best score (1 for the best, not under 0.25), 0 elsewhere', () => {
@@ -1429,9 +1431,14 @@ test('mapReach: the drive\'s own size times 1.05, up to the next 10 m, never und
   const reach = mapReach(lShape); // the farthest two points are 1414 m apart; the bounding box's diagonal is that too
   assert.ok(reach >= 1414.2 * 1.05 && reach <= 1414.3 * 1.05 * 1.5 && reach % 10 === 0, `L-shaped: ${reach}`);
   assert.equal(reach, 1490);
-  const c = trackDrive(...line(2001, 1, 0));
-  assert.equal(mapReach(c), mapReach(c));
   assert.equal(mapReach(trackDrive(...line(2001, 0, 1))), 2100, 'along z too');
+});
+
+test('mapReach: a line of 300 000 points works (no spread of every point into a call)', () => {
+  const n = 300000, xs = new Float64Array(n), zs = new Float64Array(n);
+  for (let i = 0; i < n; i++) xs[i] = i;
+  const c = trackDrive(xs, zs);
+  assert.equal(mapReach(c), 315000);
 });
 
 test('mapZoom: the upper limit is `most`; under 400 or not a number counts as 400; the old limit stays without it', () => {

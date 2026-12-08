@@ -836,7 +836,7 @@ test('drive round 26: the map and the G chart have their own help panels', () =>
   const mapPanel = mapSrc.slice(mapSrc.indexOf("id: 'map-help'"));
   assert.equal([...mapPanel.matchAll(/h\('p', \{\}/g)].length, 6); // round 31: a fifth line, round 43: a sixth
   const m1 = mapPanel.indexOf("'Map colours: red where the car slows down, green where it speeds up.'");
-  const m1b = mapPanel.indexOf("'Orange edge on the line: the best slides of the drive, 5 at most. The stronger the colour, the more the car moved sideways in that slide.'");
+  const m1b = mapPanel.indexOf("'Orange edge on the line: the best slides of the drive, 7 at most. The stronger the colour, the more the car moved sideways in that slide.'");
   assert.ok(m1b > m1 && m1b < mapPanel.indexOf("'Click the line"), 'round 43: the slides line straight after the colours line');
   const m2 = mapPanel.indexOf("'Click the line on the map to jump to that place.'");
   const m3 = mapPanel.indexOf("'Scroll over the map to zoom in and out.'");
@@ -1444,7 +1444,7 @@ test('drive round 43: the best slides are an orange band under the line of the m
   // the help: one more paragraph straight after the colours one
   const mapSrc = l.slice(l.indexOf("id: 'replaymapbox'"), l.indexOf("id: 'replayggbox'"));
   const panel = mapSrc.slice(mapSrc.indexOf("id: 'map-help'"));
-  assert.match(panel, /'Map colours: red where the car slows down, green where it speeds up\.'\),\s*h\('p', \{\}, 'Orange edge on the line: the best slides of the drive, 5 at most\. The stronger the colour, the more the car moved sideways in that slide\.'\),\s*h\('p', \{\}, 'Click the line/);
+  assert.match(panel, /'Map colours: red where the car slows down, green where it speeds up\.'\),\s*h\('p', \{\}, 'Orange edge on the line: the best slides of the drive, 7 at most\. The stronger the colour, the more the car moved sideways in that slide\.'\),\s*h\('p', \{\}, 'Click the line/);
   // the drawing: before the line; --slide, 9.5 px, round joins and caps; alpha 0.4 + 0.55 v on both parts
   const m = body('drawMap');
   assert.match(m, /getElementById\('mapslides'\)\?\.checked/);
