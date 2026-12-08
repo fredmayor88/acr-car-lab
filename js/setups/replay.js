@@ -33,7 +33,8 @@
 // - Body frame: the 3D view's frame at rest (view3d.js layout and buildScene), fixed to the body:
 //   x to the car's left, y up, z forward, origin on the ground under the centre of mass. Each
 //   axle's suspension frame (the design wheel centre, kinematics.js) sits at x = +-track/2,
-//   z = zf or zr, y = the tyre's loaded radius less the static travel, for this setup.
+//   z = zf or zr, y = the tyre's loaded radius less the static travel, for this setup. (On a car
+//   whose recorded contact points run wider than its data's track, the measured width: wheelTrack.)
 // - Level frame of a record: x to the car's left, y the world's up, z along the car's heading made
 //   level; origin at the mean of the four contact points.
 //
@@ -160,6 +161,15 @@ function geometryAt(g, t) {
 }
 
 /**
+ * How far apart (m) the replay puts an axle's wheel centres: the data's track, or on a car measured
+ * on a recording to run its wheels elsewhere, that measurement (`car.running.contactTrack`,
+ * tools/build_setups_game.mjs).
+ */
+export function wheelTrack(car, w) {
+  return car.running?.contactTrack?.[w] ?? car.track[w];
+}
+
+/**
  * On a live axle (kinematics.js), how far along the axle its spring sits, from its own wheel (0)
  * towards the other (1), as dynamics.js takes it; 0 on an independent suspension.
  */
@@ -244,7 +254,7 @@ export function buildReplay(cols, given) {
     const axle = given.axles[w], tyre = given.tyres[w];
     const psi = given.pressure?.[w] ?? tyre.pressureIdeal ?? 25;
     const squash = (axle.load + axle.unsprungMass * G) / (tyre.stiffnessDeflated + (tyre.stiffnessPerPsi || 0) * psi);
-    frame[w] = { z: w === 'front' ? wb * (1 - fw) : -wb * fw, half: car.track[w] / 2,
+    frame[w] = { z: w === 'front' ? wb * (1 - fw) : -wb * fw, half: wheelTrack(car, w) / 2,
       yc: tyre.radius - squash - staticTravel(axle, given.setup[w]) };
   }
   // The recorded pitch is the game's body frame's, in which the design wheel centres sit at BaseY.

@@ -562,3 +562,43 @@ test('the Fulvia: a standstill shorter than its 20 seconds of settling gets no v
   const early = checkSetup(first(4), tarmacGiven('lancia-fulvia-coupe-hf-1970', {}, plain));
   assert.equal(early.state, 'off'); assert.ok(early.mm > 4, `${early.mm} mm`);
 });
+
+// The Alpine A110: it stood 27.7 s at the start line and came to rest after about 10. Its rear
+// springs (swing axles) hold a measured 367 N a side more than the weight on them.
+const alpineStill = fixture('replay-alpine-still.bin');
+const alpine = tarmacGiven('alpine-a110-1-8-1973');
+
+test('the Alpine fixture: its start-line standstill on its Tarmac · Balanced values, 27.7 s, every 20th record', () => {
+  assert.equal(alpineStill.n, 463);
+  for (let i = 0; i < alpineStill.n; i++) assert.ok(alpineStill.speedKmh[i] < 0.5);
+  assert.ok(Math.abs(alpineStill.t[alpineStill.n - 1] - 27.72) < 0.01, `${alpineStill.t[alpineStill.n - 1]} s`);
+  assert.deepEqual(alpine.car.running, { extraKg: 243.4, frontShare: 0.4069, springExtraN: { rear: 367 }, settleSeconds: 10,
+    contactTrack: { front: 1.364, rear: 1.373 } });
+});
+
+test('the Alpine: with its measured springExtra the driven setup fits; without it, or with a spring 1.5 times as stiff, it does not', () => {
+  const c = checkSetup(alpineStill, alpine);
+  assert.equal(c.state, 'fits'); assert.ok(c.mm <= 1.5, `${c.mm} mm`); assert.equal(c.held, 0);
+  const plain = { ...alpine.car, running: { ...alpine.car.running, springExtraN: undefined } };
+  const without = checkSetup(alpineStill, tarmacGiven('alpine-a110-1-8-1973', {}, plain));
+  assert.equal(without.state, 'off'); assert.ok(without.mm > 4, `${without.mm} mm`);
+  for (const w of ['front', 'rear']) {
+    const stiff = checkSetup(alpineStill, tarmacGiven('alpine-a110-1-8-1973', { [w]: 1.5 }));
+    assert.equal(stiff.state, 'off', w); assert.ok(stiff.mm > 6, `${w} ${stiff.mm} mm`);
+  }
+  // a standstill shorter than its 10 seconds of settling gets no verdict
+  const first = slice(alpineStill, 0, alpineStill.t.findIndex(t => t > 8));
+  assert.deepEqual(checkSetup(first, alpine), { state: 'unchecked', mm: null, held: 0 });
+});
+
+test('a measured contactTrack: the replay puts the wheel centres that far apart; without one, at the data\'s track', () => {
+  const plain = { ...alpine.car, running: { ...alpine.car.running, contactTrack: undefined } };
+  const a = buildReplay(alpineStill, alpine), b = buildReplay(alpineStill, tarmacGiven('alpine-a110-1-8-1973', {}, plain));
+  for (const [k, w, side] of [[0, 'front', 1], [1, 'front', -1], [2, 'rear', 1], [3, 'rear', -1]]) {
+    const d = a.centre(k, 0)[0] - b.centre(k, 0)[0];
+    assert.ok(Math.abs(d - side * (alpine.car.running.contactTrack[w] - alpine.car.track[w]) / 2) < 1e-12, `wheel ${k}: ${d}`);
+  }
+  // it moves the fit: the leaning standstill's residuals change
+  const m = a.at(20), n = b.at(20);
+  assert.ok(m.residual.some((x, k) => Math.abs(x - n.residual[k]) > 1e-4));
+});

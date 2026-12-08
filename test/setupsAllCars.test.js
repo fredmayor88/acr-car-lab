@@ -83,7 +83,8 @@ test('every car: both axles solve, every default setup rests between its stops w
           assert.ok(Number.isFinite(m[k]), `${slug} ${s.name} ${w}: ${k}`);
         }
         assert.ok(Math.abs(m.travel) < 0.11, `${slug} ${s.name} ${w}: travel ${m.travel}`);
-        assert.ok(m.frequency > 1 && m.frequency < 3.5, `${slug} ${s.name} ${w}: ${m.frequency} Hz`);
+        // the softest: the Alpine's front on its gravel default, at its measured weight, 0.999 Hz
+        assert.ok(m.frequency > 0.95 && m.frequency < 3.5, `${slug} ${s.name} ${w}: ${m.frequency} Hz`);
         assert.ok(m.motionRatio > 0.15 && m.motionRatio < 1.05, `${slug} ${w}: motion ratio ${m.motionRatio}`);
         assert.ok(m.bump && m.droop, `${slug} ${w}: both stops`);
       }
@@ -150,6 +151,8 @@ test('the loaded weight: each car measured on a recording runs at its own weight
     // the Fulvia's too (30 kg); its springs hold 47 N a side less (front) and 90 N more (rear) than
     // the weight on them, as measured (springExtraN), so they rest where they were recorded
     ['lancia-fulvia-coupe-hf-1970', { extraKg: 220.5, frontShare: 0.6467, springExtraN: { front: -47, rear: 90 }, settleSeconds: 20 }, 771.6, 20, { front: 2707.4, rear: 1479.1 }, { front: 82.4, rear: 80.4 }, 1],
+    // the Alpine's rear springs hold 367 N a side more than the weight on them (springExtraN)
+    ['alpine-a110-1-8-1973', { extraKg: 243.4, frontShare: 0.4069, springExtraN: { rear: 367 }, settleSeconds: 10, contactTrack: { front: 1.364, rear: 1.373 } }, 604.2, 20, { front: 1444.2, rear: 2105.1 }, { front: 25.4, rear: 40.0 }, 1],
   ];
   for (const [slug, running, dataMass, litres, springN, recorded, margin] of cases) {
     const { data, game, axles } = load(slug);
@@ -176,11 +179,10 @@ const MEASURED = ['skoda-fabia-rs-rally2-2022', 'fiat-131-abarth-1976', 'mini-co
   'peugeot-208-rally4', 'lancia-037-evoluzione-2-1984', 'fiat-124-abarth-rally-16v-1974', 'lancia-delta-s4-1986',
   'audi-quattro-gr4-1981', 'lancia-delta-integrale-evoluzione-1992', 'subaru-impreza-555-s3-1993', 'citroen-xsara-wrc-2003',
   'lancia-delta-s4-evo2-italtecnica-2021', 'hyundai-i20-rally2-2021', 'peugeot-206-wrc-1999', 'volkswagen-polo-gti-r5-2018',
-  'alfa-romeo-gta-1300-junior-1972', 'lancia-fulvia-coupe-hf-1970'];
+  'alfa-romeo-gta-1300-junior-1972', 'lancia-fulvia-coupe-hf-1970', 'alpine-a110-1-8-1973'];
 
 test('the loaded weight of every car without a measurement of its own: exactly the old formula', () => {
-  // 2 cars (the Stratos, the Alpine A110): neither has a `running` entry; each takes the 230.7 kg
-  // constant
+  // 1 car (the Stratos): it has no `running` entry; it takes the 230.7 kg constant
   let seen = 0;
   for (const slug of cars) {
     const { game } = load(slug);
@@ -191,7 +193,7 @@ test('the loaded weight of every car without a measurement of its own: exactly t
     assert.deepEqual(sprungLoads(game), { front: sprung * game.frontWeight * 9.81 / 2, rear: sprung * (1 - game.frontWeight) * 9.81 / 2 }, slug);
     seen++;
   }
-  assert.equal(seen, 2);
+  assert.equal(seen, 1);
 });
 
 test('what a tyre carries on its own: the hub, and half of a live axle; on the 18 cars without a live axle exactly the hub', () => {
@@ -409,7 +411,7 @@ test("the body simulation balances about where the sprung loads balance: the cen
 });
 
 test('the bodies of the cars measured last, left alone for a few seconds, stay within 0.1 mm of their static rest at all four corners', () => {
-  for (const slug of ['alfa-romeo-gta-1300-junior-1972', 'lancia-fulvia-coupe-hf-1970']) {
+  for (const slug of ['alfa-romeo-gta-1300-junior-1972', 'lancia-fulvia-coupe-hf-1970', 'alpine-a110-1-8-1973']) {
     const { data, axles } = load(slug);
     const v = data.setups[0].values, sim = bodyOf(slug);
     sim.advance(3);

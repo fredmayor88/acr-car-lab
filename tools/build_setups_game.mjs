@@ -46,6 +46,7 @@ const REPLAY = {
   'volkswagen-polo-gti-r5-2018': { carModel: 'VW Polo GTI R5' },
   'alfa-romeo-gta-1300-junior-1972': { carModel: 'Alfa_Romeo_GTA' },
   'lancia-fulvia-coupe-hf-1970': { carModel: 'Lancia Fulvia Coupé HF 1.6' },
+  'alpine-a110-1-8-1973': { carModel: 'Alpine_A110' },
 };
 
 // What a recording of the running game measured about a car, written into it as `car.running`:
@@ -78,6 +79,15 @@ const REPLAY = {
 //   difference, not a part: the page does not know what in the game makes it.
 // - `settleSeconds`: how long the car takes to come to rest after the stage starts (the spring
 //   compression moves by less than 0.2 mm after it): 20 s. A shorter standstill gets no verdict.
+// The Alpine A110: the same (2026-12-08, its untouched Tarmac default, an Alsace stage, standing 28
+// seconds). Its rear springs (swing axles) hold 367 N a side more than the weight on them (their
+// compression is 5.8 mm more than that weight explains), measured as on the Fulvia; its front
+// fits within 0.2 mm and has none. It comes to rest after about 10 seconds. One more key:
+// - `contactTrack`: how far apart (m) the recorded contact points of an axle's two wheels are, where
+//   the replay puts their wheel centres in place of the data's track. On the Alpine they are 88 mm
+//   (front) and 118 mm (rear) wider than its data's track (1.276 and 1.255 m): the median over the
+//   drive's records with load on both wheels, 1.364 and 1.373 m (1.368 and 1.373 standing). The page
+//   does not know what in the game puts them there; the rest of the page keeps the data's track.
 const RUNNING = {
   'skoda-fabia-rs-rally2-2022': { extraKg: 322.8, frontShare: 0.5557 },
   'fiat-131-abarth-1976': { extraKg: 268.4, frontShare: 0.5199 },
@@ -97,6 +107,8 @@ const RUNNING = {
   'volkswagen-polo-gti-r5-2018': { extraKg: 314.1, frontShare: 0.5686 },
   'alfa-romeo-gta-1300-junior-1972': { extraKg: 246.4, frontShare: 0.5000 },
   'lancia-fulvia-coupe-hf-1970': { extraKg: 220.5, frontShare: 0.6467, springExtraN: { front: -47, rear: 90 }, settleSeconds: 20 },
+  'alpine-a110-1-8-1973': { extraKg: 243.4, frontShare: 0.4069, springExtraN: { rear: 367 }, settleSeconds: 10,
+    contactTrack: { front: 1.364, rear: 1.373 } },
 };
 
 const read = p => JSON.parse(readFileSync(new URL(p, ROOT), 'utf8'));

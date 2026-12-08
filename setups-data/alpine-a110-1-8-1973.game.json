@@ -764,6 +764,21 @@
     "thickness": 0.00800000037997961,
     "effRadius": 0.10999999940395355
    }
+  },
+  "running": {
+   "extraKg": 243.4,
+   "frontShare": 0.4069,
+   "springExtraN": {
+    "rear": 367
+   },
+   "settleSeconds": 10,
+   "contactTrack": {
+    "front": 1.364,
+    "rear": 1.373
+   }
+  },
+  "replay": {
+   "carModel": "Alpine_A110"
   }
  },
  "stages": [
