@@ -566,7 +566,7 @@ test('drive round 8: ggXY goes through ggClamp; the help ends with the line abou
   assert.ok(scroll > 0);
   for (const gone of ['Double-click the G chart', 'Map colours:', 'Click the line on the map']) assert.ok(!help.includes(gone), gone);
   assert.ok(!help.slice(scroll + 10).includes("h('p'"), 'the last line');
-  assert.equal([...help.matchAll(/h\('p', \{\}/g)].length, 8, 'eight lines in all (round 27 added the tracks line, round 51 the slides line)');
+  assert.equal([...help.matchAll(/h\('p', \{\}/g)].length, 9, 'nine lines in all (round 27 added the tracks line, round 51 the slides line, round 52 the pedals line)');
   // only the last line has a colour rule, and it is the normal one, so the scrolling line is normal too
   assert.match(css, /#replay-help p:last-child\{color:var\(--fg\)\}/);
   assert.doesNotMatch(css, /#replay-help p:(?!last-child)[^{]*\{[^}]*muted/);
@@ -909,8 +909,10 @@ test('drive round 27: the help says whose tracks the ground lines are', () => {
   const ground = "h('p', {}, 'The ground lines under the car have the same colours at those places.'),";
   const tracks = "h('p', {}, 'The lines in front of the car are the tracks of the front wheels. The lines behind the car are the tracks of the rear wheels.'),";
   const scroll = "h('p', {}, 'Scroll over the timeline";
-  assert.ok(help.includes(ground + '\n        ' + tracks + '\n        ' + scroll), 'directly between the ground lines line and the scrolling line');
-  assert.equal([...help.matchAll(/h\('p', \{\}/g)].length, 8);
+  // round 52: the pedals paragraph sits between the ground lines and the tracks
+  const pedals = "h('p', {}, 'The two bars next to the car are the pedals: red is the brake, green is the throttle. A full bar is a pedal pressed all the way.'),";
+  assert.ok(help.includes(ground + '\n        ' + pedals + '\n        ' + tracks + '\n        ' + scroll), 'after the ground lines and the pedals, directly before the scrolling line');
+  assert.equal([...help.matchAll(/h\('p', \{\}/g)].length, 9);
   assert.ok(!help.slice(help.indexOf(scroll) + 10).includes("h('p'"), 'the scrolling line is still the last');
 });
 
@@ -1503,18 +1505,19 @@ test('drive round 48: the map zooms out to the drive\'s own size: the wheel and 
   assert.equal([...src.matchAll(/mapZoom\(/g)].length, 3, 'storedMapRadius, mapWheel, useReplay');
 });
 
-test('drive round 48: the options row, from the left: Sideways chart, G chart, Wheels welded, Collision boxes, kN, Tyres, Dampers off, Float on top', () => {
+test('drive round 48, round 52: the options row, from the left: Sideways chart, G chart, Pedals, Wheels welded, Collision boxes, kN, Tyres, Dampers off, Float on top', () => {
   const l = body('layout');
   const opts = l.slice(l.indexOf("class: 'viewctl viewopts'"), l.indexOf("id: 'viewempty'"));
   const row = opts.slice(opts.indexOf("h('div', { class: 'viewrow' }"));
-  const names = ['Sideways chart', 'G chart', 'Wheels welded', 'Collision boxes', 'kN', 'Tyres', 'Dampers off', 'Float on top'];
+  const names = ['Sideways chart', 'G chart', 'Pedals', 'Wheels welded', 'Collision boxes', 'kN', 'Tyres', 'Dampers off', 'Float on top'];
   const seen = [...row.matchAll(/\}\), '([^']+)'\)/g)].map(m => m[1]).filter(t => names.includes(t));
   assert.deepEqual(seen, names);
   const labels = [...row.matchAll(/h\('label', \{ class: 'exag[^']*'[^}]*\}/g)].map(m => m[0]);
-  assert.equal(labels.length, 8);
+  assert.equal(labels.length, 9);
   assert.match(labels[0], /id: 'slidewrap'/, 'the first label of the row');
   assert.match(labels[1], /id: 'ggwrap'/, 'the next');
-  assert.match(labels[2], /id: 'weldbox'/);
+  assert.match(labels[2], /id: 'pedalwrap'/, 'round 52: directly after G chart');
+  assert.match(labels[3], /id: 'weldbox'/);
   // the ids, keys and the boxes of the charts stay
   assert.ok(row.includes("id: 'slidebox'") && row.includes("id: 'ggbox'"));
   assert.ok(row.indexOf("id: 'slidebox'") < row.indexOf("id: 'ggbox'"));
@@ -1665,4 +1668,53 @@ test('drive round 51: the help of the timeline has a line for the orange blocks,
   const slide = "h('p', {}, h('span', { class: 'swatch slide' }), 'Orange: the best slides of the drive, the same as on the map. The Slides checkbox on the map turns them off.'),";
   assert.ok(help.includes(bump + '\n        ' + slide), 'directly after the bump stop line');
   assert.match(css, /\.swatch\.slide\{[^}]*background:var\(--slide\)/);
+});
+
+// ------------------------------------------------------------------ round 52: the pedals next to the car
+
+test('drive round 52: a Pedals checkbox right after G chart, ticked at first, kept, shown with a drive like G chart', () => {
+  const l = body('layout');
+  const opts = l.slice(l.indexOf("class: 'viewctl viewopts'"), l.indexOf("id: 'viewempty'"));
+  assert.match(opts, /'G chart'\),\s*h\('label', \{ class: 'exag', id: 'pedalwrap', hidden: true,\s*title: 'The brake and throttle pedals as two bars next to the car, while a drive is played' \},\s*h\('input', \{ type: 'checkbox', id: 'pedalbox', checked: localStorage\.getItem\(PEDAL_KEY\) !== 'hidden',/);
+  assert.ok(src.includes("const PEDAL_KEY = 'acr-car-lab-pedals';"));
+  const label = opts.slice(opts.indexOf("id: 'pedalwrap'"), opts.indexOf("id: 'weldbox'"));
+  assert.match(label, /\}\), 'Pedals'\),\s*h\('label', \{ class: 'exag weld', $/, 'the text Pedals, then the next label');
+  // ticking or unticking: kept, and the moment drawn again at the next frame, also while paused
+  assert.match(label, /onchange: e => \{\s*localStorage\.setItem\(PEDAL_KEY, e\.target\.checked \? 'shown' : 'hidden'\);\s*RP\.dirty = true;[^\n]*\s*\}/);
+  assert.equal([...src.matchAll(/localStorage\.setItem\(PEDAL_KEY/g)].length, 1);
+  // shown with a drive only, as G chart's label
+  assert.match(body('renderAll'), /\$\('#ggwrap'\)\.hidden = !S\.replay;\s*\$\('#pedalwrap'\)\.hidden = !S\.replay;/);
+  assert.match(css, /\.viewctl #pedalwrap\[hidden\]\{display:none\}/);
+});
+
+test('drive round 52: the scene of the moment drawn gets the pedals of the record shown while Pedals is ticked, else null', () => {
+  const d = body('drawMoment');
+  assert.match(d, /const pedals = document\.getElementById\('pedalbox'\)\?\.checked \? \{ gas: R\.cols\.gas\[mo\.index\], brake: R\.cols\.brake\[mo\.index\] \} : null;/);
+  assert.match(d, /view\.set\(\{[^;]*brake: R\.cols\.brake\[mo\.index\], pedals[ ,}]/);
+  // the same record as the readout's gear, speed and revs
+  assert.match(d, /gearText\(R\.cols\.gear\[mo\.index\]\)/);
+  assert.match(d, /R\.cols\.speedKmh\[mo\.index\]/);
+  assert.ok(d.indexOf('const pedals') < d.indexOf('view.set('));
+});
+
+test('drive round 52: the timeline\'s help says what the two bars are, right after the ground lines paragraph; --throttle beside every --brake', () => {
+  const b = body('renderReplayBar');
+  const help = b.slice(b.indexOf("id: 'replay-help'"));
+  const ground = "h('p', {}, 'The ground lines under the car have the same colours at those places.'),";
+  const pedals = "h('p', {}, 'The two bars next to the car are the pedals: red is the brake, green is the throttle. A full bar is a pedal pressed all the way.'),";
+  assert.ok(help.includes(ground + '\n        ' + pedals), 'directly after the ground lines paragraph');
+  // the colour: in every block that sets --brake, green, light and dark
+  const brake = [...css.matchAll(/--brake:#[0-9A-Fa-f]{6};/g)].length;
+  assert.ok(brake >= 3);
+  assert.equal([...css.matchAll(/--throttle:#[0-9A-Fa-f]{6};/g)].length, brake);
+  for (const block of css.split('}')) if (block.includes('--brake:#')) assert.ok(block.includes('--throttle:#'), block.slice(0, 60));
+  assert.equal([...css.matchAll(/--throttle:#2E9E55;/g)].length, 1, 'light');
+  assert.equal([...css.matchAll(/--throttle:#3CCF6E;/g)].length, 2, 'dark, twice');
+  assert.match(css.slice(0, css.indexOf('@media')), /--throttle:#2E9E55;/);
+});
+
+test('drive round 52: the README names the two pedal bars', () => {
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
+  assert.ok(readme.includes('Two bars next to the car show the pedals: red the brake, green the throttle'));
+  assert.ok(readme.includes('**Pedals**'));
 });

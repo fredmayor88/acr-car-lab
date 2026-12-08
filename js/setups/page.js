@@ -1202,6 +1202,7 @@ const MAPSLIDES_KEY = 'acr-car-lab-mapslides'; // localStorage: '0' = the map wi
 const GG_KEY = 'acr-car-lab-ggchart'; // localStorage: 'shown' | 'hidden', the G chart checkbox
 const GG_WHOLE_KEY = 'acr-car-lab-ggwhole'; // 'shown' | 'hidden': the whole drive as a cloud in the chart
 const GG_SIZE_KEY = 'acr-car-lab-ggsize'; // 'big' | 'small'
+const PEDAL_KEY = 'acr-car-lab-pedals'; // localStorage: 'hidden' = the Pedals checkbox off (ticked otherwise)
 const SLIDE_KEY = 'acr-car-lab-slidechart'; // 'shown' | 'hidden', the sideways chart checkbox
 const SLIDE_WHOLE_KEY = 'acr-car-lab-slidewhole'; // 'shown' | 'hidden': the whole drive as a cloud in the sideways chart
 const SLIDE_SIZE_KEY = 'acr-car-lab-slidesize'; // 'big' | 'small'
@@ -1846,6 +1847,7 @@ function renderReplayBar() {
         h('p', {}, h('span', { class: 'swatch bump' }), 'Along the bottom: a wheel is on its bump stop, with the setup selected here.'),
         h('p', {}, h('span', { class: 'swatch slide' }), 'Orange: the best slides of the drive, the same as on the map. The Slides checkbox on the map turns them off.'),
         h('p', {}, 'The ground lines under the car have the same colours at those places.'),
+        h('p', {}, 'The two bars next to the car are the pedals: red is the brake, green is the throttle. A full bar is a pedal pressed all the way.'),
         h('p', {}, 'The lines in front of the car are the tracks of the front wheels. The lines behind the car are the tracks of the rear wheels.'),
         h('p', {}, 'Scroll over the timeline to zoom in and out. Shift and scroll moves it, and so does a drag with the right mouse button.')));
 
@@ -2320,7 +2322,9 @@ function drawMoment() {
   for (const wh of mo.wheels) under[wh.w][wh.side] = wh.airborne ? null : wh.ground[1];
   // the level frame of the record drawn: the ground, the direction of travel and the map are in it
   const frame = levelFrame(R.cols, mo.index), motion = travel(R.cols, mo.index, frame);
-  view.set({ car: S.game, axles, pose: mo.pose, steer, under, ground: ground(R.cols, mo.index, { states: R.states }), travel: motion, accel: g, brake: R.cols.brake[mo.index], spin });
+  // the pedals of the record drawn, as two bars next to the car, while Pedals is ticked
+  const pedals = document.getElementById('pedalbox')?.checked ? { gas: R.cols.gas[mo.index], brake: R.cols.brake[mo.index] } : null;
+  view.set({ car: S.game, axles, pose: mo.pose, steer, under, ground: ground(R.cols, mo.index, { states: R.states }), travel: motion, accel: g, brake: R.cols.brake[mo.index], pedals, spin });
   renderReadout(snap, arb);
   // gear, speed, revs and the g of the record drawn (the slide angle is drawn by the view, at the arrow); the text is set only when it changed
   const dash = [['gear', gearText(R.cols.gear[mo.index])], ['speed', `${Math.round(R.cols.speedKmh[mo.index])} km/h`],
@@ -2887,6 +2891,13 @@ function layout() {
                         $('#replayggbox').hidden = !(S.replay && e.target.checked);
                         drawGG();
                       } }), 'G chart'),
+                  h('label', { class: 'exag', id: 'pedalwrap', hidden: true,
+                    title: 'The brake and throttle pedals as two bars next to the car, while a drive is played' },
+                    h('input', { type: 'checkbox', id: 'pedalbox', checked: localStorage.getItem(PEDAL_KEY) !== 'hidden',
+                      onchange: e => {
+                        localStorage.setItem(PEDAL_KEY, e.target.checked ? 'shown' : 'hidden');
+                        RP.dirty = true; // the next frame draws the moment again, also while paused
+                      } }), 'Pedals'),
                   h('label', { class: 'exag weld', id: 'weldbox', hidden: true },
                     h('input', { type: 'checkbox', id: 'weld' }), 'Wheels welded'),
                   h('label', { class: 'exag' },
@@ -2966,6 +2977,7 @@ function renderAll() {
     $('#replaydash').hidden = !S.replay;
     $('#replaymapbox').hidden = !S.replay;
     $('#ggwrap').hidden = !S.replay;
+    $('#pedalwrap').hidden = !S.replay;
     $('#replayggbox').hidden = !(S.replay && $('#ggbox').checked);
     $('#slidewrap').hidden = !S.replay;
     $('#replayslidebox').hidden = !(S.replay && $('#slidebox').checked);

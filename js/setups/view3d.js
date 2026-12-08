@@ -171,7 +171,7 @@ export class View3D {
     const colours = { grid: col('--line'), chassis: col('--muted'), link: col('--data'), stop: col('--fg-strong'), arb: col('--fg-strong'),
       tyre: col('--fg'), box: col('--warn'), crew: col('--muted-text'), disc: col('--warn'), spring: col('--accent'), text: col('--muted-text'), pill: col('--bg'),
       mark: col('--accent-text'), ground: col('--fg'), travel: col('--accent'), accel: col('--gforce'), brake: col('--brake'),
-      air: col('--accent'), bump: col('--warn') };
+      throttle: col('--throttle'), air: col('--accent'), bump: col('--warn') };
     colours.spoke = colours.chassis; // the spokes are drawn like the rim circle
     if (!this.scene) return;
     const segs = buildScene(this.scene, this.exaggerate);
@@ -249,6 +249,23 @@ export class View3D {
         ctx.fillStyle = colours.accel;
         ctx.fillText(pull.text, p[0], p[1] + 4);
         ctx.textAlign = 'start';
+      }
+    }
+    // the pedals: two upright bars beside the car, facing the screen, over everything else (pedalBars):
+    // a faint fill of the ground's colour, the pedal's value from the bottom up, a muted outline
+    const pedalAt = pedalAnchor(this.scene);
+    const pp = pedalAt && this.project(pedalAt, W, H);
+    if (pp) {
+      ctx.lineWidth = 1;
+      for (const b of pedalBars(pp, this.scene.pedals)) {
+        ctx.globalAlpha = PEDAL_GROUND_ALPHA;
+        ctx.fillStyle = colours.pill;
+        ctx.fillRect(b.x, b.y, b.w, b.h);
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = b.kind === 'brake' ? colours.brake : colours.throttle;
+        ctx.fillRect(b.x, b.y + b.h - b.fill, b.w, b.fill);
+        ctx.strokeStyle = colours.chassis;
+        ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1);
       }
     }
     if (this.mode === 'push') this.drawHandles(ctx, W, H, colours);
@@ -564,6 +581,9 @@ export function layout(scene) {
  *                origin, 1.5 m long, with a two-stroke head. The pose does not move it, k does not
  *                scale it. Without a pose it is not used. angle (degrees, optional): the slide angle, drawn as
  *                a label beyond the tip (travelLabel).
+ *   scene.pedals { gas, brake } | null: with a pose, the throttle and brake pedals (0 to 1): two upright bars
+ *                drawn in screen space by the view, after everything else, their bottom middle at the projection
+ *                of pedalAnchor (a point of the level frame beside the car). No segment of their own.
  */
 export function buildScene(scene, k = 1) {
   const { car, axles, pose } = scene;
@@ -824,6 +844,30 @@ export function travelLabel(scene) {
   if (!scene.pose || !scene.travel || !Number.isFinite(scene.travel.angle)) return null;
   const [x, , z] = scene.travel.dir, d = TRAVEL_ARROW + TRAVEL_LABEL;
   return { text: `${Math.round(scene.travel.angle)}°`, at: [d * x, 0, d * z] };
+}
+
+const PEDAL_OUT = 0.45, PEDAL_UP = 1.25; // m: outside the wider axle's half track, above the ground
+const PEDAL_W = 9, PEDAL_H = 46, PEDAL_GAP = 4; // CSS px: each bar's width and height, the gap between them
+const PEDAL_GROUND_ALPHA = 0.75; // the faint fill of the ground's colour inside a bar
+
+/** Where the pedal bars stand: a point of the level frame (the pose does not move it, k does not scale it),
+ *  0.45 m outside the wider axle's half track on the car's right (x negative), 1.25 m above the ground, at
+ *  the frame's origin along the car (z = 0). null without a pose or pedals. -> [x, y, z] */
+export function pedalAnchor(scene) {
+  if (!scene.pose || !scene.pedals) return null;
+  const half = Math.max(scene.car.track.front, scene.car.track.rear) / 2;
+  return [-(half + PEDAL_OUT), PEDAL_UP, 0];
+}
+
+/** The two pedal bars on the screen from the projected anchor `at` (CSS px, rounded to whole px: their bottom
+ *  middle) and the pedals: the brake on the left, the throttle on the right, each 9 x 46 px, 4 px apart.
+ *  fill: how many px from the bottom up are filled, value x 46; a value under 0 counts as 0, over 1 as 1,
+ *  one that is not a number as 0. -> [{ kind: 'brake' | 'throttle', x, y, w, h, fill }] (x, y: top left) */
+export function pedalBars(at, pedals) {
+  const value = v => (typeof v === 'number' && !Number.isNaN(v) ? Math.max(0, Math.min(1, v)) : 0);
+  const mx = Math.round(at[0]), y = Math.round(at[1]) - PEDAL_H;
+  return [['brake', pedals.brake, mx - PEDAL_GAP / 2 - PEDAL_W], ['throttle', pedals.gas, mx + PEDAL_GAP / 2]]
+    .map(([kind, v, x]) => ({ kind, x, y, w: PEDAL_W, h: PEDAL_H, fill: value(v) * PEDAL_H }));
 }
 
 /** Two unit vectors at right angles to n (a unit vector). */

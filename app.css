@@ -3,7 +3,7 @@
      inline style (style="fill:var(--data)"), because SVG presentation attributes do not
      take var(). The one indexed list, the gear-set colours, lives in js/gearing.js. */
   --bg:#F5F2EB; --fg:#30353A; --fg-strong:#212529; --muted:#7B858E;
-  --data:#7A583B; --accent:#148FAC; --slide:#D9580B; --warn:#9C3B2E; --ok:#2F8F5B; --brake:#D0321F; --gforce:#9A7400;
+  --data:#7A583B; --accent:#148FAC; --slide:#D9580B; --warn:#9C3B2E; --ok:#2F8F5B; --brake:#D0321F; --gforce:#9A7400; --throttle:#2E9E55;
   /* warning text on the page ground: brand red in light; in dark the tooltip's red mix */
   --warn-text:#9C3B2E;
   /* text only: Steel and Deep Cyan darkened until text clears 4.5:1 on ground and panel.
@@ -33,7 +33,7 @@
   :root:not([data-theme="light"]){
     color-scheme:dark;
     --bg:#212529; --fg:#D5D3CE; --fg-strong:#F5F2EB; --muted:#A6ABAF;
-    --data:#B89873; --accent:#25C4E2; --slide:#FF8A1F; --warn:#9C3B2E; --ok:#57C785; --brake:#FF4A36; --gforce:#F2C230;
+    --data:#B89873; --accent:#25C4E2; --slide:#FF8A1F; --warn:#9C3B2E; --ok:#57C785; --brake:#FF4A36; --gforce:#F2C230; --throttle:#3CCF6E;
     --muted-text:#A6ABAF; --accent-text:#25C4E2;
     --link-text:#25C4E2; --link-line:transparent;
     --line:rgba(245,242,235,.13);
@@ -48,7 +48,7 @@
 :root[data-theme="dark"]{
   color-scheme:dark;
   --bg:#212529; --fg:#D5D3CE; --fg-strong:#F5F2EB; --muted:#A6ABAF;
-  --data:#B89873; --accent:#25C4E2; --slide:#FF8A1F; --warn:#9C3B2E; --ok:#57C785; --brake:#FF4A36; --gforce:#F2C230;
+  --data:#B89873; --accent:#25C4E2; --slide:#FF8A1F; --warn:#9C3B2E; --ok:#57C785; --brake:#FF4A36; --gforce:#F2C230; --throttle:#3CCF6E;
   --muted-text:#A6ABAF; --accent-text:#25C4E2;
   --link-text:#25C4E2; --link-line:transparent;
   --line:rgba(245,242,235,.13);
@@ -491,6 +491,7 @@ a.act{text-decoration:none}
 .simtable tbody th{color:var(--muted-text);font-family:-apple-system,"Segoe UI",sans-serif}
 .viewctl .weld[hidden],.viewctl #ggwrap[hidden]{display:none}
 .viewctl #slidewrap[hidden]{display:none}
+.viewctl #pedalwrap[hidden]{display:none}
 .simtable .air{color:var(--accent-text)}
 /* the tyre's squash: a fixed place 7ch wide ("50.0 mm"), right-aligned, so the loads before it line up */
 .simtable .sq{display:inline-block;width:7ch;text-align:right}
