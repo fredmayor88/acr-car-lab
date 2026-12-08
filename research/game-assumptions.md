@@ -183,12 +183,14 @@ was driven.
   page uses its own measured numbers.
 - A car needs time to settle after the stage starts: some are at rest within a second, the cars with
   struts front and rear and both Delta S4s within about 4 seconds, the two Peugeots with a
-  single-joint rear in about 5, the Alpine A110 in about 10, the Lancia Fulvia to within 0.5 mm in about 12 (within 0.1 mm in about
-  20), while
-  the tyres let go of the sideways and lengthways forces they held at the start (the game's
+  single-joint rear in about 5, the Alpine A110 in about 10, the Lancia Fulvia to within 0.5 mm in
+  about 12 (within 0.1 mm in about 20), while the tyres let go of the sideways and lengthways forces they held at the start (the game's
   per-tyre forces, physics page bytes 608 and 624, fall to about 0 by then). So the setup check
   reads the last 2 seconds of the standstill, and the Alpine and the Fulvia carry `settleSeconds`
-  (10 and 12): a standstill shorter than that gets no verdict. The two Peugeots' rear springs read
+  (10 and 12): a standstill shorter than that gets no verdict. Both are read on each axle's mean
+  spring compression, averaged over a second: the Fulvia's 12 is when it stays within 0.5 mm of
+  its settled rest; the Alpine's 10 is the stricter reading, within 0.1 mm (within 0.5 mm it is
+  from about 6). The two Peugeots' rear springs read
   (306: 39.4 / 45.6 mm in the first second, 42.6 / 48.2 mm from the fifth on; 208: 56.3 / 60.5 mm,
   then 60.4 / 63.7 mm). On the 306's second start the car moved a few centimetres 8 seconds in: its
   rear springs read 61 / 67 mm in the second after that and were back at 43 / 48 mm a second later.
@@ -218,9 +220,10 @@ was driven.
   in its `running` numbers: the force at the wheel the page's model needs for the recorded mean
   compression, less that weight, over the last 2 seconds before the car moves. The page takes it
   as the same force at every travel, so with the car lifted in press and lift a wheel hangs with
-  that much less pull: the Alpine's rear wheels (367 N against their own weight of 382 N) hang as
-  if they weighed almost nothing. With it the model
-  rests within 0.1 mm of the recording; `fit.mjs` says fits, 0.2 mm. Not explained: what in the game
+  that much less pull where it is positive and that much more where it is negative: the Alpine's
+  rear wheels (367 N against their own weight of 382 N) hang as if they weighed almost nothing.
+  With it the model rests within 0.1 mm of the recording; `fit.mjs` says fits, 0.2 mm. Not
+  explained: what in the game
   makes that force; and why its rear wheels' loads differ by 130 N while its two springs differ by
   about 20 N (the check uses the axle's mean for that reason). Its first drive stood 13.2 seconds:
   with `settleSeconds` 12 the check reads its last 2 seconds and fits by 0.5 mm, a second recording

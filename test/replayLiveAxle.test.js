@@ -87,7 +87,31 @@ test('a live axle in a replay: a bump is marked where the axle reaches its stop,
     // the left wheel 20 mm past it, the right one 30 mm below it: the axle at the left stop is past
     // it, at the right one not
     assert.deepEqual(bumps(travel(bump + 0.02, bump - 0.03)), [2], slug);
+    // the left wheel 10 mm past it, the right one 55 mm below it: at the stop's place (Alfa 0.131 of
+    // the way along the axle) the axle is 1.5 mm past the stop; at the spring's (0.181) it would be
+    // 1.8 mm short of it
+    assert.deepEqual(bumps(travel(bump + 0.01, bump - 0.055)), [2], slug);
   }
+});
+
+test("a live axle in a replay: the table's stop forces are read where the stops sit on the axle", () => {
+  const g = tarmac('alfa-romeo-gta-1300-junior-1972'), ax = g.axles.rear, s = g.setup.rear, L = levers(ax);
+  const st = ax.stopTravels(), at = (x, t, t2) => (1 - x) * t + x * t2;
+  // the left wheel 2 mm short of the bump stop's travel, the right one 40 mm past it: the axle has
+  // reached the stop where it sits (3.5 mm in), the left wheel alone has not
+  let tl = st.bump - 0.002, tr = st.bump + 0.04;
+  assert.ok(at(L.up, tl, tr) > st.bump);
+  let F = wheelForces(ax, s, tl, tr);
+  assert.ok(F.bump > 5, `bump ${F.bump} N`);
+  assert.equal(wheelForces(ax, s, tl, tl).bump, 0);
+  assert.ok(Math.abs(F.bump - wheelForces(ax, s, at(L.up, tl, tr), at(L.up, tl, tr)).bump) < 1e-6);
+  // the left wheel 2 mm past the droop stop's travel, the right one 40 mm short of it: the axle
+  // has not reached the stop where it sits, the left wheel alone has
+  tl = st.droop - 0.002; tr = st.droop + 0.04;
+  assert.ok(at(L.down, tl, tr) > st.droop);
+  F = wheelForces(ax, s, tl, tr);
+  assert.equal(F.droop, 0);
+  assert.ok(wheelForces(ax, s, tl, tl).droop > 5, `droop ${wheelForces(ax, s, tl, tl).droop} N`);
 });
 
 test('without a live axle the moment\'s state, forces and bump marks are what the page worked out before', () => {

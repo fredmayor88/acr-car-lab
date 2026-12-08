@@ -146,13 +146,13 @@ How the numbers are made:
 - **Weight.** Each car carries its data mass, the fuel its data starts it with, and the crew: 230.7
   kg, measured on the Stratos in the running game (its total, less its data mass and its fuel, plus
   what its springs hold beyond that at rest) and taken to be the same on every car that was not
-  measured. Nineteen more cars were measured too, each with its own weight (193.8 to 322.8 kg) and its
-  own front share of the sprung weight; the table "Cars measured in the running game" in
+  measured. Nineteen more cars were measured too, each with its own weight (193.8 to 322.8 kg) and
+  its own front share of the sprung weight; the table "Cars measured in the running game" in
   [`research/game-assumptions.md`](research/game-assumptions.md) has each car's numbers; the
   corrections measured for the Lancia Fulvia and the Alpine A110 are under "Known, not explained"
-  there. Less the
-  four hubs (and half of a live axle's own body), split front to rear by the car's centre of gravity (on a measured car, its measured
-  split), that is what the springs hold (`sprungLoads` in `js/setups/derived.js`).
+  there. Less the four hubs (and half of a live axle's own body), split front to rear by the car's
+  centre of gravity (on a measured car, its measured split), that is what the springs hold
+  (`sprungLoads` in `js/setups/derived.js`).
 - **Ride height** follows the game's code (`research/game-files/FINDINGS.md`): the spring's free
   length is its design length, the adjuster ring is the spring seat (it moves neither the damper
   nor the stops), and the car rests where springs and stops hold its weight. Ride height is the

@@ -84,7 +84,9 @@ const REPLAY = {
 // The Alpine A110: the same (2026-12-08, its untouched Tarmac default, an Alsace stage, standing 28
 // seconds). Its rear springs (swing axles) hold 367 N a side more than the weight on them (their
 // compression is 5.8 mm more than that weight explains), measured as on the Fulvia; its front
-// fits within 0.2 mm and has none. It comes to rest after about 10 seconds. One more key:
+// fits within 0.2 mm and has none. Its `settleSeconds`, 10, is the stricter reading: each axle's
+// mean compression, averaged over a second, stays within 0.1 mm of the settled rest from 9.6 s
+// (within 0.5 mm, the Fulvia's rule, from about 6 s). One more key:
 // - `contactTrack`: how far apart (m) the recorded contact points of an axle's two wheels are, where
 //   the replay puts their wheel centres in place of the data's track. On the Alpine they are 88 mm
 //   (front) and 118 mm (rear) wider than its data's track (1.276 and 1.255 m): the median over the
