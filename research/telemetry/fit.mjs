@@ -14,7 +14,7 @@ import { pathToFileURL } from 'node:url';
 const ROOT = process.env.CAR_LAB_ROOT ? pathToFileURL(process.env.CAR_LAB_ROOT + '/') : new URL('../../', import.meta.url);
 const { columns, RECORD_BYTES } = await import(new URL('js/setups/telemetry.js', ROOT));
 const { Axle } = await import(new URL('js/setups/derived.js', ROOT));
-const { buildReplay, checkSetup } = await import(new URL('js/setups/replay.js', ROOT));
+const { buildReplay, checkSetup, standstill } = await import(new URL('js/setups/replay.js', ROOT));
 
 const [file, from, to, slug, setupName, compound] = process.argv.slice(2);
 if (!compound) { console.error('usage: node fit.mjs <packets.bin> <first record> <last record + 1> <car slug> <setup name> <compound>'); process.exit(2); }
@@ -71,7 +71,12 @@ if (s0 >= 0) {
 } else console.log('\n2. no standstill with load in this piece');
 
 const chk = checkSetup(cols, given);
-console.log(`\n3. the setup check: ${chk.state}, ${chk.mm} mm, held ${(chk.held * 100).toFixed(1)}%   (expected: fits, under 1.5 mm, held 0: suspensionTravel is the spring's compression)`);
+// no verdict: say why (no standstill, or one shorter than the time the car takes to settle)
+const still = standstill(cols), settle = car.running?.settleSeconds ?? 0;
+const why = !still ? 'no standstill of 0.5 s or more under 0.5 km/h in this piece'
+  : `the standstill, ${(cols.t[still[1]] - cols.t[still[0]]).toFixed(1)} s, is shorter than the ${settle} s this car takes to settle (settleSeconds)`;
+const verdict = chk.state === 'unchecked' ? `unchecked: ${why}` : chk.mm === null ? `${chk.state} (${why})` : `${chk.state}, ${chk.mm} mm`;
+console.log(`\n3. the setup check: ${verdict}, held ${(chk.held * 100).toFixed(1)}%   (expected: fits, under 1.5 mm, held 0: suspensionTravel is the spring's compression)`);
 
 function residuals(g) { const r = buildReplay(cols, g), res = [];
   for (let i = 0; i < n; i++) { if (cols.speedKmh[i] < 5) continue; const m = r.at(cols.t[i]); for (const x of m.residual) if (!Number.isNaN(x)) res.push(Math.abs(x)); }

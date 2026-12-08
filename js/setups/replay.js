@@ -57,6 +57,9 @@ const SETTLED_S = 2;
 // at the first record. A recording thinned to every 20th record (test/fixtures/replay-drive.bin,
 // 0.06 s apart) is so at every record: its squash is load / k throughout, on purpose.
 const SQUASH_RESTART_S = 0.05;
+// On a live axle with its springs this close to its middle (|1 - 2a|, a = springAlong), its wheels'
+// own travels are not solved from the two springs (travels)
+const SPRING_MIDDLE = 0.05;
 export const WHEELS = [['front', 1], ['front', -1], ['rear', 1], ['rear', -1]]; // [axle, side]; side 1 = left
 
 /**
@@ -253,7 +256,9 @@ export function bumpStopTravel(travel, axles) {
  * On a live axle the two springs sit on the one rigid axle, inboard of the wheels: each spring
  * follows the axle's height where it sits, (1 - a) of its own wheel's travel and a of the other's
  * (a = springAlong). The table gives the travel with both wheels at one height; the two wheels'
- * own travels are those two equations solved.
+ * own travels are those two equations solved. With the springs (nearly) in the middle of the axle
+ * (|1 - 2a| under SPRING_MIDDLE) the two equations do not tell the wheels apart: each wheel then
+ * keeps the travel the table gives it, as on a level axle.
  */
 function travels(cols, given) {
   const geo = {}, along = {}, n = cols.n;
@@ -270,7 +275,7 @@ function travels(cols, given) {
     }
     for (const [w, k] of [['front', 0], ['rear', 2]]) {
       const a = along[w];
-      if (!a) continue;
+      if (!a || Math.abs(1 - 2 * a) < SPRING_MIDDLE) continue;
       const l = travel[i * 4 + k], r = travel[i * 4 + k + 1];
       travel[i * 4 + k] = ((1 - a) * l - a * r) / (1 - 2 * a);
       travel[i * 4 + k + 1] = ((1 - a) * r - a * l) / (1 - 2 * a);
@@ -444,7 +449,7 @@ export function buildReplay(cols, given) {
 // ------------------------------------------------------------------ the setup check
 
 /** The longest stretch of records under STILL_KMH lasting at least STILL_S: [first, last] or null. */
-function standstill(cols) {
+export function standstill(cols) {
   let best = null, from = -1;
   for (let i = 0; i <= cols.n; i++) {
     if (i < cols.n && cols.speedKmh[i] < STILL_KMH) { if (from < 0) from = i; continue; }

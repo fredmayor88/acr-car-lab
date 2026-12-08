@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { columns, FIELDS, join, slice } from '../js/setups/telemetry.js';
 import { Axle } from '../js/setups/derived.js';
-import { buildReplay, checkSetup, levelFrame, FIT_MM, HELD_SHARE } from '../js/setups/replay.js';
+import { buildReplay, checkSetup, levelFrame, springAlong, FIT_MM, HELD_SHARE } from '../js/setups/replay.js';
 
 const fixture = name => columns(readFileSync(new URL(`./fixtures/${name}`, import.meta.url)));
 const still = fixture('replay-still.bin'), air = fixture('replay-air.bin'), bump = fixture('replay-bump.bin');
@@ -601,4 +601,23 @@ test('a measured contactTrack: the replay puts the wheel centres that far apart;
   // it moves the fit: the leaning standstill's residuals change
   const m = a.at(20), n = b.at(20);
   assert.ok(m.residual.some((x, k) => Math.abs(x - n.residual[k]) > 1e-4));
+});
+
+test("a live axle whose springs sit in its middle: each wheel keeps the travel its own spring gives, as on a level axle (the two springs' equations cannot tell the wheels apart there)", () => {
+  const game = JSON.parse(readFileSync(new URL('../setups-data/alfa-romeo-gta-1300-junior-1972.game.json', import.meta.url), 'utf8')).car;
+  const rear = game.suspension.rear, body = rear.Bodies.find(b => b.IsAxle);
+  assert.equal(rear.SpringHubAttachmentBody, body.Name);
+  // the springs moved to the middle of the axle: a = 0.5
+  rear.SpringHubAttachment = [body.Position[0], ...rear.SpringHubAttachment.slice(1)];
+  const g = tarmacGiven('alfa-romeo-gta-1300-junior-1972', {}, game), ax = g.axles.rear, ring = g.setup.rear.ring;
+  assert.equal(springAlong(ax), 0.5);
+  const c = copy(alfaStill);
+  c.suspensionTravel[2] = ring + 0.02; c.suspensionTravel[3] = ring - 0.01;
+  const r = buildReplay(c, g);
+  for (const [k, x] of [[2, ring + 0.02], [3, ring - 0.01]]) {
+    const t = r.travel[k];
+    assert.ok(Number.isFinite(t), `wheel ${k}: ${t}`);
+    // the axle level at that travel has the recorded spring compression
+    assert.ok(Math.abs(ax.forces(t, 0, ring, g.setup.rear.k).x - x) < 0.001, `wheel ${k}`);
+  }
 });

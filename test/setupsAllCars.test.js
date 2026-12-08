@@ -84,8 +84,10 @@ test('every car: both axles solve, every default setup rests between its stops w
         }
         assert.ok(Math.abs(m.travel) < 0.11, `${slug} ${s.name} ${w}: travel ${m.travel}`);
         // one exception, pinned: the Alpine's front on its gravel and snow defaults (the same front
-        // spring), at its measured weight (lighter in front than its data's centre of gravity says),
-        // is 0.999 Hz
+        // spring) is 0.999 Hz at its measured weight. At its data's weight that front rested 0.9 mm
+        // into its droop stop (wheel rate 39,560 N/m, 2.74 Hz); at the measured weight, heavier in
+        // front, it rests about 16 mm of wheel travel clear of the stop, on the soft spring alone
+        // (5,804 N/m)
         if (slug === 'alpine-a110-1-8-1973' && ['Gravel · Balanced', 'Snow · Balanced'].includes(s.name) && w === 'front') {
           assert.ok(m.frequency > 0.999 && m.frequency < 1, `${slug} ${s.name} ${w}: ${m.frequency} Hz`);
         } else {
@@ -481,4 +483,14 @@ test('the tyre picker sits under the Brakes section, on every car', () => {
   const sections = ed.indexOf("h('div', { class: 'psection' }"), picker = ed.indexOf('tyrePicker()');
   assert.ok(sections > 0 && picker > sections, 'after the setup\'s sections');
   assert.equal(src.match(/id: 'compound'/g).length, 1, 'one picker on the page');
+});
+
+test('in the body simulation each tyre at rest carries its corner\'s load and its wheel\'s own weight: on a live axle the hub and half the axle', () => {
+  for (const slug of ['alfa-romeo-gta-1300-junior-1972', 'lancia-fulvia-coupe-hf-1970', 'lancia-stratos']) {
+    const { game, axles } = load(slug), sim = bodyOf(slug);
+    for (const c of sim.snapshot()) {
+      const want = axles[c.w].load + unsprungKg(game, c.w) * 9.81;
+      assert.ok(Math.abs(c.tyre - want) < 5, `${slug} ${c.w} ${c.side}: ${c.tyre} N against ${want} N`);
+    }
+  }
 });
