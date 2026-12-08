@@ -1114,7 +1114,7 @@ test('drive round 34: the table of values is right-aligned in its four value col
   assert.equal(cols.reduce((a, c) => a + c.ch, 0), Number(table[1]), 'the ch add up to the table');
   assert.equal(cols.reduce((a, c) => a + c.px, 0), Number(table[2]), 'the px add up to the table');
   const widths = cols.map(c => c.ch);
-  assert.equal(widths[0], 12, 'the names column as before');
+  assert.equal(widths[0], 10, 'the names column: "Front right" and room before the numbers (round 64 fix 1; was 12ch)');
   // each value column holds its longest text (heads included) and 12 px of gap before it (at 6 px per ch at least)
   const longest = [
     ['Suspension', '0 mm', '−15 mm', '+100 mm'],
@@ -1127,8 +1127,8 @@ test('drive round 34: the table of values is right-aligned in its four value col
   // round 64: the Suspension column holds the number's field and the bar (the round 64 test); the others keep their widths
   // round 64: the Spring column as narrow as its contents allow, "12.00 kN" and the 2ch of gap
   assert.equal(widths[2], longest[1] + 2, 'the Spring column: its longest value and the gap, no more');
-  assert.match(src, /h\('colgroup', \{\}, \.\.\.\['12ch', 'calc\(10ch \+ 90px\)', '10ch', '20ch', '16ch'\]/);
-  assert.match(css, /\.simtable\{[^}]*width:calc\(68ch \+ 90px\)/);
+  assert.match(src, /h\('colgroup', \{\}, \.\.\.\['10ch', 'calc\(10ch \+ 90px\)', '10ch', '20ch', '16ch'\]/);
+  assert.match(css, /\.simtable\{[^}]*width:calc\(66ch \+ 90px\)/);
 });
 
 test('drive round 60: the Suspension cell is a signed number of whole millimetres', () => {
@@ -1287,7 +1287,7 @@ test('drive round 36: the tyre\'s load and squash each line up, inside the one c
   const w = Number(sq[1].match(/width:(\d+)ch/)[1]);
   assert.ok(w >= '50.0 mm'.length, `${w}ch holds 50.0 mm`);
   // the longest tyre text, "12.00 kN, " plus the squash's place, fits the column (20ch)
-  const col = Number(src.match(/\['12ch', 'calc\(10ch \+ 90px\)', '10ch', '(\d+)ch', '16ch'\]/)[1]);
+  const col = Number(src.match(/\['10ch', 'calc\(10ch \+ 90px\)', '10ch', '(\d+)ch', '16ch'\]/)[1]);
   assert.ok('12.00 kN, '.length + w <= col, 'the longest tyre text fits its column');
   assert.ok(col - ('12.00 kN, '.length + w) >= 0);
   assert.match(css, /\.simtable \.air\{/, 'in the air keeps its colour rule');
@@ -2426,7 +2426,7 @@ test('drive round 64: each wheel\'s travel bar lies in its row, in the Suspensio
   assert.match(bar, /h\('span', \{ class: 'tzone droopzone', style: `left:\$\{at\(p\.droopZone\[0\]\)\};width:\$\{at\(p\.droopZone\[1\] - p\.droopZone\[0\]\)\}` \}\)/);
   assert.match(bar, /h\('span', \{ class: 'tzone bumpzone', style: `left:\$\{at\(p\.bumpZone\[0\]\)\};width:\$\{at\(p\.bumpZone\[1\] - p\.bumpZone\[0\]\)\}` \}\)/);
   assert.match(bar, /h\('span', \{ class: 'trest', style: `left:\$\{at\(p\.rest\)\}` \}\)/);
-  assert.match(bar, /h\('span', \{ class: 'tnow', style: `left:\$\{at\(p\.now\)\}` \}\)/);
+  assert.match(bar, /h\('span', \{ class: 'tnow', style: `left:clamp\(1px, \$\{at\(p\.now\)\}, calc\(100% - 1px\)\)` \}\)/); // fix 1
   assert.ok(bar.indexOf("class: 'trest'") < bar.indexOf("class: 'tnow'"), 'the line now is drawn over the rest mark');
   assert.doesNotMatch(bar, /bottom:|top:|stopTravels\(\)\.|Math\.(min|max)/, 'no places worked out here');
   // per frame: no layout reads, no listeners
@@ -2507,4 +2507,34 @@ test('drive round 64: the table\'s spring column is headed Spring, and the box i
   const t = css.match(/\.simtable\{[^}]*width:calc\((\d+)ch \+ (\d+)px\)/);
   const [ch, px] = [Number(t[1]), Number(t[2])];
   for (let w = 6; w <= 7.5; w += 0.1) assert.ok(ch * w + px < 74 * w + 24 + 2 * 14 + 4, `${w.toFixed(1)} px per ch: ${ch * w + px} px`);
+});
+
+test('drive round 64 fix 1: the names column is 10ch, the buttons over it still fit, and the line of the wheel now stays whole', () => {
+  const rules = [...css.replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{}]+)\{([^}]*)\}/g)].map(m => [m[1].trim(), m[2]]);
+  const decl = (sel, prop) => {
+    const m = rules.filter(([s]) => s.split(',').map(x => x.trim()).includes(sel)).map(([, b]) => b.match(new RegExp(`(?:^|;)${prop}:([^;]+)`))).find(Boolean);
+    return m && m[1].trim();
+  };
+  const names = Number(src.match(/h\('colgroup', \{\}, \.\.\.\['(\d+)ch'/)[1]);
+  assert.equal(names, 10);
+  // the names have the whole column: no padding after them (the Suspension column holds its own 2ch of gap), so
+  // "Front right" (53.9 px measured) has 63 px and is not cut off
+  assert.equal(decl('.simtable th:first-child', 'padding-right'), '0');
+  assert.ok(names * 6.32 - Number.parseFloat(decl('.simtable th:first-child', 'padding-right')) >= 53.9 + 8, 'Front right and 8 px or more');
+  // the fold button and the ? stand over the names column: the box's border (1 px) and padding (9 px), then the column;
+  // both end inside it for any monospace font of 6 px per ch or more
+  const pad = Number.parseFloat(css.match(/\.readout\{[^}]*padding:6px (\d+)px/)[1]);
+  assert.equal(pad, 9);
+  const colEnd = 1 + pad + names * 6;
+  const fold = Number.parseFloat(decl('#readout-fold', 'left')) + Number.parseFloat(decl('#readout-fold', 'width'));
+  const help = Number.parseFloat(decl('#readout-helpbtn', 'left')) + Number.parseFloat(decl('.minihelp', 'width'));
+  assert.ok(fold <= help && help <= colEnd, `fold ${fold} px, ? ${help} px, the names column ends at ${colEnd} px`);
+  assert.ok(56 <= colEnd, 'the ? as measured (56 px) too');
+  // the line of the wheel now: its place held 1 px inside each end, so with its 2 px centred (margin-left -1px) it is
+  // whole at both ends of the bar, which clips (overflow hidden); between those it is where it was
+  const r = body('renderReadout');
+  assert.ok(r.includes("h('span', { class: 'tnow', style: `left:clamp(1px, ${at(p.now)}, calc(100% - 1px))` })"));
+  assert.equal(decl('.simtable .tnow', 'width'), '2px');
+  assert.equal(decl('.simtable .tnow', 'margin-left'), '-1px');
+  assert.equal(decl('.simtable .tbar', 'overflow'), 'hidden');
 });

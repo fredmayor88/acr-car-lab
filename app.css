@@ -479,12 +479,13 @@ a.act{text-decoration:none}
 
 .viewctl .pushbtn[aria-pressed="true"]{color:var(--accent-text);border-color:var(--accent);background:var(--accent-wash)}
 .simhint{margin:0 0 6px}
-.simtable{border-collapse:collapse;font:11.5px "SF Mono",Menlo,Consolas,monospace;color:var(--fg);table-layout:fixed;width:calc(68ch + 90px)}
+.simtable{border-collapse:collapse;font:11.5px "SF Mono",Menlo,Consolas,monospace;color:var(--fg);table-layout:fixed;width:calc(66ch + 90px)}
 .simtable th,.simtable td{padding:1px 8px 1px 0;text-align:left;font-weight:400;white-space:nowrap;overflow:hidden}
 /* the four value columns are right-aligned, heads and values on one line at the right; each column is its longest text
    plus 2ch (12.6 px) of gap, so no padding on that side. Specificity (0,2,1) / (0,2,2) over `.simtable th,.simtable td` (0,1,1) */
 .simtable td:nth-child(n+2),.simtable thead th:nth-child(n+2){text-align:right;padding-right:0}
-.simtable th:first-child{text-align:left}
+/* the names have their whole column (10ch): the Suspension column holds its own gap before the numbers */
+.simtable th:first-child{text-align:left;padding-right:0}
 /* round 64: the head Suspension starts where the number's field starts (after the column's 2ch of gap), so it stands over
    the number and its bar. The same specificity as the rule above, so it comes after it */
 .simtable thead th:nth-child(2){text-align:left;padding-left:2ch}

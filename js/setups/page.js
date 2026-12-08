@@ -1170,7 +1170,8 @@ function renderReadout(snap, arb) {
       h('span', { class: 'tzone droopzone', style: `left:${at(p.droopZone[0])};width:${at(p.droopZone[1] - p.droopZone[0])}` }),
       h('span', { class: 'tzone bumpzone', style: `left:${at(p.bumpZone[0])};width:${at(p.bumpZone[1] - p.bumpZone[0])}` }),
       h('span', { class: 'trest', style: `left:${at(p.rest)}` }),
-      h('span', { class: 'tnow', style: `left:${at(p.now)}` }));
+      // held 1 px inside each end, so the 2 px line is whole there too (the bar clips what sticks out)
+      h('span', { class: 'tnow', style: `left:clamp(1px, ${at(p.now)}, calc(100% - 1px))` }));
   };
   const row = c => {
     // +x is the car's left (z forward, y up, seen through this projection): side +1 is the left
@@ -1198,9 +1199,9 @@ function renderReadout(snap, arb) {
   box.replaceChildren(...(warn ? [h('p', { class: 'readwarn bad' }, warn)] : []),
     h('table', { class: 'simtable' },
       // fixed widths, wide enough for the longest texts ("+100 mm" and its bar, "12.00 kN", "12.00 kN, 50.0 mm",
-      // "droop 11.66 kN"), so the panel keeps its size as the numbers change. The Suspension column: 2ch of gap, the
-      // number's field (7ch), 1ch, the bar (90px; app.css .tbar)
-      h('colgroup', {}, ...['12ch', 'calc(10ch + 90px)', '10ch', '20ch', '16ch'].map(w => h('col', { style: `width:${w}` }))),
+      // "droop 11.66 kN"), so the panel keeps its size as the numbers change. The names: "Front right" and room before the
+      // numbers. The Suspension column: 2ch of gap, the number's field (7ch), 1ch, the bar (90px; app.css .tbar)
+      h('colgroup', {}, ...['10ch', 'calc(10ch + 90px)', '10ch', '20ch', '16ch'].map(w => h('col', { style: `width:${w}` }))),
       h('thead', {}, h('tr', {}, h('th', {}, ''), h('th', {}, 'Suspension'), h('th', {}, 'Spring'), h('th', {}, 'Tyre: load, squash'), h('th', {}, 'Stops'))),
       h('tbody', {}, ...order.map(([w, side]) => row(snap.find(c => c.w === w && c.side === side))))),
     h('p', { class: 'arbline' }, `Anti-roll bars: front ${kn(arb.front)}, rear ${kn(arb.rear)}`));
