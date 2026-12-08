@@ -37,9 +37,11 @@ const v = preset.values, A = { front: 'Front', rear: 'Rear' };
 const given = { car, axles, setup: {}, tyres: {}, pressure: {} };
 for (const w of ['front', 'rear']) {
   const toe = v[`Wheels.${A[w]}.Toe`] ?? 0;
-  const m = axles[w].measure({ ring: v[`Suspensions.${A[w]}.AdjusterRing`], k: v[`Suspensions.${A[w]}.SpringStiffness`], toe });
+  // the ring and the spring rate as the page takes them: the setup's, else the car's own
+  const ring = v[`Suspensions.${A[w]}.AdjusterRing`] ?? axles[w].ring0, k = v[`Suspensions.${A[w]}.SpringStiffness`] ?? axles[w].k0;
+  const m = axles[w].measure({ ring, k, toe });
   // the anti-roll bar as the page takes it: the setup's, else the car's own
-  given.setup[w] = { ring: v[`Suspensions.${A[w]}.AdjusterRing`], k: v[`Suspensions.${A[w]}.SpringStiffness`], rod: m.rod ?? 0,
+  given.setup[w] = { ring, k, rod: m.rod ?? 0,
     arb: v[`Axles.${A[w]}.ARBStiffness`] ?? car.arb?.[w] ?? 0 };
   given.tyres[w] = car.compounds[compound][w].tyre;
   given.pressure[w] = v[`Wheels.${A[w]}.TyrePressure`];
@@ -94,7 +96,7 @@ if (dh.length > 100) {
   console.log(`   heading against the contact points' forward: half within ${deg(q(dh, .5))} deg, 95% within ${deg(q(dh, .95))}   (expected under 0.5: heading = atan2(-forward.x, forward.z); a wrong formula gives 90 or 180)`);
   console.log(`   pitch against the ground's slope: r ${P.r.toFixed(2)}, slope ${P.slope.toFixed(2)}   (expected both positive, near 1 on a hilly stage: pitch positive = nose up)`);
   console.log(`   roll against the ground's side slope: r ${R.r.toFixed(2)}, slope ${R.slope.toFixed(2)}   (expected both positive: roll positive = left side down; near 1 on a cambered road, lower where the body rolls on its springs)`);
-  console.log(`   front wheels' steering against steerAngle: r ${S.r.toFixed(3)}, ${deg(S.slope)} deg per unit   (expected r near -1 and about -33 on the Stratos, about -26 on the Skoda Fabia RS Rally2: steerAngle positive = to the right; tyreContactHeading points backwards)`);
+  console.log(`   front wheels' steering against steerAngle: r ${S.r.toFixed(3)}, ${deg(S.slope)} deg per unit   (expected r near -1 and between about -26 and -35 depending on the car: steerAngle positive = to the right; tyreContactHeading points backwards)`);
 }
 
 // the tyre: damping and stiffness, fitted
