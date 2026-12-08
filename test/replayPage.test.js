@@ -768,17 +768,17 @@ test('drive round 23: a click on the map\'s line jumps there, with a snap point'
   assert.ok(readme.includes('A click on the line jumps there'));
 });
 
-test('drive round 24: buttons that jump 5 seconds back and forward, without touching the playing', () => {
-  assert.match(src, /const REPLAY_SKIP_S = 5;/);
+test('drive round 24: buttons that jump 2 seconds back and forward, without touching the playing', () => {
+  assert.match(src, /const REPLAY_SKIP_S = 2;/);
   const bar = body('renderReplayBar');
   const row = bar.slice(bar.indexOf("h('div', { class: 'replayctl' }"));
   const at = id => row.indexOf(`'${id}'`);
-  assert.ok(at('replay-back5') > 0 && at('replay-back5') < at('replay-back'), 'first in the row');
-  assert.ok(at('replay-fwd5') > at('replay-fwd') && at('replay-fwd5') < row.indexOf('speed,'), 'after the forward step, before the speed');
-  assert.ok(row.includes("'−5 s'") && row.includes("'+5 s'"));
-  assert.ok(row.includes("'Back 5 seconds'") && row.includes("'Forward 5 seconds'"));
-  assert.match(row, /skipButton\(-REPLAY_SKIP_S, '−5 s', 'replay-back5', 'Back 5 seconds'\)/);
-  assert.match(row, /skipButton\(REPLAY_SKIP_S, '\+5 s', 'replay-fwd5', 'Forward 5 seconds'\)/);
+  assert.ok(at('replay-skipback') > 0 && at('replay-skipback') < at('replay-back'), 'first in the row');
+  assert.ok(at('replay-skipfwd') > at('replay-fwd') && at('replay-skipfwd') < row.indexOf('speed,'), 'after the forward step, before the speed');
+  assert.ok(row.includes("'−2 s'") && row.includes("'+2 s'"));
+  assert.ok(row.includes("'Back 2 seconds'") && row.includes("'Forward 2 seconds'"));
+  assert.match(row, /skipButton\(-REPLAY_SKIP_S, '−2 s', 'replay-skipback', 'Back 2 seconds'\)/);
+  assert.match(row, /skipButton\(REPLAY_SKIP_S, '\+2 s', 'replay-skipfwd', 'Forward 2 seconds'\)/);
   const skip = body('skipBy');
   assert.doesNotMatch(skip, /playing/);
   assert.match(skip, /R\.time = Math\.max\(R\.cols\.t\[0\], Math\.min\(R\.cols\.t\[R\.cols\.n - 1\], R\.time \+ dt\)\);/);
@@ -787,7 +787,7 @@ test('drive round 24: buttons that jump 5 seconds back and forward, without touc
   assert.match(body('skipButton'), /skipBy\(dt\)/);
   assert.match(body('jumpBy'), /R\.playing = false/, 'the arrow keys still pause');
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
-  assert.ok(readme.includes('-5 s and +5 s buttons jump 5 seconds'));
+  assert.ok(readme.includes('-2 s and +2 s buttons jump 2 seconds'));
 });
 
 test('drive round 25: a drag with the right button moves the zoomed timeline', () => {

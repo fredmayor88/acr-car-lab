@@ -1192,7 +1192,7 @@ function stopSim() {
 // else a download) and opened again later with the ordinary file picker (js/setups/drivefile.js): all in the
 // page, the app is not asked, and the page keeps no list, handle or folder of those files.
 
-const REPLAY_SKIP_S = 5; // the skip buttons: seconds of the drive's own time
+const REPLAY_SKIP_S = 2; // the skip buttons: seconds of the drive's own time
 const REPLAY_SPEEDS = [0.02, 0.05, 0.1, 0.25, 0.5, 1];
 const REPLAY_FIRST_SPEED = 0.25;
 const SPEED_KEY = 'acr-car-lab-replayspeed'; // localStorage: the speed chosen last
@@ -1820,12 +1820,12 @@ function renderReplayBar() {
     bar.replaceChildren(
       h('div', { class: 'replayctl' },
         h('div', { class: 'replayrow' },
-          skipButton(-REPLAY_SKIP_S, '−5 s', 'replay-back5', 'Back 5 seconds'),
+          skipButton(-REPLAY_SKIP_S, '−2 s', 'replay-skipback', 'Back 2 seconds'),
           stepButton(-1, '|◀', 'replay-back', 'Back one sample (Left arrow; Shift: 0.1 s)'),
           h('button', { type: 'button', class: 'pushbtn', id: 'replay-rev', onclick: () => togglePlay(-1) }),
           h('button', { type: 'button', class: 'pushbtn', id: 'replay-play', onclick: () => togglePlay(1) }),
           stepButton(1, '▶|', 'replay-fwd', 'Forward one sample (Right arrow; Shift: 0.1 s)'),
-          skipButton(REPLAY_SKIP_S, '+5 s', 'replay-fwd5', 'Forward 5 seconds'),
+          skipButton(REPLAY_SKIP_S, '+2 s', 'replay-skipfwd', 'Forward 2 seconds'),
           speed,
           h('span', { class: 'replaytime', id: 'replaytime' }),
           connected
