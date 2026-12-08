@@ -814,6 +814,13 @@
     "thickness": 0.032999999821186066,
     "effRadius": 0.1420000046491623
    }
+  },
+  "running": {
+   "extraKg": 314.1,
+   "frontShare": 0.5686
+  },
+  "replay": {
+   "carModel": "VW Polo GTI R5"
   }
  },
  "stages": [

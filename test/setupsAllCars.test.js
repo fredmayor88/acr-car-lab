@@ -141,6 +141,10 @@ test('the loaded weight: each car measured on a recording runs at its own weight
     ['lancia-delta-integrale-evoluzione-1992', { extraKg: 316.1, frontShare: 0.6018 }, 1054.7, 0, { front: 3484.8, rear: 2306.2 }, { front: 55.9, rear: 48.6 }, 1],
     ['subaru-impreza-555-s3-1993', { extraKg: 295.1, frontShare: 0.5867 }, 1097.7, 20, { front: 3508.4, rear: 2472.0 }, { front: 62.4, rear: 51.7 }, 1],
     ['citroen-xsara-wrc-2003', { extraKg: 288.6, frontShare: 0.5604 }, 1128.5, 0, { front: 3393.6, rear: 2661.9 }, { front: 76.7, rear: 57.7 }, 1.2],
+    ['lancia-delta-s4-evo2-italtecnica-2021', { extraKg: 273.8, frontShare: 0.4722 }, 870.1, 46, { front: 2265.2, rear: 2531.5 }, { front: 46.0, rear: 57.7 }, 1.5],
+    ['hyundai-i20-rally2-2021', { extraKg: 316.9, frontShare: 0.5510 }, 1100.3, 0, { front: 3320.2, rear: 2705.6 }, { front: 73.2, rear: 59.6 }, 1],
+    ['peugeot-206-wrc-1999', { extraKg: 286.8, frontShare: 0.5745 }, 1108.0, 20, { front: 3400.1, rear: 2518.5 }, { front: 61.3, rear: 61.2 }, 1],
+    ['volkswagen-polo-gti-r5-2018', { extraKg: 314.1, frontShare: 0.5686 }, 1080.72, 20, { front: 3344.9, rear: 2537.9 }, { front: 64.2, rear: 50.1 }, 1],
   ];
   for (const [slug, running, dataMass, litres, springN, recorded, margin] of cases) {
     const { data, game, axles } = load(slug);
@@ -165,10 +169,11 @@ test('the loaded weight: each car measured on a recording runs at its own weight
 
 const MEASURED = ['skoda-fabia-rs-rally2-2022', 'fiat-131-abarth-1976', 'mini-cooper-s-1964', 'peugeot-306-ii-maxi-1997',
   'peugeot-208-rally4', 'lancia-037-evoluzione-2-1984', 'fiat-124-abarth-rally-16v-1974', 'lancia-delta-s4-1986',
-  'audi-quattro-gr4-1981', 'lancia-delta-integrale-evoluzione-1992', 'subaru-impreza-555-s3-1993', 'citroen-xsara-wrc-2003'];
+  'audi-quattro-gr4-1981', 'lancia-delta-integrale-evoluzione-1992', 'subaru-impreza-555-s3-1993', 'citroen-xsara-wrc-2003',
+  'lancia-delta-s4-evo2-italtecnica-2021', 'hyundai-i20-rally2-2021', 'peugeot-206-wrc-1999', 'volkswagen-polo-gti-r5-2018'];
 
 test('the loaded weight of every car without a measurement of its own: exactly the old formula', () => {
-  // 8 cars, the Stratos with them: it has no `running` entry either; its 230.7 kg is the constant
+  // 4 cars (the Stratos, the Alpine A110, the Alfa Romeo GTA, the Lancia Fulvia): none has a `running` entry; each takes the 230.7 kg constant
   let seen = 0;
   for (const slug of cars) {
     const { game } = load(slug);
@@ -179,7 +184,7 @@ test('the loaded weight of every car without a measurement of its own: exactly t
     assert.deepEqual(sprungLoads(game), { front: sprung * game.frontWeight * 9.81 / 2, rear: sprung * (1 - game.frontWeight) * 9.81 / 2 }, slug);
     seen++;
   }
-  assert.equal(seen, 8);
+  assert.equal(seen, 4);
 });
 
 test('the static travel under another load: left out, the axle load; more load, more travel', () => {
@@ -298,7 +303,8 @@ test('press and lift: every car settles where the static measurement puts it, an
   for (const slug of ['alfa-romeo-gta-1300-junior-1972', 'mini-cooper-s-1964', 'subaru-impreza-555-s3-1993', 'alpine-a110-1-8-1973',
     'skoda-fabia-rs-rally2-2022', 'fiat-131-abarth-1976', 'peugeot-306-ii-maxi-1997', 'peugeot-208-rally4',
     'lancia-037-evoluzione-2-1984', 'fiat-124-abarth-rally-16v-1974', 'lancia-delta-s4-1986', 'audi-quattro-gr4-1981',
-    'lancia-delta-integrale-evoluzione-1992', 'citroen-xsara-wrc-2003']) {
+    'lancia-delta-integrale-evoluzione-1992', 'citroen-xsara-wrc-2003', 'lancia-delta-s4-evo2-italtecnica-2021',
+    'hyundai-i20-rally2-2021', 'peugeot-206-wrc-1999', 'volkswagen-polo-gti-r5-2018']) {
     const { data, game, axles } = load(slug);
     const v = data.setups[0].values, sims = {}, rest = {};
     for (const w of ['front', 'rear']) {
@@ -336,9 +342,9 @@ function bodyOf(slug) {
 
 test("the body simulation balances about where the sprung loads balance: the centre of the data for a car without a measured split, wheelbase × (measured share − data's share) from it for one with", () => {
   // sprungLoads splits by running.frontShare and the positions are zf = wb (1 - frontWeight), zr = -wb frontWeight,
-  // so the balance point is exactly wb (frontShare - frontWeight). The Lancia 037 and the Lancia Delta S4
-  // are the cars whose measured share is above their data's: their balance point is in front of the
-  // data's centre.
+  // so the balance point is exactly wb (frontShare - frontWeight). The Lancia 037 and the two Lancia
+  // Delta S4s are the cars whose measured share is above their data's: their balance point is in front
+  // of the data's centre.
   for (const slug of cars) {
     const { game } = load(slug);
     const z0 = bodyOf(slug).z0;
@@ -349,6 +355,7 @@ test("the body simulation balances about where the sprung loads balance: the cen
   assert.ok(skoda > -0.030 && skoda < -0.028, `Skoda ${skoda}`);
   assert.ok(bodyOf('lancia-037-evoluzione-2-1984').z0 > 0);
   assert.ok(bodyOf('lancia-delta-s4-1986').z0 > 0);
+  assert.ok(bodyOf('lancia-delta-s4-evo2-italtecnica-2021').z0 > 0);
 });
 
 test('the body of the Skoda, left alone for a few seconds, stays within 0.1 mm of its static rest at all four corners', () => {

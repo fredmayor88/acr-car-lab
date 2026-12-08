@@ -821,6 +821,13 @@
     "thickness": 0.03200000151991844,
     "effRadius": 0.16200000047683716
    }
+  },
+  "running": {
+   "extraKg": 286.8,
+   "frontShare": 0.5745
+  },
+  "replay": {
+   "carModel": "Peugeot 206 WRC"
   }
  },
  "stages": [

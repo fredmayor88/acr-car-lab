@@ -24,7 +24,8 @@ if (!existsSync(PAKS)) throw new Error(`No game install at ${PAKS}: pass --paks 
 
 // The cars whose page offers the replay of a recorded drive, with the car's name as the game's
 // recordings give it (`carModel`). Not read from the game: switched on per car once a recording of
-// it has confirmed the page's model.
+// it has confirmed the page's model. The two Lancia Delta S4s share one `carModel`: the game sends
+// the same name for both, so each page accepts a drive of either car.
 const REPLAY = {
   'lancia-stratos': { carModel: 'Lancia Stratos HF' },
   'skoda-fabia-rs-rally2-2022': { carModel: 'Skoda Fabia RS Rally2' },
@@ -39,6 +40,10 @@ const REPLAY = {
   'lancia-delta-integrale-evoluzione-1992': { carModel: 'Lancia Delta Integrale Evo' },
   'subaru-impreza-555-s3-1993': { carModel: 'Subaru Impreza S3' },
   'citroen-xsara-wrc-2003': { carModel: 'Citroen Xsara WRC' },
+  'lancia-delta-s4-evo2-italtecnica-2021': { carModel: 'Lancia Delta S4' },
+  'hyundai-i20-rally2-2021': { carModel: 'Hyundai i20N Rally2' },
+  'peugeot-206-wrc-1999': { carModel: 'Peugeot 206 WRC' },
+  'volkswagen-polo-gti-r5-2018': { carModel: 'VW Polo GTI R5' },
 };
 
 // What a recording of the running game measured about a car, written into it as `car.running`:
@@ -53,6 +58,8 @@ const REPLAY = {
 // recording date, one standstill each, the last two seconds of it, once the car had settled.
 // The Lancia Delta S4, the Audi Quattro, the Lancia Delta Integrale, the Subaru Impreza and the
 // Citroën Xsara WRC: the same again, on the same recording date, each on its untouched Tarmac default.
+// The Lancia Delta S4 Evo2, the Hyundai i20 Rally2, the Peugeot 206 WRC and the VW Polo R5: the same
+// again, on the same recording date, each on its untouched Tarmac default.
 const RUNNING = {
   'skoda-fabia-rs-rally2-2022': { extraKg: 322.8, frontShare: 0.5557 },
   'fiat-131-abarth-1976': { extraKg: 268.4, frontShare: 0.5199 },
@@ -66,6 +73,10 @@ const RUNNING = {
   'lancia-delta-integrale-evoluzione-1992': { extraKg: 316.1, frontShare: 0.6018 },
   'subaru-impreza-555-s3-1993': { extraKg: 295.1, frontShare: 0.5867 },
   'citroen-xsara-wrc-2003': { extraKg: 288.6, frontShare: 0.5604 },
+  'lancia-delta-s4-evo2-italtecnica-2021': { extraKg: 273.8, frontShare: 0.4722 },
+  'hyundai-i20-rally2-2021': { extraKg: 316.9, frontShare: 0.5510 },
+  'peugeot-206-wrc-1999': { extraKg: 286.8, frontShare: 0.5745 },
+  'volkswagen-polo-gti-r5-2018': { extraKg: 314.1, frontShare: 0.5686 },
 };
 
 const read = p => JSON.parse(readFileSync(new URL(p, ROOT), 'utf8'));
