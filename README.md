@@ -16,8 +16,8 @@ factor is fitted, not read — see below.
 ## Setups tab
 
 **`<slug>/setups/`**, reached by the **Gearing · Setups** tabs under the car's name. All 20 cars
-have one. The Lancia Stratos is the car it was built on and the only one checked against the
-running game; what differs on the other cars is listed under "What differs from car to car".
+have one. The Lancia Stratos is the car it was built on; it and the Skoda Fabia RS Rally2 are the two
+checked against the running game; what differs on the other cars is listed under "What differs from car to car".
 
 - **Left:** a collapsible list: the game's default setups, and the player's own from the save
   file, flagged when a value is no longer legal in this game version.
@@ -99,7 +99,7 @@ running game; what differs on the other cars is listed under "What differs from 
   wheel shows. Two bars to the right of the car as drawn show the pedals: red the brake, green the throttle, and a full bar is a pedal pressed all the way (untick **Pedals** to hide them). The recording holds how far each spring is
   compressed, not the setup, so the drive is drawn with the setup and tyres selected on the page,
   and a line under it warns when that is most likely not the setup that was driven (the check sees
-  the adjuster ring and the spring rate only); the table of values says it too and greys the values worked out from the setup. A changed setup draws the same recorded motion with
+  the adjuster ring, the spring rate and the anti-roll bars only); the table of values says it too and greys the values worked out from the setup. A changed setup draws the same recorded motion with
   other geometry; it is not a prediction. Step one sample (3 ms) back or forward (held, it repeats),
   or click or drag on the timeline: a trace of the largest spring compression of the four wheels,
   with marks where a wheel was in the air (top) and where a bump stop was touched (bottom); scroll
@@ -144,8 +144,10 @@ How the numbers are made:
   kinematics turn it into degrees.
 - **Weight.** Each car carries its data mass, the fuel its data starts it with, and the crew:
   230.7 kg, measured on the Stratos in the running game (its total, less its data mass and its
-  fuel, plus what its springs hold beyond that at rest) and taken to be the same on every car.
-  Less the four hubs, split front to rear by the car's centre of gravity, that is what the
+  fuel, plus what its springs hold beyond that at rest) and taken to be the same on every car that was not measured. The Skoda Fabia RS Rally2 was
+  measured too: 322.8 kg, with 55.6 % of the sprung weight in front (its data says 56.7 %).
+  Less the four hubs, split front to rear by the car's centre of gravity (on the Skoda, its
+  measured split), that is what the
   springs hold (`sprungLoads` in `js/setups/derived.js`).
 - **Ride height** follows the game's code (`research/game-files/FINDINGS.md`): the spring's free
   length is its design length, the adjuster ring is the spring seat (it moves neither the damper
@@ -233,7 +235,7 @@ shares nothing. Values applied from the other tab are not counted as events.
   and ring (its physics data) hold at the design position, so those rest within a few
   millimetres of it on the matching default setup. The Lancia Fulvia and the Mini carry far more
   than that (their data springs hold about the dry car), and the page puts them lower, their
-  front ends on the bump rubbers. Only the Stratos's rest was measured in the running game.
+  front ends on the bump rubbers. Only the rests of the Stratos and the Skoda Fabia RS Rally2 were measured in the running game.
 - **No ride-height points.** Ten cars' Blueprints have none (Audi Quattro, Fiat 124, Hyundai
   i20, Lancia 037, Delta Integrale, both Delta S4s, Fulvia, Mini, Subaru Impreza); the game then
   measures at the body's origin. Their collision boxes cannot stand in (their bottoms sit from

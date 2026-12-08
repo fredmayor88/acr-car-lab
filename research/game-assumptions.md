@@ -1,6 +1,7 @@
 # What this site and the companion app assume about the game, and how to check it after a game update
 
-Everything here was measured on **ACR 0.7** with the **Lancia Stratos**. The game is in early
+Everything here was measured on **ACR 0.7** with the **Lancia Stratos**; what was also measured
+with the **Skoda Fabia RS Rally2** says so in its row. The game is in early
 access: an update can move a field, change a sign or change what the game sends in a pause, and
 nothing in the site's own tests will notice, because the tests run on recordings made with 0.7.
 
@@ -96,7 +97,7 @@ could be read instead of worked out.
 
 The world is in metres, Y up. Facing along +z, +x is to the left.
 
-| Assumption (ACR 0.7, Stratos) | Measured | Code that leans on it | `fit.mjs` line |
+| Assumption (ACR 0.7) | Measured | Code that leans on it | `fit.mjs` line |
 |---|---|---|---|
 | `suspensionTravel` is the **spring's compression**: free length + adjuster ring − spring length. It is not the wheel's travel. | At standstill the page's own model (`Axle.forces(...).x` under the recorded wheel load) gives the recorded value within 0.7 mm (gravel default) and 1.3 mm (tarmac default). The other surface's default setup is 43 to 46 mm off. Skoda Fabia RS Rally2 (2026-12-08), with its anti-roll bars counted: within 0.8 mm (gravel default) and 0.3 mm (tarmac default). | `js/setups/replay.js`: the travel table, `checkSetup`. | 3 |
 | `wheelLoad` is in newtons, the force between tyre and ground. It holds the hub's weight too, and at impacts the tyre's damping force. | Standing: 2133, 2208, 3114, 3080 N = 1,074 kg on the four tyres (both stages). | `replay.js`: `checkSetup` takes the hub's weight off; the tyre's squash. | 2 |
@@ -114,11 +115,13 @@ The world is in metres, Y up. Facing along +z, +x is to the left.
 Tyre against ground, loaded wheels, above 5 km/h (`fit.mjs` line 4): half the samples under /
 95% under / 99% under.
 
-| Drive (ACR 0.7, Stratos) | Half | 95% | 99% |
+| Drive (ACR 0.7) | Half | 95% | 99% |
 |---|---|---|---|
-| Greece Loutraki, gravel default, gravel hard tyres | 1.1 mm | 3.9 mm | 6.4 mm |
-| Alsace Obersteigen, tarmac default, default tyres | 1.5 mm | 5.5 mm | 7.8 mm |
-| The hardest 2.4 s of a gravel drive (landings) | 1.7 mm | 6.8 mm | 10.1 mm |
+| Stratos, Greece Loutraki, gravel default, gravel hard tyres | 1.1 mm | 3.9 mm | 6.4 mm |
+| Stratos, Alsace Obersteigen, tarmac default, default tyres | 1.5 mm | 5.5 mm | 7.8 mm |
+| Stratos, the hardest 2.4 s of a gravel drive (landings) | 1.7 mm | 6.8 mm | 10.1 mm |
+| Skoda Fabia RS Rally2, Greece Loutraki, gravel default, gravel hard tyres | 1.0 mm | 3.7 mm | 5.3 mm |
+| Skoda Fabia RS Rally2, an Alsace stage, tarmac default, tarmac hard tyres | 0.8 mm | 2.6 mm | 3.5 mm |
 
 At standstill every wheel is within 0.7 mm. The wheel's travel itself is not an estimate: it comes
 from the recorded spring compression through the car's geometry, exact to 0.1 mm for the setup that

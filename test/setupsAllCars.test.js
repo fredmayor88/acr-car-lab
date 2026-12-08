@@ -124,6 +124,7 @@ test('the loaded weight: the Skoda runs at its own measured weight and front sha
 });
 
 test('the loaded weight of every car without a measurement of its own: exactly the old formula', () => {
+  // 19 cars, the Stratos with them: it has no `running` entry either; its 230.7 kg is the constant
   let seen = 0;
   for (const slug of cars) {
     const { game } = load(slug);

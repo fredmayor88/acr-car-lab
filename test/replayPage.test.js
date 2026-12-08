@@ -40,7 +40,7 @@ test('every text of the replay is the approved wording, exactly', () => {
 test('the README says the check line warns, not whether the setup fits', () => {
   // as one line of text: the paragraph is wrapped in the file
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
-  assert.ok(readme.includes('and a line under it warns when that is most likely not the setup that was driven (the check sees the adjuster ring and the spring rate only)'));
+  assert.ok(readme.includes('and a line under it warns when that is most likely not the setup that was driven (the check sees the adjuster ring, the spring rate and the anti-roll bars only)'));
   assert.ok(!readme.includes('says whether that setup fits'));
 });
 
