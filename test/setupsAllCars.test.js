@@ -251,7 +251,8 @@ test('the spring: the Mini alone rises in rate, the others are straight', () => 
 });
 
 test('press and lift: every car settles where the static measurement puts it, and a live axle rolls softer than it heaves', () => {
-  for (const slug of ['alfa-romeo-gta-1300-junior-1972', 'mini-cooper-s-1964', 'subaru-impreza-555-s3-1993', 'alpine-a110-1-8-1973']) {
+  for (const slug of ['alfa-romeo-gta-1300-junior-1972', 'mini-cooper-s-1964', 'subaru-impreza-555-s3-1993', 'alpine-a110-1-8-1973',
+    'skoda-fabia-rs-rally2-2022']) {
     const { data, game, axles } = load(slug);
     const v = data.setups[0].values, sims = {}, rest = {};
     for (const w of ['front', 'rear']) {
@@ -272,6 +273,38 @@ test('press and lift: every car settles where the static measurement puts it, an
   const still = rear.forceSplit(0, 0, 0, 0, false);
   assert.ok(Math.abs(heave.self + heave.other - rear.force(0.01, 0, false)) < 1e-6);
   assert.ok(roll.self - still.self < 0.8 * (heave.self - still.self), 'softer in roll: the springs sit inboard of the wheels');
+});
+
+/** A body simulation of a car on its first setup, as the page builds it (positions from the data's front weight). */
+function bodyOf(slug) {
+  const { data, game, axles } = load(slug);
+  const v = data.setups[0].values, sims = {};
+  for (const w of ['front', 'rear']) {
+    const A = cap(w), g = given(v, w);
+    sims[w] = new AxleSim(axles[w], { ...g, slowBump: v[`Dampers.${A}.SlowBump`], slowRebound: v[`Dampers.${A}.SlowRebound`],
+      fastBump: v[`Dampers.${A}.FastBump`], fastRebound: v[`Dampers.${A}.FastRebound`], arb: v[`Axles.${A}.ARBStiffness`] }, axles[w].measure(g, 0.3).travel);
+  }
+  const wb = game.wheelbase;
+  return new BodySim(game, sims, { zf: wb * (1 - game.frontWeight), zr: -wb * game.frontWeight });
+}
+
+test('the body simulation balances about where the sprung loads balance: the centre of the data for a car without a measured split, behind it for one with', () => {
+  for (const slug of cars) {
+    const { game } = load(slug);
+    const z0 = bodyOf(slug).z0;
+    if (game.running) assert.ok(z0 < -0.02 && z0 > -0.06, `${slug}: ${z0}`);
+    else assert.ok(Math.abs(z0) < 1e-9, `${slug}: ${z0}`);
+  }
+});
+
+test('the body of the Skoda, left alone for a few seconds, stays within 0.1 mm of its static rest at all four corners', () => {
+  const { data, axles } = load('skoda-fabia-rs-rally2-2022');
+  const v = data.setups[0].values, sim = bodyOf('skoda-fabia-rs-rally2-2022');
+  sim.advance(3);
+  for (const c of sim.snapshot()) {
+    const rest = axles[c.w].measure(given(v, c.w), 0.3).travel;
+    assert.ok(Math.abs(c.travel - rest) < 1e-4, `${c.w} ${c.side}: ${(c.travel - rest) * 1000} mm`);
+  }
 });
 
 // The tyres are picked per stage in the game, next to the brakes in its own screens; the page

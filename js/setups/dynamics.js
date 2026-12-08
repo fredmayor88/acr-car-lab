@@ -150,8 +150,12 @@ export class AxleSim {
 
 export class BodySim {
   /**
-   * car: gameData.loadCar; axles: { front: AxleSim, rear: AxleSim }; pos: { zf, zr } (axle z, CG
-   * at the origin); opts: { welded, tyres: { front: { stiffness, damping }, rear } }.
+   * car: gameData.loadCar; axles: { front: AxleSim, rear: AxleSim }; pos: { zf, zr } (axle z in the
+   * caller's frame); opts: { welded, tyres: { front: { stiffness, damping }, rear } }.
+   * The body's centre of gravity sits at `z0`, where the axles' static sprung loads balance:
+   * (Lf zf + Lr zr) / (Lf + Lr). It is the origin of the given positions only when the loads split
+   * as the positions do; on a car with a measured split (`car.running`) it is not. Every position
+   * stays in the caller's frame; only the moments and the heave are taken about `z0`.
    * Starts at rest, where the static travels balance the weight.
    *
    * Each wheel is its hub's mass on its tyre: a spring (the game's vertical stiffness at the
@@ -165,6 +169,8 @@ export class BodySim {
     this.mass = 2 * (axles.front.axle.sprungMass + axles.rear.axle.sprungMass);
     this.Ip = car.inertia?.[0] || 900;
     this.Ir = car.inertia?.[2] || 250;
+    const Lf = axles.front.axle.load, Lr = axles.rear.axle.load;
+    this.z0 = (Lf * pos.zf + Lr * pos.zr) / (Lf + Lr);
     this.corners = [];
     for (const [w, z] of [['front', pos.zf], ['rear', pos.zr]]) {
       const ax = axles[w];
@@ -238,14 +244,14 @@ export class BodySim {
     const F = this.forces();
     const p = this.push;
     let fy = -this.weight, mp = 0, mr = 0;
-    this.corners.forEach((c, i) => { fy += F[i]; mp += F[i] * c.z; mr += F[i] * c.x; });
-    if (p) { const f = this.grabForce(); fy += f; mp += f * p.z; mr += f * p.x; }
+    this.corners.forEach((c, i) => { fy += F[i]; mp += F[i] * (c.z - this.z0); mr += F[i] * c.x; });
+    if (p) { const f = this.grabForce(); fy += f; mp += f * (p.z - this.z0); mr += f * p.x; }
     this.floorForce = 0;
     for (const q of this.floor) {
       const h = q.h0 + this.bodyAt(q.x, q.z);
       if (h >= 0) continue;
       const f = Math.max(0, -this.floorK * h - this.floorC * this.bodySpeedAt(q.x, q.z));
-      fy += f; mp += f * q.z; mr += f * q.x;
+      fy += f; mp += f * (q.z - this.z0); mr += f * q.x;
       this.floorForce += f;
     }
     this.corners.forEach((c, i) => {
@@ -253,7 +259,9 @@ export class BodySim {
       c.u += c.v * dt;
     });
     const s = this.s;
-    s.vy += (fy / this.mass) * dt; s.vp += (mp / this.Ip) * dt; s.vr += (mr / this.Ir) * dt;
+    // `y` is the height at the origin, the centre of gravity at z0 is `y + p z0`: the heave of the
+    // origin is the centre's less z0 times the pitch acceleration
+    s.vy += (fy / this.mass - this.z0 * mp / this.Ip) * dt; s.vp += (mp / this.Ip) * dt; s.vr += (mr / this.Ir) * dt;
     s.y += s.vy * dt; s.p += s.vp * dt; s.r += s.vr * dt;
   }
 
