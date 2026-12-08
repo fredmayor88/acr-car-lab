@@ -1297,10 +1297,10 @@ test('drive round 42: the sideways box is built in layout beside the G chart box
   for (const t of ["'Make the chart bigger'", "'Make the chart smaller'", "'−'", 'SLIDE_SIZE_KEY', 'drawSlide()']) assert.ok(size.includes(t), t);
 });
 
-test('drive round 42: the sideways checkbox follows the G chart checkbox, shown with a run, remembered, off at first', () => {
+test('drive round 42: the sideways checkbox is in the options row, shown with a run, remembered, off at first', () => {
   const l = body('layout');
   const opts = l.slice(l.indexOf("class: 'viewctl viewopts'"), l.indexOf("id: 'viewempty'"));
-  assert.match(opts, /id: 'ggwrap', hidden: true[^]*id: 'ggbox'[^]*'G chart'\),\s*h\('label', \{ class: 'exag', id: 'slidewrap', hidden: true \},\s*h\('input', \{ type: 'checkbox', id: 'slidebox', checked: localStorage\.getItem\(SLIDE_KEY\) === 'shown'[^]*'Sideways chart'\)/);
+  assert.match(opts, /id: 'slidewrap', hidden: true \},\s*h\('input', \{ type: 'checkbox', id: 'slidebox', checked: localStorage\.getItem\(SLIDE_KEY\) === 'shown'[^]*'Sideways chart'\)/);
   for (const k of ["SLIDE_KEY = 'acr-car-lab-slidechart'", "SLIDE_WHOLE_KEY = 'acr-car-lab-slidewhole'", "SLIDE_SIZE_KEY = 'acr-car-lab-slidesize'"]) assert.ok(src.includes(`const ${k};`), k);
   assert.match(opts, /localStorage\.setItem\(SLIDE_KEY, e\.target\.checked \? 'shown' : 'hidden'\);\s*\$\('#replayslidebox'\)\.hidden = !\(S\.replay && e\.target\.checked\);\s*drawSlide\(\);/);
   const r = body('renderAll');
@@ -1495,4 +1495,22 @@ test('drive round 48: the map zooms out to the drive\'s own size: the wheel and 
   assert.ok(body('mapWheel').includes('localStorage.setItem(MAPRADIUS_KEY'));
   // no other call of mapZoom
   assert.equal([...src.matchAll(/mapZoom\(/g)].length, 3, 'storedMapRadius, mapWheel, useReplay');
+});
+
+test('drive round 48: the options row, from the left: Sideways chart, G chart, Wheels welded, Collision boxes, kN, Tyres, Dampers off, Float on top', () => {
+  const l = body('layout');
+  const opts = l.slice(l.indexOf("class: 'viewctl viewopts'"), l.indexOf("id: 'viewempty'"));
+  const row = opts.slice(opts.indexOf("h('div', { class: 'viewrow' }"));
+  const names = ['Sideways chart', 'G chart', 'Wheels welded', 'Collision boxes', 'kN', 'Tyres', 'Dampers off', 'Float on top'];
+  const seen = [...row.matchAll(/\}\), '([^']+)'\)/g)].map(m => m[1]).filter(t => names.includes(t));
+  assert.deepEqual(seen, names);
+  const labels = [...row.matchAll(/h\('label', \{ class: 'exag[^']*'[^}]*\}/g)].map(m => m[0]);
+  assert.equal(labels.length, 8);
+  assert.match(labels[0], /id: 'slidewrap'/, 'the first label of the row');
+  assert.match(labels[1], /id: 'ggwrap'/, 'the next');
+  assert.match(labels[2], /id: 'weldbox'/);
+  // the ids, keys and the boxes of the charts stay
+  assert.ok(row.includes("id: 'slidebox'") && row.includes("id: 'ggbox'"));
+  assert.ok(row.indexOf("id: 'slidebox'") < row.indexOf("id: 'ggbox'"));
+  assert.ok(l.indexOf("id: 'replayggbox'") < l.indexOf("id: 'replayslidebox'"), 'the G chart\'s box stays left of the sideways box');
 });

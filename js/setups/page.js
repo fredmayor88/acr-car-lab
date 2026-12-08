@@ -2814,6 +2814,20 @@ function layout() {
                   ...[['gear', 'Gear'], ['speed', 'Speed'], ['revs', 'Revs'], ['long', 'Long g'], ['lat', 'Lat g']].map(([name, label]) =>
                     h('div', {}, h('span', {}, label), h('span', { class: 'v', id: `replaydash-${name}` })))),
                 h('div', { class: 'viewrow' },
+                  h('label', { class: 'exag', id: 'slidewrap', hidden: true },
+                    h('input', { type: 'checkbox', id: 'slidebox', checked: localStorage.getItem(SLIDE_KEY) === 'shown',
+                      onchange: e => {
+                        localStorage.setItem(SLIDE_KEY, e.target.checked ? 'shown' : 'hidden');
+                        $('#replayslidebox').hidden = !(S.replay && e.target.checked);
+                        drawSlide();
+                      } }), 'Sideways chart'),
+                  h('label', { class: 'exag', id: 'ggwrap', hidden: true },
+                    h('input', { type: 'checkbox', id: 'ggbox', checked: localStorage.getItem(GG_KEY) === 'shown',
+                      onchange: e => {
+                        localStorage.setItem(GG_KEY, e.target.checked ? 'shown' : 'hidden');
+                        $('#replayggbox').hidden = !(S.replay && e.target.checked);
+                        drawGG();
+                      } }), 'G chart'),
                   h('label', { class: 'exag weld', id: 'weldbox', hidden: true },
                     h('input', { type: 'checkbox', id: 'weld' }), 'Wheels welded'),
                   h('label', { class: 'exag' },
@@ -2822,20 +2836,6 @@ function layout() {
                     h('input', { type: 'checkbox', id: 'units', onchange: () => renderReadout(...lastReadout) }), 'kN'),
                   h('label', { class: 'exag' },
                     h('input', { type: 'checkbox', id: 'tyres', checked: true, onchange: e => { view.showTyres = e.target.checked; view.draw(); } }), 'Tyres'),
-                  h('label', { class: 'exag', id: 'ggwrap', hidden: true },
-                    h('input', { type: 'checkbox', id: 'ggbox', checked: localStorage.getItem(GG_KEY) === 'shown',
-                      onchange: e => {
-                        localStorage.setItem(GG_KEY, e.target.checked ? 'shown' : 'hidden');
-                        $('#replayggbox').hidden = !(S.replay && e.target.checked);
-                        drawGG();
-                      } }), 'G chart'),
-                  h('label', { class: 'exag', id: 'slidewrap', hidden: true },
-                    h('input', { type: 'checkbox', id: 'slidebox', checked: localStorage.getItem(SLIDE_KEY) === 'shown',
-                      onchange: e => {
-                        localStorage.setItem(SLIDE_KEY, e.target.checked ? 'shown' : 'hidden');
-                        $('#replayslidebox').hidden = !(S.replay && e.target.checked);
-                        drawSlide();
-                      } }), 'Sideways chart'),
                   h('label', { class: 'exag', id: 'dampbox', hidden: true },
                     h('input', { type: 'checkbox', id: 'nodamp', onchange: e => {
                       if (SIM.sim) { SIM.sim.dampers = !e.target.checked; SIM.dirty = true; }
