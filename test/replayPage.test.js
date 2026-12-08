@@ -18,7 +18,6 @@ test('every text of the replay is the approved wording, exactly', () => {
   for (const text of [
     'Replay a drive from the game: needs the companion app connected.',
     'This companion app is too old for replays. Get the current one.',
-    'No drive recorded yet. The companion app keeps the last 15 minutes of driving while the game runs.',
     'Replay is not available for this car yet.',
     'This is most likely not the setup you drove.',
     'This is the recorded motion drawn with your edited setup, not a prediction of how the car would drive.',
@@ -2680,4 +2679,12 @@ test('drive round 65: a locked field looks locked but reads as before; the chang
 test('drive round 65: the README says the values are locked while a drive is loaded', () => {
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
   assert.ok(readme.includes('then calipers, then pads) follow it. While a drive is loaded the values are locked; **Close** the drive to change them.'));
+});
+
+test('the sentence of an empty list comes from what the app says it keeps, not from a fixed number', () => {
+  assert.match(src, /noDriveText\(RL\.keepSeconds\)/);
+  assert.match(src, /import \{[^}]*\bnoDriveText\b[^}]*\} from '\.\/telemetry\.js'/);
+  assert.match(src, /RL\.keepSeconds = index\.keepSeconds/);
+  assert.ok(!src.includes('keeps the last 15 minutes'));
+  assert.ok(!src.includes('No drive recorded yet.'), 'the sentence lives in telemetry.js');
 });

@@ -11,8 +11,9 @@ export const APP_NAME = 'acr-car-lab-companion';
 
 /** Reads and writes are not the search for the app, so they get a generous fixed limit. */
 const TRANSFER_TIMEOUT_MS = 10000;
-/** A drive's records: 15 minutes of them are about 245 MB. */
-const RECORDS_TIMEOUT_MS = 5 * 60 * 1000;
+/** A drive's records: 20 minutes of them are about 324 MB (15 minutes, with app 0.2.0: about 245 MB). The limit
+ *  covers the whole transfer, so it grows with the size: 5 minutes for 245 MB became 7 minutes for 324 MB. */
+const RECORDS_TIMEOUT_MS = 7 * 60 * 1000;
 
 /** The refusals of PUT /v1/save, by status. Anything else is 'failed'. */
 const REFUSALS = { 423: 'game-running', 409: 'changed', 428: 'no-if-match', 404: 'no-save', 400: 'not-a-setups-save' };

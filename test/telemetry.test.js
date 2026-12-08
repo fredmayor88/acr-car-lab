@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { columns, slice, join, staticNames, drives, driveLine, marks, ground, gearText, playStep, playKey, travel, wheelStates, mapLine, mapAround, zoomSpan, followSpan, panSpan, gAt, ggPoints, ggSpan, ggScale, ggClamp, slideAt, slidePoints, slideScale, slideRing, isSlid, sidewaysScore, slides, slideBlock, mapSlides, keyForReplay, typingIn, mapKinds, mapZoom, mapReach, mapPick, mapPan, dragSpan, wheelTurns, speedStep,
+import { columns, slice, join, staticNames, drives, driveLine, noDriveText, marks, ground, gearText, playStep, playKey, travel, wheelStates, mapLine, mapAround, zoomSpan, followSpan, panSpan, gAt, ggPoints, ggSpan, ggScale, ggClamp, slideAt, slidePoints, slideScale, slideRing, isSlid, sidewaysScore, slides, slideBlock, mapSlides, keyForReplay, typingIn, mapKinds, mapZoom, mapReach, mapPick, mapPan, dragSpan, wheelTurns, speedStep,
   FIELDS, RECORD_BYTES, PACKET_BYTES } from '../js/setups/telemetry.js';
 import { levelFrame } from '../js/setups/replay.js';
 
@@ -288,6 +288,24 @@ test('driveLine', () => {
   assert.equal(driveLine(d, new Date(2026, 11, 7, 14, 11, 30), () => '14:05'), 'started 14:05 (6 min ago) · 1:22 · 1.3 km');
   assert.equal(driveLine({ ...d, live: true }, new Date(2026, 11, 7, 14, 5, 40), () => '14:05'), 'started 14:05 (just now) · still driving · 1.3 km');
   assert.equal(driveLine({ ...d, km: null }, new Date(2026, 11, 7, 15, 30, 9), () => '14:05'), 'started 14:05 (1 h 25 min ago) · 1:22');
+});
+
+test('noDriveText: the minutes come from what the app keeps', () => {
+  const text = m => `No drive recorded yet. The companion app keeps the last ${m} minutes of driving while the game runs.`;
+  const none = 'No drive recorded yet. The companion app keeps the newest driving while the game runs.';
+  assert.equal(noDriveText(900), text(15));
+  assert.equal(noDriveText(1200), text(20));
+  assert.equal(noDriveText(undefined), none);
+  assert.equal(noDriveText(0), none);
+  assert.equal(noDriveText(-60), none);
+  assert.equal(noDriveText('1200'), none);
+  assert.equal(noDriveText(NaN), none);
+  assert.equal(noDriveText(Infinity), none);
+  assert.equal(noDriveText(null), none);
+  assert.equal(noDriveText(1230), text(20)); // not a whole number of minutes: rounded down
+  assert.equal(noDriveText(119), text(1));
+  assert.equal(noDriveText(60), text(1));
+  assert.equal(noDriveText(59), none); // never "0 minutes"
 });
 
 // ------------------------------------------------------------------ marks

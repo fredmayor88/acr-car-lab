@@ -19,7 +19,7 @@ import { addSetup, listSetups, parseSave, serializeSave, valuesFromSave } from '
 import { connectFailure, createCompanion, permissionState, refusalText, saveChanged, saveThrough,
   connectsOnLoad, watchPermission } from './companion.js';
 import * as store from './store.js';
-import { RECORD_BYTES, columns, driveLine, drives, dragSpan, followSpan, gAt, gearText, ggClamp, ggPoints, ggScale, ggSpan, ground, join, mapAround, mapPick, marks, keyForReplay, typingIn, mapPan, mapReach, mapZoom, panSpan, playKey,
+import { RECORD_BYTES, columns, driveLine, drives, noDriveText, dragSpan, followSpan, gAt, gearText, ggClamp, ggPoints, ggScale, ggSpan, ground, join, mapAround, mapPick, marks, keyForReplay, typingIn, mapPan, mapReach, mapZoom, panSpan, playKey,
   playStep, sidewaysScore, slideAt, slidePoints, slideBlock, slideRing, slideScale, slides, speedStep, travel, wheelStates, wheelTurns, zoomSpan } from './telemetry.js';
 import { DRIVE_FILE_EXT, DriveFileError, decodeDrive, driveFileName, encodeDrive, readDriveSetup } from './drivefile.js';
 import { acceptedValues, driveSetupChoice, driveSetupOwn } from './drivesetup.js';
@@ -1308,7 +1308,7 @@ function stopSim() {
 
 // ------------------------------------------------------------------ replay of a recorded drive
 //
-// While the game runs, the companion app keeps the last 15 minutes of its physics packets
+// While the game runs, the companion app keeps the last 20 minutes of its physics packets (15 with app 0.2.0)
 // (js/setups/telemetry.js reads them). Here the page lists the drives in them, loads one and plays
 // it in the 3D view: the recorded motion drawn with the setup and tyres selected on the page
 // (js/setups/replay.js). Offered only on the cars whose data says so (car.replay); no other car's
@@ -1352,7 +1352,7 @@ const stopStepRepeat = () => { clearTimeout(stepTimer); stepTimer = 0; };
 // The list under "Replay a drive": state 'closed' | 'loading' | 'ready' | 'old' (an app without
 // the recorder) | 'failed'; drives as telemetry.drives gives them; stretches: the index's, for
 // the progress of a load; progress: while a drive loads, 0..1, else null.
-const RL = { state: 'closed', drives: [], stretches: [], progress: null };
+const RL = { state: 'closed', drives: [], stretches: [], keepSeconds: undefined, progress: null };
 // The replay loop: on while a run is loaded. built: the setup the replay was built for
 // (replayKey); pending, changedAt: a change not built yet, and since when; corners: one
 // kinematics.Corner per wheel; forces: what the springs and stops hold, per mm of travel
@@ -1670,6 +1670,7 @@ async function openReplayList() {
     if (run !== listRun) return;
     RL.drives = drives(stretches, index.recording, index.now, clockNow);
     RL.stretches = index.stretches;
+    RL.keepSeconds = index.keepSeconds;
     RL.state = 'ready';
   } catch (e) {
     if (run !== listRun) return;
@@ -1887,7 +1888,7 @@ function replayList() {
   if (RL.state === 'old') return h('p', { class: 'replayline bad' }, 'This companion app is too old for replays. Get the current one.');
   if (RL.state === 'failed') return h('p', { class: 'replayline bad' }, 'The companion app could not hand over the drives. Try again, or restart the app.');
   if (!RL.drives.length) {
-    return h('p', { class: 'replayline hint' }, 'No drive recorded yet. The companion app keeps the last 15 minutes of driving while the game runs.');
+    return h('p', { class: 'replayline hint' }, noDriveText(RL.keepSeconds));
   }
   const now = new Date();
   return h('ul', { class: 'replaylist' }, ...RL.drives.map(d => {

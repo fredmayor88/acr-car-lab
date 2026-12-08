@@ -227,6 +227,16 @@ export function drives(stretches, recording, now, clockNow) {
   return out.reverse();
 }
 
+/** The sentence under the Replay button when the app has no drive. keepSeconds: what the app says it keeps
+ *  (`keepSeconds` of its answer to GET /v1/telemetry: 1200 in app 0.3.0, 900 in 0.2.0). Whole minutes, rounded
+ *  down; without a usable number (not a finite number of at least 60), the sentence names no length. */
+export function noDriveText(keepSeconds) {
+  const minutes = typeof keepSeconds === 'number' && Number.isFinite(keepSeconds) ? Math.floor(keepSeconds / 60) : 0;
+  return minutes >= 1
+    ? `No drive recorded yet. The companion app keeps the last ${minutes} minutes of driving while the game runs.`
+    : 'No drive recorded yet. The companion app keeps the newest driving while the game runs.';
+}
+
 /** One line of the list, without the stage name. started: Date, nowDate: Date.
  *  -> 'started 14:05 (6 min ago) · 1:22 · 1.3 km' | 'started 14:05 (6 min ago) · still driving · 1.3 km' */
 export function driveLine(drive, nowDate, timeText = d => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })) {

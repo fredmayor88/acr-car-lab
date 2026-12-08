@@ -80,7 +80,7 @@ checked against the running game; what differs on the other cars is listed under
   no longer unsaved changes).
 - **Replay a drive** (the Lancia Stratos and the Skoda Fabia RS Rally2, for now; every other car's page says so and asks the
   app nothing): a row under the 3D view, part of its panel. While the game runs, the [companion
-  app](#companion-app) keeps the last 15 minutes of the game's driving data; with the app connected,
+  app](#companion-app) keeps the last 20 minutes of the game's driving data (15 with app 0.2.0); with the app connected,
   **Replay a drive** lists the drives in it, newest first: the stage, when the drive started, how
   long it took and how far it went (a pause in the game is left out; a drive of another car is
   listed but cannot be loaded here). A loaded drive plays, forward or backwards, in the 3D view in
