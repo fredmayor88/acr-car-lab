@@ -1235,10 +1235,10 @@ test('mapPan: the picture follows the pointer, the car stays within the radius',
 
 // ------------------------------------------------------------------ the drive's best slides
 
-/** A drive of 36 km/h, heading 0, 20 records per piece of 0.05 s (dt 0.0025), one angle in degrees per piece
+/** A drive of 36 km/h (the speed column is `kmh`, which sets the scores: the path is the same), heading 0, 20 records per piece of 0.05 s (dt 0.0025), one angle in degrees per piece
  *  (to the left, 0 = straight on): the path turns with the angle, the nose does not. */
-const slideDrive = (angles, exact = false) => {
-  const n = angles.length * 20, cols = { n, heading: new Float32Array(n), speedKmh: new Float32Array(n).fill(36),
+const slideDrive = (angles, exact = false, kmh = 36) => {
+  const n = angles.length * 20, cols = { n, heading: new Float32Array(n), speedKmh: new Float32Array(n).fill(kmh),
     tyreContactPoint: new (exact ? Float64Array : Float32Array)(n * 12), accG: new Float32Array(n * 3), t: Float64Array.from({ length: n }, (_, i) => i * 0.0025) };
   let x = 0, z = 0;
   for (let r = 0; r < n; r++) {
@@ -1276,16 +1276,19 @@ test('slides: one slide has the first record of its first piece, the last of its
   assert.deepEqual(slides(c), r, 'the same again');
 });
 
+/** slideDrive with the speed column at 360 km/h: every slide scores ten times more, so none is under the 1 point floor. */
+const fastDrive = angles => slideDrive(angles, false, 360);
+
 test('slides: 5 pieces (0.25 s) are not a slide, 6 (0.3 s) are; 4 degrees are not, 6 are (over 5 degrees, as the score counts)', () => {
-  assert.equal(slides(slideDrive(slideRuns([10, 5, 30]))).length, 0);
-  assert.equal(slides(slideDrive(slideRuns([10, 6, 30]))).length, 1);
-  assert.equal(slides(slideDrive(slideRuns([10, 20, 4]))).length, 0);
-  assert.equal(slides(slideDrive(slideRuns([10, 20, 6]))).length, 1);
-  assert.equal(slides(slideDrive(slideRuns([10, 20, 5]))).length, 0, 'exactly 5 degrees is not a slide');
-  assert.equal(slides(slideDrive(slideRuns([10, 20, -5]))).length, 0, 'to the right either');
-  assert.equal(slides(slideDrive(slideRuns([10, 20, 5.1]))).length, 1, '5.1 degrees are');
+  assert.equal(slides(fastDrive(slideRuns([10, 5, 30]))).length, 0);
+  assert.equal(slides(fastDrive(slideRuns([10, 6, 30]))).length, 1);
+  assert.equal(slides(fastDrive(slideRuns([10, 20, 4]))).length, 0);
+  assert.equal(slides(fastDrive(slideRuns([10, 20, 6]))).length, 1);
+  assert.equal(slides(fastDrive(slideRuns([10, 20, 5]))).length, 0, 'exactly 5 degrees is not a slide');
+  assert.equal(slides(fastDrive(slideRuns([10, 20, -5]))).length, 0, 'to the right either');
+  assert.equal(slides(fastDrive(slideRuns([10, 20, 5.1]))).length, 1, '5.1 degrees are');
   // a run that dips to exactly 5 degrees in the middle is two runs
-  assert.equal(slides(slideDrive(slideRuns([10, 8, 30], [0, 3, 5], [0, 8, 30]))).length, 2);
+  assert.equal(slides(fastDrive(slideRuns([10, 8, 30], [0, 3, 5], [0, 8, 30]))).length, 2);
   // isSlid: the one rule of both
   assert.equal(isSlid(0, 50), false);
   assert.equal(isSlid(50 * Math.tan(5 * DEG), 50), false, 'exactly 5 degrees, with the float margin');
@@ -1295,7 +1298,7 @@ test('slides: 5 pieces (0.25 s) are not a slide, 6 (0.3 s) are; 4 degrees are no
   assert.equal(isSlid(10, 0), true, 'going straight sideways');
   assert.equal(isSlid(0, 0), false);
   assert.equal(isSlid(NaN, 5), false);
-  assert.equal(slides(slideDrive(slideRuns([10, 20, 9]))).length, 1, '9 degrees are a slide');
+  assert.equal(slides(fastDrive(slideRuns([10, 20, 9]))).length, 1, '9 degrees are a slide');
 });
 
 test('slides: a slide in the drive\'s first piece, one in its last piece, a hole in the time inside a run', () => {
@@ -1319,6 +1322,18 @@ test('slides: a slide in the drive\'s first piece, one in its last piece, a hole
   assert.equal(r[0].to, 599);
 });
 
+test('slides: a hole of 0.5 s in the recording inside a slide adds nothing to its score; the slide still runs across it', () => {
+  const whole = slideDrive(slideRuns([10, 20, 30]));
+  const holed = slideDrive(slideRuns([10, 20, 30]));
+  for (let i = 400; i < holed.n; i++) holed.t[i] += 0.5; // the pieces of the hole hold no record and repeat the one before
+  const [a] = slides(whole), [b] = slides(holed);
+  assert.equal(b.from, 200);
+  assert.equal(b.to, 599, 'across the hole');
+  near(b.score, a.score, 0.03 * a.score, 'the score of its 20 pieces with records, not of the 30 pieces of its length');
+  assert.equal(b.peak, a.peak, 'peak as before');
+  assert.equal(b.smooth, a.smooth);
+});
+
 test('slides: a slide to the right counts the same, backwards driving is not a slide, a piece of 0 and 0 breaks a run', () => {
   assert.equal(slides(slideDrive(slideRuns([10, 20, -30]))).length, 1);
   const c = slideDrive(slideRuns([10, 20, 30]));
@@ -1327,7 +1342,7 @@ test('slides: a slide to the right counts the same, backwards driving is not a s
 });
 
 test('slides: nine slides give the best seven, the largest score first, and `most` cuts it shorter', () => {
-  // lengths in pieces, in drive order: 8, 14, 7, 20, 11, 16, 17, 12, 25 (all at least a quarter of the best, 25)
+  // lengths in pieces, in drive order: 8, 14, 7, 20, 11, 16, 17, 12, 25 (25 is the best)
   const lens = [8, 14, 7, 20, 11, 16, 17, 12, 25];
   const c = slideDrive(slideRuns(...lens.map(len => [12, len, 30])));
   const seven = slides(c);
@@ -1356,23 +1371,25 @@ test('mapSlides: 1 for the points of the line inside the only slide, 0 for the o
   assert.ok(mapSlides(slideDrive(Array(40).fill(0))).every(v => v === 0));
 });
 
-test('slides: only those with at least a quarter of the score of the best one; exactly a quarter stays, a hair under goes; 7 at most', () => {
-  // two identical slides, the second driven at a quarter of the speed (a power of two: its score is exactly a quarter)
-  const make = kmh => {
-    const c = slideDrive(slideRuns([10, 12, 30], [10, 12, 30]), true);
-    for (let r = 22 * 20; r < c.n; r++) c.speedKmh[r] = kmh; // from the second slide on
-    for (let r = 0; r < 22 * 20; r++) c.speedKmh[r] = 100;
-    return c;
+test('slides: the 7 best whatever their share of the best; a slide scoring under 1 point is left out, one over it stays', () => {
+  // one very good slide and eight small ones of at least 1 point: the list has 7
+  const c = slideDrive(slideRuns([12, 40, 30], ...Array(8).fill([12, 6, 30])));
+  const all = slides(c, 20);
+  assert.equal(all.length, 9, 'the small ones are listed, though far under a quarter of the best');
+  assert.ok(all[8].score >= 1 && all[8].score < all[0].score / 4, 'they are under a quarter of the best');
+  assert.equal(slides(c).length, 7);
+  // a slide under 1 point is left out, a drive with only such slides lists none
+  assert.equal(slides(slideDrive(slideRuns([12, 6, 6]))).length, 0, '6 pieces at 6 degrees score under 1');
+  assert.equal(slides(slideDrive(slideRuns([12, 40, 30], [12, 6, 6]))).length, 1, 'beside a good one too');
+  // the floor is 1 point: a slide of 1.0001 points stays, one of 0.9999 goes
+  const make = want => {
+    const s = slides(slideDrive(slideRuns([12, 6, 30])))[0].score; // at 36 km/h; the score is in proportion to the speed
+    return slideDrive(slideRuns([12, 6, 30]), false, 36 * want / s);
   };
-  const quarter = slides(make(25));
-  assert.equal(quarter.length, 2, 'a quarter stays');
-  assert.equal(quarter[1].score, quarter[0].score / 4);
-  assert.equal(slides(make(24.9)).length, 1, 'under a quarter goes');
-  assert.equal(slides(make(100)).length, 2, 'equal ones stay');
+  assert.equal(slides(make(1.0001)).length, 1, '1.0001 points stay');
+  assert.equal(slides(make(0.9999)).length, 0, '0.9999 points go');
   // many equal slides: still 7 at most
   assert.equal(slides(slideDrive(slideRuns(...Array(9).fill([12, 10, 30])))).length, 7);
-  // under a quarter of the best: fewer than 7, even with many slides
-  assert.equal(slides(slideDrive(slideRuns([12, 40, 30], ...Array(8).fill([12, 6, 30])))).length, 1, 'the small ones are under a quarter');
 });
 
 // round 50: the score weighs the sideways metres by the angle and by how smooth the slide is
@@ -1448,16 +1465,24 @@ test('round 50: slides: a short slide at a high angle beats a longer, shallower 
   assert.ok(r[0].score > r[1].score);
 });
 
-test('round 50: sidewaysScore: the total of every slide, those under the quarter and beyond the seventh too; a run under 0.3 s adds nothing', () => {
-  // one big slide and eight small ones under a quarter of it: the list has one, the total all nine
-  const c = slideDrive(slideRuns([30, 40, 30], ...Array(8).fill([30, 6, 30])));
-  assert.equal(slides(c, 20).length, 1, 'the small ones are under a quarter');
-  const big = slides(slideDrive(slideRuns([30, 40, 30])))[0].score, small = slides(slideDrive(slideRuns([30, 6, 30])))[0].score;
+test('round 50: sidewaysScore: the total of every slide, those under 1 point and beyond the seventh too; a run under 0.3 s adds nothing', () => {
+  // one big slide and eight small ones under 1 point: the list has one, the total all nine
+  const c = slideDrive(slideRuns([30, 40, 30], ...Array(8).fill([30, 6, 6])));
+  assert.equal(slides(c, 20).length, 1, 'the small ones are under 1 point');
+  const big = slides(slideDrive(slideRuns([30, 40, 30])))[0].score;
+  const smallDrive = slideDrive(slideRuns([30, 6, 6]));
+  assert.equal(slides(smallDrive, 20).length, 0);
+  const small = sidewaysScore(slideDrive(slideRuns([300, 6, 6]))).total;
+  assert.ok(small > 0 && small < 1, 'a slide under 1 point still counts in the total');
   const r = sidewaysScore(c);
+  assert.ok(r.total > big + 1e-3, 'more than the one listed slide');
   near(r.total, big + 8 * small, 1e-3, 'all nine');
-  assert.ok(r.total > big + 1);
   assert.equal(r.score, Math.round(r.total));
   assert.ok(!('sideways' in r));
+  // a drive whose every slide is under 1 point: an empty list, the total still counts them
+  const low = slideDrive(slideRuns([300, 6, 6], [30, 6, 6]));
+  assert.equal(slides(low, 20).length, 0);
+  assert.ok(sidewaysScore(low).total > small, 'both counted');
   // nine equal slides: the list has seven, the total all nine
   const c9 = slideDrive(slideRuns(...Array(9).fill([20, 10, 30])));
   assert.equal(slides(c9).length, 7);
@@ -1476,14 +1501,14 @@ test('round 50: sidewaysScore: the total of every slide, those under the quarter
   assert.equal(sidewaysScore(slideDrive(slideRuns([10, 20, 30]))), null);
 });
 
-test('mapSlides: inside a marked slide its score divided by the best score (1 for the best, not under 0.25), 0 elsewhere', () => {
-  const c = slideDrive(slideRuns([12, 30, 30], [12, 20, 30], [12, 12, 30], [12, 6, 30])); // the 6 pieces are under a quarter of 30
+test('mapSlides: inside a marked slide its score divided by the best score (1 for the best), 0 elsewhere, also for the slides under 1 point', () => {
+  const c = slideDrive(slideRuns([12, 30, 30], [12, 20, 30], [12, 12, 30], [12, 6, 6])); // the last one scores under 1 point
   const list = slides(c), k = mapSlides(c), m = mapLine(c);
-  assert.equal(list.length, 3, 'the weakest one is left out');
+  assert.equal(list.length, 3, 'the one under 1 point is left out');
   const best = list[0].score;
   const want = r => { for (const s of list) if (r >= s.from && r <= s.to) return s.score / best; return 0; };
   m.record.forEach((r, j) => near(k[j], want(r), 1e-6, `point ${j} at record ${r}`));
-  assert.ok(k.includes(1) && [...k].some(v => v > 0.25 && v < 1) && Math.min(...[...k].filter(v => v > 0)) >= 0.25);
+  assert.ok(k.includes(1) && [...k].some(v => v > 0.25 && v < 1) );
   const mid = Math.floor((list[1].from + list[1].to) / 2);
   const a = mapAround(c, mid, levelFrame(c, mid), { radius: 80 });
   near(a.behindSlides.at(-1), list[1].score / best, 1e-6, 'the car in the second slide');

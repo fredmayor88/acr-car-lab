@@ -799,10 +799,10 @@ export function sidewaysScore(cols) {
 }
 
 const SLIDE_ALL = new WeakMap(); // cols -> every slide of the drive, in drive order
-const SLIDE_LISTS = new WeakMap(); // cols -> the slides at or above a quarter of the best one's score, best first
+const SLIDE_LISTS = new WeakMap(); // cols -> the slides scoring at least SLIDE_MIN_SCORE, best first
 const MAP_SLIDES = new WeakMap(); // cols -> mapSlides
 const SLIDE_MIN_PIECES = 6; // slides: at least this many neighbouring pieces (0.3 s)
-const SLIDE_MIN_SHARE = 0.25; // slides: a slide scoring under this share of the best one's score is left out
+const SLIDE_MIN_SCORE = 1; // slides: a slide scoring under this many points is left out of the list (sidewaysScore still counts it)
 const SLIDE_WEIGHT_DEG = 10; // slides: a piece at this angle counts its sideways metres once, at twice it twice (degrees)
 
 /** Every slide of the drive, in drive order: [{ from, to, score, peak, smooth }] (see slides).
@@ -824,7 +824,7 @@ function allSlides(cols) {
     let b = a, raw = 0, peak = 0, moved = 0, from = -1, to = -1;
     for (; b < count && isSlid(sp.side[b], sp.ahead[b]); b++) {
       const deg = angle(b);
-      raw += Math.abs(sp.side[b]) / 3.6 * sp.step * deg / SLIDE_WEIGHT_DEG;
+      if (first[b] >= 0) raw += Math.abs(sp.side[b]) / 3.6 * sp.step * deg / SLIDE_WEIGHT_DEG; // a piece with no record (a hole) adds no score
       peak = Math.max(peak, deg);
       if (b > a) moved += Math.abs(deg - angle(b - 1));
       if (first[b] >= 0) { if (from < 0) from = first[b]; to = last[b]; }
@@ -849,20 +849,20 @@ function allSlides(cols) {
  *  that, smooth is that need divided by the sum, else 1 (one rise and one fall, or a constant angle).
  *  score: the sum over its pieces of |side| / 3.6 * step * angle / 10 (the sideways metres, counted once
  *  at 10 degrees and twice at 20), times smooth. Equal scores: the earlier one first. Only slides with
- *  at least a quarter (SLIDE_MIN_SHARE) of the best one's score are listed, so none of them is much
- *  weaker than the best. Worked out once per cols. */
+ *  at least 1 point (SLIDE_MIN_SCORE) are listed, however small their share of the best one's score,
+ *  so a drive without real slides lists none. Worked out once per cols. */
 export function slides(cols, most = 7) {
   let best = SLIDE_LISTS.get(cols);
   if (!best) {
     best = allSlides(cols).slice().sort((x, y) => y.score - x.score || x.from - y.from);
-    if (best.length) best = best.filter(s => s.score >= SLIDE_MIN_SHARE * best[0].score);
+    best = best.filter(s => s.score >= SLIDE_MIN_SCORE);
     SLIDE_LISTS.set(cols, best);
   }
   return best.slice(0, most).map(s => ({ ...s }));
 }
 
 /** One value per point of mapLine(cols): 0 outside the slides(cols); inside one, that slide's score divided
- *  by the best slide's score (1 for the best, never under 0.25). -> Float32Array. Worked out once per cols. */
+ *  by the best slide's score (1 for the best). -> Float32Array. Worked out once per cols. */
 export function mapSlides(cols) {
   let k = MAP_SLIDES.get(cols);
   if (k) return k;
