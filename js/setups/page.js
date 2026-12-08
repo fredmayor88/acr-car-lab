@@ -2642,23 +2642,35 @@ function drawMap() {
   const css = getComputedStyle(c), col = name => css.getPropertyValue(name).trim();
   const scale = Math.min(W, H) / 2 / RP.mapRadius; // px per metre
   const cx = W / 2 - RP.mapPan.x * scale, cy = H / 2 + RP.mapPan.y * scale; // where the car is: the middle, less the pan
-  // the best slides: a band under the line, one path per part (a segment takes its second point's mark),
-  // quieter on the part already driven; the line, its colours and the car are drawn over it
+  // the best slides: a band under the line, the stronger the colour the better the slide (mark = its share of
+  // the best score), quieter on the part already driven. Neighbouring segments of one mark are one subpath, so
+  // the round joins apply and the translucent band has no darker spots; one stroke per run. The line, its
+  // colours, the snap point and the car are drawn over it.
   if (document.getElementById('mapslides')?.checked) {
-    ctx.lineWidth = 7.5;
+    ctx.lineWidth = 9.5;
     ctx.lineJoin = 'round';
-    ctx.strokeStyle = col('--accent');
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = col('--slide');
     for (const part of ['behind', 'ahead']) {
-      const pts = RP.map[part], marks = RP.map[`${part}Slides`], band = new Path2D();
+      const pts = RP.map[part], marks = RP.map[`${part}Slides`];
+      let run = null, value = 0; // the path of the run being built, and its mark
+      const strokeRun = () => {
+        if (!run) return;
+        ctx.globalAlpha = (0.4 + 0.55 * value) * (part === 'behind' ? 0.6 : 1);
+        ctx.stroke(run);
+        run = null;
+      };
       for (let k = 1; k < pts.length; k++) {
-        if (!marks[k]) continue;
-        band.moveTo(cx + pts[k - 1][0] * scale, cy - pts[k - 1][1] * scale);
-        band.lineTo(cx + pts[k][0] * scale, cy - pts[k][1] * scale);
+        const v = marks[k]; // a segment takes its second point's mark
+        if (!v) { strokeRun(); continue; }
+        if (v !== value) strokeRun();
+        if (!run) { run = new Path2D(); run.moveTo(cx + pts[k - 1][0] * scale, cy - pts[k - 1][1] * scale); value = v; }
+        run.lineTo(cx + pts[k][0] * scale, cy - pts[k][1] * scale);
       }
-      ctx.globalAlpha = part === 'behind' ? 0.3 : 0.5;
-      ctx.stroke(band);
+      strokeRun();
     }
     ctx.globalAlpha = 1;
+    ctx.lineCap = 'butt';
   }
   ctx.lineWidth = 1.5;
   ctx.lineJoin = 'round';
@@ -2739,14 +2751,14 @@ function layout() {
                     h('label', { class: 'mapcolwrap', id: 'mapcolwrap', title: 'Red: the car slows down. Green: it speeds up.' },
                       h('input', { type: 'checkbox', id: 'mapcol', checked: localStorage.getItem(MAPCOL_KEY) !== '0',
                         onchange: e => { localStorage.setItem(MAPCOL_KEY, e.target.checked ? '1' : '0'); drawMap(); } }), 'Colours'),
-                    h('label', { class: 'mapcolwrap', id: 'mapslidewrap', title: 'Blue edge: the 5 parts of the drive where the car moved sideways the most.' },
+                    h('label', { class: 'mapcolwrap', id: 'mapslidewrap', title: 'Orange edge: the best slides of the drive. The stronger the colour, the more the car moved sideways.' },
                       h('input', { type: 'checkbox', id: 'mapslides', checked: localStorage.getItem(MAPSLIDES_KEY) !== '0',
                         onchange: e => { localStorage.setItem(MAPSLIDES_KEY, e.target.checked ? '1' : '0'); drawMap(); } }), 'Slides')),
                   h('button', { type: 'button', class: 'minihelp', id: 'map-helpbtn', 'aria-expanded': 'false',
                     'aria-controls': 'map-help', 'aria-label': 'What the map shows', onclick: () => toggleBoxHelp('map-helpbtn', 'map-help') }, '?'),
                   h('div', { class: 'boxhelp', id: 'map-help', hidden: true },
                     h('p', {}, 'Map colours: red where the car slows down, green where it speeds up.'),
-                    h('p', {}, 'Blue edge on the line: the 5 parts of the drive where the car moved sideways the most.'),
+                    h('p', {}, 'Orange edge on the line: the best slides of the drive, 5 at most. The stronger the colour, the more the car moved sideways in that slide.'),
                     h('p', {}, 'Click the line on the map to jump to that place.'),
                     h('p', {}, 'Scroll over the map to zoom in and out.'),
                     h('p', {}, 'Drag with the right mouse button to move the map.'),

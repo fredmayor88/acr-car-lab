@@ -755,7 +755,10 @@ test('drive round 23: a click on the map\'s line jumps there, with a snap point'
   const draw = body('drawMap');
   assert.match(draw, /mapPick\(R\.cols, RP\.map, [^)]*MAP_SNAP_PX \/ scale\)/);
   assert.match(draw, /RP\.mapSnap = null/);
-  assert.match(draw, /var\(--accent\)|col\('--accent'\)/);
+  const snapAt = draw.indexOf('if (RP.mapSnap) {'), carAt = draw.indexOf('ctx.moveTo(cx, cy - 11)');
+  assert.ok(snapAt > 0 && carAt > snapAt);
+  assert.match(draw.slice(snapAt, carAt), /ctx\.arc\([^\n]*\);[^]*fillStyle = col\('--accent'\)/, 'the snap point is the accent');
+  assert.match(draw.slice(carAt - 80, carAt), /fillStyle = col\('--accent'\)/, 'and so is the triangle of the car');
   assert.match(draw, /style\.cursor = /);
   assert.ok(draw.indexOf('mapPick(') < draw.indexOf('ctx.moveTo(cx, cy - 11)'), 'the car triangle is drawn after the snap');
   assert.match(body('closeReplay'), /RP\.mapSnap = null/);
@@ -833,7 +836,7 @@ test('drive round 26: the map and the G chart have their own help panels', () =>
   const mapPanel = mapSrc.slice(mapSrc.indexOf("id: 'map-help'"));
   assert.equal([...mapPanel.matchAll(/h\('p', \{\}/g)].length, 6); // round 31: a fifth line, round 43: a sixth
   const m1 = mapPanel.indexOf("'Map colours: red where the car slows down, green where it speeds up.'");
-  const m1b = mapPanel.indexOf("'Blue edge on the line: the 5 parts of the drive where the car moved sideways the most.'");
+  const m1b = mapPanel.indexOf("'Orange edge on the line: the best slides of the drive, 5 at most. The stronger the colour, the more the car moved sideways in that slide.'");
   assert.ok(m1b > m1 && m1b < mapPanel.indexOf("'Click the line"), 'round 43: the slides line straight after the colours line');
   const m2 = mapPanel.indexOf("'Click the line on the map to jump to that place.'");
   const m3 = mapPanel.indexOf("'Scroll over the map to zoom in and out.'");
@@ -1429,10 +1432,10 @@ test('drive round 42 fix 1: the row of boxes lets the pointer through; the two b
   for (const id of ['ggwhole', 'gg-helpbtn', 'ggsize', 'replaygg', 'gg-help', 'slidewhole', 'slide-helpbtn', 'slidesize', 'replayslide', 'slide-help']) assert.ok(row.includes(`id: '${id}'`), id);
 });
 
-test('drive round 43: the best slides are a band under the line of the map, with a Slides checkbox beside Colours and a line in the help', () => {
+test('drive round 43: the best slides are an orange band under the line of the map, with a Slides checkbox beside Colours and a line in the help', () => {
   const l = body('layout');
   // the checkbox: directly after Colours, the same look, its key and its title
-  assert.match(l, /h\('label', \{ class: 'mapcolwrap', id: 'mapslidewrap', title: 'Blue edge: the 5 parts of the drive where the car moved sideways the most\.' \},\s*h\('input', \{ type: 'checkbox', id: 'mapslides'[^]*'Slides'\)/);
+  assert.match(l, /h\('label', \{ class: 'mapcolwrap', id: 'mapslidewrap', title: 'Orange edge: the best slides of the drive\. The stronger the colour, the more the car moved sideways\.' \},\s*h\('input', \{ type: 'checkbox', id: 'mapslides'[^]*'Slides'\)/);
   assert.ok(l.indexOf("id: 'mapslidewrap'") > l.indexOf("'Colours'") && l.indexOf("id: 'mapslidewrap'") < l.indexOf("id: 'map-helpbtn'"), 'between Colours and the ?');
   assert.ok(src.includes("const MAPSLIDES_KEY = 'acr-car-lab-mapslides';"));
   assert.match(l, /checked: localStorage\.getItem\(MAPSLIDES_KEY\) !== '0'/);
@@ -1440,22 +1443,35 @@ test('drive round 43: the best slides are a band under the line of the map, with
   // the help: one more paragraph straight after the colours one
   const mapSrc = l.slice(l.indexOf("id: 'replaymapbox'"), l.indexOf("id: 'replayggbox'"));
   const panel = mapSrc.slice(mapSrc.indexOf("id: 'map-help'"));
-  assert.match(panel, /'Map colours: red where the car slows down, green where it speeds up\.'\),\s*h\('p', \{\}, 'Blue edge on the line: the 5 parts of the drive where the car moved sideways the most\.'\),\s*h\('p', \{\}, 'Click the line/);
-  // the drawing: before the line, one path per part, the accent, 7.5 px, round joins, 0.5 ahead and 0.3 behind
+  assert.match(panel, /'Map colours: red where the car slows down, green where it speeds up\.'\),\s*h\('p', \{\}, 'Orange edge on the line: the best slides of the drive, 5 at most\. The stronger the colour, the more the car moved sideways in that slide\.'\),\s*h\('p', \{\}, 'Click the line/);
+  // the drawing: before the line; --slide, 9.5 px, round joins and caps; alpha 0.4 + 0.55 v, 0.6 times that on the part driven
   const m = body('drawMap');
   assert.match(m, /getElementById\('mapslides'\)\?\.checked/);
   assert.match(m, /RP\.map\[`\$\{part\}Slides`\]/);
-  assert.match(m, /lineWidth = 7\.5/);
-  assert.match(m, /part === 'behind' \? 0\.3 : 0\.5/);
-  assert.match(m, /strokeStyle = col\('--accent'\)/);
-  assert.ok(m.indexOf('lineWidth = 7.5') > 0 && m.indexOf('lineWidth = 7.5') < m.indexOf("['behind', '--muted-text']"), 'the band is drawn before the line');
-  const band = m.slice(m.indexOf('lineWidth = 7.5'), m.indexOf("for (const [part, colour]"));
-  assert.doesNotMatch(band, /forEach\([^\n]*stroke\(\)/);
-  assert.doesNotMatch(band, /for \([^\n]*\) [^\n]*stroke\(\)/);
-  assert.equal([...band.matchAll(/\.stroke\(/g)].length, 1, 'one stroke per part');
+  assert.match(m, /lineWidth = 9\.5/);
+  assert.match(m, /strokeStyle = col\('--slide'\)/);
+  assert.doesNotMatch(m.slice(m.indexOf('lineWidth = 9.5'), m.indexOf("for (const [part, colour]")), /--accent/, 'the band is not the accent');
+  assert.ok(m.indexOf('lineWidth = 9.5') > 0 && m.indexOf('lineWidth = 9.5') < m.indexOf("['behind', '--muted-text']"), 'the band is drawn before the line');
+  const band = m.slice(m.indexOf('lineWidth = 9.5'), m.indexOf("for (const [part, colour]"));
   assert.match(band, /lineJoin = 'round'/);
-  assert.match(band, /if \(!marks\[k\]\) continue;/, 'only the marked segments');
-  assert.match(m.slice(m.indexOf('lineWidth = 7.5')), /globalAlpha = 1;[^]*lineWidth = 1\.5/);
+  assert.match(band, /lineCap = 'round'/);
+  assert.match(band, /\(0\.4 \+ 0\.55 \* value\) \* \(part === 'behind' \? 0\.6 : 1\)/);
+  assert.match(band, /if \(!v\)/, 'only the marked segments');
+  assert.doesNotMatch(band, /forEach\([^\n]*stroke\(/);
+  assert.doesNotMatch(band, /for \([^\n]*\) [^\n]*stroke\(/);
+  assert.equal([...band.matchAll(/\.stroke\(/g)].length, 1, 'one stroke call, for a whole run');
+  // neighbouring segments of one value are one subpath: moveTo only when a run starts
+  assert.match(band, /v !== value/);
+  assert.equal([...band.matchAll(/\.moveTo\(/g)].length, 1, 'one moveTo, where a run starts');
+  // everything after the band is as before
+  const after = m.slice(m.indexOf('lineWidth = 9.5'));
+  assert.match(after, /ctx\.globalAlpha = 1;\s*ctx\.lineCap = 'butt';\s*\}\s*ctx\.lineWidth = 1\.5;\s*ctx\.lineJoin = 'round';/);
+  // the colour: --slide, an orange, in each of the three blocks that set --accent
+  assert.equal([...css.matchAll(/--accent:#[0-9A-Fa-f]{6};/g)].length, 3);
+  assert.equal([...css.matchAll(/--accent:#[0-9A-Fa-f]{6}; --slide:#(?:D9580B|FF8A1F);/g)].length, 3, '--slide next to every --accent');
+  assert.equal([...css.matchAll(/--slide:#D9580B;/g)].length, 1, 'light');
+  assert.equal([...css.matchAll(/--slide:#FF8A1F;/g)].length, 2, 'dark, twice');
+  assert.match(css.slice(0, css.indexOf('@media')), /--slide:#D9580B/);
   // the pointer rules leave the label out as they do Colours
   assert.match(body('pointInMap'), /\['mapcolwrap', 'mapslidewrap', 'map-helpbtn', 'helpbtn', 'simhelp'\]/);
   // the css: the two labels in one row on the map's bottom edge, the row lets the pointer through, the ? stays right

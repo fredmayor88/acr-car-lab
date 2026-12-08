@@ -260,7 +260,7 @@ export function marks(cols, travel, bumpTravel) {
     }
   };
   for (let w = 0; w < 4; w++) {
-    runs('air', w, i => cols.wheelLoad[i * 4 + w] <= 0, d => d >= AIR_S - 1e-9); // 1e-9: rounding of t
+    runs('air', w, i => cols.wheelLoad[i * 4 + w] <= 0, d => d >= AIR_S); // 1e-9: rounding of t
     const stop = bumpTravel?.[w < 2 ? 'front' : 'rear'];
     if (stop != null) runs('bump', w, i => travel[i * 4 + w] >= stop, () => true);
   }
@@ -525,7 +525,7 @@ export function mapZoom(radius, deltaY, deltaMode = 0) {
  *  reach x radius metres of the front pair's path before record i (`behind`, ending with the car's
  *  own point [0, 0]) and after it (`ahead`, starting with it). `behindKinds` and `aheadKinds`: the
  *  mapKinds value of each of those points (the car's own point: that of record i). `behindSlides` and
- *  `aheadSlides`: the same for mapSlides (the car's own point: 1 when record i lies within a slide). `behindRecords` and
+ *  `aheadSlides`: the mapSlides value of each of those points (the car's own point: the value of the slide record i lies within, else 0). `behindRecords` and
  *  `aheadRecords`: the record each point belongs to (the car's own point: record i). */
 export function mapAround(cols, i, frame, { radius = 80, reach = 3 } = {}) {
   const m = mapLine(cols), { front } = paths(cols), R = m.record, far = reach * radius;
@@ -535,7 +535,7 @@ export function mapAround(cols, i, frame, { radius = 80, reach = 3 } = {}) {
   };
   const k = lastAtMost(R, i, 0, R.length - 1); // the last point at or before record i
   const kinds = mapKinds(cols), own = ggPoints(cols).long.length ? kindAt(cols, ggPoints(cols), i) : 0;
-  const sl = mapSlides(cols), ownSlide = inSlide(slides(cols), i);
+  const sl = mapSlides(cols), ownSlide = slideShare(slides(cols), i);
   const behind = [[0, 0]], ahead = [[0, 0]], behindKinds = [own], aheadKinds = [own], behindRecords = [i], aheadRecords = [i];
   const behindSlides = [ownSlide], aheadSlides = [ownSlide];
   for (let j = R[k] === i ? k - 1 : k; j >= 0 && front[R[j]] >= front[i] - far; j--) { behind.push(at(j)); behindKinds.push(kinds[j]); behindSlides.push(sl[j]); behindRecords.push(R[j]); }
@@ -729,6 +729,7 @@ export function sidewaysScore(cols) {
 const SLIDE_LISTS = new WeakMap(); // cols -> every slide, best first
 const MAP_SLIDES = new WeakMap(); // cols -> mapSlides
 const SLIDE_MIN_PIECES = 6; // slides: at least this many neighbouring pieces (0.3 s)
+const SLIDE_MIN_SHARE = 0.25; // slides: a slide scoring under this share of the best one's score is left out
 
 /** The parts of the drive where the car slid the most, best first, at most `most`:
  *  [{ from, to, score, peak }]. A slide is a run of neighbouring pieces of slidePoints whose slide angle
@@ -736,7 +737,8 @@ const SLIDE_MIN_PIECES = 6; // slides: at least this many neighbouring pieces (0
  *  of its first piece, to: the last record of its last piece (a record belongs to the piece slidePoints
  *  puts it in; a run whose pieces hold no record is no slide). score: the metres the car moved to its
  *  side in it, the sum over its pieces of |side| / 3.6 * step. peak: its largest angle in degrees.
- *  Equal scores: the earlier one first. Worked out once per cols. */
+ *  Equal scores: the earlier one first. Only slides with at least a quarter (SLIDE_MIN_SHARE) of the best
+ *  one's score are listed, so none of them is much weaker than the best. Worked out once per cols. */
 export function slides(cols, most = 5) {
   let all = SLIDE_LISTS.get(cols);
   if (!all) {
@@ -761,26 +763,28 @@ export function slides(cols, most = 5) {
       a = b;
     }
     all.sort((x, y) => y.score - x.score || x.from - y.from);
+    if (all.length) all = all.filter(s => s.score >= SLIDE_MIN_SHARE * all[0].score);
     SLIDE_LISTS.set(cols, all);
   }
   return all.slice(0, most).map(s => ({ ...s }));
 }
 
-/** One value per point of mapLine(cols): 1 where the point's record lies within from … to of one of
- *  slides(cols), else 0. -> Uint8Array. Worked out once per cols. */
+/** One value per point of mapLine(cols): 0 outside the slides(cols); inside one, that slide's score divided
+ *  by the best slide's score (1 for the best, never under 0.25). -> Float32Array. Worked out once per cols. */
 export function mapSlides(cols) {
   let k = MAP_SLIDES.get(cols);
   if (k) return k;
   const rec = mapLine(cols).record, list = slides(cols);
-  k = new Uint8Array(rec.length);
-  for (let j = 0; j < rec.length; j++) k[j] = inSlide(list, rec[j]);
+  k = new Float32Array(rec.length);
+  for (let j = 0; j < rec.length; j++) k[j] = slideShare(list, rec[j]);
   MAP_SLIDES.set(cols, k);
   return k;
 }
 
-/** 1 when record i lies within from … to of one of the slides, else 0. */
-function inSlide(list, i) {
-  return list.some(s => i >= s.from && i <= s.to) ? 1 : 0;
+/** The share of the best score held by the slide of the list that record i lies within (from … to), else 0. */
+function slideShare(list, i) {
+  const s = list.find(s => i >= s.from && i <= s.to);
+  return s ? s.score / list[0].score : 0;
 }
 
 // ------------------------------------------------------------------ playing

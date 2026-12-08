@@ -1312,15 +1312,47 @@ test('slides: equal scores, the earlier one first', () => {
   assert.ok(r[0].from < r[1].from);
 });
 
-test('mapSlides: 1 for the points of the line inside a slide, 0 for the others; one per point; cached', () => {
+test('mapSlides: 1 for the points of the line inside the only slide, 0 for the others; one per point; cached', () => {
   const c = slideDrive(slideRuns([10, 20, 30]));
   const m = mapLine(c), k = mapSlides(c), [s] = slides(c);
-  assert.ok(k instanceof Uint8Array);
+  assert.ok(k instanceof Float32Array);
   assert.equal(k.length, m.record.length);
   m.record.forEach((r, j) => assert.equal(k[j], r >= s.from && r <= s.to ? 1 : 0, `point ${j} at record ${r}`));
   assert.ok(k.includes(1) && k.includes(0));
   assert.strictEqual(mapSlides(c), k);
   assert.ok(mapSlides(slideDrive(Array(40).fill(0))).every(v => v === 0));
+});
+
+test('slides: only those with at least a quarter of the score of the best one; exactly a quarter stays, a hair under goes; 5 at most', () => {
+  // two identical slides, the second driven at a quarter of the speed (a power of two: its score is exactly a quarter)
+  const make = kmh => {
+    const c = slideDrive(slideRuns([10, 12, 30], [10, 12, 30]), true);
+    for (let r = 22 * 20; r < c.n; r++) c.speedKmh[r] = kmh; // from the second slide on
+    for (let r = 0; r < 22 * 20; r++) c.speedKmh[r] = 100;
+    return c;
+  };
+  const quarter = slides(make(25));
+  assert.equal(quarter.length, 2, 'a quarter stays');
+  assert.equal(quarter[1].score, quarter[0].score / 4);
+  assert.equal(slides(make(24.9)).length, 1, 'under a quarter goes');
+  assert.equal(slides(make(100)).length, 2, 'equal ones stay');
+  // many equal slides: still 5 at most
+  assert.equal(slides(slideDrive(slideRuns(...Array(8).fill([12, 10, 30])))).length, 5);
+});
+
+test('mapSlides: inside a marked slide its score divided by the best score (1 for the best, not under 0.25), 0 elsewhere', () => {
+  const c = slideDrive(slideRuns([12, 30, 30], [12, 20, 30], [12, 12, 30], [12, 6, 30])); // the 6 pieces are under a quarter of 30
+  const list = slides(c), k = mapSlides(c), m = mapLine(c);
+  assert.equal(list.length, 3, 'the weakest one is left out');
+  const best = list[0].score;
+  const want = r => { for (const s of list) if (r >= s.from && r <= s.to) return s.score / best; return 0; };
+  m.record.forEach((r, j) => near(k[j], want(r), 1e-6, `point ${j} at record ${r}`));
+  assert.ok(k.includes(1) && [...k].some(v => v > 0.25 && v < 1) && Math.min(...[...k].filter(v => v > 0)) >= 0.25);
+  const mid = Math.floor((list[1].from + list[1].to) / 2);
+  const a = mapAround(c, mid, levelFrame(c, mid), { radius: 80 });
+  near(a.behindSlides.at(-1), list[1].score / best, 1e-6, 'the car in the second slide');
+  near(a.aheadSlides[0], list[1].score / best, 1e-6);
+  assert.ok(a.aheadSlides.includes(1) || a.behindSlides.includes(1));
 });
 
 test('mapAround: a slide mark per point, the own point of the car from its record', () => {
