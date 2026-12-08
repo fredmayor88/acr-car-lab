@@ -724,17 +724,20 @@ body.vresizing,body.vresizing *{cursor:ns-resize !important;user-select:none}
 /* the sideways score under the canvas, styled like the header bar */
 .slidescore{box-sizing:border-box;height:22px;line-height:17px;font-size:11.5px;color:var(--muted-text);border-top:1px solid var(--line);padding:2px 6px;position:relative}
 .slidescore span{color:var(--fg-strong)}
-/* round 50: the list of the best slides. Its button is at the right end of the score line, out of its flow, so the line
+/* round 50: the list of the slides (round 52: every slide of the drive). Its button is at the right end of the score line, out of its flow, so the line
    keeps its 22 px. The panel lies to the right of the box, 4 px from its border, level with its bottom and at most as tall
    as it (the box is its containing block: 100% is the inside of its 1 px border); over the view, under the help panels */
 #slidelistbtn{position:absolute;right:4px;top:2px;height:17px;line-height:15px}
 .slidelist{position:absolute;z-index:4;left:calc(100% + 5px);bottom:-1px;width:132px;max-height:calc(100% + 2px);overflow-y:auto;
   box-sizing:border-box;background:var(--surface);border:1px solid var(--line);border-radius:2px;pointer-events:auto}
 .slidelist[hidden]{display:none}
-.slidelisthead{padding:2px 6px;font-size:11.5px;color:var(--muted-text);border-bottom:1px solid var(--line)}
+/* round 52: the heading stays at the top while the rows scroll under it, on its own opaque ground of the panel's surface */
+.slidelisthead{padding:2px 6px;font-size:11.5px;color:var(--muted-text);border-bottom:1px solid var(--line);
+  position:sticky;top:0;z-index:1;background:linear-gradient(var(--surface),var(--surface)),var(--bg)}
 .sliderow{display:flex;gap:8px;width:100%;box-sizing:border-box;padding:2px 6px;border:0;background:none;text-align:left;
   font:12px -apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;color:var(--fg);cursor:pointer}
-.sliderow .place{min-width:1ch;color:var(--muted-text)}
+/* the place: a right-aligned column wide enough for three digits, so the starts and the scores line up */
+.sliderow .place{flex:0 0 3ch;text-align:right;color:var(--muted-text)}
 .sliderow .score{margin-left:auto}
 .sliderow:hover{color:var(--accent-text);background:var(--accent-wash)}
 .sliderow:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}

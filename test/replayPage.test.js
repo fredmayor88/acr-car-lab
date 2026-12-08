@@ -1288,7 +1288,8 @@ test('drive round 42: the sideways box is built in layout beside the G chart box
   assert.equal([...panel.matchAll(/h\('p', \{\}/g)].length, 4); // round 50: a paragraph on the list of the best slides
   const p1 = panel.indexOf("'The triangle at the bottom is the car. The dot moves away from it when the car slides: to the left in a left turn, to the right in a right turn. The dot\\'s angle from the middle line is the slide angle, and its distance from the triangle is how fast the car moves sideways, in km/h.'");
   const p2 = panel.indexOf("'Sideways score: one number for the whole drive. Every slide adds to it: the bigger the slide angle and the higher the speed, the more it adds. A smooth slide counts in full: the angle goes up once and comes down once. If the angle goes up and down more than that, the slide loses part of its score. A slide counts when its angle is over 5° for at least 0.3 s.'");
-  const p2b = panel.indexOf("h('p', {}, 'The arrow next to the score opens the list of the best slides, 7 at most. Click a slide to jump to its start.')");
+  // round 52: the list holds every slide of the drive
+  const p2b = panel.indexOf("h('p', {}, 'The arrow next to the score opens the list of all the slides of the drive, the best first. Click a slide to jump to its start.')");
   const p3 = panel.indexOf("'Double-click the sideways chart to clear the part you have played.'");
   assert.ok(p1 > 0 && p2 > p1 && p2b > p2 && p3 > p2b, 'four paragraphs in order, the list one between the score and the double-click');
   assert.ok(!l.includes("class: 'simhelp', id: 'slide-help'"));
@@ -1533,7 +1534,7 @@ test('drive round 50: the score line ends with a button that opens and closes th
   const row = l.slice(l.indexOf("class: 'replayboxes'"), l.indexOf("class: 'viewctl viewopts'"));
   const box = row.slice(row.indexOf("id: 'replayslidebox'"));
   // the button after the number, inside the score line
-  assert.match(box, /h\('div', \{ class: 'slidescore', id: 'slidescore' \}, 'Sideways score: ', h\('span', \{ id: 'slidescoreval' \}, '–'\),\s*h\('button', \{ type: 'button', class: 'ggsize', id: 'slidelistbtn', 'aria-controls': 'slidelist', 'aria-expanded': 'false',\s*'aria-label': 'Best slides', title: 'Best slides', onclick: \(\) => setSlideList\(\$\('#slidelist'\)\.hidden\) \}, '▸'\)\),/);
+  assert.match(box, /h\('div', \{ class: 'slidescore', id: 'slidescore' \}, 'Sideways score: ', h\('span', \{ id: 'slidescoreval' \}, '–'\),\s*h\('button', \{ type: 'button', class: 'ggsize', id: 'slidelistbtn', 'aria-controls': 'slidelist', 'aria-expanded': 'false',\s*'aria-label': 'List of the slides', title: 'List of the slides', onclick: \(\) => setSlideList\(\$\('#slidelist'\)\.hidden\) \}, '▸'\)\),/);
   // the panel: in the box, after the score line, hidden at first
   assert.match(box, /h\('div', \{ class: 'slidelist', id: 'slidelist', hidden: true \}\)/);
   assert.ok(box.indexOf("id: 'slidescore'") < box.indexOf("id: 'slidelist'") && box.indexOf("id: 'slidelist'") < box.indexOf("id: 'slide-help'"));
@@ -1563,8 +1564,10 @@ test('drive round 50: the score line ends with a button that opens and closes th
 test('drive round 50: the rows are built from slides() once per drive, not when a frame is drawn; the empty line', () => {
   assert.match(src, /import \{[^}]*\bslides\b[^}]*\} from '\.\/telemetry\.js'/);
   const f = body('fillSlideList');
-  assert.match(f, /const best = slides\(cols\);/);
-  assert.match(f, /h\('div', \{ class: 'slidelisthead' \}, 'Best slides'\)/);
+  // round 52: every slide the drive has (slides(..., Infinity)), headed Slides
+  assert.match(f, /const best = slides\(cols, Infinity\);/);
+  assert.match(f, /h\('div', \{ class: 'slidelisthead' \}, 'Slides'\)/);
+  assert.ok(!src.includes("'Best slides'"), 'the old heading and button text are gone');
   assert.match(f, /h\('button', \{ type: 'button', class: 'sliderow', title: 'Jump to the start of this slide', onclick: \(\) => jumpToSlide\(cols\.t\[s\.from\]\) \}/);
   assert.match(f, /slideRowTexts\(k, cols\.t\[s\.from\] - cols\.t\[0\], s\.score\)/);
   assert.match(f, /h\('span', \{ class: 'place' \}, place\), h\('span', \{\}, start\), h\('span', \{ class: 'score' \}, score\)/);
@@ -1747,4 +1750,34 @@ test('drive round 52: the sideways chart takes its edge with the aspect of the s
   assert.equal([...src.matchAll(/slideScale\(/g)].length, 1);
   // the size button and a resize reach drawSlide with the new size
   assert.match(body('setSlideSize'), /drawSlide\(\);/);
+});
+
+// ------------------------------------------------------------------ round 52: the list shows every slide
+
+test('drive round 52: the list holds every ranked slide, the map and the timeline keep their 7', () => {
+  assert.match(body('fillSlideList'), /slides\(cols, Infinity\)/);
+  // the timeline and the map: the default of slides (7)
+  assert.match(body('drawTimeline'), /const list = slides\(R\.cols\);/);
+  const tel = readFileSync(new URL('../js/setups/telemetry.js', import.meta.url), 'utf8');
+  const map = tel.slice(tel.indexOf('export function mapSlides('), tel.indexOf('\n}\n', tel.indexOf('export function mapSlides(')));
+  assert.match(map, /list = slides\(cols\);/);
+  assert.match(tel, /export function slides\(cols, most = 7\)/);
+  // the help says so; the old line is gone
+  assert.ok(src.includes("h('p', {}, 'The arrow next to the score opens the list of all the slides of the drive, the best first. Click a slide to jump to its start.')"));
+  assert.ok(!src.includes('7 at most. Click a slide'));
+  // the row's title and the empty line stay
+  assert.ok(src.includes("title: 'Jump to the start of this slide'") && src.includes("'No slides in this drive.'"));
+});
+
+test('drive round 52: the list scrolls under a sticky, opaque heading; the place is a right-aligned column three digits wide', () => {
+  const p = /\n\.slidelist\{([^}]*)\}/.exec(css);
+  assert.ok(p[1].includes('overflow-y:auto') && p[1].includes('max-height:calc(100% + 2px)'), 'its largest height, scrolling');
+  const head = /\n\.slidelisthead\{([^}]*)\}/.exec(css);
+  assert.ok(head, 'the heading has a rule');
+  for (const d of ['position:sticky', 'top:0', 'z-index:1', 'background:linear-gradient(var(--surface),var(--surface)),var(--bg)']) assert.ok(head[1].includes(d), d);
+  // the rows do not make a stacking context of their own above it
+  assert.doesNotMatch(/\n\.sliderow\{([^}]*)\}/.exec(css)[1], /z-index|position/);
+  const place = /\n\.sliderow \.place\{([^}]*)\}/.exec(css);
+  for (const d of ['flex:0 0 3ch', 'text-align:right', 'color:var(--muted-text)']) assert.ok(place[1].includes(d), d);
+  assert.doesNotMatch(place[1], /min-width/);
 });

@@ -1206,7 +1206,7 @@ const PEDAL_KEY = 'acr-car-lab-pedals'; // localStorage: 'hidden' = the Pedals c
 const SLIDE_KEY = 'acr-car-lab-slidechart'; // 'shown' | 'hidden', the sideways chart checkbox
 const SLIDE_WHOLE_KEY = 'acr-car-lab-slidewhole'; // 'shown' | 'hidden': the whole drive as a cloud in the sideways chart
 const SLIDE_SIZE_KEY = 'acr-car-lab-slidesize'; // 'big' | 'small'
-const SLIDE_LIST_KEY = 'acr-car-lab-slidelist'; // 'open' | 'closed': the list of the best slides next to the sideways score
+const SLIDE_LIST_KEY = 'acr-car-lab-slidelist'; // 'open' | 'closed': the list of the slides next to the sideways score
 const MAP_RADIUS_M = 80; // the map: from the car in the middle to the middle of each edge (m), at first
 const MAPRADIUS_KEY = 'acr-car-lab-mapradius'; // localStorage: the map's radius after zooming it with the wheel (m)
 const MAP_RADIUS_KEPT_MAX = 1e6; // a kept radius is read with this upper limit: no drive is loaded yet, useReplay limits it to the drive's
@@ -1423,7 +1423,7 @@ function useReplay({ cols, drive }) {
   RP.map = null;
   RP.gg = null;
   RP.slide = null;
-  fillSlideList(cols); // the list of the best slides, once per drive
+  fillSlideList(cols); // the list of the slides, once per drive
   RP.zoom = null;
   RP.failed = null;
   RP.help = false;
@@ -2658,7 +2658,7 @@ function setSlideSize(big, keep = true) {
   drawSlide();
 }
 
-/** The list of the best slides next to the sideways score: open or closed, its button, and the choice kept. */
+/** The list of the slides next to the sideways score: open or closed, its button, and the choice kept. */
 function setSlideList(open, keep = true) {
   const list = document.getElementById('slidelist'), btn = document.getElementById('slidelistbtn');
   if (!list || !btn) return;
@@ -2672,13 +2672,14 @@ function setSlideList(open, keep = true) {
  *  start: [the place, the start as m:ss (the replay bar's clock without its thousandths), the score rounded]. */
 const slideRowTexts = (k, start, score) => [String(k + 1), clockText(start).slice(0, -4), String(Math.round(score))];
 
-/** The list of the best slides of the drive (slides), best first: a heading, then one row per slide with its
- *  place, its start and its score; a click on a row jumps to its start. Filled once per loaded drive. */
+/** The list of every slide of the drive that slides ranks (all of them, not only the 7 the map and the timeline
+ *  mark), best first: a heading, then one row per slide with its place, its start and its score; a click on a row
+ *  jumps to its start. Filled once per loaded drive. */
 function fillSlideList(cols) {
   const list = document.getElementById('slidelist');
   if (!list) return;
-  const best = slides(cols);
-  list.replaceChildren(h('div', { class: 'slidelisthead' }, 'Best slides'),
+  const best = slides(cols, Infinity);
+  list.replaceChildren(h('div', { class: 'slidelisthead' }, 'Slides'),
     ...(best.length ? best.map((s, k) => {
       const [place, start, score] = slideRowTexts(k, cols.t[s.from] - cols.t[0], s.score);
       return h('button', { type: 'button', class: 'sliderow', title: 'Jump to the start of this slide', onclick: () => jumpToSlide(cols.t[s.from]) },
@@ -2874,13 +2875,13 @@ function layout() {
                   'aria-label': 'Sideways chart of the part of the drive played so far' }),
                 h('div', { class: 'slidescore', id: 'slidescore' }, 'Sideways score: ', h('span', { id: 'slidescoreval' }, '–'),
                   h('button', { type: 'button', class: 'ggsize', id: 'slidelistbtn', 'aria-controls': 'slidelist', 'aria-expanded': 'false',
-                    'aria-label': 'Best slides', title: 'Best slides', onclick: () => setSlideList($('#slidelist').hidden) }, '▸')),
-                // the list of the best slides, to the right of the box (filled by fillSlideList)
+                    'aria-label': 'List of the slides', title: 'List of the slides', onclick: () => setSlideList($('#slidelist').hidden) }, '▸')),
+                // the list of the slides, to the right of the box (filled by fillSlideList)
                 h('div', { class: 'slidelist', id: 'slidelist', hidden: true }),
                 h('div', { class: 'boxhelp', id: 'slide-help', hidden: true },
                   h('p', {}, 'The triangle at the bottom is the car. The dot moves away from it when the car slides: to the left in a left turn, to the right in a right turn. The dot\'s angle from the middle line is the slide angle, and its distance from the triangle is how fast the car moves sideways, in km/h.'),
                   h('p', {}, 'Sideways score: one number for the whole drive. Every slide adds to it: the bigger the slide angle and the higher the speed, the more it adds. A smooth slide counts in full: the angle goes up once and comes down once. If the angle goes up and down more than that, the slide loses part of its score. A slide counts when its angle is over 5° for at least 0.3 s.'),
-                  h('p', {}, 'The arrow next to the score opens the list of the best slides, 7 at most. Click a slide to jump to its start.'),
+                  h('p', {}, 'The arrow next to the score opens the list of all the slides of the drive, the best first. Click a slide to jump to its start.'),
                   h('p', {}, 'Double-click the sideways chart to clear the part you have played.')))),
               h('div', { class: 'viewctl viewopts' },
                 h('div', { class: 'warnbox', id: 'warnbox', hidden: true, role: 'status' }),
