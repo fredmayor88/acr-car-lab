@@ -23,7 +23,7 @@ import { RECORD_BYTES, columns, driveLine, drives, noDriveText, dragSpan, follow
   playStep, sidewaysScore, slideAt, slidePoints, slideBlock, slideRing, slideScale, slides, speedStep, travel, wheelStates, wheelTurns, zoomSpan } from './telemetry.js';
 import { DRIVE_FILE_EXT, DriveFileError, decodeDrive, driveFileName, encodeDrive, readDriveSetup } from './drivefile.js';
 import { acceptedValues, driveSetupChoice, driveSetupOwn } from './drivesetup.js';
-import { WHEELS, buildReplay, checkSetup, levelFrame } from './replay.js';
+import { WHEELS, buildReplay, bumpStopTravel, checkSetup, levelFrame, wheelForces, wheelState } from './replay.js';
 import { applyToSetups, compoundForSurface, isGearingParam, keptInSaveOnly, onChange as onSharedGearing,
   publish as publishGearing, read as readSharedGearing, readCurrent, recordFromSetups,
   sameGearing, writeCurrent } from '../gearSync.js';
@@ -1355,7 +1355,7 @@ const stopStepRepeat = () => { clearTimeout(stepTimer); stepTimer = 0; };
 const RL = { state: 'closed', drives: [], stretches: [], keepSeconds: undefined, progress: null };
 // The replay loop: on while a run is loaded. built: the setup the replay was built for
 // (replayKey); pending, changedAt: a change not built yet, and since when; corners: one
-// kinematics.Corner per wheel; forces: what the springs and stops hold, per mm of travel
+// kinematics.Corner per wheel; forces: what the springs and stops hold, per axle and mm of travel
 // (forcesKey: the setup they are for); help: the timeline's help box is open; trace: the timeline's trace, per pixel column; failed:
 // the setup (replayKey) a moment could not be built or drawn for, not tried again until it changes.
 // zoom: the timeline's visible span { from, to } (s of the run's time), null for the whole drive;
@@ -1516,7 +1516,8 @@ function replayGiven() {
 function rebuildReplay() {
   const R = S.replay, given = replayGiven();
   const replay = buildReplay(R.cols, given);
-  const mk = marks(R.cols, replay.travel, { front: S.axles.front.stopTravels().bump, rear: S.axles.rear.stopTravels().bump });
+  // on a live axle a bump mark is where the axle reaches its stop, between its two wheels' travels
+  const mk = marks(R.cols, bumpStopTravel(replay.travel, S.axles), { front: S.axles.front.stopTravels().bump, rear: S.axles.rear.stopTravels().bump });
   const check = checkSetup(R.cols, given);
   const states = wheelStates(R.cols, mk);
   R.replay = replay;
@@ -2464,29 +2465,15 @@ function replayFrame(ts) {
 }
 
 /**
- * What the springs and stops hold at the wheel at this travel (N), for the setup on screen:
- * Axle.forces at each millimetre (worked out once each), straight between them.
+ * What the springs and stops hold at the wheel at this travel (N), for the setup on screen, the
+ * other wheel of the axle at `other` (replay.js wheelForces; kept per axle until the setup changes).
  */
-function forcesAt(w, travel) {
+function forcesAt(w, travel, other) {
   const key = replayKey();
   if (RP.forcesKey !== key) { RP.forces.clear(); RP.forcesKey = key; }
-  const ax = S.axles[w], a = ax.values(axleValues(w, S.current.values)), rod = rodOf(w);
-  const at = mm => {
-    const id = `${w} ${mm}`;
-    if (!RP.forces.has(id)) {
-      let f = null;
-      try {
-        const F = ax.forces(mm / 1000, rod, a.ring, a.k);
-        f = { spring: F.spring * F.mrS, bump: F.up * F.mrUp, droop: F.down * F.mrDn };
-      } catch { /* past what the links reach */ }
-      RP.forces.set(id, f);
-    }
-    return RP.forces.get(id);
-  };
-  const i = Math.floor(travel * 1000), u = travel * 1000 - i;
-  const A = at(i) ?? at(i + 1), B = at(i + 1) ?? A;
-  if (!A) return { spring: 0, bump: 0, droop: 0 };
-  return { spring: A.spring + (B.spring - A.spring) * u, bump: A.bump + (B.bump - A.bump) * u, droop: A.droop + (B.droop - A.droop) * u };
+  if (!RP.forces.has(w)) RP.forces.set(w, new Map());
+  const ax = S.axles[w], a = ax.values(axleValues(w, S.current.values));
+  return wheelForces(ax, { ring: a.ring, k: a.k, rod: rodOf(w) }, travel, other, RP.forces.get(w));
 }
 
 /** The moment at the run's time, in the 3D view and its read-out. */
@@ -2502,8 +2489,11 @@ function drawMoment() {
   for (const w of ['front', 'rear']) {
     const M = S.measures[w], ax = S.axles[w], rod = rodOf(w);
     const states = {}, heights = {}, angles = {}, wheelTravel = {};
-    for (const wh of mo.wheels.filter(x => x.w === w)) {
-      const st = RP.corners[w][wh.side].solve(wh.travel, rod);
+    const pair = mo.wheels.filter(x => x.w === w);
+    for (const wh of pair) {
+      // on a live axle the other wheel's travel moves this one too
+      const other = pair.find(x => x.side !== wh.side).travel;
+      const st = wheelState(RP.corners[w][wh.side], ax, wh.travel, other, rod);
       states[wh.side] = st;
       wheelTravel[wh.side] = wh.travel;
       // the body frame at rest: the pose places it
@@ -2512,7 +2502,7 @@ function drawMoment() {
         toeOut: -deg(st.toeIn - ax.design.toeIn),
         camber: (S.current.values[`Wheels.${cap(w)}.Camber`] ?? ax.hub.StaticCamber ?? 0) + deg(st.camber - ax.design.camber),
       };
-      const F = forcesAt(w, wh.travel);
+      const F = forcesAt(w, wh.travel, other);
       snap.push({ w, side: wh.side, fromRest: wh.travel - M.m.travel, force: F.spring, tyre: wh.load,
         squash: M.tyre.radius - wh.radius, airborne: wh.airborne, stops: { bump: F.bump, droop: F.droop } });
     }

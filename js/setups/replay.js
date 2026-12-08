@@ -170,12 +170,82 @@ export function wheelTrack(car, w) {
 }
 
 /**
- * On a live axle (kinematics.js), how far along the axle its spring sits, from its own wheel (0)
- * towards the other (1), as dynamics.js takes it; 0 on an independent suspension.
+ * On a live axle (kinematics.js), how far along the axle its spring and its two stops sit, from
+ * their own wheel (0) towards the other (1), as dynamics.js takes them: { live, spring, up, down }.
+ * On an independent suspension all at the wheel (0).
  */
+export function levers(axle) {
+  const live = axle.corner.axle, { up, down } = axle.stops;
+  const along = (body, p) => (live && body === live.name ? Math.max(0, Math.min(1, p[0] / live.width)) : 0);
+  return { live: !!live, spring: along(axle.spring.hubBody, axle.spring.hubPoint), up: up ? along(up.b2, up.p2) : 0, down: down ? along(down.b2, down.p2) : 0 };
+}
+
+/** How far along a live axle its spring sits (levers). */
 export function springAlong(axle) {
-  const live = axle.corner.axle, s = axle.spring;
-  return live && s.hubBody === live.name ? Math.max(0, Math.min(1, s.hubPoint[0] / live.width)) : 0;
+  return levers(axle).spring;
+}
+
+/** The axle's height x of the way along it, from a wheel at travel t to the other at t2. */
+const alongAxle = (x, t, t2) => (1 - x) * t + x * t2;
+
+/**
+ * The state a wheel of a moment is drawn in (kinematics.js Corner): at its travel, with the
+ * steering rod `rod` longer; on a live axle with the other wheel at its own travel `other`, so the
+ * axle tilts between them and its spring is as long as it was recorded.
+ */
+export function wheelState(corner, axle, travel, other, rod) {
+  return axle.corner.axle ? corner.solve(travel, rod, other) : corner.solve(travel, rod);
+}
+
+/**
+ * What the spring and the stops hold at the wheel (N) for a wheel of a moment, for the setup
+ * `s` ({ ring, k, rod }): { spring, bump, droop }. Axle.forces at each millimetre of travel (worked
+ * out once each, kept in `cache`), straight between them. On a live axle each is read where it sits
+ * on the axle (levers), between this wheel's travel and the other's: the spring then has the
+ * compression that was recorded, and a stop touches when it is reached itself.
+ */
+export function wheelForces(axle, s, travel, other = travel, cache = new Map()) {
+  const at = mm => {
+    if (!cache.has(mm)) {
+      let f = null;
+      try {
+        const F = axle.forces(mm / 1000, s.rod, s.ring, s.k);
+        f = { spring: F.spring * F.mrS, bump: F.up * F.mrUp, droop: F.down * F.mrDn };
+      } catch { /* past what the links reach */ }
+      cache.set(mm, f);
+    }
+    return cache.get(mm);
+  };
+  const read = t => {
+    const i = Math.floor(t * 1000), u = t * 1000 - i;
+    const A = at(i) ?? at(i + 1), B = at(i + 1) ?? A;
+    if (!A) return { spring: 0, bump: 0, droop: 0 };
+    return { spring: A.spring + (B.spring - A.spring) * u, bump: A.bump + (B.bump - A.bump) * u, droop: A.droop + (B.droop - A.droop) * u };
+  };
+  const L = levers(axle);
+  if (!L.live) return read(travel);
+  return { spring: read(alongAxle(L.spring, travel, other)).spring, bump: read(alongAxle(L.up, travel, other)).bump,
+    droop: read(alongAxle(L.down, travel, other)).droop };
+}
+
+/**
+ * Per record and wheel (as `travel`, buildReplay's), the travel to hold against the axle's bump
+ * stop travel (Axle.stopTravels().bump): the wheel's own on an independent suspension (the same
+ * array is returned when neither axle is live), on a live axle the axle's height where the stop sits.
+ */
+export function bumpStopTravel(travel, axles) {
+  const L = { front: levers(axles.front), rear: levers(axles.rear) };
+  if (!L.front.live && !L.rear.live) return travel;
+  const out = Float64Array.from(travel), n = travel.length / 4;
+  for (const [w, k] of [['front', 0], ['rear', 2]]) {
+    if (!L[w].live) continue;
+    for (let i = 0; i < n; i++) {
+      const l = travel[i * 4 + k], r = travel[i * 4 + k + 1];
+      out[i * 4 + k] = alongAxle(L[w].up, l, r);
+      out[i * 4 + k + 1] = alongAxle(L[w].up, r, l);
+    }
+  }
+  return out;
 }
 
 /**
