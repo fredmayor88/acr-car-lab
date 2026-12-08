@@ -987,11 +987,11 @@ function floorPoints(L) {
   return out;
 }
 
-/** Along the car, the whole car's centre of mass in the simulation: the body's at the origin, each hub's at its axle. */
-function centreOfMassZ(L) {
+/** Along the car, the whole car's centre of mass in the simulation: the body's at `z0` (where the sprung loads balance, BodySim), each hub's at its axle. */
+function centreOfMassZ(L, z0) {
   const hubs = ['front', 'rear'].map(w => [2 * (S.axles[w].hub.Mass || 0), w === 'front' ? L.zf : L.zr]);
   const body = 2 * (S.axles.front.sprungMass + S.axles.rear.sprungMass);
-  return hubs.reduce((a, [m, z]) => a + m * z, 0) / (body + hubs.reduce((a, [m]) => a + m, 0));
+  return (body * z0 + hubs.reduce((a, [m, z]) => a + m * z, 0)) / (body + hubs.reduce((a, [m]) => a + m, 0));
 }
 
 function buildSim() {
@@ -1004,7 +1004,7 @@ function buildSim() {
     [w, { stiffness: S.measures[w].stiffness, damping: comp[w].tyre.damping || 450 }]));
   SIM.sim = new BodySim(S.game, axles, { zf: L.zf, zr: L.zr }, { welded: $('#weld').checked, tyres, floor: floorPoints(L) });
   SIM.sim.dampers = !$('#nodamp').checked;
-  view.cgZ = centreOfMassZ(L);
+  view.cgZ = centreOfMassZ(L, SIM.sim.z0);
   SIM.corners = Object.fromEntries(['front', 'rear'].map(w => [w,
     { 1: new Corner(S.axles[w].susp), [-1]: new Corner(S.axles[w].susp), rod: axles[w].rod }]));
   SIM.values = S.current.values;

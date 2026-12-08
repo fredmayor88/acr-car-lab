@@ -155,7 +155,8 @@ export class BodySim {
    * The body's centre of gravity sits at `z0`, where the axles' static sprung loads balance:
    * (Lf zf + Lr zr) / (Lf + Lr). It is the origin of the given positions only when the loads split
    * as the positions do; on a car with a measured split (`car.running`) it is not. Every position
-   * stays in the caller's frame; only the moments and the heave are taken about `z0`.
+   * stays in the caller's frame; only the moments and the heave are taken about `z0`. The pitch
+   * inertia is the data's, taken as it is about `z0` (the shift would change it by about 2 kg m2 in 900).
    * Starts at rest, where the static travels balance the weight.
    *
    * Each wheel is its hub's mass on its tyre: a spring (the game's vertical stiffness at the

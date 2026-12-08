@@ -351,8 +351,8 @@ test('the bar pushes up on the more compressed side of its axle and down on the 
 });
 
 // The Mini Cooper S (ACR 0.7, 2026-12-08), standing at the start line of a tarmac stage on its
-// `Tarmac · Balanced` default (soft tarmac tyres). Its springs (a progressive rate) and its rear
-// ring are the car's own: the setup has neither, and the page takes them from the car.
+// `Tarmac · Balanced` default (soft tarmac tyres). Its springs (a progressive rate) are the car's
+// own: the setup has no spring rate, and the page takes it from the car; both rings are in the setup.
 const miniStill = fixture('replay-mini-still.bin');
 const miniCar = JSON.parse(readFileSync(new URL('../setups-data/mini-cooper-s-1964.game.json', import.meta.url), 'utf8')).car;
 const miniTarmac = JSON.parse(readFileSync(new URL('../setups-data/mini-cooper-s-1964.json', import.meta.url), 'utf8'))

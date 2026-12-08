@@ -238,7 +238,8 @@ shares nothing. Values applied from the other tab are not counted as events.
   and ring (its physics data) hold at the design position, so those rest within a few
   millimetres of it on the matching default setup. The Lancia Fulvia and the Mini carry far more
   than that (their data springs hold about the dry car), and the page puts them lower, their
-  front ends on the bump rubbers. Only the rests of the cars that offer the replay were measured in the running game.
+  front ends on the bump rubbers (the Mini's rest was measured: lower too, its front just
+  touching them). Only the rests of the cars that offer the replay were measured in the running game.
 - **No ride-height points.** Ten cars' Blueprints have none (Audi Quattro, Fiat 124, Hyundai
   i20, Lancia 037, Delta Integrale, both Delta S4s, Fulvia, Mini, Subaru Impreza); the game then
   measures at the body's origin. Their collision boxes cannot stand in (their bottoms sit from

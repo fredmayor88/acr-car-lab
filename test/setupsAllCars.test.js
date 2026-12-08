@@ -125,18 +125,18 @@ test('the loaded weight: the Skoda runs at its own measured weight and front sha
 
 test('the loaded weight: the Fiat 131 Abarth and the Mini Cooper S run at their own measured weight and front share, and rest where they were recorded', () => {
   // the spring compression at rest by the model, against the recorded axle means at standstill
-  // (2026-12-08: the Tarmac default on an Alsace stage). The Mini's springs and its rear ring are
-  // the car's own, taken as the page takes them
+  // (2026-12-08: the Tarmac default on an Alsace stage). The Mini's spring rate is the car's own
+  // (its setup has none), taken as the page takes it
   const cases = [
-    ['fiat-131-abarth-1976', { extraKg: 268.4, frontShare: 0.5199 }, 875.1, { front: 2528.8, rear: 2335.0 }, { front: 71.5, rear: 97.6 }, 2.5],
-    ['mini-cooper-s-1964', { extraKg: 193.8, frontShare: 0.6034 }, null, { front: 2061.5, rear: 1355.1 }, { front: 16.3, rear: 10.9 }, 1],
+    ['fiat-131-abarth-1976', { extraKg: 268.4, frontShare: 0.5199 }, 875.1, 875.1 + 46 * 0.74 + 268.4, { front: 2528.8, rear: 2335.0 }, { front: 71.5, rear: 97.6 }, 2.5],
+    ['mini-cooper-s-1964', { extraKg: 193.8, frontShare: 0.6034 }, 588.0, 588.0 + 14.8 + 193.8, { front: 2061.5, rear: 1355.1 }, { front: 16.3, rear: 10.9 }, 1],
   ];
-  for (const [slug, running, dataMass, springN, recorded, margin] of cases) {
+  for (const [slug, running, dataMass, expectedTotal, springN, recorded, margin] of cases) {
     const { data, game, axles } = load(slug);
     assert.deepEqual(game.running, running, slug);
-    if (dataMass) assert.ok(Math.abs(game.mass - dataMass) < 0.05, `${slug}: ${game.mass}`);
+    assert.ok(Math.abs(game.mass - dataMass) < 0.05, `${slug}: ${game.mass}`);
     const total = game.mass + game.fuel.litres * game.fuel.density + game.running.extraKg;
-    assert.ok(Math.abs(total - (game.mass + game.fuel.litres * game.fuel.density + running.extraKg)) < 1e-9);
+    assert.ok(Math.abs(total - expectedTotal) < 0.2, `${slug}: total ${total} against ${expectedTotal}`);
     const loads = sprungLoads(game);
     for (const w of ['front', 'rear']) {
       assert.ok(Math.abs(loads[w] - springN[w]) < 1, `${slug} ${w}: ${loads[w]}`);
@@ -280,7 +280,7 @@ test('the spring: the Mini alone rises in rate, the others are straight', () => 
 
 test('press and lift: every car settles where the static measurement puts it, and a live axle rolls softer than it heaves', () => {
   for (const slug of ['alfa-romeo-gta-1300-junior-1972', 'mini-cooper-s-1964', 'subaru-impreza-555-s3-1993', 'alpine-a110-1-8-1973',
-    'skoda-fabia-rs-rally2-2022']) {
+    'skoda-fabia-rs-rally2-2022', 'fiat-131-abarth-1976']) {
     const { data, game, axles } = load(slug);
     const v = data.setups[0].values, sims = {}, rest = {};
     for (const w of ['front', 'rear']) {
@@ -333,6 +333,32 @@ test('the body of the Skoda, left alone for a few seconds, stays within 0.1 mm o
     const rest = axles[c.w].measure(given(v, c.w), 0.3).travel;
     assert.ok(Math.abs(c.travel - rest) < 1e-4, `${c.w} ${c.side}: ${(c.travel - rest) * 1000} mm`);
   }
+});
+
+test('a force on the body: at z0 it does not pitch it, at the origin it does, and either way the centre of gravity rises by force / mass', () => {
+  const dt = 0.001;
+  for (const at of ['z0', 'origin']) {
+    const rest = bodyOf('mini-cooper-s-1964'), pushed = bodyOf('mini-cooper-s-1964');
+    const z = at === 'z0' ? pushed.z0 : 0;
+    pushed.grab(0, z); pushed.pull(0.01);
+    const f = pushed.grabForce();
+    assert.ok(f > 100, `${f} N`);
+    rest.step(dt); pushed.step(dt);
+    const dvy = pushed.s.vy - rest.s.vy, dvp = pushed.s.vp - rest.s.vp;
+    // the centre of gravity's vertical speed is vy + z0 vp
+    assert.ok(Math.abs(dvy + pushed.z0 * dvp - f / pushed.mass * dt) < 1e-9 * Math.abs(f), `${at}: ${dvy + pushed.z0 * dvp} against ${f / pushed.mass * dt}`);
+    if (at === 'z0') assert.ok(Math.abs(dvp) < 1e-12, `pitch ${dvp}`);
+    else assert.ok(Math.abs(dvp) > 1e-5, `pitch ${dvp}`);
+  }
+});
+
+test('the centre-of-mass handle takes the mass of the body at z0 of the simulation, not at the origin', () => {
+  const src = readFileSync('js/setups/page.js', 'utf8');
+  const at = src.indexOf('function centreOfMassZ(');
+  const fn = src.slice(at, src.indexOf('function buildSim', at));
+  assert.match(fn, /body \* z0/);
+  assert.match(src, /view\.cgZ = centreOfMassZ\(L, SIM\.sim\.z0\);/);
+  assert.doesNotMatch(fn, /at the origin/);
 });
 
 // The tyres are picked per stage in the game, next to the brakes in its own screens; the page
