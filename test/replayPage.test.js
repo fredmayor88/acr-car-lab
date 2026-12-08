@@ -1450,7 +1450,9 @@ test('drive round 43: the best slides are an orange band under the line of the m
   assert.match(l, /h\('label', \{ class: 'mapcolwrap', id: 'mapslidewrap', title: 'Orange edge: the best slides of the drive\. The stronger the colour, the higher the slide\\'s score\.' \},\s*h\('input', \{ type: 'checkbox', id: 'mapslides'[^]*'Slides'\)/);
   assert.ok(l.indexOf("id: 'mapslidewrap'") > l.indexOf("'Colours'") && l.indexOf("id: 'mapslidewrap'") < l.indexOf("id: 'map-helpbtn'"), 'between Colours and the ?');
   assert.ok(src.includes("const MAPSLIDES_KEY = 'acr-car-lab-mapslides';"));
-  assert.match(l, /checked: localStorage\.getItem\(MAPSLIDES_KEY\) !== '0'/);
+  assert.match(l, /checked: localStorage\.getItem\(MAPSLIDES_KEY\) === '1'/);
+  assert.doesNotMatch(l, /MAPSLIDES_KEY\) !== '0'/, 'round 58: nothing stored is not ticked');
+  assert.ok(src.includes("const MAPSLIDES_KEY = 'acr-car-lab-mapslides'; // localStorage: '1' = the map with the band on the best slides"));
   assert.match(l, /localStorage\.setItem\(MAPSLIDES_KEY, e\.target\.checked \? '1' : '0'\)/);
   // the help: one more paragraph straight after the colours one
   const mapSrc = l.slice(l.indexOf("id: 'replaymapbox'"), l.indexOf("id: 'replayggbox'"));
@@ -1671,7 +1673,7 @@ test('drive round 51: the help of the timeline has a line for the orange blocks,
   const b = body('renderReplayBar');
   const help = b.slice(b.indexOf("id: 'replay-help'"));
   const bump = "h('p', {}, h('span', { class: 'swatch bump' }), 'Along the bottom: a wheel is on its bump stop, with the setup selected here.'),";
-  const slide = "h('p', {}, h('span', { class: 'swatch slide' }), 'Orange: the best slides of the drive, the same as on the map. The Slides checkbox on the map turns them off.'),";
+  const slide = "h('p', {}, h('span', { class: 'swatch slide' }), 'Orange: the best slides of the drive, the same as on the map. The Slides checkbox on the map turns them on.'),";
   assert.ok(help.includes(bump + '\n        ' + slide), 'directly after the bump stop line');
   assert.match(css, /\.swatch\.slide\{[^}]*background:var\(--slide\)/);
 });

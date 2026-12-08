@@ -1198,7 +1198,7 @@ const REPLAY_FIRST_SPEED = 0.25;
 const SPEED_KEY = 'acr-car-lab-replayspeed'; // localStorage: the speed chosen last
 const REPEAT_MS = [400, 60]; // a step button held: the first repeat after, then one every
 const MAPCOL_KEY = 'acr-car-lab-mapcolours'; // localStorage: '0' = the map's line without colours
-const MAPSLIDES_KEY = 'acr-car-lab-mapslides'; // localStorage: '0' = the map without the band on the best slides
+const MAPSLIDES_KEY = 'acr-car-lab-mapslides'; // localStorage: '1' = the map with the band on the best slides
 const GG_KEY = 'acr-car-lab-ggchart'; // localStorage: 'shown' | 'hidden', the G chart checkbox
 const GG_WHOLE_KEY = 'acr-car-lab-ggwhole'; // 'shown' | 'hidden': the whole drive as a cloud in the chart
 const GG_SIZE_KEY = 'acr-car-lab-ggsize'; // 'big' | 'small'
@@ -1846,7 +1846,7 @@ function renderReplayBar() {
         h('p', {}, 'Grey shape: how far the suspension is pressed in, for the wheel that is pressed in the most. Higher means further in.'),
         h('p', {}, h('span', { class: 'swatch air' }), 'Along the top: a wheel is in the air.'),
         h('p', {}, h('span', { class: 'swatch bump' }), 'Along the bottom: a wheel is on its bump stop, with the setup selected here.'),
-        h('p', {}, h('span', { class: 'swatch slide' }), 'Orange: the best slides of the drive, the same as on the map. The Slides checkbox on the map turns them off.'),
+        h('p', {}, h('span', { class: 'swatch slide' }), 'Orange: the best slides of the drive, the same as on the map. The Slides checkbox on the map turns them on.'),
         h('p', {}, 'The ground lines under the car have the same colours at those places.'),
         h('p', {}, 'The two bars next to the car are the pedals: red is the brake, green is the throttle. A full bar is a pedal pressed all the way.'),
         h('p', {}, 'The lines in front of the car are the tracks of the front wheels. The lines behind the car are the tracks of the rear wheels.'),
@@ -2827,7 +2827,7 @@ function layout() {
                       h('input', { type: 'checkbox', id: 'mapcol', checked: localStorage.getItem(MAPCOL_KEY) !== '0',
                         onchange: e => { localStorage.setItem(MAPCOL_KEY, e.target.checked ? '1' : '0'); drawMap(); } }), 'Colours'),
                     h('label', { class: 'mapcolwrap', id: 'mapslidewrap', title: 'Orange edge: the best slides of the drive. The stronger the colour, the higher the slide\'s score.' },
-                      h('input', { type: 'checkbox', id: 'mapslides', checked: localStorage.getItem(MAPSLIDES_KEY) !== '0',
+                      h('input', { type: 'checkbox', id: 'mapslides', checked: localStorage.getItem(MAPSLIDES_KEY) === '1',
                         onchange: e => { localStorage.setItem(MAPSLIDES_KEY, e.target.checked ? '1' : '0'); drawMap(); drawTimeline(); } }), 'Slides')),
                   h('button', { type: 'button', class: 'minihelp', id: 'map-helpbtn', 'aria-expanded': 'false',
                     'aria-controls': 'map-help', 'aria-label': 'What the map shows', onclick: () => toggleBoxHelp('map-helpbtn', 'map-help') }, '?'),
