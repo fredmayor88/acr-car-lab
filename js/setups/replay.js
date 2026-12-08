@@ -48,6 +48,10 @@ export const FIT_MM = 3, HELD_SHARE = 0.01;
 const STEP = 0.001; // table step, m of wheel travel
 const REACH = 0.15; // on an axle without stops, the travel looked at each way (m)
 const STILL_KMH = 0.5, STILL_S = 0.5; // a standstill: under this speed for at least this long
+// The check reads the settled end of the standstill: its last SETTLED_S seconds (all of it when it
+// is shorter). A car can take many seconds to come to rest after a stage starts (the Lancia Fulvia
+// about 20), while its tyres let go of the forces they held.
+const SETTLED_S = 2;
 // Records further apart than this (a lost stretch): the tyre's squash starts again at load / k, as
 // at the first record. A recording thinned to every 20th record (test/fixtures/replay-drive.bin,
 // 0.06 s apart) is so at every record: its squash is load / k throughout, on purpose.
@@ -351,7 +355,10 @@ function standstill(cols) {
 /**
  * Is the selected setup the one that was driven? On the longest standstill (under 0.5 km/h for
  * at least 0.5 s), each wheel's spring compression under its recorded load, by the page's model,
- * against the recorded one (means over the standstill). The load the spring carries is the tyre's
+ * against the recorded one (means over the settled end of the standstill: its last 2 seconds, or
+ * all of it when it is shorter). A car that is slow to come to rest says so in its data
+ * (`car.running.settleSeconds`): on a standstill shorter than that the check gives no verdict
+ * ('unchecked'). The load the spring carries is the tyre's
  * less the hub's own weight and less what the axle's anti-roll bar carries: the bar's rate
  * (`given.setup[w].arb`, N/m, missing = 0) x (the left wheel's travel - the right one's), each
  * travel taken from the recorded compression through the travel table; the bar pushes up on the
@@ -364,10 +371,14 @@ function standstill(cols) {
  */
 export function checkSetup(cols, given) {
   const { geo, held } = travels(cols, given);
-  const still = standstill(cols);
+  let still = standstill(cols);
+  const settle = given.car?.running?.settleSeconds ?? 0;
+  if (still && cols.t[still[1]] - cols.t[still[0]] < settle) still = null;
   let worst = null;
   if (still) {
-    const [a, b] = still, count = b - a + 1;
+    let [a, b] = still;
+    while (cols.t[b] - cols.t[a] > SETTLED_S) a++;
+    const count = b - a + 1;
     const load = [0, 0, 0, 0], x = [0, 0, 0, 0];
     for (let k = 0; k < 4; k++) {
       for (let i = a; i <= b; i++) { load[k] += cols.wheelLoad[i * 4 + k]; x[k] += cols.suspensionTravel[i * 4 + k]; }

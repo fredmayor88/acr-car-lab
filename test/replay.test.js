@@ -6,7 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { columns, FIELDS } from '../js/setups/telemetry.js';
+import { columns, FIELDS, join } from '../js/setups/telemetry.js';
 import { Axle } from '../js/setups/derived.js';
 import { buildReplay, checkSetup, levelFrame, FIT_MM, HELD_SHARE } from '../js/setups/replay.js';
 
@@ -393,6 +393,43 @@ test('the Mini: a spring rate 1.5 times its own is off, by 4 to 6 mm', () => {
   const c = checkSetup(miniStill, mini(1.5));
   assert.equal(c.state, 'off');
   assert.ok(c.mm > 4 && c.mm < 6, `${c.mm} mm`);
+});
+
+// The settled end of a standstill. Three copies of the Skoda fixture joined make one standstill of
+// about 4 seconds; the springs of the first or the last copy are moved by `first` / `last` metres.
+const skodaLong = (first = 0, last = 0) => {
+  const a = copy(skodaStill), c = copy(skodaStill);
+  for (let i = 0; i < a.suspensionTravel.length; i++) { a.suspensionTravel[i] += first; c.suspensionTravel[i] += last; }
+  return join([a, skodaStill, c]);
+};
+const settling = s => ({ ...skoda, car: { ...skodaCar, running: { ...skodaCar.running, settleSeconds: s } } });
+
+test('the check reads the settled end of the standstill: what the springs did before its last 2 seconds does not count', () => {
+  const long = skodaLong(0.010);
+  assert.equal(long.n, 1350);
+  assert.ok(long.t[long.n - 1] > 4 && long.t[long.n - 1] < 4.1, `${long.t[long.n - 1]} s`);
+  for (let i = 0; i < long.n; i++) assert.ok(long.speedKmh[i] < 0.5);
+  const c = checkSetup(long, skoda);
+  assert.deepEqual(c, checkSetup(skodaLong(), skoda));
+  assert.equal(c.state, 'fits');
+});
+
+test('what the springs do in the last 2 seconds of the standstill does count', () => {
+  const c = checkSetup(skodaLong(0, 0.010), skoda);
+  assert.equal(c.state, 'off'); assert.ok(c.mm > 5, `${c.mm} mm`);
+});
+
+test('a car that settles slowly (running.settleSeconds): on a shorter standstill the check gives no verdict', () => {
+  assert.equal(skodaCar.running.settleSeconds, undefined);
+  const long = skodaLong();
+  assert.deepEqual(checkSetup(long, settling(10)), { state: 'unchecked', mm: null, held: 0 });
+  assert.deepEqual(checkSetup(skodaStill, settling(2)), { state: 'unchecked', mm: null, held: 0 });
+  // a standstill as long as that or longer: the same verdict as without the key
+  assert.deepEqual(checkSetup(long, settling(3)), checkSetup(long, skoda));
+  assert.equal(checkSetup(long, settling(3)).state, 'fits');
+  // no verdict is not a pass: held at a table end is still off
+  const held = checkSetup(air, { ...withRings(0.06, 0.06), car: { ...car, running: { settleSeconds: 10 } } });
+  assert.equal(held.state, 'off'); assert.ok(held.held > HELD_SHARE);
 });
 
 test('the body frame sits at the loaded radius of the tyres at the setup pressure, as the page draws it at rest', () => {
