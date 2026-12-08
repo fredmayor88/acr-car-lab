@@ -857,7 +857,7 @@
     "front": -47,
     "rear": 90
    },
-   "settleSeconds": 20
+   "settleSeconds": 12
   },
   "replay": {
    "carModel": "Lancia Fulvia Coupé HF 1.6"

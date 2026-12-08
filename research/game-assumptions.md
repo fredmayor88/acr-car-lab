@@ -99,7 +99,7 @@ The world is in metres, Y up. Facing along +z, +x is to the left.
 
 | Assumption (ACR 0.7) | Measured | Code that leans on it | `fit.mjs` line |
 |---|---|---|---|
-| `suspensionTravel` is the **spring's compression**: free length + adjuster ring − spring length. It is not the wheel's travel. | At standstill the page's own model (`Axle.forces(...).x` under the recorded wheel load) gives the recorded value within 0.7 mm (gravel default) and 1.3 mm (tarmac default). The other surface's default setup is 43 to 46 mm off. Skoda Fabia RS Rally2 (2026-12-08), with its anti-roll bars counted: within 0.8 mm (gravel default) and 0.3 mm (tarmac default). The check reads the **settled end** of the longest stretch under 0.5 km/h: the mean over its last 2 seconds (all of it when it is shorter), because a car can take many seconds to come to rest after the stage starts. A car measured to settle slowly has `settleSeconds` in its `running` numbers (Alpine A110 10, Lancia Fulvia 20): on a shorter standstill the check gives no verdict. Fiat 131 Abarth and Mini Cooper S (2026-12-08, tarmac default, the Mini with its own spring rate): `fit.mjs` says fits, 2 mm and 0.7 mm. Peugeot 306 Maxi, Peugeot 208 Rally4, Lancia 037 and Fiat 124 Abarth (2026-12-08, tarmac default): fits, 0.2 mm (306, first start; 0.1 mm on its second start), 0.2 mm, 0.6 mm and 0.7 mm. Lancia Delta S4, Audi Quattro, Lancia Delta Integrale, Subaru Impreza and Citroën Xsara WRC (2026-12-08, tarmac default): fits, 1.1 mm, 0.3 mm, 0.5 mm, 0.2 mm and 0.8 mm. Lancia Delta S4 Evo2, Hyundai i20 Rally2, Peugeot 206 WRC and VW Polo R5 (2026-12-08, tarmac default): fits, 1.2 mm, 0.4 mm, 0.2 mm and 0.4 mm. Alfa Romeo GTA, Lancia Fulvia (second drive) and Alpine A110 (2026-12-08, tarmac default, with their measured numbers, see "Known, not explained"): fits, 0.9 mm, 0.2 mm and 0.1 mm. (Before the settled end was read, the mean over the whole standstill gave 1.7 mm on the Mini, 0.3 and 2.5 mm on the 306, 0.4 mm on the 208 and 0.2 mm on the Audi.) | `js/setups/replay.js`: the travel table, `checkSetup`. | 3 |
+| `suspensionTravel` is the **spring's compression**: free length + adjuster ring − spring length. It is not the wheel's travel. | At standstill the page's own model (`Axle.forces(...).x` under the recorded wheel load) gives the recorded value within 0.7 mm (gravel default) and 1.3 mm (tarmac default). The other surface's default setup is 43 to 46 mm off. Skoda Fabia RS Rally2 (2026-12-08), with its anti-roll bars counted: within 0.8 mm (gravel default) and 0.3 mm (tarmac default). The check reads the **settled end** of the longest stretch under 0.5 km/h: the mean over its last 2 seconds (all of it when it is shorter), because a car can take many seconds to come to rest after the stage starts. A car measured to settle slowly has `settleSeconds` in its `running` numbers (Alpine A110 10, Lancia Fulvia 12): on a shorter standstill the check gives no verdict. Fiat 131 Abarth and Mini Cooper S (2026-12-08, tarmac default, the Mini with its own spring rate): `fit.mjs` says fits, 2 mm and 0.7 mm. Peugeot 306 Maxi, Peugeot 208 Rally4, Lancia 037 and Fiat 124 Abarth (2026-12-08, tarmac default): fits, 0.2 mm (306, first start; 0.1 mm on its second start), 0.2 mm, 0.6 mm and 0.7 mm. Lancia Delta S4, Audi Quattro, Lancia Delta Integrale, Subaru Impreza and Citroën Xsara WRC (2026-12-08, tarmac default): fits, 1.1 mm, 0.3 mm, 0.5 mm, 0.2 mm and 0.8 mm. Lancia Delta S4 Evo2, Hyundai i20 Rally2, Peugeot 206 WRC and VW Polo R5 (2026-12-08, tarmac default): fits, 1.2 mm, 0.4 mm, 0.2 mm and 0.4 mm. Alfa Romeo GTA, Lancia Fulvia (second drive) and Alpine A110 (2026-12-08, tarmac default, with their measured numbers, see "Known, not explained"): fits, 0.9 mm, 0.2 mm and 0.1 mm; the Fulvia's first drive, which stood 13.2 s, fits by 0.5 mm. (Before the settled end was read, the mean over the whole standstill gave 1.7 mm on the Mini, 0.3 and 2.5 mm on the 306, 0.4 mm on the 208 and 0.2 mm on the Audi.) | `js/setups/replay.js`: the travel table, `checkSetup`. | 3 |
 | `wheelLoad` is in newtons, the force between tyre and ground. It holds the hub's weight too, and at impacts the tyre's damping force. | Standing: 2133, 2208, 3114, 3080 N = 1,074 kg on the four tyres (both stages). | `replay.js`: `checkSetup` takes the hub's weight off; the tyre's squash. | 2 |
 | `wheelsPressure` is in psi and is the setup's pressure at the start (28/28 gravel default, 25/26 tarmac default). | Stratos: as set. Skoda Fabia RS Rally2: its gravel default read 29 / 29 as set. | `replay.js`: the tyre's stiffness. | 2 |
 | The tyre is a spring with damping: `k·s + c·ds/dt = load`, `k = stiffnessDeflated + stiffnessPerPsi × psi` and `c = damping`, all from the game's tyre data. | Fitting `c` freely to a bumpy gravel drive gives the least mismatch at 500 to 750 N·s/m; the data says 500. Scaling `k` gives a shallow least between 0.85 and 1.2. | `replay.js`: the squash (`loaded radius = radius − s`). | 6, 7 |
@@ -183,11 +183,12 @@ was driven.
   page uses its own measured numbers.
 - A car needs time to settle after the stage starts: some are at rest within a second, the cars with
   struts front and rear and both Delta S4s within about 4 seconds, the two Peugeots with a
-  single-joint rear in about 5, the Alpine A110 in about 10, the Lancia Fulvia in about 20, while
+  single-joint rear in about 5, the Alpine A110 in about 10, the Lancia Fulvia to within 0.5 mm in about 12 (within 0.1 mm in about
+  20), while
   the tyres let go of the sideways and lengthways forces they held at the start (the game's
   per-tyre forces, physics page bytes 608 and 624, fall to about 0 by then). So the setup check
   reads the last 2 seconds of the standstill, and the Alpine and the Fulvia carry `settleSeconds`
-  (10 and 20): a standstill shorter than that gets no verdict. The two Peugeots' rear springs read
+  (10 and 12): a standstill shorter than that gets no verdict. The two Peugeots' rear springs read
   (306: 39.4 / 45.6 mm in the first second, 42.6 / 48.2 mm from the fifth on; 208: 56.3 / 60.5 mm,
   then 60.4 / 63.7 mm). On the 306's second start the car moved a few centimetres 8 seconds in: its
   rear springs read 61 / 67 mm in the second after that and were back at 43 / 48 mm a second later.
@@ -208,7 +209,8 @@ was driven.
   a side less than the weight on them (about half its front arms' weight); under 1 mm, so not
   counted.
 - Lancia Fulvia (measured, not explained): its rear is a live axle too (30 kg, counted the same way).
-  On its second drive (2026-12-08) it stood 35 seconds and came to rest after about 20: its rear
+  On its second drive (2026-12-08) it stood 35 seconds; its axles came to within 0.5 mm of rest after about 12
+  seconds and within 0.1 mm after about 20: its rear
   springs read 47.0 / 56.6 mm in the first second, 78.0 / 80.5 mm in the eighth and 79.8 / 80.8 mm
   from the twentieth on. Settled, it carries 220.5 kg over its data mass and fuel, 64.7 % of the
   weight on the springs in front (its data says 65.4 %). Its springs still hold 47 N a side less
@@ -220,8 +222,9 @@ was driven.
   if they weighed almost nothing. With it the model
   rests within 0.1 mm of the recording; `fit.mjs` says fits, 0.2 mm. Not explained: what in the game
   makes that force; and why its rear wheels' loads differ by 130 N while its two springs differ by
-  about 20 N (the check uses the axle's mean for that reason). Its first drive pulled away after 8
-  seconds: the check gives it no verdict (`settleSeconds` 20).
+  about 20 N (the check uses the axle's mean for that reason). Its first drive stood 13.2 seconds:
+  with `settleSeconds` 12 the check reads its last 2 seconds and fits by 0.5 mm, a second recording
+  that agrees with the numbers measured on the other one.
 - Alpine A110 (measured, not explained): settled (after about 10 s), its rear springs (swing axles)
   hold 367 N a side more than the weight on them (5.8 mm more compression than that weight
   explains), measured as on the Fulvia (`springExtraN`); its front fits within 0.2 mm and has none.

@@ -77,8 +77,10 @@ const REPLAY = {
 //   less that weight, over the last two seconds before the car moves. Front -47 N (the springs are
 //   compressed 1.8 mm less than that weight explains), rear +90 N (4.9 mm more). It is a measured
 //   difference, not a part: the page does not know what in the game makes it.
-// - `settleSeconds`: how long the car takes to come to rest after the stage starts (the spring
-//   compression moves by less than 0.2 mm after it): 20 s. A shorter standstill gets no verdict.
+// - `settleSeconds`: how long the car takes to come to rest after the stage starts: the time after
+//   which each axle's mean spring compression, averaged over a second, stays within 0.5 mm of the
+//   settled rest (the second drive: from 10.6 s, so the second from 10.6 to 11.6 s; within 0.1 mm
+//   from about 20 s): 12 s. A shorter standstill gets no verdict.
 // The Alpine A110: the same (2026-12-08, its untouched Tarmac default, an Alsace stage, standing 28
 // seconds). Its rear springs (swing axles) hold 367 N a side more than the weight on them (their
 // compression is 5.8 mm more than that weight explains), measured as on the Fulvia; its front
@@ -106,7 +108,7 @@ const RUNNING = {
   'peugeot-206-wrc-1999': { extraKg: 286.8, frontShare: 0.5745 },
   'volkswagen-polo-gti-r5-2018': { extraKg: 314.1, frontShare: 0.5686 },
   'alfa-romeo-gta-1300-junior-1972': { extraKg: 246.4, frontShare: 0.5000 },
-  'lancia-fulvia-coupe-hf-1970': { extraKg: 220.5, frontShare: 0.6467, springExtraN: { front: -47, rear: 90 }, settleSeconds: 20 },
+  'lancia-fulvia-coupe-hf-1970': { extraKg: 220.5, frontShare: 0.6467, springExtraN: { front: -47, rear: 90 }, settleSeconds: 12 },
   'alpine-a110-1-8-1973': { extraKg: 243.4, frontShare: 0.4069, springExtraN: { rear: 367 }, settleSeconds: 10,
     contactTrack: { front: 1.364, rear: 1.373 } },
 };
