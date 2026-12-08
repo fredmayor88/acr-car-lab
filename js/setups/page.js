@@ -10,7 +10,7 @@
 import '../theme.js';
 import '../sitefooter.js';
 import { onThemeChange } from '../theme.js';
-import { Axle } from './derived.js';
+import { Axle, travelBar } from './derived.js';
 import { ORBIT_KEYS, View3D, layout as viewLayout } from './view3d.js';
 import { AxleSim, BodySim } from './dynamics.js';
 import { Corner } from './kinematics.js';
@@ -1115,11 +1115,11 @@ const READOUT_HELP_FIRST = {
 };
 const READOUT_HELP_COMMON = [
   "Suspension: how far the wheel has moved from where it rests. + means compressed, − means extended.",
+  "The bar next to the number: where the wheel is in its whole travel, droop stop on the left, bump stop on the right. The bright line is the wheel now, the thin mark is where it rests.",
   "Spring force: the force of the spring at the wheel. The suspension's levers are taken into account: it is the force in the spring itself × the motion ratio.",
   "Tyre: the load on the tyre, and how far that load squashes it.",
   "Stops: the force of a rubber bump stop or droop stop at the wheel. The levers are taken into account as for the spring force.",
   "Anti-roll bars: what each bar pushes with. It comes from the difference between the left and the right wheel.",
-  "Bars on the right: where each wheel is in its travel, bump stop at the top and droop stop at the bottom. The line is the wheel now.",
   "kg is the weight of that many kilograms. Tick kN for kilonewtons.",
   "The dampers' forces are not shown.",
 ];
@@ -1160,6 +1160,18 @@ function renderReadout(snap, arb) {
   const inKN = $('#units')?.checked;
   const force = f => (inKN ? `${(f / 1000).toFixed(2)} kN` : `${Math.round(f / 9.81)} kg`);
   const kn = f => force(Math.abs(f));
+  // where the wheel is in its whole travel, lying on its side: the droop end at the left, the bump end at the right,
+  // the rubber zones shaded, a thin mark where it rests and the line of the wheel now drawn over it (travelBar)
+  const bar = c => {
+    const rest = S.measures[c.w].m.travel;
+    const p = travelBar(S.axles[c.w].stopTravels(), rest, rest + c.fromRest);
+    const at = v => `${(100 * v).toFixed(1)}%`;
+    return h('span', { class: 'tbar' },
+      h('span', { class: 'tzone droopzone', style: `left:${at(p.droopZone[0])};width:${at(p.droopZone[1] - p.droopZone[0])}` }),
+      h('span', { class: 'tzone bumpzone', style: `left:${at(p.bumpZone[0])};width:${at(p.bumpZone[1] - p.bumpZone[0])}` }),
+      h('span', { class: 'trest', style: `left:${at(p.rest)}` }),
+      h('span', { class: 'tnow', style: `left:${at(p.now)}` }));
+  };
   const row = c => {
     // +x is the car's left (z forward, y up, seen through this projection): side +1 is the left
     const name = `${c.w === 'front' ? 'Front' : 'Rear'} ${c.side > 0 ? 'left' : 'right'}`;
@@ -1169,24 +1181,12 @@ function renderReadout(snap, arb) {
     // the squash has its own fixed, right-aligned place, so the loads line up too; the cell's text is as ever "175 kg, 9.4 mm"
     const tyre = c.airborne ? [h('span', { class: 'air' }, 'in the air')]
       : [`${force(c.tyre)}, `, h('span', { class: 'sq' }, `${(c.squash * 1000).toFixed(1)} mm`)];
-    return h('tr', {}, h('th', {}, name), h('td', {}, travel), h('td', {}, force(c.force)),
+    // the Suspension cell: the number right-aligned in its own field, so the bars all start at the same place
+    return h('tr', {}, h('th', {}, name), h('td', {}, h('span', { class: 'tnum' }, travel), bar(c)), h('td', {}, force(c.force)),
       h('td', {}, ...tyre),
       h('td', { class: stop ? 'onstop' : 'dim' }, stop || '—'));
   };
   const order = [['front', 1], ['front', -1], ['rear', 1], ['rear', -1]]; // left before right
-  // where each wheel is in its travel: droop stop at the bottom, bump stop at the top, the rubber
-  // zones beyond them shaded, a line at the wheel now (rows' order: left to right)
-  const bar = c => {
-    const st = S.axles[c.w].stopTravels();
-    const t = S.measures[c.w].m.travel + c.fromRest;
-    const bump = st.bump ?? t + 0.05, droop = st.droop ?? t - 0.05;
-    const hi = st.bumpEnd ?? bump + 0.02, lo = st.droopEnd ?? droop - 0.02;
-    const y = v => `${(100 * Math.max(0, Math.min(1, (v - lo) / (hi - lo)))).toFixed(1)}%`;
-    return h('div', { class: 'tbar' },
-      h('div', { class: 'tzone bumpzone', style: `bottom:${y(bump)};top:0` }),
-      h('div', { class: 'tzone droopzone', style: `bottom:0;top:calc(100% - ${y(droop)})` }),
-      h('div', { class: 'tnow', style: `bottom:${y(t)}` }));
-  };
   // a drive that does not fit the selected setup: the sentence of the bar again, and what the setup decides is greyed
   const warn = S.replay ? checkText(S.replay.check) : '';
   box.classList.toggle('offsetup', Boolean(warn));
@@ -1195,16 +1195,15 @@ function renderReadout(snap, arb) {
     box.replaceChildren(h('div', { class: 'readbar' }, h('span', {}, 'Suspension'), ...(warn ? [h('span', { class: 'readwarn bad' }, warn)] : [])));
     return;
   }
-  box.replaceChildren(...(warn ? [h('p', { class: 'readwarn bad' }, warn)] : []), h('div', { class: 'readrow' },
-    h('div', {}, h('table', { class: 'simtable' },
-      // fixed widths, wide enough for the longest texts (the head "Suspension" over "+100 mm", "12.00 kN, 50.0 mm",
-      // "droop 11.66 kN"), so the panel keeps its size as the numbers change
-      h('colgroup', {}, ...['12ch', '12ch', '14ch', '20ch', '16ch'].map(w => h('col', { style: `width:${w}` }))),
+  box.replaceChildren(...(warn ? [h('p', { class: 'readwarn bad' }, warn)] : []),
+    h('table', { class: 'simtable' },
+      // fixed widths, wide enough for the longest texts ("+100 mm" and its bar, the head "Spring force", "12.00 kN, 50.0 mm",
+      // "droop 11.66 kN"), so the panel keeps its size as the numbers change. The Suspension column: 2ch of gap, the
+      // number's field (7ch), 1ch, the bar (90px; app.css .tbar)
+      h('colgroup', {}, ...['12ch', 'calc(10ch + 90px)', '14ch', '20ch', '16ch'].map(w => h('col', { style: `width:${w}` }))),
       h('thead', {}, h('tr', {}, h('th', {}, ''), h('th', {}, 'Suspension'), h('th', {}, 'Spring force'), h('th', {}, 'Tyre: load, squash'), h('th', {}, 'Stops'))),
       h('tbody', {}, ...order.map(([w, side]) => row(snap.find(c => c.w === w && c.side === side))))),
-      h('p', { class: 'arbline' }, `Anti-roll bars: front ${kn(arb.front)}, rear ${kn(arb.rear)}`)),
-    // the travel bars beside the whole panel, as tall as it is
-    h('div', { class: 'tbars' }, ...order.map(([w, side]) => bar(snap.find(c => c.w === w && c.side === side))))));
+    h('p', { class: 'arbline' }, `Anti-roll bars: front ${kn(arb.front)}, rear ${kn(arb.rear)}`));
 }
 
 /** Pin the 3D view to the top of the window while the page scrolls under it. */

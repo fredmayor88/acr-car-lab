@@ -479,12 +479,15 @@ a.act{text-decoration:none}
 
 .viewctl .pushbtn[aria-pressed="true"]{color:var(--accent-text);border-color:var(--accent);background:var(--accent-wash)}
 .simhint{margin:0 0 6px}
-.simtable{border-collapse:collapse;font:11.5px "SF Mono",Menlo,Consolas,monospace;color:var(--fg);table-layout:fixed;width:74ch}
+.simtable{border-collapse:collapse;font:11.5px "SF Mono",Menlo,Consolas,monospace;color:var(--fg);table-layout:fixed;width:calc(72ch + 90px)}
 .simtable th,.simtable td{padding:1px 8px 1px 0;text-align:left;font-weight:400;white-space:nowrap;overflow:hidden}
 /* the four value columns are right-aligned, heads and values on one line at the right; each column is its longest text
    plus 2ch (12.6 px) of gap, so no padding on that side. Specificity (0,2,1) / (0,2,2) over `.simtable th,.simtable td` (0,1,1) */
 .simtable td:nth-child(n+2),.simtable thead th:nth-child(n+2){text-align:right;padding-right:0}
 .simtable th:first-child{text-align:left}
+/* round 64: the head Suspension starts where the number's field starts (after the column's 2ch of gap), so it stands over
+   the number and its bar. The same specificity as the rule above, so it comes after it */
+.simtable thead th:nth-child(2){text-align:left;padding-left:2ch}
 .simtable thead th{color:var(--muted-text)}
 /* the head row is 24 px high (round 60 fix 1; was 30): its text on an 18 px line at the top, as high as the ? button and
    the collapse button beside it, so their centres are level with the text; 6 px under it before the first row */
@@ -504,7 +507,7 @@ a.act{text-decoration:none}
 .readout[hidden]{display:none}
 .readout .arbline{margin:4px 0 0;font:11px "SF Mono",Menlo,Consolas,monospace;color:var(--muted-text)}
 /* a drive that does not fit the selected setup: the warning line over the table, and what the setup decides greyed
-   (travel, spring force, stops, anti-roll bars, travel bars); the load column is recorded and stays. Each selector
+   (travel and its bar, spring force, stops, anti-roll bars); the load column is recorded and stays. Each selector
    has three classes and a pseudo-class or more, so it wins over `.simtable td.onstop` / `td.dim` (0,2,1) and
    `.readout .arbline` (0,2,0) */
 .readout .readwarn{margin:0;font-size:11.5px}
@@ -513,7 +516,7 @@ a.act{text-decoration:none}
    at 7 + 24 px */
 .readout > .readwarn{padding-left:22px;line-height:18px;padding-bottom:6px}
 .readout.offsetup .simtable td:nth-child(2),.readout.offsetup .simtable td:nth-child(3),.readout.offsetup .simtable td:nth-child(5),
-.readout.offsetup .arbline,.readout.offsetup .tbars{color:var(--muted-text);opacity:.55}
+.readout.offsetup .arbline{color:var(--muted-text);opacity:.55}
 .readout.offsetup .simtable td.onstop{color:var(--muted-text);font-weight:400}
 /* the ? of the table of values: over the empty first head cell (lower when the warning line is above the table), and
    its panel under the box. The wrapper lets the pointer through, so both ask for it. No older rule reaches them: they
@@ -654,14 +657,19 @@ body.vresizing,body.vresizing *{cursor:ns-resize !important;user-select:none}
 /* "on the bump stop" in a setting's hint */
 .phint .onstop{color:var(--warn-text);font-weight:600}
 
-/* the readout's travel bars: each wheel's place between its droop stop (bottom) and bump stop (top) */
-.readrow{display:flex;align-items:stretch;gap:24px}
-.tbars{display:grid;grid-template-columns:repeat(2,14px);grid-template-rows:1fr 1fr;gap:4px;padding:2px 0} /* as the wheels sit: fronts, then rears */
-.tbar{position:relative;width:14px;min-height:0;background:var(--line);border-radius:2px;overflow:hidden}
-.tzone{position:absolute;left:0;right:0}
+/* the readout's travel bars, one in each row's Suspension cell after the number (round 64): the wheel's place in its whole
+   travel, lying on its side, droop end at the left and bump end at the right (travelBar in derived.js). The number is
+   right-aligned in a field that holds "+100 mm", so the bars all start at the same place; 8 px tall, centred on the text,
+   so the rows keep their height. The rest mark is 1 px and quiet, the line of the wheel now 2 px and bright, after it in
+   the markup, so drawn over it */
+.simtable .tnum{display:inline-block;width:7ch;text-align:right}
+.simtable .tbar{display:inline-block;position:relative;width:90px;height:8px;margin-left:1ch;vertical-align:middle;
+  background:var(--line);border-radius:2px;overflow:hidden}
+.simtable .tzone{position:absolute;top:0;bottom:0}
 .bumpzone{background:var(--warn-text);opacity:.45}
 .droopzone{background:var(--accent);opacity:.45}
-.tnow{position:absolute;left:-1px;right:-1px;height:2px;margin-bottom:-1px;background:var(--fg-strong)}
+.simtable .trest{position:absolute;top:0;bottom:0;width:1px;background:var(--muted)}
+.simtable .tnow{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--fg-strong)}
 
 /* the replay of a recorded drive: a row under the 3D view, in its panel (it floats and pins with it) */
 .viewstage{position:relative}

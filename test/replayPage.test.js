@@ -1009,7 +1009,7 @@ test('drive round 32: the table of values says when the setup is not the one dri
   const line = b.indexOf("h('p', { class: 'readwarn bad' }, warn)");
   assert.ok(line > 0, 'the line is built from the text');
   assert.match(b, /\.\.\.\(warn \? \[h\('p', \{ class: 'readwarn bad' \}, warn\)\] : \[\]\)/, 'only when the text is not empty');
-  assert.ok(line < b.indexOf("h('div', { class: 'readrow' }"), 'before the table');
+  assert.ok(line < b.indexOf("h('table', { class: 'simtable' }"), 'before the table');
   assert.ok(b.indexOf('const warn') < b.indexOf('box.replaceChildren('));
   // css
   const rules = [...css.replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{}]+)\{([^}]*)\}/g)].map(m => [m[1].trim(), m[2]]).filter(([sel]) => sel.includes('.offsetup'));
@@ -1017,7 +1017,6 @@ test('drive round 32: the table of values says when the setup is not the one dri
   const names = grey.flatMap(([sel]) => sel.split(',').map(s => s.trim()));
   for (const n of [2, 3, 5]) assert.ok(names.includes(`.readout.offsetup .simtable td:nth-child(${n})`), `cell ${n}`);
   assert.ok(names.includes('.readout.offsetup .arbline'));
-  assert.ok(names.includes('.readout.offsetup .tbars'));
   assert.ok(!rules.some(([sel]) => /nth-child\(4\)|nth-child\(1\)|thead|\bth\b|\.readwarn/.test(sel)), 'the load column, the names, the head and the warning stay');
   const stop = rules.find(([sel]) => sel.includes('td.onstop'));
   assert.ok(stop, 'a stop cell rule under .offsetup');
@@ -1057,11 +1056,11 @@ test('drive round 33: the table of values has its own help, kept apart from the 
   assert.deepEqual(drive, ['In a replay the game recorded two of these values: how far each spring is compressed, and the load on each tyre.',
     'The rest is worked out from them with the setup selected here: the travel from rest, the spring force, the stops and the anti-roll bars. They are right only with the setup you drove.']);
   assert.deepEqual(common, ['Suspension: how far the wheel has moved from where it rests. + means compressed, − means extended.',
+    'The bar next to the number: where the wheel is in its whole travel, droop stop on the left, bump stop on the right. The bright line is the wheel now, the thin mark is where it rests.',
     "Spring force: the force of the spring at the wheel. The suspension's levers are taken into account: it is the force in the spring itself × the motion ratio.",
     'Tyre: the load on the tyre, and how far that load squashes it.',
     'Stops: the force of a rubber bump stop or droop stop at the wheel. The levers are taken into account as for the spring force.',
     'Anti-roll bars: what each bar pushes with. It comes from the difference between the left and the right wheel.',
-    'Bars on the right: where each wheel is in its travel, bump stop at the top and droop stop at the bottom. The line is the wheel now.',
     'kg is the weight of that many kilograms. Tick kN for kilonewtons.',
     "The dampers' forces are not shown."]);
   for (const s of [...rest, ...drive, ...common]) assert.equal(src.split(s).length, 2, `once: ${s}`);
@@ -1101,10 +1100,20 @@ test('drive round 34: the table of values is right-aligned in its four value col
   assert.ok(left && /text-align:left/.test(left[1]), 'the names column stays left');
   // it wins over `.simtable th,.simtable td{text-align:left}` (0,1,1): `.simtable td:nth-child(n+2)` is (0,2,1), `.simtable thead th:nth-child(n+2)` (0,2,2)
   assert.match(css, /\.simtable th,\.simtable td\{[^}]*text-align:left/);
-  // widths: five columns, the sum is the table's width
-  const widths = src.match(/\['(\d+)ch', '(\d+)ch', '(\d+)ch', '(\d+)ch', '(\d+)ch'\]\.map\(w => h\('col'/).slice(1).map(Number);
-  const table = Number(css.match(/\.simtable\{[^}]*width:(\d+)ch/)[1]);
-  assert.equal(widths.reduce((a, b) => a + b, 0), table, 'the widths add up to the table');
+  // widths: five columns, each so many ch, and the Suspension column the px of its bar too (round 64); the sums are the
+  // table's width
+  const cols = src.match(/h\('colgroup', \{\}, \.\.\.\[([^\]]+)\]\.map\(w => h\('col'/)[1].match(/'([^']+)'/g).map(s => s.slice(1, -1))
+    .map(w => {
+      const m = w.match(/^(?:(\d+)ch|calc\((\d+)ch \+ (\d+)px\))$/);
+      assert.ok(m, w);
+      return { ch: Number(m[1] ?? m[2]), px: Number(m[3] ?? 0) };
+    });
+  assert.equal(cols.length, 5);
+  const table = css.match(/\.simtable\{[^}]*width:calc\((\d+)ch \+ (\d+)px\)/);
+  assert.ok(table, 'the table is so many ch and px wide');
+  assert.equal(cols.reduce((a, c) => a + c.ch, 0), Number(table[1]), 'the ch add up to the table');
+  assert.equal(cols.reduce((a, c) => a + c.px, 0), Number(table[2]), 'the px add up to the table');
+  const widths = cols.map(c => c.ch);
   assert.equal(widths[0], 12, 'the names column as before');
   // each value column holds its longest text (heads included) and 12 px of gap before it (at 6 px per ch at least)
   const longest = [
@@ -1114,11 +1123,10 @@ test('drive round 34: the table of values is right-aligned in its four value col
     ['Stops', 'bump 950 kg', 'droop 11.66 kN', '—'],
   ].map(col => Math.max(...col.map(s => s.length)));
   assert.deepEqual(longest, [10, 12, 18, 14]);
-  longest.forEach((len, k) => assert.ok((widths[k + 1] - len) * 6 >= 12, `column ${k + 2}: ${widths[k + 1]}ch for ${len} characters`));
-  // round 60: the Suspension column is as narrow as its head, "Suspension", and the 2ch of gap; the others keep their widths
-  assert.equal(widths[1], longest[0] + 2, 'the Suspension column: its head and the gap, no more');
-  assert.match(src, /h\('colgroup', \{\}, \.\.\.\['12ch', '12ch', '14ch', '20ch', '16ch'\]/);
-  assert.match(css, /\.simtable\{[^}]*width:74ch/, 'the panel narrower by the 7ch the column lost (was 81ch)');
+  longest.forEach((len, k) => assert.ok((widths[k + 1] - len) * 6 + cols[k + 1].px >= 12, `column ${k + 2}: ${widths[k + 1]}ch for ${len} characters`));
+  // round 64: the Suspension column holds the number's field and the bar (the round 64 test); the others keep their widths
+  assert.match(src, /h\('colgroup', \{\}, \.\.\.\['12ch', 'calc\(10ch \+ 90px\)', '14ch', '20ch', '16ch'\]/);
+  assert.match(css, /\.simtable\{[^}]*width:calc\(72ch \+ 90px\)/);
 });
 
 test('drive round 60: the Suspension cell is a signed number of whole millimetres', () => {
@@ -1142,7 +1150,7 @@ test('drive round 60: the Suspension cell is a signed number of whole millimetre
   // the cell is filled with it, from the travel in metres; the old words are gone
   const r = body('renderReadout');
   assert.match(r, /const travel = travelText\(c\.fromRest \* 1000\);/);
-  assert.ok(r.includes("h('th', {}, name), h('td', {}, travel),"), 'in the Suspension cell');
+  assert.ok(r.includes("h('th', {}, name), h('td', {}, h('span', { class: 'tnum' }, travel),"), 'in the Suspension cell'); // round 64: in its own field
   for (const gone of ["'at rest'", 'mm compressed', "'compressed' : 'extended'"]) assert.ok(!src.includes(gone), gone);
 });
 
@@ -1194,7 +1202,7 @@ test('drive round 60: the table collapses to a short bar with its button, which 
   assert.ok(bar.length > 0, 'a branch for the collapsed bar');
   assert.match(bar, /box\.replaceChildren\(h\('div', \{ class: 'readbar' \}, h\('span', \{\}, 'Suspension'\), \.\.\.\(warn \? \[h\('span', \{ class: 'readwarn bad' \}, warn\)\] : \[\]\)\)\);/);
   assert.ok(r.indexOf('const warn = ') < r.indexOf('if (!readoutOpen)'), 'the warning is worked out first, at every redraw');
-  assert.ok(r.indexOf('if (!readoutOpen)') < r.indexOf("h('div', { class: 'readrow' }"), 'before the table is built');
+  assert.ok(r.indexOf('if (!readoutOpen)') < r.indexOf("h('table', { class: 'simtable' }"), 'before the table is built');
   // css: the button at the box's top left corner, the same place open or collapsed, with or without a warning
   const rules = [...css.replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{}]+)\{([^}]*)\}/g)].map(m => [m[1].trim(), m[2]]);
   const decl = (sel, prop) => {
@@ -1226,7 +1234,7 @@ test('drive round 60: the table collapses to a short bar with its button, which 
   assert.match(css, /\.readout\{[^}]*pointer-events:none/);
 });
 
-test('drive round 35: room around the table\'s ? and before the travel bars', () => {
+test('drive round 35: room around the table\'s ?', () => {
   const rules = [...css.replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{}]+)\{([^}]*)\}/g)].map(m => [m[1].trim(), m[2]]);
   const decl = (sel, prop) => {
     const r = rules.filter(([s]) => s.split(',').map(x => x.trim()).includes(sel)).map(([, b]) => b.match(new RegExp(`(?:^|;)${prop}:([^;]+)`))).find(Boolean);
@@ -1258,9 +1266,7 @@ test('drive round 35: room around the table\'s ? and before the travel bars', ()
   const open = 129 - (30 - head), warned = open + warnLine;
   assert.ok(open <= 129, `open: ${open} px`);
   assert.ok(warned <= 151, `with the warning: ${warned} px`);
-  // the bars are 24 px from the Stops column (was 10)
-  assert.equal(decl('.readrow', 'gap'), '24px');
-  assert.match(css, /\.readrow\{display:flex;align-items:stretch;gap:24px\}/);
+  // round 64: the travel bars are in the rows now, so there is no room before them (was 24 px, .readrow)
 });
 
 test('drive round 36: the tyre\'s load and squash each line up, inside the one cell', () => {
@@ -1268,7 +1274,7 @@ test('drive round 36: the tyre\'s load and squash each line up, inside the one c
   // the cell: in the air as before; otherwise the load and ", " as text, then the squash in its own element
   assert.match(b, /const tyre = c\.airborne \? \[h\('span', \{ class: 'air' \}, 'in the air'\)\]\s*: \[`\$\{force\(c\.tyre\)\}, `, h\('span', \{ class: 'sq' \}, `\$\{\(c\.squash \* 1000\)\.toFixed\(1\)\} mm`\)\];/);
   assert.match(b, /h\('td', \{\}, \.\.\.tyre\)/, 'one cell, the fourth');
-  assert.ok(b.indexOf("h('th', {}, name), h('td', {}, travel), h('td', {}, force(c.force)),") > 0, 'the cells before it as they were');
+  assert.ok(b.indexOf("h('th', {}, name), h('td', {}, h('span', { class: 'tnum' }, travel), bar(c)), h('td', {}, force(c.force)),") > 0, 'the cells before it (round 64: the bar in the Suspension cell)');
   assert.ok(b.indexOf('h(\'td\', {}, ...tyre)') < b.indexOf("class: stop ? 'onstop' : 'dim'"), 'Stops stays the fifth');
   // css: the squash's place is fixed, right-aligned, and holds "50.0 mm" (7 characters)
   const rules = [...css.replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{}]+)\{([^}]*)\}/g)].map(m => [m[1].trim(), m[2]]);
@@ -1279,7 +1285,7 @@ test('drive round 36: the tyre\'s load and squash each line up, inside the one c
   const w = Number(sq[1].match(/width:(\d+)ch/)[1]);
   assert.ok(w >= '50.0 mm'.length, `${w}ch holds 50.0 mm`);
   // the longest tyre text, "12.00 kN, " plus the squash's place, fits the column (20ch)
-  const col = Number(src.match(/\['12ch', '12ch', '14ch', '(\d+)ch', '16ch'\]/)[1]);
+  const col = Number(src.match(/\['12ch', 'calc\(10ch \+ 90px\)', '14ch', '(\d+)ch', '16ch'\]/)[1]);
   assert.ok('12.00 kN, '.length + w <= col, 'the longest tyre text fits its column');
   assert.ok(col - ('12.00 kN, '.length + w) >= 0);
   assert.match(css, /\.simtable \.air\{/, 'in the air keeps its colour rule');
@@ -2401,4 +2407,86 @@ test('drive round 62: the view\'s help and the README name the keys', () => {
   assert.ok(sh.includes("h('p', {}, 'Drag to turn the view, right-drag to move it, scroll to zoom, double-click to reset. Keys: W A S D turn the view, Q zooms out, E zooms in.'),"));
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
   assert.ok(readme.includes('The keys W, A, S and D turn the view, Q zooms out and E zooms in (not while typing in a field).'));
+});
+
+test('drive round 64: each wheel\'s travel bar lies in its row, in the Suspension cell after the signed number', () => {
+  const r = body('renderReadout');
+  // the Suspension cell: the number in its own field, then the bar of the same wheel
+  assert.ok(r.includes("h('th', {}, name), h('td', {}, h('span', { class: 'tnum' }, travel), bar(c)), h('td', {}, force(c.force)),"),
+    'the bar is in the Suspension cell, after the number');
+  // the bar's places come from the pure travelBar (derived.js), with the stops of the axle, the travel at rest and now
+  assert.match(src, /^import \{ Axle, travelBar \} from '\.\/derived\.js';$/m);
+  const bar = r.slice(r.indexOf('const bar = c => {'), r.indexOf('\n  };', r.indexOf('const bar = c => {')));
+  assert.ok(bar.length > 0, 'a bar for each row');
+  assert.match(bar, /const rest = S\.measures\[c\.w\]\.m\.travel;/);
+  assert.match(bar, /const p = travelBar\(S\.axles\[c\.w\]\.stopTravels\(\), rest, rest \+ c\.fromRest\);/);
+  // it only places elements from what travelBar returns, along the bar (left and width), never up and down
+  assert.match(bar, /h\('span', \{ class: 'tzone droopzone', style: `left:\$\{at\(p\.droopZone\[0\]\)\};width:\$\{at\(p\.droopZone\[1\] - p\.droopZone\[0\]\)\}` \}\)/);
+  assert.match(bar, /h\('span', \{ class: 'tzone bumpzone', style: `left:\$\{at\(p\.bumpZone\[0\]\)\};width:\$\{at\(p\.bumpZone\[1\] - p\.bumpZone\[0\]\)\}` \}\)/);
+  assert.match(bar, /h\('span', \{ class: 'trest', style: `left:\$\{at\(p\.rest\)\}` \}\)/);
+  assert.match(bar, /h\('span', \{ class: 'tnow', style: `left:\$\{at\(p\.now\)\}` \}\)/);
+  assert.ok(bar.indexOf("class: 'trest'") < bar.indexOf("class: 'tnow'"), 'the line now is drawn over the rest mark');
+  assert.doesNotMatch(bar, /bottom:|top:|stopTravels\(\)\.|Math\.(min|max)/, 'no places worked out here');
+  // per frame: no layout reads, no listeners
+  assert.doesNotMatch(r, /getBoundingClientRect|offsetWidth|clientWidth|addEventListener|onclick/);
+  // the block of upright bars and its row wrapper are gone, from the page and the styles
+  for (const gone of ['tbars', 'readrow']) {
+    assert.ok(!src.includes(gone), `page: ${gone}`);
+    assert.ok(!css.includes(gone), `css: ${gone}`);
+  }
+  // the table and the anti-roll bars' line are the box's own children, after the warning line
+  assert.match(r, /box\.replaceChildren\(\.\.\.\(warn \? \[h\('p', \{ class: 'readwarn bad' \}, warn\)\] : \[\]\),\s*h\('table', \{ class: 'simtable' \},/);
+  // collapsed: no bars
+  const folded = r.slice(r.indexOf('if (!readoutOpen)'), r.indexOf('return;', r.indexOf('if (!readoutOpen)')));
+  assert.ok(!folded.includes('bar(') && !folded.includes('tbar'), 'the collapsed bar has no travel bars');
+  // css
+  const rules = [...css.replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{}]+)\{([^}]*)\}/g)].map(m => [m[1].trim(), m[2]]);
+  const decl = (sel, prop) => {
+    const m = rules.filter(([s]) => s.split(',').map(x => x.trim()).includes(sel)).map(([, b]) => b.match(new RegExp(`(?:^|;)${prop}:([^;]+)`))).find(Boolean);
+    return m && m[1].trim();
+  };
+  // the number: right-aligned in a fixed field that holds "+100 mm" and "−100 mm"
+  assert.equal(decl('.simtable .tnum', 'display'), 'inline-block');
+  assert.equal(decl('.simtable .tnum', 'text-align'), 'right');
+  const num = Number.parseFloat(decl('.simtable .tnum', 'width'));
+  assert.ok(decl('.simtable .tnum', 'width').endsWith('ch') && num >= '+100 mm'.length && num >= '−100 mm'.length);
+  // the bar: lying on its side, 8 px tall, centred on the row's text, between 80 and 100 px long
+  const tbar = '.simtable .tbar';
+  assert.equal(decl(tbar, 'display'), 'inline-block');
+  assert.equal(decl(tbar, 'position'), 'relative');
+  assert.equal(decl(tbar, 'height'), '8px');
+  assert.equal(decl(tbar, 'vertical-align'), 'middle');
+  assert.equal(decl(tbar, 'overflow'), 'hidden');
+  const barPx = Number.parseFloat(decl(tbar, 'width'));
+  assert.ok(decl(tbar, 'width').endsWith('px') && barPx >= 80 && barPx <= 100, `${barPx} px`);
+  // zones, mark and line span the bar's height; the mark is 1 px and quieter, the line 2 px and bright, centred
+  for (const s of ['.simtable .tzone', '.simtable .trest', '.simtable .tnow']) {
+    assert.equal(decl(s, 'position'), 'absolute', s);
+    assert.equal(decl(s, 'top'), '0', s);
+    assert.equal(decl(s, 'bottom'), '0', s);
+  }
+  assert.equal(decl('.simtable .trest', 'width'), '1px');
+  assert.equal(decl('.simtable .tnow', 'width'), '2px');
+  assert.equal(decl('.simtable .tnow', 'margin-left'), '-1px');
+  assert.equal(decl('.simtable .tnow', 'background'), 'var(--fg-strong)');
+  assert.ok(!['var(--fg-strong)', 'var(--fg)'].includes(decl('.simtable .trest', 'background')), 'the mark is quieter than the line');
+  assert.ok(decl('.bumpzone', 'background') && decl('.droopzone', 'background'), 'the zones keep their colours');
+  // the Suspension column holds the number's field and the bar: 2ch of gap, the field, the room before the bar, the bar
+  const cols = src.match(/h\('colgroup', \{\}, \.\.\.\[([^\]]+)\]\.map\(w => h\('col'/)[1].match(/'([^']+)'/g).map(s => s.slice(1, -1));
+  const room = Number.parseFloat(decl(tbar, 'margin-left'));
+  assert.ok(decl(tbar, 'margin-left').endsWith('ch'));
+  assert.equal(cols[1], `calc(${2 + num + room}ch + ${barPx}px)`);
+  // the head Suspension starts where the number's field starts, so it stands over the number and the bar
+  assert.equal(decl('.simtable thead th:nth-child(2)', 'text-align'), 'left');
+  assert.equal(decl('.simtable thead th:nth-child(2)', 'padding-left'), '2ch');
+  assert.ok(css.indexOf('.simtable thead th:nth-child(2){') > css.indexOf('.simtable td:nth-child(n+2),.simtable thead th:nth-child(n+2){'),
+    'after the right-aligned heads, which have the same specificity');
+  // greyed with a drive that does not fit: the bar is in the Suspension cell, which is greyed; no rule greys it twice
+  const grey = rules.filter(([s, b]) => s.includes('.offsetup') && b.includes('opacity:.55')).flatMap(([s]) => s.split(',').map(x => x.trim()));
+  assert.ok(grey.includes('.readout.offsetup .simtable td:nth-child(2)'));
+  assert.ok(!rules.some(([s]) => s.includes('.offsetup') && /\.t(bar|zone|rest|now)|zone\b/.test(s)), 'not greyed a second time');
+  // the README follows the page
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
+  assert.ok(readme.includes('(each corner\'s travel from rest with a bar beside it showing where the wheel is in its whole travel, droop stop on the left and bump stop on the right, the rubber zones shaded and a thin mark where it rests; the force through spring and stops, the tyre\'s load and squash, what a bump or droop stop carries at the wheel, the anti-roll bars;'));
+  assert.ok(!readme.includes('a bar per wheel showing where it is between its droop and bump stops'));
 });

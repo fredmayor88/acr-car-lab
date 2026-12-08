@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { Axle, CREW_KG, rubberForce, sprungLoads, springForce } from '../js/setups/derived.js';
+import { Axle, CREW_KG, rubberForce, sprungLoads, springForce, travelBar } from '../js/setups/derived.js';
 import { AxleSim, BodySim } from '../js/setups/dynamics.js';
 import { check } from '../js/setups/model.js';
 
@@ -138,6 +138,56 @@ test('the stops, as the game mounts them: on the damper, on points of their own,
   assert.ok(strap.retainer && Math.abs(strap.workDist - 0.15) < 1e-6 && Math.abs(strap.dist0 - 0.1) < 1e-6);
   assert.ok(Math.abs(alfa.rear.stopTravels().droop + 0.05) < 0.001);
   assert.ok(Math.abs(alfa.rear.compressionOf(strap, alfa.rear.design) + 0.05) < 1e-6);
+});
+
+test('the travel bar of the table of values: each place a share of the whole travel, droop end 0, bump end 1', () => {
+  const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-9, `${msg}: ${a} against ${b}`);
+  // a made-up axle: rigid contact at -100 and +100 mm, rubber from -80 and +80 mm, resting at 0
+  const st = { droopEnd: -0.1, droop: -0.08, bump: 0.08, bumpEnd: 0.1 };
+  const p = travelBar(st, 0, 0.05);
+  assert.deepEqual(Object.keys(p).sort(), ['bumpZone', 'droopZone', 'now', 'rest']);
+  near(p.droopZone[0], 0, 'the droop zone starts at the left end');
+  near(p.droopZone[1], 0.1, 'and ends where the droop stop touches');
+  near(p.bumpZone[0], 0.9, 'the bump zone starts where the bump stop touches');
+  near(p.bumpZone[1], 1, 'and ends at the right end');
+  near(p.rest, 0.5, 'the rest mark');
+  near(p.now, 0.75, 'the line now');
+  // the line is right of the rest mark exactly when the wheel is compressed (fromRest > 0), on it at rest,
+  // also beyond the ends and on a real car whose rest is not in the middle
+  const stratos = load('lancia-stratos').axles.front.stopTravels();
+  for (const [stops, rest] of [[st, 0], [st, 0.03], [stratos, 0], [stratos, -0.02]]) {
+    for (let i = -50; i <= 50; i++) {
+      const d = i * 0.005, q = travelBar(stops, rest, rest + d);
+      if (i === 0) assert.equal(q.now, q.rest, 'at rest: on the mark');
+      else assert.equal(q.now > q.rest, d > 0, `fromRest ${d}`);
+      for (const v of [q.now, q.rest, ...q.droopZone, ...q.bumpZone]) assert.ok(v >= 0 && v <= 1, `in the bar: ${v}`);
+    }
+  }
+  // a value beyond an end stays at that end
+  assert.equal(travelBar(st, 0, 0.3).now, 1);
+  assert.equal(travelBar(st, 0, -0.3).now, 0);
+  assert.equal(travelBar(st, 0.5, 0).rest, 1);
+  assert.equal(travelBar(st, -0.5, 0).rest, 0);
+  // the zones sit at their ends and do not cross, even with stops the wrong way round
+  const crossed = travelBar({ droopEnd: -0.1, droop: 0.05, bump: -0.05, bumpEnd: 0.1 }, 0, 0);
+  assert.deepEqual([crossed.droopZone[0], crossed.bumpZone[1]], [0, 1]);
+  assert.ok(crossed.droopZone[1] <= crossed.bumpZone[0], JSON.stringify(crossed));
+  near(crossed.droopZone[1], 0.5, 'they meet half way');
+  near(crossed.bumpZone[0], 0.5, 'they meet half way');
+  // today's fallbacks when a stop is missing: the rubber starts 50 mm from the wheel now, the rigid contact 20 mm beyond
+  const none = travelBar({ droopEnd: null, droop: null, bump: null, bumpEnd: null }, 0, 0.01);
+  // ends -0.06 and 0.08, rubber from -0.04 and 0.06
+  near(none.droopZone[1], 0.02 / 0.14, 'droop zone, fallback');
+  near(none.bumpZone[0], 0.12 / 0.14, 'bump zone, fallback');
+  near(none.now, 0.5, 'the line now, fallback');
+  near(none.rest, 0.06 / 0.14, 'the rest mark, fallback');
+  // only an end missing: 20 mm beyond its stop
+  const noEnd = travelBar({ droopEnd: null, droop: -0.08, bump: 0.08, bumpEnd: null }, 0, 0);
+  near(noEnd.droopZone[1], 0.02 / 0.2, 'droop end 20 mm past the droop stop');
+  near(noEnd.bumpZone[0], 0.18 / 0.2, 'bump end 20 mm past the bump stop');
+  // only a stop missing, its end given
+  const noBump = travelBar({ droopEnd: -0.1, droop: -0.08, bump: null, bumpEnd: 0.1 }, 0, 0.02);
+  near(noBump.bumpZone[0], 0.17 / 0.2, 'the bump stop 50 mm above the wheel now');
 });
 
 test('a live axle: both wheels up together keeps it level, one wheel up tilts it', () => {

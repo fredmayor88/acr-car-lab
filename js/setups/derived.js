@@ -338,3 +338,23 @@ export class Axle {
     this.travelAtDefault = this.staticTravel(values.ring, values.k, rod);
   }
 }
+
+/**
+ * The travel bar of the table of values: where the wheel is in its whole travel, lying on its side, the
+ * droop end at the left (0) and the bump end at the right (1). From the axle's stopTravels(), the travel at
+ * rest and the travel now (m, bump +). The ends are droopEnd and bumpEnd; a stop that is missing starts
+ * 50 mm from the wheel now, an end that is missing is 20 mm beyond its stop. Each place is a share of the
+ * bar's length, held between 0 and 1: the droop zone from the left end to where the droop stop touches,
+ * the bump zone from where the bump stop touches to the right end (stops the wrong way round would make
+ * the zones cross: they meet half way instead), the mark at rest and the line now. The line is right of
+ * the mark exactly when the wheel is compressed (now above rest), so long as rest is inside the ends.
+ * -> { droopZone: [from, to], bumpZone: [from, to], rest, now }
+ */
+export function travelBar(stops, rest, now) {
+  const bump = stops.bump ?? now + 0.05, droop = stops.droop ?? now - 0.05;
+  const hi = stops.bumpEnd ?? bump + 0.02, lo = stops.droopEnd ?? droop - 0.02;
+  const at = v => Math.max(0, Math.min(1, (v - lo) / (hi - lo)));
+  let d = at(droop), b = at(bump);
+  if (d > b) d = b = (d + b) / 2;
+  return { droopZone: [0, d], bumpZone: [b, 1], rest: at(rest), now: at(now) };
+}
