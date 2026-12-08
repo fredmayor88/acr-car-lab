@@ -11,7 +11,7 @@ import '../theme.js';
 import '../sitefooter.js';
 import { onThemeChange } from '../theme.js';
 import { Axle } from './derived.js';
-import { View3D, layout as viewLayout } from './view3d.js';
+import { ORBIT_KEYS, View3D, layout as viewLayout } from './view3d.js';
 import { AxleSim, BodySim } from './dynamics.js';
 import { Corner } from './kinematics.js';
 import { changed, check, decimals, format, isNumeric, options, parse, problems, settle, step } from './model.js';
@@ -19,7 +19,7 @@ import { addSetup, listSetups, parseSave, serializeSave, valuesFromSave } from '
 import { connectFailure, createCompanion, permissionState, refusalText, saveChanged, saveThrough,
   connectsOnLoad, watchPermission } from './companion.js';
 import * as store from './store.js';
-import { RECORD_BYTES, columns, driveLine, drives, dragSpan, followSpan, gAt, gearText, ggClamp, ggPoints, ggScale, ggSpan, ground, join, mapAround, mapPick, marks, keyForReplay, mapPan, mapReach, mapZoom, panSpan, playKey,
+import { RECORD_BYTES, columns, driveLine, drives, dragSpan, followSpan, gAt, gearText, ggClamp, ggPoints, ggScale, ggSpan, ground, join, mapAround, mapPick, marks, keyForReplay, typingIn, mapPan, mapReach, mapZoom, panSpan, playKey,
   playStep, sidewaysScore, slideAt, slidePoints, slideBlock, slideRing, slideScale, slides, speedStep, travel, wheelStates, wheelTurns, zoomSpan } from './telemetry.js';
 import { DRIVE_FILE_EXT, DriveFileError, decodeDrive, driveFileName, encodeDrive, readDriveSetup } from './drivefile.js';
 import { acceptedValues, driveSetupChoice, driveSetupOwn } from './drivesetup.js';
@@ -1277,7 +1277,7 @@ function showHelp(on) {
   help.hidden = !on;
   $('#helpbtn').setAttribute('aria-expanded', String(on));
   help.replaceChildren(
-    h('p', {}, 'Drag to turn the view, right-drag to move it, scroll to zoom, double-click to reset.'),
+    h('p', {}, 'Drag to turn the view, right-drag to move it, scroll to zoom, double-click to reset. Keys: W A S D turn the view, Q zooms out, E zooms in.'),
     h('p', {}, 'The car weighs what it does in the game, with 46 litres of fuel and the driver and co-driver aboard '
       + '(drawn where they sit), so it rests as low as it does there: heavier and lower than the car\'s own data says.'),
     // press and lift is off in a replay, so there is no dot to grab
@@ -2220,6 +2220,64 @@ document.addEventListener('pointerdown', () => { focusByKeyboard = false; }, tru
 document.addEventListener('keydown', e => { if (e.key === 'Tab') focusByKeyboard = true; }, true);
 document.addEventListener('keydown', replayKeys);
 document.addEventListener('keyup', replayKeyUp);
+
+// ------------------------------------------------------------------ the 3D view's camera keys
+
+// W A S D turn the 3D view as a drag does, Q zooms out and E zooms in (ORBIT_KEYS and orbitKeys in view3d.js).
+// keys: code -> { moved: the seconds it has moved the camera in this press, down: false once let go }.
+const CAM = { keys: new Map(), frame: 0, last: 0 };
+
+/**
+ * A camera key, by its place on the keyboard (event.code), with or without a drive: taken unless Ctrl, Alt or
+ * Meta is held (the browser's shortcuts) or the player types in a field (typingIn, the replay's keys' rule too).
+ */
+function camKeyDown(e) {
+  if (!view || e.defaultPrevented || !ORBIT_KEYS[e.code]) return;
+  if (e.ctrlKey || e.altKey || e.metaKey) return;
+  const t = e.target;
+  if (typingIn({ tag: t.tagName ?? '', type: t.type ?? '', editable: Boolean(t.isContentEditable) })) return;
+  e.preventDefault(); // no scroll and no typing
+  if (CAM.keys.get(e.code)?.down) return;
+  CAM.keys.set(e.code, { moved: 0, down: true });
+  if (!CAM.frame) { CAM.last = performance.now(); CAM.frame = requestAnimationFrame(camKeyFrame); }
+}
+
+/** A camera key let go: its last step gives a short tap at least the least step (orbitKeys). */
+function camKeyUp(e) {
+  const k = CAM.keys.get(e.code);
+  if (k) k.down = false;
+}
+
+/** Every camera key let go, with no last step: the window lost the focus or the page is hidden, and the release may never come. */
+function camKeysStop() {
+  CAM.keys.clear();
+  cancelAnimationFrame(CAM.frame);
+  CAM.frame = 0;
+}
+
+/**
+ * One frame of the camera keys: the camera moves for the time since the last frame (at most 0.1 s), so as
+ * fast at any frame rate, and the view is drawn once. While a drive plays (replayFrame) or the car moves on
+ * its springs (simFrame), that loop draws the view this frame anyway, with the new camera.
+ */
+function camKeyFrame(ts) {
+  CAM.frame = 0;
+  if (!view) { CAM.keys.clear(); return; }
+  const dt = Math.max(0, Math.min(0.1, (ts - CAM.last) / 1000));
+  CAM.last = ts;
+  view.turnByKeys(CAM.keys, dt);
+  for (const [code, k] of CAM.keys) {
+    if (k.down) k.moved += dt;
+    else CAM.keys.delete(code);
+  }
+  const drawnByLoop = (RP.on && S.replay?.playing) || (SIM.on && SIM.sim && !SIM.sim.atRest());
+  if (!drawnByLoop) view.draw();
+  if (CAM.keys.size) CAM.frame = requestAnimationFrame(camKeyFrame);
+}
+document.addEventListener('keydown', camKeyDown);
+document.addEventListener('keyup', camKeyUp);
+window.addEventListener('blur', camKeysStop);
+document.addEventListener('visibilitychange', () => { if (document.hidden) camKeysStop(); });
 
 /**
  * The run's largest spring compression of the four wheels, per record and per block of

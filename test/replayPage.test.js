@@ -1274,7 +1274,8 @@ test('drive round 37: the 3D view\'s help is there in a replay too, without the 
   assert.ok(!/'#helpbtn'\]\)/.test(r), 'a loaded drive does not hide the button');
   // the lines: today's four, or the three without the grab line, each sentence once
   const sh = body('showHelp');
-  const line1 = "'Drag to turn the view, right-drag to move it, scroll to zoom, double-click to reset.'";
+  // round 62 added the keys' sentence to this line
+  const line1 = "'Drag to turn the view, right-drag to move it, scroll to zoom, double-click to reset. Keys: W A S D turn the view, Q zooms out, E zooms in.'";
   const grab = "'Grab a dot over a wheel, or anywhere on the dashed centre line, and drag to move the suspension.'";
   const u = "'The bold white U across each axle is its anti-roll bar.'";
   assert.ok(sh.indexOf(line1) > 0 && sh.indexOf(grab) > sh.indexOf("'(drawn where they sit), so it rests as low as it does there") && sh.indexOf(u) > sh.indexOf(grab), 'today\'s order');
@@ -2323,4 +2324,63 @@ test('drive round 61: every place that reads a setup\'s kind knows the drive fil
   // saved into the game like an own setup: no template of its own, then showSaved makes it the saved setup
   assert.match(body('templateIn'), /if \(S\.current\.kind !== 'save'\) return undefined;/);
   assert.match(body('restoreCurrent'), /kept\.kind !== 'default' && kept\.kind !== 'save' && kept\.kind !== 'drive'/);
+});
+
+test('drive round 62: the camera keys hang on the document, by event.code, not with Ctrl, Alt or Meta, nor while typing', () => {
+  assert.match(src, /document\.addEventListener\('keydown', camKeyDown\);/);
+  assert.match(src, /document\.addEventListener\('keyup', camKeyUp\);/);
+  assert.match(src, /import \{[^}]*\bORBIT_KEYS\b[^}]*\} from '\.\/view3d\.js'/);
+  assert.match(src, /import \{[^}]*\btypingIn\b[^}]*\} from '\.\/telemetry\.js'/);
+  const k = body('camKeyDown');
+  // the six physical keys (ORBIT_KEYS, tested in view3d.test.js), never the character
+  assert.match(k, /!ORBIT_KEYS\[e\.code\]/);
+  assert.doesNotMatch(k, /e\.key\b/);
+  assert.match(k, /if \(!view \|\|/, 'nothing without the 3D view');
+  // the modifiers; Shift makes no difference
+  assert.match(k, /if \(e\.ctrlKey \|\| e\.altKey \|\| e\.metaKey\) return;/);
+  assert.doesNotMatch(k, /shiftKey/);
+  // the typing rule is the replay's (typingIn), not written here again
+  assert.match(k, /if \(typingIn\(\{ tag: t\.tagName \?\? '', type: t\.type \?\? '', editable: Boolean\(t\.isContentEditable\) \}\)\) return;/);
+  assert.doesNotMatch(src, /'TEXTAREA'|'SELECT'|isContentEditable\) \|\|/);
+  // prevented only once taken, after every check
+  const prevent = k.indexOf('e.preventDefault()');
+  for (const s of ['!ORBIT_KEYS[e.code]', 'e.metaKey', 'typingIn(']) assert.ok(k.indexOf(s) > 0 && k.indexOf(s) < prevent, s);
+  // no drive needed, and none of the replay's or the view's state in the way
+  assert.doesNotMatch(k, /S\.replay|RP\.|SIM\.|mode/);
+  // the browser's repeats of a held key do not start it again
+  assert.match(k, /if \(CAM\.keys\.get\(e\.code\)\?\.down\) return;/);
+  assert.match(k, /CAM\.keys\.set\(e\.code, \{ moved: 0, down: true \}\);/);
+  assert.match(body('camKeyUp'), /k\.down = false/);
+});
+
+test('drive round 62: losing the window\'s focus or hiding the page stops the camera keys', () => {
+  assert.match(src, /window\.addEventListener\('blur', camKeysStop\);/);
+  assert.match(src, /document\.addEventListener\('visibilitychange', \(\) => \{ if \(document\.hidden\) camKeysStop\(\); \}\);/);
+  const stop = body('camKeysStop');
+  assert.match(stop, /CAM\.keys\.clear\(\);/);
+  assert.match(stop, /cancelAnimationFrame\(CAM\.frame\);/);
+});
+
+test('drive round 62: the camera keys\' frame moves by the time passed, and draws once: not where a loop draws anyway', () => {
+  const f = body('camKeyFrame');
+  assert.match(f, /const dt = Math\.max\(0, Math\.min\(0\.1, \(ts - CAM\.last\) \/ 1000\)\);/);
+  assert.match(f, /CAM\.last = ts;/);
+  assert.match(f, /view\.turnByKeys\(CAM\.keys, dt\);/);
+  assert.match(f, /if \(k\.down\) k\.moved \+= dt;\s*else CAM\.keys\.delete\(code\);/);
+  // a drive playing draws the view every frame (replayFrame), the car moving on its springs too (simFrame)
+  assert.match(f, /const drawnByLoop = \(RP\.on && S\.replay\?\.playing\) \|\| \(SIM\.on && SIM\.sim && !SIM\.sim\.atRest\(\)\);/);
+  assert.match(f, /if \(!drawnByLoop\) view\.draw\(\);/);
+  assert.equal(f.split('view.draw()').length, 2, 'one draw');
+  assert.match(f, /if \(CAM\.keys\.size\) CAM\.frame = requestAnimationFrame\(camKeyFrame\);/);
+  // one loop: started by a key only when not running
+  assert.match(body('camKeyDown'), /if \(!CAM\.frame\) \{ CAM\.last = performance\.now\(\); CAM\.frame = requestAnimationFrame\(camKeyFrame\); \}/);
+  // the replay's loop is not touched
+  assert.doesNotMatch(body('replayFrame'), /CAM\b|turnByKeys/);
+});
+
+test('drive round 62: the view\'s help and the README name the keys', () => {
+  const sh = body('showHelp');
+  assert.ok(sh.includes("h('p', {}, 'Drag to turn the view, right-drag to move it, scroll to zoom, double-click to reset. Keys: W A S D turn the view, Q zooms out, E zooms in.'),"));
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
+  assert.ok(readme.includes('The keys W, A, S and D turn the view, Q zooms out and E zooms in (not while typing in a field).'));
 });

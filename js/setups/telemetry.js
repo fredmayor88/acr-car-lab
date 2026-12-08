@@ -915,15 +915,21 @@ export function playKey(playing, shift, dir) {
   return shift ? { playing: true, dir: -dir } : { playing: !playing, dir };
 }
 
+/** Whether a key pressed with this target goes into a field the player types or picks in: an INPUT that
+ *  takes text or numbers (not a checkbox, radio or button), a TEXTAREA, a SELECT, or anything content-editable.
+ *  Facts: tag (upper case), type (of an INPUT), editable. The replay's keys and the 3D view's keys both ask it. */
+export function typingIn({ tag, type, editable }) {
+  if (editable || tag === 'SELECT' || tag === 'TEXTAREA') return true;
+  return tag === 'INPUT' && !['checkbox', 'radio', 'button', 'submit', 'reset'].includes(type);
+}
+
 /** Whether the replay takes a key (Space, Left, Right) pressed with this target. Facts: tag (upper
  *  case), type (of an INPUT), editable (content-editable), inPlayer (inside the player's controls),
  *  inDialog (inside an open dialog), byKeyboard (the focus was last moved with Tab, not with a pointer),
  *  ctrl, alt, meta. Yes, unless a browser shortcut, a dialog, a field one types or picks in, or a
  *  control outside the player that the keyboard focused (a reader who tabbed there keeps Space). */
 export function keyForReplay({ tag, type, editable, inPlayer, inDialog, byKeyboard, ctrl, alt, meta }) {
-  if (ctrl || alt || meta || inDialog || editable) return false;
-  if (tag === 'SELECT' || tag === 'TEXTAREA') return false;
-  if (tag === 'INPUT' && !['checkbox', 'radio', 'button', 'submit', 'reset'].includes(type)) return false;
+  if (ctrl || alt || meta || inDialog || typingIn({ tag, type, editable })) return false;
   if (!inPlayer && byKeyboard && tag !== 'BODY' && tag !== 'HTML') return false;
   return true;
 }

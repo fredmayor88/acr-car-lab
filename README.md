@@ -25,7 +25,8 @@ running game; what differs on the other cars is listed under "What differs from 
   bump stops above the damper body and droop stops inside it (the game's rubber sizes),
   uprights, tyres at their real width and radius, rims, discs at their real size. Drag to turn,
   right-drag to move the view, scroll or pinch to zoom, double-click to reset; **Angles ×10**
-  makes toe and camber visible.
+  makes toe and camber visible. The keys W, A, S and D turn the view, Q zooms out and E zooms in
+  (not while typing in a field).
 - **Press and lift:** on whenever no recorded drive is loaded (see **Replay a drive**). Grab a dot over a wheel, or
   anywhere on a dashed line (the centre line between the axles, or across an axle from wheel to
   wheel), and drag: down presses, up lifts (on a dashed line, left and right slides the hand along

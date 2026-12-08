@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Axle } from '../js/setups/derived.js';
 import { Corner, rotation } from '../js/setups/kinematics.js';
-import { View3D, boxSegs, buildScene, crewSegs, layout, travelLabel, accelLabel, pedalCorners, pedalBars } from '../js/setups/view3d.js';
+import { View3D, boxSegs, buildScene, crewSegs, layout, travelLabel, accelLabel, pedalCorners, pedalBars,
+  ORBIT_KEYS, KEY_TURN, KEY_ZOOM, KEY_TAP_TURN, KEY_TAP_ZOOM, orbitKeys } from '../js/setups/view3d.js';
 
 const json = p => JSON.parse(readFileSync(new URL(`../${p}`, import.meta.url), 'utf8'));
 
@@ -599,4 +600,152 @@ test('drive round 52: the view draws the bars last, in --brake and --throttle, w
   assert.match(doc, /scene\.pedals \{ gas, brake \} \| null/);
   assert.match(doc, /to the right of the car as drawn/);
   assert.doesNotMatch(src, /pedalAnchor/);
+});
+
+// ------------------------------------------------------------------ drive round 62: the camera keys
+
+/** A view on a stand-in canvas, as the tests above build one; its draws are counted. */
+function keyView() {
+  globalThis.window ??= {};
+  globalThis.ResizeObserver ??= class { observe() {} };
+  const canvas = { getContext: () => ({}), addEventListener() {}, setPointerCapture() {}, clientWidth: 0, clientHeight: 0 };
+  const view = new View3D(canvas);
+  view.draws = 0;
+  view.draw = () => { view.draws++; };
+  return view;
+}
+const held = (...codes) => new Map(codes.map(c => [c, { moved: 0, down: true }]));
+const CAM0 = { yaw: -0.75, pitch: 0.32, dist: 5.6 };
+const close = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-9, `${what}: ${a} vs ${b}`);
+
+test('drive round 62: the camera keys are the six physical keys, at 1.6 rad and a factor of 2 per second, a tap at least 2° and 4 %', () => {
+  assert.deepEqual(Object.keys(ORBIT_KEYS).sort(), ['KeyA', 'KeyD', 'KeyE', 'KeyQ', 'KeyS', 'KeyW']);
+  assert.equal(KEY_TURN, 1.6);
+  assert.equal(KEY_ZOOM, 2);
+  close(KEY_TAP_TURN, 2 * Math.PI / 180, 'tap turn');
+  assert.equal(KEY_TAP_ZOOM, 0.04);
+});
+
+test('drive round 62: each key moves the camera the way a drag does (A left, D right, W up, S down), Q out, E in', () => {
+  // the drag itself, on a view: 10 px to the left, then 10 px up
+  const v = keyView();
+  v.down({ pointerId: 1, button: 0, clientX: 100, clientY: 100 });
+  const { yaw: y0, pitch: p0 } = v.cam;
+  v.move({ pointerId: 1, clientX: 90, clientY: 100 });
+  const left = Math.sign(v.cam.yaw - y0);
+  v.move({ pointerId: 1, clientX: 90, clientY: 90 });
+  const up = Math.sign(v.cam.pitch - p0);
+  assert.ok(left !== 0 && up !== 0);
+  const dt = 0.1, turn = KEY_TURN * dt;
+  const after = code => orbitKeys(CAM0, held(code), dt);
+  close(after('KeyA').yaw - CAM0.yaw, left * turn, 'A as a drag to the left');
+  close(after('KeyD').yaw - CAM0.yaw, -left * turn, 'D as a drag to the right');
+  close(after('KeyW').pitch - CAM0.pitch, up * turn, 'W as a drag up');
+  close(after('KeyS').pitch - CAM0.pitch, -up * turn, 'S as a drag down');
+  for (const c of ['KeyA', 'KeyD']) { assert.equal(after(c).pitch, CAM0.pitch, c); assert.equal(after(c).dist, CAM0.dist, c); }
+  for (const c of ['KeyW', 'KeyS']) { assert.equal(after(c).yaw, CAM0.yaw, c); assert.equal(after(c).dist, CAM0.dist, c); }
+  close(after('KeyQ').dist, CAM0.dist * 2 ** dt, 'Q zooms out: further');
+  close(after('KeyE').dist, CAM0.dist / 2 ** dt, 'E zooms in: nearer');
+  for (const c of ['KeyQ', 'KeyE']) { assert.equal(after(c).yaw, CAM0.yaw, c); assert.equal(after(c).pitch, CAM0.pitch, c); }
+  // a second held 1.6 rad, and twice the distance
+  close(orbitKeys(CAM0, held('KeyA'), 1).yaw - CAM0.yaw, 1.6, 'one second of A');
+  close(orbitKeys(CAM0, held('KeyQ'), 1).dist, CAM0.dist * 2, 'one second of Q');
+});
+
+test('drive round 62: opposite keys cancel, A with W turns both ways, a zoom key works with the turning keys', () => {
+  const dt = 0.05;
+  assert.equal(orbitKeys(CAM0, held('KeyA', 'KeyD'), dt).yaw, CAM0.yaw);
+  assert.equal(orbitKeys(CAM0, held('KeyW', 'KeyS'), dt).pitch, CAM0.pitch);
+  close(orbitKeys(CAM0, held('KeyQ', 'KeyE'), dt).dist, CAM0.dist, 'Q and E');
+  const aw = orbitKeys(CAM0, held('KeyA', 'KeyW'), dt), a = orbitKeys(CAM0, held('KeyA'), dt), w = orbitKeys(CAM0, held('KeyW'), dt);
+  assert.equal(aw.yaw, a.yaw);
+  assert.equal(aw.pitch, w.pitch);
+  const all = orbitKeys(CAM0, held('KeyD', 'KeyS', 'KeyE'), dt);
+  assert.equal(all.yaw, orbitKeys(CAM0, held('KeyD'), dt).yaw);
+  assert.equal(all.pitch, orbitKeys(CAM0, held('KeyS'), dt).pitch);
+  assert.equal(all.dist, orbitKeys(CAM0, held('KeyE'), dt).dist);
+  // another code does nothing; the camera given is not changed
+  assert.deepEqual(orbitKeys(CAM0, held('KeyX', 'Space', 'KeyF'), dt), CAM0);
+  const cam = { ...CAM0 };
+  orbitKeys(cam, held('KeyA', 'KeyW', 'KeyQ'), dt);
+  assert.deepEqual(cam, CAM0);
+});
+
+test('drive round 62: the motion goes with the time, not with the number of steps', () => {
+  const keys = held('KeyA', 'KeyS', 'KeyQ');
+  const one = orbitKeys(CAM0, keys, 0.2);
+  const half = orbitKeys(CAM0, keys, 0.1);
+  close(one.yaw - CAM0.yaw, 2 * (half.yaw - CAM0.yaw), 'twice the time, twice the turn');
+  close(one.dist / CAM0.dist, (half.dist / CAM0.dist) ** 2, 'twice the time, the zoom squared');
+  // ten steps of 20 ms as far as five of 40 ms: twice the frame rate is not twice as fast
+  let fast = CAM0, slow = CAM0;
+  for (let i = 0; i < 10; i++) fast = orbitKeys(fast, keys, 0.02);
+  for (let i = 0; i < 5; i++) slow = orbitKeys(slow, keys, 0.04);
+  for (const k of ['yaw', 'pitch', 'dist']) close(fast[k], slow[k], k);
+  close(fast.yaw, one.yaw, 'as one step of 0.2 s');
+  assert.deepEqual(orbitKeys(CAM0, keys, 0), CAM0, 'no time: no motion');
+});
+
+test('drive round 62: a short tap moves at least 2° or 4 %, on its release; a longer press nothing more', () => {
+  const let_ = (code, moved) => new Map([[code, { moved, down: false }]]);
+  close(orbitKeys(CAM0, let_('KeyA', 0), 0.016).yaw - CAM0.yaw, KEY_TAP_TURN, 'A tapped between two frames: 2°');
+  close(orbitKeys(CAM0, let_('KeyD', 0), 0.016).yaw - CAM0.yaw, -KEY_TAP_TURN, 'D');
+  close(Math.abs(orbitKeys(CAM0, let_('KeyW', 0), 0.016).pitch - CAM0.pitch), KEY_TAP_TURN, 'W');
+  close(orbitKeys(CAM0, let_('KeyQ', 0), 0.016).dist, CAM0.dist * 1.04, 'Q tapped: 4 % further');
+  close(orbitKeys(CAM0, let_('KeyE', 0), 0.016).dist, CAM0.dist / 1.04, 'E tapped: 4 % nearer');
+  // what it already moved counts: a key held 10 ms gets the rest of the 2°, one held long enough nothing
+  const tenMs = KEY_TURN * 0.01;
+  close(orbitKeys(CAM0, let_('KeyA', 0.01), 0.016).yaw - CAM0.yaw, KEY_TAP_TURN - tenMs, 'the rest of the 2°');
+  assert.deepEqual(orbitKeys(CAM0, let_('KeyA', 0.5), 0.016), CAM0, 'held half a second: no more on release');
+  assert.deepEqual(orbitKeys(CAM0, let_('KeyQ', 0.5), 0.016), CAM0);
+  // a press and its tap in steps: as far as the tap and no further
+  let cam = orbitKeys(CAM0, new Map([['KeyA', { moved: 0, down: true }]]), 0.005);
+  cam = orbitKeys(cam, let_('KeyA', 0.005), 0.016);
+  close(cam.yaw - CAM0.yaw, KEY_TAP_TURN, 'held 5 ms and let go: 2° in all');
+});
+
+test('drive round 62: the keys keep the pitch and the distance within the drag\'s and the wheel\'s limits', () => {
+  const far = orbitKeys(CAM0, held('KeyQ'), 10), near = orbitKeys(CAM0, held('KeyE'), 10);
+  assert.equal(far.dist, 14);
+  assert.equal(near.dist, 1.4);
+  const low = orbitKeys(CAM0, held(Math.sign(orbitKeys(CAM0, held('KeyW'), 1).pitch - CAM0.pitch) < 0 ? 'KeyW' : 'KeyS'), 10);
+  const high = orbitKeys(CAM0, held(Math.sign(orbitKeys(CAM0, held('KeyW'), 1).pitch - CAM0.pitch) < 0 ? 'KeyS' : 'KeyW'), 10);
+  assert.equal(low.pitch, -0.2);
+  assert.equal(high.pitch, Math.PI / 2 - 0.001);
+  // the drag holds the same two limits
+  const v = keyView();
+  v.down({ pointerId: 1, button: 0, clientX: 0, clientY: 0 });
+  v.move({ pointerId: 1, clientX: 0, clientY: 5000 });
+  const dragOne = v.cam.pitch;
+  v.move({ pointerId: 1, clientX: 0, clientY: -5000 });
+  assert.deepEqual([dragOne, v.cam.pitch].sort((a, b) => a - b), [low.pitch, high.pitch]);
+  v.zoom(100);
+  assert.equal(v.cam.dist, far.dist);
+  v.zoom(0.001);
+  assert.equal(v.cam.dist, near.dist);
+});
+
+test('drive round 62: the view\'s turnByKeys moves its camera by such a step, within the limits, and does not draw', () => {
+  const v = keyView();
+  const before = { ...v.cam };
+  v.turnByKeys(held('KeyA', 'KeyQ'), 0.1);
+  const want = orbitKeys(before, held('KeyA', 'KeyQ'), 0.1);
+  assert.deepEqual({ ...v.cam }, want);
+  assert.equal(v.draws, 0, 'the page draws it, once a frame');
+  v.turnByKeys(held('KeyS'), 10);
+  const sDir = Math.sign(orbitKeys(CAM0, held('KeyS'), 1).pitch - CAM0.pitch);
+  assert.equal(v.cam.pitch, sDir > 0 ? Math.PI / 2 - 0.001 : -0.2);
+  v.turnByKeys(held('KeyW'), 10);
+  assert.equal(v.cam.pitch, sDir > 0 ? -0.2 : Math.PI / 2 - 0.001);
+  v.turnByKeys(held('KeyQ'), 10);
+  assert.equal(v.cam.dist, 14);
+  v.turnByKeys(held('KeyE'), 10);
+  assert.equal(v.cam.dist, 1.4);
+  // a reset of the view, then the keys go on from it
+  v.setView('front');
+  const reset = { ...v.cam };
+  v.turnByKeys(held('KeyD'), 0.1);
+  close(v.cam.yaw, reset.yaw - KEY_TURN * 0.1, 'from the reset view');
+  assert.equal(v.cam.pitch, reset.pitch);
+  assert.equal(v.cam.dist, 5.6);
 });

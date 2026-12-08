@@ -20,6 +20,42 @@ const VIEWS = {
 
 const DIST = 5.6; // the camera's distance when the view opens and after 3D, Front and Side (m)
 const DIST_TOP = 12; // the Top view looks from further, so that the whole car with its brake lights fits with a margin
+// the camera's limits, the same for a drag, the wheel and the keys
+const clampPitch = p => Math.max(-0.2, Math.min(Math.PI / 2 - 0.001, p));
+const clampDist = d => Math.max(1.4, Math.min(14, d));
+
+// The camera keys, by event.code (the same place on every keyboard layout): W A S D turn the view as a
+// drag does, Q zooms out and E zooms in. Per key: what it changes and the sign (a drag to the left raises
+// the yaw, a drag up lowers the pitch; zoom + is further away).
+export const ORBIT_KEYS = { KeyA: ['yaw', 1], KeyD: ['yaw', -1], KeyW: ['pitch', -1], KeyS: ['pitch', 1], KeyQ: ['zoom', 1], KeyE: ['zoom', -1] };
+export const KEY_TURN = 1.6; // turning while a key is held (rad per second)
+export const KEY_ZOOM = 2; // zooming while a key is held: the distance changes by this factor per second
+export const KEY_TAP_TURN = 2 * Math.PI / 180; // the least turn of one press, however short (rad)
+export const KEY_TAP_ZOOM = 0.04; // the least zoom of one press: the distance changes by 4 %
+
+/**
+ * The camera after one step of the camera keys. cam: { yaw, pitch, dist }. keys: Map from a key's code
+ * to { moved, down }: moved, the seconds it has moved the camera so far in this press; down false once
+ * it was let go. A key that is down moves the camera for dt seconds at its speed; a key let go moves it
+ * only by what its press still lacks of the least step (KEY_TAP_TURN, KEY_TAP_ZOOM), so a short tap is
+ * seen. Opposite keys cancel; other codes do nothing. -> a new { yaw, pitch, dist }, the pitch and the
+ * distance within the limits of the drag and the wheel.
+ */
+export function orbitKeys(cam, keys, dt) {
+  let yaw = cam.yaw, pitch = cam.pitch, zoom = 0; // zoom: the power of KEY_ZOOM the distance is multiplied by
+  for (const [code, { moved, down }] of keys) {
+    const k = ORBIT_KEYS[code];
+    if (!k) continue;
+    const [what, sign] = k;
+    // the least press in seconds at the key's speed
+    const tap = what === 'zoom' ? Math.log(1 + KEY_TAP_ZOOM) / Math.log(KEY_ZOOM) : KEY_TAP_TURN / KEY_TURN;
+    const s = down ? Math.max(0, dt) : Math.max(0, tap - moved);
+    if (what === 'yaw') yaw += sign * KEY_TURN * s;
+    else if (what === 'pitch') pitch += sign * KEY_TURN * s;
+    else zoom += sign * s;
+  }
+  return { yaw, pitch: clampPitch(pitch), dist: clampDist(cam.dist * KEY_ZOOM ** zoom) };
+}
 
 function rotY(a) { const c = Math.cos(a), s = Math.sin(a); return p => [c * p[0] + s * p[2], p[1], -s * p[0] + c * p[2]]; }
 function rotZ(a) { const c = Math.cos(a), s = Math.sin(a); return p => [c * p[0] - s * p[1], s * p[0] + c * p[1], p[2]]; }
@@ -58,7 +94,9 @@ export class View3D {
     this.pan = [0, 0, 0];
     this.draw();
   }
-  zoom(f) { this.cam.dist = Math.max(1.4, Math.min(14, this.cam.dist * f)); this.draw(); }
+  zoom(f) { this.cam.dist = clampDist(this.cam.dist * f); this.draw(); }
+  /** One step of the camera keys (orbitKeys): the camera moves, not drawn here (the page draws it once a frame). */
+  turnByKeys(keys, dt) { Object.assign(this.cam, orbitKeys(this.cam, keys, dt)); }
 
   down(e) {
     this.canvas.setPointerCapture(e.pointerId);
@@ -111,7 +149,7 @@ export class View3D {
       if (d0 > 0 && d1 > 0) this.zoom(d0 / d1);
     } else {
       this.cam.yaw -= (cur[0] - prev[0]) * 0.008;
-      this.cam.pitch = Math.max(-0.2, Math.min(Math.PI / 2 - 0.001, this.cam.pitch + (cur[1] - prev[1]) * 0.008));
+      this.cam.pitch = clampPitch(this.cam.pitch + (cur[1] - prev[1]) * 0.008);
       this.draw();
     }
     this.pointers.set(e.pointerId, cur);

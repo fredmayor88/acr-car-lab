@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { columns, slice, join, staticNames, drives, driveLine, marks, ground, gearText, playStep, playKey, travel, wheelStates, mapLine, mapAround, zoomSpan, followSpan, panSpan, gAt, ggPoints, ggSpan, ggScale, ggClamp, slideAt, slidePoints, slideScale, slideRing, isSlid, sidewaysScore, slides, slideBlock, mapSlides, keyForReplay, mapKinds, mapZoom, mapReach, mapPick, mapPan, dragSpan, wheelTurns, speedStep,
+import { columns, slice, join, staticNames, drives, driveLine, marks, ground, gearText, playStep, playKey, travel, wheelStates, mapLine, mapAround, zoomSpan, followSpan, panSpan, gAt, ggPoints, ggSpan, ggScale, ggClamp, slideAt, slidePoints, slideScale, slideRing, isSlid, sidewaysScore, slides, slideBlock, mapSlides, keyForReplay, typingIn, mapKinds, mapZoom, mapReach, mapPick, mapPan, dragSpan, wheelTurns, speedStep,
   FIELDS, RECORD_BYTES, PACKET_BYTES } from '../js/setups/telemetry.js';
 import { levelFrame } from '../js/setups/replay.js';
 
@@ -1103,6 +1103,25 @@ test('keyForReplay: the replay takes the key unless the key clearly belongs to s
   assert.equal(k({ tag: 'A', byKeyboard: true }), false, 'a link reached with Tab');
   assert.equal(k({ inDialog: true }), false);
   for (const m of ['ctrl', 'alt', 'meta']) assert.equal(k({ [m]: true }), false, m);
+});
+
+test('drive round 62: typingIn, the rule of a field the player types or picks in, shared by the replay\'s keys and the camera keys', () => {
+  const t = o => typingIn({ tag: 'BODY', type: '', editable: false, ...o });
+  assert.equal(t({}), false, 'body');
+  assert.equal(t({ tag: 'HTML' }), false);
+  assert.equal(t({ tag: 'BUTTON' }), false);
+  assert.equal(t({ tag: 'A' }), false);
+  for (const type of ['checkbox', 'radio', 'button', 'submit', 'reset']) assert.equal(t({ tag: 'INPUT', type }), false, type);
+  for (const type of ['number', 'text', 'search', '']) assert.equal(t({ tag: 'INPUT', type }), true, type);
+  assert.equal(t({ tag: 'TEXTAREA' }), true);
+  assert.equal(t({ tag: 'SELECT' }), true);
+  assert.equal(t({ tag: 'DIV', editable: true }), true);
+  // keyForReplay asks it, and the rule is written once
+  const src = readFileSync(new URL('../js/setups/telemetry.js', import.meta.url), 'utf8');
+  const kfr = src.slice(src.indexOf('export function keyForReplay('), src.indexOf('\n}\n', src.indexOf('export function keyForReplay(')));
+  assert.match(kfr, /typingIn\(\{ tag, type, editable \}\)/);
+  assert.equal(src.split("'TEXTAREA'").length, 2, 'TEXTAREA once in the file');
+  assert.equal(src.split("'checkbox', 'radio', 'button', 'submit', 'reset'").length, 2);
 });
 
 test('mapZoom: a wheel notch changes the map radius by 1.25, kept within 25 m and 400 m', () => {
