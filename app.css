@@ -692,10 +692,10 @@ body.vresizing,body.vresizing *{cursor:ns-resize !important;user-select:none}
 .ggbar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 6px;font-size:11.5px;
   color:var(--muted-text);border-bottom:1px solid var(--line)}
 .ggbar label{display:flex;align-items:center;gap:4px;cursor:pointer}
-.ggbar .ggsize{font:12px -apple-system,"Segoe UI",sans-serif;color:var(--muted-text);background:var(--surface);
+.ggbar .ggsize,.slidescore .ggsize{font:12px -apple-system,"Segoe UI",sans-serif;color:var(--muted-text);background:var(--surface);
   border:1px solid var(--line);border-radius:2px;min-width:22px;padding:0 5px;cursor:pointer}
-.ggbar .ggsize:hover{color:var(--accent-text);border-color:var(--accent-edge)}
-.ggbar .ggsize:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.ggbar .ggsize:hover,.slidescore .ggsize:hover{color:var(--accent-text);border-color:var(--accent-edge)}
+.ggbar .ggsize:focus-visible,.slidescore .ggsize:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .ggright{display:flex;align-items:center;gap:6px}
 /* the small ? of the map and the G chart, like .helpbtn but 18px (the map's sits in .viewctl, whose `button` rule is
    more specific than .minihelp alone, so the look is repeated under it); and their panels, which lie over the view and
@@ -720,8 +720,23 @@ body.vresizing,body.vresizing *{cursor:ns-resize !important;user-select:none}
 /* the canvas is the G chart canvas's width and shorter by the score line's 22 px, so the two boxes are equally tall */
 .replayslide{display:block;width:var(--sw);height:calc(var(--sw) - 22px);touch-action:manipulation}
 /* the sideways score under the canvas, styled like the header bar */
-.slidescore{box-sizing:border-box;height:22px;line-height:17px;font-size:11.5px;color:var(--muted-text);border-top:1px solid var(--line);padding:2px 6px}
+.slidescore{box-sizing:border-box;height:22px;line-height:17px;font-size:11.5px;color:var(--muted-text);border-top:1px solid var(--line);padding:2px 6px;position:relative}
 .slidescore span{color:var(--fg-strong)}
+/* round 50: the list of the best slides. Its button is at the right end of the score line, out of its flow, so the line
+   keeps its 22 px. The panel lies to the right of the box, 4 px from its border, level with its bottom and at most as tall
+   as it (the box is its containing block: 100% is the inside of its 1 px border); over the view, under the help panels */
+#slidelistbtn{position:absolute;right:4px;top:2px;height:17px;line-height:15px}
+.slidelist{position:absolute;z-index:4;left:calc(100% + 5px);bottom:-1px;width:132px;max-height:calc(100% + 2px);overflow-y:auto;
+  box-sizing:border-box;background:var(--surface);border:1px solid var(--line);border-radius:2px;pointer-events:auto}
+.slidelist[hidden]{display:none}
+.slidelisthead{padding:2px 6px;font-size:11.5px;color:var(--muted-text);border-bottom:1px solid var(--line)}
+.sliderow{display:flex;gap:8px;width:100%;box-sizing:border-box;padding:2px 6px;border:0;background:none;text-align:left;
+  font:12px -apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;color:var(--fg);cursor:pointer}
+.sliderow .place{min-width:1ch;color:var(--muted-text)}
+.sliderow .score{margin-left:auto}
+.sliderow:hover{color:var(--accent-text);background:var(--accent-wash)}
+.sliderow:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.slidenone{padding:4px 6px;font-size:12px;color:var(--muted-text)}
 @container (max-width:800px){
   .viewctl:not(.viewopts){bottom:10px}
   .replaymapbox{position:absolute;bottom:0;right:calc(100cqw - 172px)}

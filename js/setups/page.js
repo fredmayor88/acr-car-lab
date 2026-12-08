@@ -20,7 +20,7 @@ import { connectFailure, createCompanion, permissionState, refusalText, saveChan
   connectsOnLoad, watchPermission } from './companion.js';
 import * as store from './store.js';
 import { RECORD_BYTES, columns, driveLine, drives, dragSpan, followSpan, gAt, gearText, ggClamp, ggPoints, ggScale, ggSpan, ground, join, mapAround, mapPick, marks, keyForReplay, mapPan, mapReach, mapZoom, panSpan, playKey,
-  playStep, sidewaysScore, slideAt, slidePoints, slideRing, slideScale, speedStep, travel, wheelStates, wheelTurns, zoomSpan } from './telemetry.js';
+  playStep, sidewaysScore, slideAt, slidePoints, slideRing, slideScale, slides, speedStep, travel, wheelStates, wheelTurns, zoomSpan } from './telemetry.js';
 import { DRIVE_FILE_EXT, DriveFileError, decodeDrive, driveFileName, encodeDrive } from './drivefile.js';
 import { WHEELS, buildReplay, checkSetup, levelFrame } from './replay.js';
 import { applyToSetups, compoundForSurface, isGearingParam, keptInSaveOnly, onChange as onSharedGearing,
@@ -1205,6 +1205,7 @@ const GG_SIZE_KEY = 'acr-car-lab-ggsize'; // 'big' | 'small'
 const SLIDE_KEY = 'acr-car-lab-slidechart'; // 'shown' | 'hidden', the sideways chart checkbox
 const SLIDE_WHOLE_KEY = 'acr-car-lab-slidewhole'; // 'shown' | 'hidden': the whole drive as a cloud in the sideways chart
 const SLIDE_SIZE_KEY = 'acr-car-lab-slidesize'; // 'big' | 'small'
+const SLIDE_LIST_KEY = 'acr-car-lab-slidelist'; // 'open' | 'closed': the list of the best slides next to the sideways score
 const MAP_RADIUS_M = 80; // the map: from the car in the middle to the middle of each edge (m), at first
 const MAPRADIUS_KEY = 'acr-car-lab-mapradius'; // localStorage: the map's radius after zooming it with the wheel (m)
 const MAP_RADIUS_KEPT_MAX = 1e6; // a kept radius is read with this upper limit: no drive is loaded yet, useReplay limits it to the drive's
@@ -1421,6 +1422,7 @@ function useReplay({ cols, drive }) {
   RP.map = null;
   RP.gg = null;
   RP.slide = null;
+  fillSlideList(cols); // the list of the best slides, once per drive
   RP.zoom = null;
   RP.failed = null;
   RP.help = false;
@@ -2627,6 +2629,44 @@ function setSlideSize(big, keep = true) {
   drawSlide();
 }
 
+/** The list of the best slides next to the sideways score: open or closed, its button, and the choice kept. */
+function setSlideList(open, keep = true) {
+  const list = document.getElementById('slidelist'), btn = document.getElementById('slidelistbtn');
+  if (!list || !btn) return;
+  list.hidden = !open;
+  btn.setAttribute('aria-expanded', String(open));
+  btn.textContent = open ? '◂' : '▸';
+  if (keep) localStorage.setItem(SLIDE_LIST_KEY, open ? 'open' : 'closed');
+}
+
+/** The texts of the row at place k (0 = the best) for a slide that starts `start` seconds after the drive's
+ *  start: [the place, the start as m:ss (the replay bar's clock without its thousandths), the score rounded]. */
+const slideRowTexts = (k, start, score) => [String(k + 1), clockText(start).slice(0, -4), String(Math.round(score))];
+
+/** The list of the best slides of the drive (slides), best first: a heading, then one row per slide with its
+ *  place, its start and its score; a click on a row jumps to its start. Filled once per loaded drive. */
+function fillSlideList(cols) {
+  const list = document.getElementById('slidelist');
+  if (!list) return;
+  const best = slides(cols);
+  list.replaceChildren(h('div', { class: 'slidelisthead' }, 'Best slides'),
+    ...(best.length ? best.map((s, k) => {
+      const [place, start, score] = slideRowTexts(k, cols.t[s.from] - cols.t[0], s.score);
+      return h('button', { type: 'button', class: 'sliderow', title: 'Jump to the start of this slide', onclick: () => jumpToSlide(cols.t[s.from]) },
+        h('span', { class: 'place' }, place), h('span', {}, start), h('span', { class: 'score' }, score));
+    }) : [h('div', { class: 'slidenone' }, 'No slides in this drive.')]));
+}
+
+/** A row of the list: the replay time goes to time t, within the drive, as a click on the map's line does.
+ *  Playing goes on, or stays paused. */
+function jumpToSlide(t) {
+  const R = S.replay;
+  if (!R) return;
+  R.time = Math.max(R.cols.t[0], Math.min(R.cols.t[R.cols.n - 1], t));
+  RP.dirty = true;
+  updateReplayControls();
+}
+
 /**
  * The map: the line driven in this drive around the car, seen from above. The car is in the
  * middle with its nose up (the map turns around it), RP.mapRadius from it to the middle of each
@@ -2803,10 +2843,15 @@ function layout() {
                 h('canvas', { class: 'replayslide', id: 'replayslide', role: 'img',
                   title: 'Slides in left turns are on the left, in right turns on the right. Double-click to clear.',
                   'aria-label': 'Sideways chart of the part of the drive played so far' }),
-                h('div', { class: 'slidescore', id: 'slidescore' }, 'Sideways score: ', h('span', { id: 'slidescoreval' }, '–')),
+                h('div', { class: 'slidescore', id: 'slidescore' }, 'Sideways score: ', h('span', { id: 'slidescoreval' }, '–'),
+                  h('button', { type: 'button', class: 'ggsize', id: 'slidelistbtn', 'aria-controls': 'slidelist', 'aria-expanded': 'false',
+                    'aria-label': 'Best slides', title: 'Best slides', onclick: () => setSlideList($('#slidelist').hidden) }, '▸')),
+                // the list of the best slides, to the right of the box (filled by fillSlideList)
+                h('div', { class: 'slidelist', id: 'slidelist', hidden: true }),
                 h('div', { class: 'boxhelp', id: 'slide-help', hidden: true },
                   h('p', {}, 'The triangle at the bottom is the car. The dot moves away from it when the car slides: to the left in a left turn, to the right in a right turn. The dot\'s angle from the middle line is the slide angle, and its distance from the triangle is how fast the car moves sideways, in km/h.'),
                   h('p', {}, 'Sideways score: one number for the whole drive. Every slide adds to it: the bigger the slide angle and the higher the speed, the more it adds. A smooth slide counts in full: the angle goes up once and comes down once. If the angle goes up and down more than that, the slide loses part of its score. A slide counts when its angle is over 5° for at least 0.3 s.'),
+                  h('p', {}, 'The arrow next to the score opens the list of the best slides, 7 at most. Click a slide to jump to its start.'),
                   h('p', {}, 'Double-click the sideways chart to clear the part you have played.')))),
               h('div', { class: 'viewctl viewopts' },
                 h('div', { class: 'warnbox', id: 'warnbox', hidden: true, role: 'status' }),
@@ -2874,6 +2919,7 @@ function layout() {
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) $('.viewstage').addEventListener(ev, endMapDrag);
   setGGSize(localStorage.getItem(GG_SIZE_KEY) === 'big', false);
   setSlideSize(localStorage.getItem(SLIDE_SIZE_KEY) === 'big', false);
+  setSlideList(localStorage.getItem(SLIDE_LIST_KEY) === 'open', false);
   $('#replaygg').addEventListener('dblclick', clearGG);
   $('#replayslide').addEventListener('dblclick', clearSlide);
   // any click or touch on the 3D view: turning it, moving it, or lifting the car by a handle

@@ -1280,14 +1280,15 @@ test('drive round 42: the sideways box is built in layout beside the G chart box
   assert.match(bar, /onclick: \(\) => setSlideSize\(!\$\('#replayslidebox'\)\.classList\.contains\('big'\)\)/);
   assert.match(box, /h\('canvas', \{ class: 'replayslide', id: 'replayslide', role: 'img',\s*title: 'Slides in left turns are on the left, in right turns on the right\. Double-click to clear\.',\s*'aria-label': 'Sideways chart of the part of the drive played so far' \}\)/);
   assert.ok(box.indexOf("id: 'replayslide'") < box.indexOf("id: 'slidescore'"), 'the score line under the canvas');
-  assert.match(box, /h\('div', \{ class: 'slidescore', id: 'slidescore' \}, 'Sideways score: ', h\('span', \{ id: 'slidescoreval' \}, '–'\)\)/);
+  assert.match(box, /h\('div', \{ class: 'slidescore', id: 'slidescore' \}, 'Sideways score: ', h\('span', \{ id: 'slidescoreval' \}, '–'\),/);
   const panel = box.slice(box.indexOf("id: 'slide-help'"));
   assert.match(panel, /^id: 'slide-help', hidden: true/);
-  assert.equal([...panel.matchAll(/h\('p', \{\}/g)].length, 3);
+  assert.equal([...panel.matchAll(/h\('p', \{\}/g)].length, 4); // round 50: a paragraph on the list of the best slides
   const p1 = panel.indexOf("'The triangle at the bottom is the car. The dot moves away from it when the car slides: to the left in a left turn, to the right in a right turn. The dot\\'s angle from the middle line is the slide angle, and its distance from the triangle is how fast the car moves sideways, in km/h.'");
   const p2 = panel.indexOf("'Sideways score: one number for the whole drive. Every slide adds to it: the bigger the slide angle and the higher the speed, the more it adds. A smooth slide counts in full: the angle goes up once and comes down once. If the angle goes up and down more than that, the slide loses part of its score. A slide counts when its angle is over 5° for at least 0.3 s.'");
+  const p2b = panel.indexOf("h('p', {}, 'The arrow next to the score opens the list of the best slides, 7 at most. Click a slide to jump to its start.')");
   const p3 = panel.indexOf("'Double-click the sideways chart to clear the part you have played.'");
-  assert.ok(p1 > 0 && p2 > p1 && p3 > p2, 'three paragraphs in order');
+  assert.ok(p1 > 0 && p2 > p1 && p2b > p2 && p3 > p2b, 'four paragraphs in order, the list one between the score and the double-click');
   assert.ok(!l.includes("class: 'simhelp', id: 'slide-help'"));
   assert.match(l, /\$\('#replayslide'\)\.addEventListener\('dblclick', clearSlide\);/);
   assert.match(l, /onThemeChange\(\(\) => \{[^}]*drawSlide\(\);[^}]*\}\)/);
@@ -1518,4 +1519,106 @@ test('drive round 48: the options row, from the left: Sideways chart, G chart, W
   assert.ok(row.includes("id: 'slidebox'") && row.includes("id: 'ggbox'"));
   assert.ok(row.indexOf("id: 'slidebox'") < row.indexOf("id: 'ggbox'"));
   assert.ok(l.indexOf("id: 'replayggbox'") < l.indexOf("id: 'replayslidebox'"), 'the G chart\'s box stays left of the sideways box');
+});
+
+// ------------------------------------------------------------------ round 50: the list of the best slides
+
+test('drive round 50: the score line ends with a button that opens and closes the list of the best slides', () => {
+  const l = body('layout');
+  const row = l.slice(l.indexOf("class: 'replayboxes'"), l.indexOf("class: 'viewctl viewopts'"));
+  const box = row.slice(row.indexOf("id: 'replayslidebox'"));
+  // the button after the number, inside the score line
+  assert.match(box, /h\('div', \{ class: 'slidescore', id: 'slidescore' \}, 'Sideways score: ', h\('span', \{ id: 'slidescoreval' \}, '–'\),\s*h\('button', \{ type: 'button', class: 'ggsize', id: 'slidelistbtn', 'aria-controls': 'slidelist', 'aria-expanded': 'false',\s*'aria-label': 'Best slides', title: 'Best slides', onclick: \(\) => setSlideList\(\$\('#slidelist'\)\.hidden\) \}, '▸'\)\),/);
+  // the panel: in the box, after the score line, hidden at first
+  assert.match(box, /h\('div', \{ class: 'slidelist', id: 'slidelist', hidden: true \}\)/);
+  assert.ok(box.indexOf("id: 'slidescore'") < box.indexOf("id: 'slidelist'") && box.indexOf("id: 'slidelist'") < box.indexOf("id: 'slide-help'"));
+  assert.ok(row.includes("id: 'slidelist'"), 'inside the row of boxes');
+  // the key, closed when there is no value
+  assert.ok(src.includes("const SLIDE_LIST_KEY = 'acr-car-lab-slidelist';"));
+  assert.match(l, /setSlideList\(localStorage\.getItem\(SLIDE_LIST_KEY\) === 'open', false\);/);
+  assert.equal([...src.matchAll(/localStorage\.setItem\(SLIDE_LIST_KEY/g)].length, 1, 'stored in setSlideList only');
+  // setSlideList run on stand-ins of the panel, the button and the storage: the two states
+  const fn = new Function('document', 'localStorage', 'SLIDE_LIST_KEY', `${body('setSlideList')}\nreturn setSlideList;`);
+  const list = { hidden: true }, attrs = {}, btn = { textContent: '▸', setAttribute: (k, v) => { attrs[k] = v; } }, kept = {};
+  const doc = { getElementById: id => ({ slidelist: list, slidelistbtn: btn })[id] ?? null };
+  const store = { setItem: (k, v) => { kept[k] = v; } };
+  const set = fn(doc, store, 'acr-car-lab-slidelist');
+  set(true);
+  assert.deepEqual([list.hidden, attrs['aria-expanded'], btn.textContent, kept['acr-car-lab-slidelist']], [false, 'true', '◂', 'open']);
+  set(false);
+  assert.deepEqual([list.hidden, attrs['aria-expanded'], btn.textContent, kept['acr-car-lab-slidelist']], [true, 'false', '▸', 'closed']);
+  delete kept['acr-car-lab-slidelist'];
+  set(true, false);
+  assert.deepEqual([list.hidden, attrs['aria-expanded'], btn.textContent], [false, 'true', '◂']);
+  assert.ok(!('acr-car-lab-slidelist' in kept), 'the stored choice is not written when the page starts');
+  // no panel on the page: nothing happens
+  assert.doesNotThrow(() => fn({ getElementById: () => null }, store, 'k')(true));
+});
+
+test('drive round 50: the rows are built from slides() once per drive, not when a frame is drawn; the empty line', () => {
+  assert.match(src, /import \{[^}]*\bslides\b[^}]*\} from '\.\/telemetry\.js'/);
+  const f = body('fillSlideList');
+  assert.match(f, /const best = slides\(cols\);/);
+  assert.match(f, /h\('div', \{ class: 'slidelisthead' \}, 'Best slides'\)/);
+  assert.match(f, /h\('button', \{ type: 'button', class: 'sliderow', title: 'Jump to the start of this slide', onclick: \(\) => jumpToSlide\(cols\.t\[s\.from\]\) \}/);
+  assert.match(f, /slideRowTexts\(k, cols\.t\[s\.from\] - cols\.t\[0\], s\.score\)/);
+  assert.match(f, /h\('span', \{ class: 'place' \}, place\), h\('span', \{\}, start\), h\('span', \{ class: 'score' \}, score\)/);
+  assert.match(f, /best\.length \?[^]*: \[h\('div', \{ class: 'slidenone' \}, 'No slides in this drive\.'\)\]/);
+  assert.match(f, /list\.replaceChildren\(/);
+  // once per loaded drive: when the drive is taken on, and nowhere else
+  assert.match(body('useReplay'), /fillSlideList\(cols\);/);
+  assert.equal([...src.matchAll(/fillSlideList\(/g)].length, 2, 'its definition and useReplay');
+  assert.equal([...src.matchAll(/\bslides\(/g)].length, 1, 'slides() is called in fillSlideList only');
+  for (const name of ['drawSlide', 'drawMoment', 'slideState', 'markSlide']) assert.ok(!body(name).includes('slides('), name);
+  // the texts of a row, run: the place, the start as m:ss like the replay bar's clock, the score rounded
+  const texts = new Function(`${body('clockText')}\n${src.slice(src.indexOf('const slideRowTexts'), src.indexOf('\n', src.indexOf('const slideRowTexts')))}\nreturn slideRowTexts;`)();
+  assert.deepEqual(texts(0, 0, 35.4), ['1', '0:00', '35']);
+  assert.deepEqual(texts(6, 75.4, 20.5), ['7', '1:15', '21']);
+  assert.deepEqual(texts(2, 600.2, 3.49), ['3', '10:00', '3']);
+  assert.deepEqual(texts(1, 59.9, 12), ['2', '0:59', '12'], 'the seconds as the replay clock shows them, not rounded up');
+});
+
+test('drive round 50: a click on a row sets the replay time to the slide\'s start as a click on the map\'s line does', () => {
+  const j = body('jumpToSlide');
+  assert.match(j, /R\.time = Math\.max\(R\.cols\.t\[0\], Math\.min\(R\.cols\.t\[R\.cols\.n - 1\], t\)\);\s*RP\.dirty = true;\s*updateReplayControls\(\);/);
+  assert.match(body('mapPointerDown'), /R\.time = Math\.max\(R\.cols\.t\[0\], Math\.min\(R\.cols\.t\[R\.cols\.n - 1\], RP\.mapSnap\.time\)\);\s*RP\.dirty = true;\s*updateReplayControls\(\);/);
+  assert.doesNotMatch(j, /playing/, 'playing or paused stays');
+  // run on stand-ins
+  let updates = 0;
+  const S = { replay: { cols: { t: [10, 20, 30], n: 3 }, time: 10, playing: true } }, RP = { dirty: false };
+  const jump = new Function('S', 'RP', 'updateReplayControls', `${j}\nreturn jumpToSlide;`)(S, RP, () => updates++);
+  jump(25);
+  assert.deepEqual([S.replay.time, RP.dirty, updates, S.replay.playing], [25, true, 1, true]);
+  jump(5);
+  assert.equal(S.replay.time, 10, 'not before the drive');
+  jump(99);
+  assert.equal(S.replay.time, 30, 'not after it');
+  S.replay = null;
+  assert.doesNotThrow(() => jump(15), 'no drive: nothing');
+});
+
+test('drive round 50: the css: the button at the right end of the 22 px score line, the panel right of the box, bottom-aligned, no taller, scrolling', () => {
+  // the button looks like the size button and sits at the right end of the score line, out of its flow
+  assert.match(css, /\.ggbar \.ggsize,\.slidescore \.ggsize\{font:12px -apple-system,"Segoe UI",sans-serif;color:var\(--muted-text\)/);
+  assert.match(css, /\.ggbar \.ggsize:hover,\.slidescore \.ggsize:hover\{color:var\(--accent-text\);border-color:var\(--accent-edge\)\}/);
+  assert.match(css, /\.ggbar \.ggsize:focus-visible,\.slidescore \.ggsize:focus-visible\{outline:2px solid var\(--accent\)/);
+  assert.match(css, /\.slidescore\{box-sizing:border-box;height:22px;[^}]*position:relative\}/);
+  assert.match(css, /#slidelistbtn\{position:absolute;right:4px;top:2px;height:17px;line-height:15px\}/);
+  // the panel
+  const p = /\n\.slidelist\{([^}]*)\}/.exec(css);
+  assert.ok(p, 'the panel has a rule');
+  for (const d of ['position:absolute', 'z-index:4', 'left:calc(100% + 5px)', 'bottom:-1px', 'width:132px', 'max-height:calc(100% + 2px)',
+    'overflow-y:auto', 'box-sizing:border-box', 'background:var(--surface)', 'border:1px solid var(--line)', 'border-radius:2px', 'pointer-events:auto']) {
+    assert.ok(p[1].includes(d), d);
+  }
+  assert.ok(Number(/z-index:(\d+)/.exec(p[1])[1]) < Number(/\.boxhelp\{[^}]*z-index:(\d+)/.exec(css)[1]), 'under the help panels');
+  assert.match(css, /\.slidelist\[hidden\]\{display:none\}/);
+  assert.match(css, /\.slidelisthead\{[^}]*font-size:11\.5px[^}]*color:var\(--muted-text\)/);
+  // the rows: as wide as the panel, tabular figures, the place muted, the score at the right end, hover and focus visible
+  assert.match(css, /\.sliderow\{[^}]*display:flex[^}]*width:100%[^}]*font-variant-numeric:tabular-nums/);
+  assert.match(css, /\.sliderow \.place\{[^}]*color:var\(--muted-text\)/);
+  assert.match(css, /\.sliderow \.score\{margin-left:auto\}/);
+  assert.match(css, /\.sliderow:hover\{color:var\(--accent-text\);background:var\(--accent-wash\)\}/);
+  assert.match(css, /\.sliderow:focus-visible\{outline:2px solid var\(--accent\)/);
+  assert.match(css, /\.slidenone\{[^}]*color:var\(--muted-text\)/);
 });
