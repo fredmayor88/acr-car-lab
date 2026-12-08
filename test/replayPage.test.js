@@ -1444,7 +1444,7 @@ test('drive round 43: the best slides are an orange band under the line of the m
   const mapSrc = l.slice(l.indexOf("id: 'replaymapbox'"), l.indexOf("id: 'replayggbox'"));
   const panel = mapSrc.slice(mapSrc.indexOf("id: 'map-help'"));
   assert.match(panel, /'Map colours: red where the car slows down, green where it speeds up\.'\),\s*h\('p', \{\}, 'Orange edge on the line: the best slides of the drive, 5 at most\. The stronger the colour, the more the car moved sideways in that slide\.'\),\s*h\('p', \{\}, 'Click the line/);
-  // the drawing: before the line; --slide, 9.5 px, round joins and caps; alpha 0.4 + 0.55 v, 0.6 times that on the part driven
+  // the drawing: before the line; --slide, 9.5 px, round joins and caps; alpha 0.4 + 0.55 v on both parts
   const m = body('drawMap');
   assert.match(m, /getElementById\('mapslides'\)\?\.checked/);
   assert.match(m, /RP\.map\[`\$\{part\}Slides`\]/);
@@ -1455,7 +1455,8 @@ test('drive round 43: the best slides are an orange band under the line of the m
   const band = m.slice(m.indexOf('lineWidth = 9.5'), m.indexOf("for (const [part, colour]"));
   assert.match(band, /lineJoin = 'round'/);
   assert.match(band, /lineCap = 'round'/);
-  assert.match(band, /\(0\.4 \+ 0\.55 \* value\) \* \(part === 'behind' \? 0\.6 : 1\)/);
+  assert.match(band, /globalAlpha = 0\.4 \+ 0\.55 \* value;/);
+  assert.doesNotMatch(band, /0\.6|'behind' \?|\* \(part/, 'no factor for the part driven: one strength');
   assert.match(band, /if \(!v\)/, 'only the marked segments');
   assert.doesNotMatch(band, /forEach\([^\n]*stroke\(/);
   assert.doesNotMatch(band, /for \([^\n]*\) [^\n]*stroke\(/);

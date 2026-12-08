@@ -260,7 +260,7 @@ export function marks(cols, travel, bumpTravel) {
     }
   };
   for (let w = 0; w < 4; w++) {
-    runs('air', w, i => cols.wheelLoad[i * 4 + w] <= 0, d => d >= AIR_S); // 1e-9: rounding of t
+    runs('air', w, i => cols.wheelLoad[i * 4 + w] <= 0, d => d >= AIR_S - 1e-9); // 1e-9: rounding of t
     const stop = bumpTravel?.[w < 2 ? 'front' : 'rear'];
     if (stop != null) runs('bump', w, i => travel[i * 4 + w] >= stop, () => true);
   }
@@ -734,7 +734,7 @@ export function sidewaysScore(cols) {
   return r;
 }
 
-const SLIDE_LISTS = new WeakMap(); // cols -> every slide, best first
+const SLIDE_LISTS = new WeakMap(); // cols -> the slides at or above a quarter of the best one's score, best first
 const MAP_SLIDES = new WeakMap(); // cols -> mapSlides
 const SLIDE_MIN_PIECES = 6; // slides: at least this many neighbouring pieces (0.3 s)
 const SLIDE_MIN_SHARE = 0.25; // slides: a slide scoring under this share of the best one's score is left out

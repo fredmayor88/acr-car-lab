@@ -292,6 +292,19 @@ test('driveLine', () => {
 
 // ------------------------------------------------------------------ marks
 
+test('marks: a run of exactly 30 ms is an air mark even when the sum of the time steps makes it a hair shorter', () => {
+  const n = 300, t = new Float64Array(n);
+  for (let i = 1; i < n; i++) t[i] = t[i - 1] + 0.01; // built by adding, so rounding shows
+  let at = -1;
+  for (let i = 0; i + 3 < n && at < 0; i++) if (t[i + 3] - t[i] < 0.03) at = i;
+  assert.ok(at >= 0 && 0.03 - (t[at + 3] - t[at]) < 1e-9, 'made-up time: three steps a hair under 0.03 s');
+  const wheelLoad = new Float32Array(n * 4).fill(1);
+  for (let r = at; r < at + 3; r++) wheelLoad[r * 4] = 0; // wheel 0 unloaded for records at .. at + 2: from t[at] to t[at + 3]
+  const m = marks({ n, t, wheelLoad }, new Float32Array(n * 4), null);
+  assert.equal(m.filter(x => x.kind === 'air').length, 1, 'kept');
+  assert.equal(m[0].to - m[0].from, t[at + 3] - t[at]);
+});
+
 test('marks: a wheel without load for 30 ms or more is an air mark; shorter is none', () => {
   const m = marks(air, new Float32Array(air.n * 4), null);
   assert.ok(m.filter(x => x.kind === 'air').length >= 3);

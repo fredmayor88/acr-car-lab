@@ -2644,7 +2644,7 @@ function drawMap() {
   const scale = Math.min(W, H) / 2 / RP.mapRadius; // px per metre
   const cx = W / 2 - RP.mapPan.x * scale, cy = H / 2 + RP.mapPan.y * scale; // where the car is: the middle, less the pan
   // the best slides: a band under the line, the stronger the colour the better the slide (mark = its share of
-  // the best score), quieter on the part already driven. Neighbouring segments of one mark are one subpath, so
+  // the best score), the same strength on both parts. Neighbouring segments of one mark are one subpath, so
   // the round joins apply and the translucent band has no darker spots; one stroke per run. The line, its
   // colours, the snap point and the car are drawn over it.
   if (document.getElementById('mapslides')?.checked) {
@@ -2657,7 +2657,7 @@ function drawMap() {
       let run = null, value = 0; // the path of the run being built, and its mark
       const strokeRun = () => {
         if (!run) return;
-        ctx.globalAlpha = (0.4 + 0.55 * value) * (part === 'behind' ? 0.6 : 1);
+        ctx.globalAlpha = 0.4 + 0.55 * value;
         ctx.stroke(run);
         run = null;
       };
