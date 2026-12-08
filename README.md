@@ -622,6 +622,7 @@ carries it itself. `test/preview.test.js` runs it for both paths.
 | `js/footer.js` | The footer's notes and links. Pure. |
 | `js/sitefooter.js` | `<site-footer>`: the line that closes every page, from `footer.js`. Every page holds only the tag. |
 | `js/theme.js` | Light and dark theme toggle, shared by every page. |
+| `js/news.js` | The one-time bar about the Setups tab, on every page that is not a Setups page. Gone for good once closed, followed or after any Setups page opens. It counts `news-setups-open` (the link) and `news-setups-close` (the close button). |
 | `js/svg.js` | SVG helpers. |
 | `js/charts/*.js` | One file per chart: a pure `layout()` and a `render()`. |
 | `js/tracking.js` | GoatCounter event wrapper, deduped and queued until the script loads; each event carries its own page's address as the referrer. |

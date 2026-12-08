@@ -5,6 +5,7 @@
 
 import './theme.js';
 import './sitefooter.js';
+import './news.js';
 import { track } from './tracking.js';
 
 export const WORKINGS_EVENT = 'read-drivetrain-workings';

@@ -9,6 +9,7 @@ import { defaultState, setRatio } from '../js/state.js';
 import { hasRatioSettings } from '../js/gearing.js';
 import { settingsText } from '../js/settingsText.js';
 import { barSummary } from '../js/barSummary.js';
+import { NEWS } from '../js/news.js';
 import { ISSUES, PROMO, dataLine, factorNote, revLimitNote } from '../js/footer.js';
 import * as finalDrive from '../js/charts/finalDrive.js';
 import { borrowedCurveNote } from '../js/charts/powerTorque.js';
@@ -102,6 +103,7 @@ test('the strings the gears page builds, for every car and each of its gear sets
   }
   clean([factorNote(JSON.parse(readFileSync(new URL('../data/index.json', import.meta.url), 'utf8'))), dataLine({ generated: '2026-09-13', game_version: '0.6' }),
     PROMO.before, PROMO.link, PROMO.after, ISSUES.before, ISSUES.link].join('\n'), 'footer');
+  clean([NEWS.text, NEWS.link, NEWS.close].join('\n'), 'news bar');
 });
 
 /** Every string and template literal in a JS source, comments left out. */

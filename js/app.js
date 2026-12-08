@@ -12,6 +12,7 @@ import { settingsText } from './settingsText.js';
 import { barSummaryParts, setLabel } from './barSummary.js';
 import { CHANGELOG, dataLine, factorNote, revLimitNote } from './footer.js';
 import './sitefooter.js';
+import './news.js';
 import { currentTheme, onThemeChange } from './theme.js';
 import { applyToGearing, onChange as onSharedGearing, publish as publishGearing,
   read as readSharedGearing, recordChanges, recordFromGearing } from './gearSync.js';

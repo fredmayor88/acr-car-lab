@@ -9,6 +9,7 @@
 
 import '../theme.js';
 import '../sitefooter.js';
+import { markSeen as markNewsSeen } from '../news.js';
 import { onThemeChange } from '../theme.js';
 import { Axle, travelBar } from './derived.js';
 import { ORBIT_KEYS, View3D, layout as viewLayout } from './view3d.js';
@@ -120,6 +121,7 @@ async function boot() {
   renderAll();
   // the drive replayed last, kept in the browser: there without the app (never asks the app)
   if (S.game.replay) restoreReplay().catch(e => console.error(e));
+  markNewsSeen(); // a Setups page opened: the news bar about this tab never shows again
   onSharedGearing(slug, takeGearing);
   // Back or Forward from the bfcache does not boot again
   window.addEventListener('pageshow', e => { if (e.persisted) takeGearing(readSharedGearing(slug)); });

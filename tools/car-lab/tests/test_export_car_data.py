@@ -623,6 +623,7 @@ class PickerFooter(unittest.TestCase):
         self.assertEqual(html.count('<site-footer></site-footer>'), 1)
         self.assertGreater(html.index('<site-footer>'), html.index('</ul>'))
         self.assertIn('<script type="module" src="js/sitefooter.js"></script>', html)
+        self.assertIn('<script type="module" src="js/news.js"></script>', html)
 
     def test_no_copy_of_the_footer_line_in_the_page(self):
         html = self.page()

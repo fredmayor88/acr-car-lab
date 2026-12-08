@@ -388,6 +388,7 @@ Rally: gear ratios, power, suspension and a replay of your drive, read from the 
 </div>
 <script type="module" src="js/theme.js"></script>
 <script type="module" src="js/sitefooter.js"></script>
+<script type="module" src="js/news.js"></script>
 </body></html>
 """
 

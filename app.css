@@ -624,6 +624,18 @@ body.scrubbing,body.scrubbing *{cursor:ew-resize !important;user-select:none}
 .saveas .savemsg.need.flash{animation:needin .9s ease-out}
 @keyframes needin{from{background:var(--accent-edge)}to{background:var(--accent-wash)}}
 @media (prefers-reduced-motion:reduce){.saveas .savemsg.need.flash{animation:none}}
+/* the one-time bar about the Setups tab (js/news.js): the notice look, above the brand line */
+.news{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 16px;
+  text-align:left;font-size:13.5px;line-height:1.45;color:var(--fg-strong);
+  background:var(--accent-wash);border:1px solid var(--accent-edge);border-left:3px solid var(--accent);
+  border-radius:2px;padding:8px 14px;margin:14px 0 18px}
+.news .newstext{flex:1 1 320px;min-width:0}
+.news .newsend{display:flex;align-items:center;gap:16px;margin-left:auto}
+.news a{color:var(--accent-text)}
+.news .newsclose{font-family:inherit;font-size:14px;line-height:1;color:var(--muted-text);background:none;
+  border:1px solid transparent;border-radius:2px;padding:3px 7px;cursor:pointer}
+.news .newsclose:hover{color:var(--fg-strong)}
+.news a:focus-visible,.news .newsclose:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 /* the save dialog: name, stage and surface */
 .savedlg{border:1px solid var(--line);border-radius:3px;background:var(--bg);color:var(--fg);
   padding:22px 24px 18px;width:min(460px,92vw);font-size:13px}
