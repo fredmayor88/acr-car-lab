@@ -755,6 +755,13 @@
     "thickness": 0.009600000455975533,
     "effRadius": 0.12099999934434891
    }
+  },
+  "running": {
+   "extraKg": 290,
+   "frontShare": 0.6279
+  },
+  "replay": {
+   "carModel": "Peugeot 306 II Maxi Kit"
   }
  },
  "stages": [

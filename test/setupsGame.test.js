@@ -42,10 +42,12 @@ test('every disc a setup can pick has its size in the game data', () => {
   }
 });
 
-test('replay is offered on four cars alone, with the name the game gives the car', () => {
+test('replay is offered on eight cars alone, with the name the game gives the car', () => {
   const offered = {
     'lancia-stratos': 'Lancia Stratos HF', 'skoda-fabia-rs-rally2-2022': 'Skoda Fabia RS Rally2',
     'fiat-131-abarth-1976': 'FIAT 131 Abarth', 'mini-cooper-s-1964': 'Mini Cooper S 1275',
+    'peugeot-306-ii-maxi-1997': 'Peugeot 306 II Maxi Kit', 'peugeot-208-rally4': 'Peugeot 208 Rally4',
+    'lancia-037-evoluzione-2-1984': 'Lancia 037', 'fiat-124-abarth-rally-16v-1974': 'FIAT Abarth 124 Rally',
   };
   let without = 0;
   for (const slug of slugs) {
@@ -54,17 +56,21 @@ test('replay is offered on four cars alone, with the name the game gives the car
     assert.deepEqual(car.replay, { carModel: offered[slug] });
     assert.equal(car.replay.carModel, car.name);
   }
-  assert.equal(without, 16);
+  assert.equal(without, 12);
   // written by the tool that builds the file, from its table
   const tool = readFileSync('tools/build_setups_game.mjs', 'utf8');
-  assert.match(tool, /const REPLAY = \{\s*'lancia-stratos': \{ carModel: 'Lancia Stratos HF' \},\s*'skoda-fabia-rs-rally2-2022': \{ carModel: 'Skoda Fabia RS Rally2' \},\s*'fiat-131-abarth-1976': \{ carModel: 'FIAT 131 Abarth' \},\s*'mini-cooper-s-1964': \{ carModel: 'Mini Cooper S 1275' \},\s*\};/);
+  assert.match(tool, /const REPLAY = \{\s*'lancia-stratos': \{ carModel: 'Lancia Stratos HF' \},\s*'skoda-fabia-rs-rally2-2022': \{ carModel: 'Skoda Fabia RS Rally2' \},\s*'fiat-131-abarth-1976': \{ carModel: 'FIAT 131 Abarth' \},\s*'mini-cooper-s-1964': \{ carModel: 'Mini Cooper S 1275' \},\s*'peugeot-306-ii-maxi-1997': \{ carModel: 'Peugeot 306 II Maxi Kit' \},\s*'peugeot-208-rally4': \{ carModel: 'Peugeot 208 Rally4' \},\s*'lancia-037-evoluzione-2-1984': \{ carModel: 'Lancia 037' \},\s*'fiat-124-abarth-rally-16v-1974': \{ carModel: 'FIAT Abarth 124 Rally' \},\s*\};/);
 });
 
-test('a running weight measured on a recording: the Skoda, the Fiat 131 Abarth and the Mini Cooper S alone', () => {
+test('a running weight measured on a recording: the Skoda and the six cars measured after it alone', () => {
   const measured = {
     'skoda-fabia-rs-rally2-2022': { extraKg: 322.8, frontShare: 0.5557 },
     'fiat-131-abarth-1976': { extraKg: 268.4, frontShare: 0.5199 },
     'mini-cooper-s-1964': { extraKg: 193.8, frontShare: 0.6034 },
+    'peugeot-306-ii-maxi-1997': { extraKg: 290.0, frontShare: 0.6279 },
+    'peugeot-208-rally4': { extraKg: 254.7, frontShare: 0.5425 },
+    'lancia-037-evoluzione-2-1984': { extraKg: 263.8, frontShare: 0.4454 },
+    'fiat-124-abarth-rally-16v-1974': { extraKg: 203.0, frontShare: 0.5705 },
   };
   for (const slug of slugs) {
     const { car } = json(`setups-data/${slug}.game.json`);
@@ -72,7 +78,7 @@ test('a running weight measured on a recording: the Skoda, the Fiat 131 Abarth a
     else assert.equal(car.running, undefined, slug);
   }
   const tool = readFileSync('tools/build_setups_game.mjs', 'utf8');
-  assert.match(tool, /const RUNNING = \{\s*'skoda-fabia-rs-rally2-2022': \{ extraKg: 322\.8, frontShare: 0\.5557 \},\s*'fiat-131-abarth-1976': \{ extraKg: 268\.4, frontShare: 0\.5199 \},\s*'mini-cooper-s-1964': \{ extraKg: 193\.8, frontShare: 0\.6034 \},\s*\};/);
+  assert.match(tool, /const RUNNING = \{\s*'skoda-fabia-rs-rally2-2022': \{ extraKg: 322\.8, frontShare: 0\.5557 \},\s*'fiat-131-abarth-1976': \{ extraKg: 268\.4, frontShare: 0\.5199 \},\s*'mini-cooper-s-1964': \{ extraKg: 193\.8, frontShare: 0\.6034 \},\s*'peugeot-306-ii-maxi-1997': \{ extraKg: 290\.0, frontShare: 0\.6279 \},\s*'peugeot-208-rally4': \{ extraKg: 254\.7, frontShare: 0\.5425 \},\s*'lancia-037-evoluzione-2-1984': \{ extraKg: 263\.8, frontShare: 0\.4454 \},\s*'fiat-124-abarth-rally-16v-1974': \{ extraKg: 203\.0, frontShare: 0\.5705 \},\s*\};/);
 });
 
 test('the page loads the shipped data and has no game-file reader of its own', () => {

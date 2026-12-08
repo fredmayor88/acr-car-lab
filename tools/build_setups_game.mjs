@@ -30,6 +30,10 @@ const REPLAY = {
   'skoda-fabia-rs-rally2-2022': { carModel: 'Skoda Fabia RS Rally2' },
   'fiat-131-abarth-1976': { carModel: 'FIAT 131 Abarth' },
   'mini-cooper-s-1964': { carModel: 'Mini Cooper S 1275' },
+  'peugeot-306-ii-maxi-1997': { carModel: 'Peugeot 306 II Maxi Kit' },
+  'peugeot-208-rally4': { carModel: 'Peugeot 208 Rally4' },
+  'lancia-037-evoluzione-2-1984': { carModel: 'Lancia 037' },
+  'fiat-124-abarth-rally-16v-1974': { carModel: 'FIAT Abarth 124 Rally' },
 };
 
 // What a recording of the running game measured about a car, written into it as `car.running`:
@@ -40,10 +44,16 @@ const REPLAY = {
 // hubs, over the cosine of the slope: 3348.7 N on each front spring and 2677.3 N on each rear one.
 // The Fiat 131 Abarth and the Mini Cooper S: the same, from one standstill each on an Alsace
 // tarmac stage (2026-12-08), on each car's untouched `Tarmac · Balanced` setup.
+// The Peugeot 306 Maxi, the Peugeot 208 Rally4, the Lancia 037 and the Fiat 124 Abarth: the same
+// recording date, one standstill each, the last two seconds of it, once the car had settled.
 const RUNNING = {
   'skoda-fabia-rs-rally2-2022': { extraKg: 322.8, frontShare: 0.5557 },
   'fiat-131-abarth-1976': { extraKg: 268.4, frontShare: 0.5199 },
   'mini-cooper-s-1964': { extraKg: 193.8, frontShare: 0.6034 },
+  'peugeot-306-ii-maxi-1997': { extraKg: 290.0, frontShare: 0.6279 },
+  'peugeot-208-rally4': { extraKg: 254.7, frontShare: 0.5425 },
+  'lancia-037-evoluzione-2-1984': { extraKg: 263.8, frontShare: 0.4454 },
+  'fiat-124-abarth-rally-16v-1974': { extraKg: 203.0, frontShare: 0.5705 },
 };
 
 const read = p => JSON.parse(readFileSync(new URL(p, ROOT), 'utf8'));

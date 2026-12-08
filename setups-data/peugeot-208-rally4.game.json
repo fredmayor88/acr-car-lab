@@ -711,6 +711,13 @@
     "thickness": 0.00800000037997961,
     "effRadius": 0.12600000202655792
    }
+  },
+  "running": {
+   "extraKg": 254.7,
+   "frontShare": 0.5425
+  },
+  "replay": {
+   "carModel": "Peugeot 208 Rally4"
   }
  },
  "stages": [

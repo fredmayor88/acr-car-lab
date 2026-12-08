@@ -848,6 +848,13 @@
     "thickness": 0.02539999969303608,
     "effRadius": 0.12600000202655792
    }
+  },
+  "running": {
+   "extraKg": 263.8,
+   "frontShare": 0.4454
+  },
+  "replay": {
+   "carModel": "Lancia 037"
   }
  },
  "stages": [

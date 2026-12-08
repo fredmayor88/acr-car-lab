@@ -870,6 +870,13 @@
     "thickness": 0.009600000455975533,
     "effRadius": 0.10499999672174454
    }
+  },
+  "running": {
+   "extraKg": 203,
+   "frontShare": 0.5705
+  },
+  "replay": {
+   "carModel": "FIAT Abarth 124 Rally"
   }
  },
  "stages": [

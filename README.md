@@ -78,8 +78,9 @@ checked against the running game; what differs on the other cars is listed under
   which the game also accepts. It adds the setup to `CarSetupsDataSaveSlot.sav` as a new entry;
   nothing already in the file changes. The page then shows the setup just saved (its values are
   no longer unsaved changes).
-- **Replay a drive** (four cars for now: the Lancia Stratos, the Skoda Fabia RS Rally2, the Fiat 131 Abarth and the
-  Mini Cooper S; every other car's page says so and asks the
+- **Replay a drive** (eight cars for now: the Lancia Stratos, the Lancia 037, the Skoda Fabia RS Rally2, the Fiat
+  131 Abarth, the Fiat 124 Abarth, the Mini Cooper S, the Peugeot 306 Maxi and the Peugeot 208
+  Rally4; every other car's page says so and asks the
   app nothing): a row under the 3D view, part of its panel. While the game runs, the [companion
   app](#companion-app) keeps the last 20 minutes of the game's driving data (15 with app 0.2.0); with the app connected,
   **Replay a drive** lists the drives in it, newest first: the stage, when the drive started, how
@@ -143,15 +144,14 @@ How the numbers are made:
   Toe setting x -sign(where the rod meets the hub, ahead of or behind the wheel). That makes a
   positive value toe-in wherever the rod sits (checked in game on the Stratos, ACR 0.7); the
   kinematics turn it into degrees.
-- **Weight.** Each car carries its data mass, the fuel its data starts it with, and the crew:
-  230.7 kg, measured on the Stratos in the running game (its total, less its data mass and its
-  fuel, plus what its springs hold beyond that at rest) and taken to be the same on every car that was not measured. Three more cars were
-  measured too, each with its own front share of the sprung weight: the Skoda Fabia RS Rally2
-  322.8 kg and 55.6 % (its data says 56.7 %), the Fiat 131 Abarth 268.4 kg and 52.0 % (53.7 %), the
-  Mini Cooper S 193.8 kg and 60.3 % (62.6 %).
-  Less the four hubs, split front to rear by the car's centre of gravity (on a measured car, its
-  measured split), that is what the
-  springs hold (`sprungLoads` in `js/setups/derived.js`).
+- **Weight.** Each car carries its data mass, the fuel its data starts it with, and the crew: 230.7
+  kg, measured on the Stratos in the running game (its total, less its data mass and its fuel, plus
+  what its springs hold beyond that at rest) and taken to be the same on every car that was not
+  measured. Seven more cars were measured too, each with its own weight (193.8 to 322.8 kg) and its
+  own front share of the sprung weight; the table "Cars measured in the running game" in
+  [`research/game-assumptions.md`](research/game-assumptions.md) has each car's numbers. Less the
+  four hubs, split front to rear by the car's centre of gravity (on a measured car, its measured
+  split), that is what the springs hold (`sprungLoads` in `js/setups/derived.js`).
 - **Ride height** follows the game's code (`research/game-files/FINDINGS.md`): the spring's free
   length is its design length, the adjuster ring is the spring seat (it moves neither the damper
   nor the stops), and the car rests where springs and stops hold its weight. Ride height is the
