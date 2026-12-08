@@ -19,7 +19,7 @@ const VIEWS = {
 };
 
 const DIST = 5.6; // the camera's distance when the view opens and after 3D, Front and Side (m)
-const DIST_TOP = 10; // the Top view looks from further, so that the whole car with its brake lights fits with a margin
+const DIST_TOP = 12; // the Top view looks from further, so that the whole car with its brake lights fits with a margin
 
 function rotY(a) { const c = Math.cos(a), s = Math.sin(a); return p => [c * p[0] + s * p[2], p[1], -s * p[0] + c * p[2]]; }
 function rotZ(a) { const c = Math.cos(a), s = Math.sin(a); return p => [c * p[0] - s * p[1], s * p[0] + c * p[1], p[2]]; }

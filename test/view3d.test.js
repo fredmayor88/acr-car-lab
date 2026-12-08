@@ -284,14 +284,14 @@ test('the view keeps where it looks while a pose is drawn', () => {
   assert.deepEqual(view.target, [0, 0.3, (L.zf + L.zr) / 2]);
 });
 
-test('the wireframe opens at distance 5.6, and 3D, Front and Side return to it (Top 10)', () => {
+test('the wireframe opens at distance 5.6, and 3D, Front and Side return to it (Top 12)', () => {
   globalThis.window ??= {};
   globalThis.ResizeObserver ??= class { observe() {} };
   const canvas = { getContext: () => ({}), addEventListener() {}, clientWidth: 0, clientHeight: 0 };
   const view = new View3D(canvas);
   view.draw = () => {};
   assert.equal(view.cam.dist, 5.6);
-  for (const [name, dist] of [['three', 5.6], ['front', 5.6], ['side', 5.6], ['top', 10], ['three', 5.6]]) {
+  for (const [name, dist] of [['three', 5.6], ['front', 5.6], ['side', 5.6], ['top', 12], ['three', 5.6]]) {
     view.zoom(2);
     view.setView(name);
     assert.equal(view.cam.dist, dist, name);
