@@ -960,6 +960,42 @@ test('slideScale: the largest sideways speed, up to the next ring, at least 20; 
   assert.equal(slideRing(100), 20);
 });
 
+test('drive round 52: slideScale with the chart\'s aspect grows the edge until no moment going forwards is pinned at a side border', () => {
+  const pts = (side, ahead) => ({ step: 0.05, side: Float32Array.from(side), ahead: Float32Array.from(ahead) });
+  const r60 = Math.PI / 3;
+  // the largest |side| is 30 (straight sideways at 80 km/h ahead); one moment at 60 degrees with |side| 28
+  const drive = pts([30, 5, -28, 0], [80, 50, 28 / Math.tan(r60), 100]);
+  const ring = v => { const step = slideRing(v); return Math.max(20, Math.ceil(v / step - 1e-9) * step); };
+  // without an aspect (0, negative, not a number, left out): as today
+  for (const a of [undefined, 0, -1.4, NaN]) assert.equal(slideScale(drive, a), 30, `aspect ${a}`);
+  // the two sizes: [W, H] of the canvas, the fan 106 px up and 73 px to each side (small), 256 and 148 (big)
+  for (const [W, H, want] of [[150, 128, 40], [300, 278, 50]]) {
+    const cx = W / 2, cy = H - 14, aspect = (cy - 8) / (W / 2 - 2);
+    const edge = slideScale(drive, aspect);
+    assert.equal(edge, ring(28 * Math.sin(r60) * aspect), `${W}: the next ring at or above 28 sin 60 x aspect`);
+    assert.equal(edge, want, `${W}`);
+    // with that edge every moment's sideways part fits inside the picture: none is clamped in x
+    for (let p = 0; p < drive.side.length; p++) {
+      const s = drive.side[p], f = drive.ahead[p], h = Math.hypot(s, f), ux = h ? s / h * Math.abs(s) : 0;
+      assert.ok(Math.abs(ux) * (cy - 8) / edge <= W / 2 - 2 + 1e-9, `${W}: moment ${p} inside`);
+      assert.ok(cx + Math.abs(ux) * (cy - 8) / edge <= W - 2 + 1e-9);
+    }
+  }
+  // a moment going backwards (ahead under 0) does not raise the edge: it stays pinned on the base line
+  const back = pts([30, -28], [80, -28 / Math.tan(r60)]);
+  assert.equal(slideScale(back, 256 / 148), 30);
+  // a point that is not a number is left out of the new part too
+  assert.equal(slideScale(pts([30, NaN], [80, 1]), 256 / 148), 30);
+  // the ring step follows the result: over 50 the rings are 20 apart
+  const big = pts([45], [45 / Math.tan(70 * Math.PI / 180)]);
+  const v = Math.abs(big.side[0]) / Math.hypot(big.side[0], big.ahead[0]) * Math.abs(big.side[0]) * (256 / 148);
+  assert.ok(v > 60 && v < 80, `${v}`);
+  assert.equal(slideScale(big, 256 / 148), 80);
+  assert.equal(slideScale(big), 50, 'without the aspect: 45 up to 50');
+  // when |side| itself is larger than its part times the aspect, |side| decides
+  assert.equal(slideScale(pts([33.5], [0]), 0.5), 40);
+});
+
 test('sidewaysScore: the sum of the slides\' scores, a total; the angle and the speed count', () => {
   const dir = deg => [Math.sin(deg * DEG), 0, Math.cos(deg * DEG)];
   // 1201 records of 0.05 s: 60 s, the whole drive one slide at a constant angle (smooth 1):

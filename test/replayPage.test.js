@@ -1325,7 +1325,9 @@ test('drive round 42: drawMoment marks the sideways pieces with ggSpan, drawn or
   assert.match(src, /\bslide: null\b/);
   const st = body('slideState');
   assert.match(st, /slidePoints\(cols\)/);
-  assert.match(st, /slideScale\(pts\)/);
+  // round 52: the edge is worked out by drawSlide for the size drawn, not here
+  assert.match(st, /edge: null/);
+  assert.doesNotMatch(st, /slideScale\(/);
   assert.match(st, /sidewaysScore\(cols\)/);
   // a piece is marked even when the box is hidden, but nothing is measured then
   const m = body('markSlide');
@@ -1717,4 +1719,32 @@ test('drive round 52: the README names the two pedal bars', () => {
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
   assert.ok(readme.includes('Two bars next to the car show the pedals: red the brake, green the throttle'));
   assert.ok(readme.includes('**Pedals**'));
+});
+
+// ------------------------------------------------------------------ round 52: the sideways chart's edge
+
+test('drive round 52: the sideways chart takes its edge with the aspect of the size drawn, again when the size changes', () => {
+  // the aspect: the fan's height over the half width the picture offers, as slideXY places a moment
+  const line = src.slice(src.indexOf('const slideAspect'), src.indexOf('\n', src.indexOf('const slideAspect')));
+  assert.match(line, /^const slideAspect = \(W, H\) => \(H - 14 - 8\) \/ \(W \/ 2 - 2\);$/);
+  const aspect = new Function(`${line}\nreturn slideAspect;`)();
+  assert.equal(aspect(150, 128), 106 / 73, 'small: 106 px up, 73 px to each side');
+  assert.equal(aspect(300, 278), 256 / 148, 'big: 256 px up, 148 px to each side');
+  const xy = src.slice(src.indexOf('const slideXY'), src.indexOf('\n};\n', src.indexOf('const slideXY')));
+  assert.match(xy, /cx = W \/ 2, cy = H - 14, k = \(cy - 8\) \/ edge/, 'the same cy and k as slideXY');
+  assert.match(xy, /Math\.min\(W - 2, /, 'the clamp stays as a guard');
+  // drawSlide: when the size drawn is not the one the edge was worked out for, the edge is worked out again
+  // and both layers are drawn again with it; before the layers, the rings and the moment use it
+  const g = body('drawSlide');
+  assert.match(g, /if \(sl\.W !== W \|\| sl\.H !== H\) \{\s*sl\.edge = slideScale\(pts, slideAspect\(W, H\)\);\s*sl\.stale = sl\.cloudStale = true;\s*\}/);
+  const at = g.indexOf('sl.edge = slideScale(');
+  assert.ok(at > g.indexOf('const W = ') || at > g.indexOf('W = c.clientWidth'), 'with the size as drawn');
+  assert.ok(at < g.indexOf("layer('cloud'") && at < g.indexOf("layer('off'"), 'before the layers are rebuilt');
+  assert.ok(at < g.indexOf('const { edge } = sl;'), 'the edge is read after it is worked out');
+  assert.ok(g.indexOf('const { edge } = sl;') < g.indexOf('const layer = '), 'the layers use it');
+  assert.ok(at < g.indexOf('sl.W = W; sl.H = H;'), 'the size is kept after');
+  // once per size, not at every frame: the only call of slideScale in the page
+  assert.equal([...src.matchAll(/slideScale\(/g)].length, 1);
+  // the size button and a resize reach drawSlide with the new size
+  assert.match(body('setSlideSize'), /drawSlide\(\);/);
 });

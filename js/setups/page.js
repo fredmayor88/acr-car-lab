@@ -2494,11 +2494,12 @@ function setGGSize(big, keep = true) {
 // offscreen canvases, the same marking of pieces. Under the canvas, the score of the whole drive.
 
 /** The chart's state for the run: the pieces (slidePoints), the edge, the score, the marks, the
- *  offscreen canvases and what they are drawn for. Made when the first moment is drawn. */
+ *  offscreen canvases and what they are drawn for. Made when the first moment is drawn. The edge is
+ *  worked out by drawSlide, for the size the chart is drawn at (W and H). */
 function slideState(cols) {
   if (RP.slide?.cols === cols) return RP.slide;
   const pts = slidePoints(cols);
-  return RP.slide = { cols, pts, edge: slideScale(pts), score: sidewaysScore(cols), seen: new Uint8Array(pts.side.length),
+  return RP.slide = { cols, pts, edge: null, score: sidewaysScore(cols), seen: new Uint8Array(pts.side.length),
     time: null, index: 0, off: null, cloud: null, stale: true, cloudStale: true };
 }
 
@@ -2515,6 +2516,9 @@ const slideXY = (side, ahead, W, H, edge) => {
   const ux = h > 0 ? sx / h * d : 0, uy = h > 0 ? sy / h * d : 0;
   return [Math.max(2, Math.min(W - 2, cx + ux * k)), Math.max(2, Math.min(cy, cy - uy * k))];
 };
+/** The fan's height over the half width the picture offers, in slideXY's terms ((cy - 8) / (W / 2 - 2)): with
+ *  the edge slideScale gives for it, no moment going forwards is clamped at a side border. */
+const slideAspect = (W, H) => (H - 14 - 8) / (W / 2 - 2);
 
 /** Piece p is shown from now on: marked, and added to the offscreen canvas when that is current. */
 function markSlide(sl, p) {
@@ -2546,7 +2550,14 @@ function drawSlide() {
     c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
   }
   const css = getComputedStyle(c), col = name => css.getPropertyValue(name).trim();
-  const { edge, pts } = sl;
+  const { pts } = sl;
+  // the edge, for the size drawn: worked out again when the size changes (the size button, a resize), and then
+  // the rings, their numbers and both layers are drawn with it
+  if (sl.W !== W || sl.H !== H) {
+    sl.edge = slideScale(pts, slideAspect(W, H));
+    sl.stale = sl.cloudStale = true;
+  }
+  const { edge } = sl;
   // the two layers, rebuilt from the marks (or every piece) when stale or of another size
   const sized = k => sl[k] && sl[k].width === c.width && sl[k].height === c.height;
   const layer = (k, colour, alpha, each) => {

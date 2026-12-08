@@ -773,12 +773,23 @@ export function slideRing(edge) {
 }
 
 /** The sideways chart's edge in km/h of sideways speed: the largest |side| of the points, rounded
- *  up to the next ring (see slideRing), at least 20. A point that is not a number is left out. */
-export function slideScale(points) {
+ *  up to the next ring (see slideRing), at least 20. A point that is not a number is left out.
+ *  aspect: the fan's height divided by the half width the picture offers ((cy - 8) / (W / 2 - 2) in
+ *  the page's slideXY). With an aspect above 0 the edge is also at least the largest |ux| x aspect over
+ *  the points going forwards (ahead 0 or more), ux = side / hypot(side, ahead) x |side| being the
+ *  moment's sideways part on the chart: then no such moment reaches a side border. The rounding to a
+ *  ring applies to the larger of the two. A point going backwards stays out of it (the chart pins it
+ *  on its base line). */
+export function slideScale(points, aspect = 0) {
   let top = 0;
+  const wide = aspect > 0; // false for 0, a negative value and one that is not a number
   for (let k = 0; k < points.side.length; k++) {
-    const r = Math.abs(points.side[k]);
+    const s = points.side[k], r = Math.abs(s);
     if (Number.isFinite(r) && r > top) top = r;
+    const f = points.ahead[k];
+    if (!wide || !(f >= 0)) continue;
+    const h = Math.hypot(s, f), across = h > 0 ? r / h * r * aspect : 0;
+    if (Number.isFinite(across) && across > top) top = across; // a side that is not a number gives none
   }
   const step = slideRing(top);
   return Math.max(20, Math.ceil(top / step - 1e-9) * step);
