@@ -2,11 +2,12 @@
 // tools/build_setups_game.mjs from the local install. The page itself never reads game files.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, openAsBlob, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, openAsBlob, readFileSync, readdirSync, statSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 
 const json = p => JSON.parse(readFileSync(p, 'utf8'));
-const slugs = readdirSync('setups-data').filter(n => /^[a-z0-9-]+\.json$/.test(n)).map(n => n.slice(0, -5));
+const slugs = readdirSync('setups-data').filter(n => /^[a-z0-9-]+\.json$/.test(n) && n !== 'replay-cars.json').map(n => n.slice(0, -5));
 
 test('every car with setups data ships its game data, for the same game version', () => {
   assert.ok(slugs.length >= 1);
@@ -123,4 +124,47 @@ test('the shipped game data is what the reader gets from the installed game', { 
       `${slug}: the install differs from the shipped data; run node tools/build_setups_game.mjs`);
     assert.deepEqual(json(`setups-data/${slug}.game.json`).stages, await loadStages(paks, schemas), `${slug}: stages`);
   }
+});
+
+test('drive round 77: setups-data/replay-cars.json holds every carModel of the REPLAY table with the pages that take it', () => {
+  const raw = readFileSync('setups-data/replay-cars.json', 'utf8');
+  assert.ok(raw.endsWith('}\n') && !raw.includes('\r'), 'LF, a final newline');
+  const index = JSON.parse(raw);
+  const keys = Object.keys(index);
+  assert.deepEqual(keys, [...keys].sort(), 'keys sorted');
+  const cars = json('data/index.json').cars;
+  const expected = {};
+  for (const { slug, name } of cars) {
+    const file = `setups-data/${slug}.game.json`;
+    if (!existsSync(file)) continue;
+    const replay = json(file).car.replay;
+    if (replay) (expected[replay.carModel] ??= []).push({ slug, name });
+  }
+  assert.deepEqual(index, expected);
+  assert.equal(index['Lancia Delta S4'].length, 2);
+  assert.deepEqual(index['Lancia Delta S4'].map(c => c.slug), ['lancia-delta-s4-1986', 'lancia-delta-s4-evo2-italtecnica-2021']);
+  assert.ok(Object.keys(index).length >= 19);
+});
+
+test('drive round 77: the tool writes the index before it needs the game, and the car list leaves it out', () => {
+  const tool = readFileSync('tools/build_setups_game.mjs', 'utf8');
+  assert.ok(tool.includes('replay-cars.json'));
+  assert.ok(tool.indexOf('replay-cars.json') < tool.indexOf('No game install at'), 'before the game folder is looked for');
+  assert.ok(tool.includes("'--replay-cars'"), 'a flag that writes the index alone');
+  assert.ok(!slugs.includes('replay-cars'));
+});
+
+test('drive round 77: --replay-cars rewrites the index alone, with no game install and no game file touched', () => {
+  const before = readFileSync('setups-data/replay-cars.json', 'utf8');
+  const gameFiles = readdirSync('setups-data').filter(n => n.endsWith('.game.json'));
+  const stamps = gameFiles.map(n => statSync(`setups-data/${n}`).mtimeMs);
+  const r = spawnSync(process.execPath, ['tools/build_setups_game.mjs', '--replay-cars', '--paks', 'no-such-folder'], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(readFileSync('setups-data/replay-cars.json', 'utf8'), before);
+  assert.deepEqual(gameFiles.map(n => statSync(`setups-data/${n}`).mtimeMs), stamps);
+  // a run for cars still needs the game
+  const need = spawnSync(process.execPath, ['tools/build_setups_game.mjs', '--paks', 'no-such-folder'], { encoding: 'utf8' });
+  assert.notEqual(need.status, 0);
+  assert.match(need.stderr, /No game install at no-such-folder/);
+  assert.equal(readFileSync('setups-data/replay-cars.json', 'utf8'), before);
 });

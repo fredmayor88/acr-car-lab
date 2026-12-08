@@ -10,8 +10,10 @@
 // with the game installed:
 //
 //   node tools/build_setups_game.mjs [slug ...] [--paks <Paks folder>]
+//   node tools/build_setups_game.mjs --replay-cars
 //
-// With no slug, every car in setups-data/.
+// With no slug, every car in setups-data/. Every run first writes setups-data/replay-cars.json (below), which
+// needs neither the game nor a slug; `--replay-cars` writes only that file and stops, on a machine without the game.
 import { existsSync, openAsBlob, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -20,7 +22,7 @@ const args = process.argv.slice(2);
 const at = args.indexOf('--paks');
 const PAKS = at >= 0 ? args.splice(at, 2)[1]
   : 'C:/Program Files (x86)/Steam/steamapps/common/Assetto Corsa Rally/acr/Content/Paks';
-if (!existsSync(PAKS)) throw new Error(`No game install at ${PAKS}: pass --paks <the Paks folder>`);
+const onlyIndex = args.includes('--replay-cars');
 
 // The cars whose page offers the replay of a recorded drive, with the car's name as the game's
 // recordings give it (`carModel`). Not read from the game: switched on per car once a recording of
@@ -116,8 +118,23 @@ const RUNNING = {
 };
 
 const read = p => JSON.parse(readFileSync(new URL(p, ROOT), 'utf8'));
+
+// setups-data/replay-cars.json: for every `carModel` of REPLAY, the pages that take it (slug, and the site's name for
+// the car from data/index.json), in that file's order; keys sorted. The page reads it to point a drive of another car to
+// that car's page. It depends on REPLAY and data/index.json only, so it is written on every run before the game is
+// looked for, and a run for it changes no <slug>.game.json.
+const replayCars = {};
+for (const { slug, name } of read('data/index.json').cars) {
+  if (REPLAY[slug]) (replayCars[REPLAY[slug].carModel] ??= []).push({ slug, name });
+}
+writeFileSync(new URL('setups-data/replay-cars.json', ROOT),
+  JSON.stringify(Object.fromEntries(Object.keys(replayCars).sort().map(k => [k, replayCars[k]])), null, 1) + '\n');
+console.log(`setups-data/replay-cars.json: ${Object.keys(replayCars).length} carModels`);
+if (onlyIndex) process.exit(0);
+
+if (!existsSync(PAKS)) throw new Error(`No game install at ${PAKS}: pass --paks <the Paks folder>`);
 const slugs = args.length ? args
-  : readdirSync(new URL('setups-data/', ROOT)).filter(n => /^[a-z0-9-]+\.json$/.test(n)).map(n => n.slice(0, -5));
+  : readdirSync(new URL('setups-data/', ROOT)).filter(n => /^[a-z0-9-]+\.json$/.test(n) && n !== 'replay-cars.json').map(n => n.slice(0, -5));
 
 const { decompress } = await import('../vendor/ooz-wasm/index.js');
 const { Paks, loadCar, loadStages } = await import('../js/game/gameData.js');

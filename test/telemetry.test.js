@@ -1789,3 +1789,60 @@ test('mapPick: on a thinned line the time is within one metre of path of the ans
     assert.ok(Math.abs(f.time - t.time) <= 1, `point ${k}: ${f.time} vs ${t.time}`);
   }
 });
+
+// Drive round 77: a drive of another car in the list points to that car's page
+import { otherCarLine } from '../js/setups/telemetry.js';
+const flat = line => line.map(p => p.text).join('');
+const OLD = m => `${m}: replay is not available for this car yet.`;
+
+test('otherCarLine: one page that takes the carModel gives the line with one link', () => {
+  const index = { 'Audi Quattro Gr4': [{ slug: 'audi-quattro-gr4-1981', name: 'Audi Quattro Gr4 1981' }] };
+  const line = otherCarLine('Audi Quattro Gr4', index, 'skoda-fabia-rs-rally2-2022');
+  assert.equal(flat(line), "Audi Quattro Gr4: open this drive on that car's page");
+  assert.deepEqual(line, [
+    { text: 'Audi Quattro Gr4: open this drive on ' },
+    { text: "that car's page", slug: 'audi-quattro-gr4-1981' },
+  ]);
+});
+
+test('otherCarLine: two pages share the carModel: each name is a link, the words stay plain', () => {
+  const index = { 'Lancia Delta S4': [
+    { slug: 'lancia-delta-s4-1986', name: 'Lancia Delta S4 1986' },
+    { slug: 'lancia-delta-s4-evo2-italtecnica-2021', name: 'Lancia Delta S4 Evo2 Italtecnica 2021' },
+  ] };
+  const line = otherCarLine('Lancia Delta S4', index, 'audi-quattro-gr4-1981');
+  assert.equal(flat(line), "Lancia Delta S4: open this drive on that car's page: Lancia Delta S4 1986 or Lancia Delta S4 Evo2 Italtecnica 2021");
+  assert.deepEqual(line.filter(p => p.slug).map(p => [p.text, p.slug]), [
+    ['Lancia Delta S4 1986', 'lancia-delta-s4-1986'],
+    ['Lancia Delta S4 Evo2 Italtecnica 2021', 'lancia-delta-s4-evo2-italtecnica-2021'],
+  ]);
+});
+
+test('otherCarLine: three pages are joined by ", " and a last " or "', () => {
+  const index = { X: [{ slug: 'a', name: 'A' }, { slug: 'b', name: 'B' }, { slug: 'c', name: 'C' }] };
+  assert.equal(flat(otherCarLine('X', index, 'z')), "X: open this drive on that car's page: A, B or C");
+});
+
+test('otherCarLine: an unknown carModel or a missing index gives the old line, unlinked', () => {
+  const index = { 'Audi Quattro Gr4': [{ slug: 'audi-quattro-gr4-1981', name: 'Audi Quattro Gr4 1981' }] };
+  for (const idx of [index, {}, undefined, null]) {
+    const line = otherCarLine('Unknown Car', idx, 'z');
+    assert.deepEqual(line, [{ text: OLD('Unknown Car') }]);
+  }
+  assert.deepEqual(otherCarLine('Audi Quattro Gr4', undefined, 'z'), [{ text: OLD('Audi Quattro Gr4') }]);
+  assert.deepEqual(otherCarLine('Audi Quattro Gr4', { 'Audi Quattro Gr4': [] }, 'z'), [{ text: OLD('Audi Quattro Gr4') }]);
+});
+
+test('otherCarLine: this page is never linked', () => {
+  const index = { 'Lancia Delta S4': [
+    { slug: 'lancia-delta-s4-1986', name: 'Lancia Delta S4 1986' },
+    { slug: 'lancia-delta-s4-evo2-italtecnica-2021', name: 'Lancia Delta S4 Evo2 Italtecnica 2021' },
+  ] };
+  const line = otherCarLine('Lancia Delta S4', index, 'lancia-delta-s4-1986');
+  assert.ok(!line.some(p => p.slug === 'lancia-delta-s4-1986'));
+  assert.equal(flat(line), "Lancia Delta S4: open this drive on that car's page");
+  assert.deepEqual(line.filter(p => p.slug).map(p => p.slug), ['lancia-delta-s4-evo2-italtecnica-2021']);
+  // only itself: nothing to point to
+  const own = { A: [{ slug: 'me', name: 'Me' }] };
+  assert.deepEqual(otherCarLine('A', own, 'me'), [{ text: OLD('A') }]);
+});

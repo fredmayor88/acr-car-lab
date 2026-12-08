@@ -828,3 +828,4 @@ body.vresizing,body.vresizing *{cursor:ns-resize !important;user-select:none}
 .replaylist .t{font-weight:600;color:var(--fg-strong)}
 .replaylist .s{font-size:11.5px;color:var(--muted-text)}
 .replaylist li.other .s:last-child{display:block;margin-top:2px}
+.replaylist li.other a{color:var(--link-text);text-decoration:underline;text-decoration-color:var(--link-line)}

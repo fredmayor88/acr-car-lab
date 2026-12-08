@@ -84,7 +84,7 @@ checked against the running game; what differs on the other cars is listed under
   minutes of the game's driving data (15 with app 0.2.0); with the app connected,
   **Replay a drive** lists the drives in it, newest first: the stage, when the drive started, how
   long it took and how far it went (a pause in the game is left out; a drive of another car is
-  listed but cannot be loaded here). A loaded drive plays, forward or backwards, in the 3D view in
+  listed with a link to that car's page). A loaded drive plays, forward or backwards, in the 3D view in
   slow motion (0.02× to 1×, 0.25× at first): each wheel's travel, the front wheels' steering, the
   body's pitch and roll, the ground each wheel ran on (coloured where a wheel was in the air or on
   its bump stop), an arrow for the direction of travel with the slide angle at its tip, a second
@@ -276,6 +276,9 @@ Both data files are built on a machine with the game installed, in this order:
 2. `node tools/build_setups_game.mjs`: `setups-data/<slug>.game.json` (the car itself), with the
    same reader the tests check against the Python decode. `test/setupsGame.test.js` fails when
    the install no longer matches the shipped file.
+   It also writes `setups-data/replay-cars.json` (each `carModel` of its replay table, with the
+   pages that take it, for the link in the list of drives); `--replay-cars` writes only that file,
+   without the game.
 3. `python tools/car-lab/export_car_data.py --pages`: each car's `<slug>/setups/index.html` and
    the Setups tab on its gearing page.
 

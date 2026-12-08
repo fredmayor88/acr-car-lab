@@ -19,7 +19,7 @@ import { addSetup, listSetups, parseSave, serializeSave, valuesFromSave } from '
 import { connectFailure, createCompanion, permissionState, refusalText, saveChanged, saveThrough,
   connectsOnLoad, watchPermission } from './companion.js';
 import * as store from './store.js';
-import { RECORD_BYTES, columns, driveLine, drives, noDriveText, dragSpan, followSpan, gAt, gearText, ggClamp, ggPoints, ggScale, ggSpan, ground, join, mapAround, mapPick, marks, keyForReplay, typingIn, mapPan, mapReach, mapZoom, panSpan, playKey,
+import { RECORD_BYTES, columns, driveLine, drives, noDriveText, otherCarLine, dragSpan, followSpan, gAt, gearText, ggClamp, ggPoints, ggScale, ggSpan, ground, join, mapAround, mapPick, marks, keyForReplay, typingIn, mapPan, mapReach, mapZoom, panSpan, playKey,
   playStep, sidewaysScore, slideAt, slidePoints, slideBlock, slideRing, slideScale, slides, speedStep, travel, wheelStates, wheelTurns, zoomSpan } from './telemetry.js';
 import { DRIVE_FILE_EXT, DriveFileError, decodeDrive, driveFileName, encodeDrive, readDriveSetup } from './drivefile.js';
 import { acceptedValues, driveSetupChoice, driveSetupOwn } from './drivesetup.js';
@@ -77,6 +77,11 @@ const signed = (x, d = 0) => {
 
 // ------------------------------------------------------------------ boot
 
+const json = path => fetch(new URL(path, SITE)).then(r => {
+  if (!r.ok) throw new Error(`${path}: ${r.status}`);
+  return r.json();
+});
+
 const SAVES_PATH = '%LOCALAPPDATA%\\acr\\Saved\\SaveGames';
 const SAVE_FILE = 'CarSetupsDataSaveSlot.sav';
 
@@ -84,10 +89,6 @@ async function boot() {
   // the page keeps the edited field in place itself (anchored); the browser's own scroll
   // anchoring would compensate a second time
   document.documentElement.style.overflowAnchor = 'none';
-  const json = path => fetch(new URL(path, SITE)).then(r => {
-    if (!r.ok) throw new Error(`${path}: ${r.status}`);
-    return r.json();
-  });
   const [data, game] = await Promise.all([json(`setups-data/${slug}.json`), json(`setups-data/${slug}.game.json`)]);
   S.data = data;
   // read before the first pick, which would otherwise replace it
@@ -1881,6 +1882,16 @@ function replayLines() {
   ];
 }
 
+// The pages that replay each carModel (setups-data/replay-cars.json), for the line of another car's drive. Asked once,
+// the first time the list holds such a drive; until it arrives, or if it cannot be fetched, the line says the replay is
+// not available. No error text and no retry.
+const RC = { index: undefined, asked: false };
+function askReplayCars() {
+  if (RC.asked) return;
+  RC.asked = true;
+  json('setups-data/replay-cars.json').then(index => { RC.index = index; renderReplayBar(); }, () => {});
+}
+
 /** The drives under the button: loading, the app too old, none, or one line each. */
 function replayList() {
   if (RL.progress !== null) return h('p', { class: 'replayline', id: 'replayprogress', role: 'status' }, progressText());
@@ -1895,8 +1906,11 @@ function replayList() {
   return h('ul', { class: 'replaylist' }, ...RL.drives.map(d => {
     const line = [h('span', { class: 't' }, d.track), h('span', { class: 's' }, ` · ${driveLine(d, now)}`)];
     if (d.carModel !== S.game.replay.carModel) {
-      // another car's run: listed, with its name, but it cannot be loaded here
-      return h('li', { class: 'other' }, ...line, h('span', { class: 's' }, `${d.carModel}: replay is not available for this car yet.`));
+      // another car's run: listed, with its name, but it cannot be loaded here: a link to the page that can
+      askReplayCars();
+      const parts = otherCarLine(d.carModel, RC.index, slug)
+        .map(p => p.slug ? h('a', { href: new URL(`${p.slug}/setups/`, SITE).href }, p.text) : p.text);
+      return h('li', { class: 'other' }, ...line, h('span', { class: 's' }, ...parts));
     }
     return h('li', {}, h('button', { type: 'button', onclick: () => loadDrive(d) }, ...line));
   }));

@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const src = readFileSync(new URL('../js/setups/page.js', import.meta.url), 'utf8');
+const tele = readFileSync(new URL('../js/setups/telemetry.js', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../app.css', import.meta.url), 'utf8');
 
 /** A top-level function's source, from `function name(` to its closing brace at column 0. */
@@ -27,7 +28,8 @@ test('every text of the replay is the approved wording, exactly', () => {
     'Close',
   ]) assert.ok(src.includes(`'${text}'`), text);
   // the ones with a value in them
-  assert.match(src, /`\$\{[^`]+\}: replay is not available for this car yet\.`/);
+  // the line of another car's drive: its fallback sentence lives with the function that builds the line
+  assert.ok(tele.includes('`${carModel}: replay is not available for this car yet.`'));
   assert.match(src, /`Drawn with the setup and tyres selected here: "\$\{[^`]+\}", \$\{[^`]+\}\. Select what you drove in this run\.`/);
   // the wording the owner replaced does not come back
   for (const gone of ['It fits this recording', 'the springs sit', 'no standstill to check', 'It does not fit this recording']) {
@@ -2687,4 +2689,40 @@ test('the sentence of an empty list comes from what the app says it keeps, not f
   assert.match(src, /RL\.keepSeconds = index\.keepSeconds/);
   assert.ok(!src.includes('keeps the last 15 minutes'));
   assert.ok(!src.includes('No drive recorded yet.'), 'the sentence lives in telemetry.js');
+});
+
+test('drive round 77: a drive of another car links to that cars page, from an index fetched once', () => {
+  assert.match(src, /import \{[^}]*\botherCarLine\b[^}]*\} from '\.\/telemetry\.js'/);
+  const list = body('replayList');
+  // the line comes from the pure function, with this page's own slug, and the old text is not built here
+  assert.match(list, /otherCarLine\(d\.carModel, [^,]+, slug\)/);
+  assert.ok(!src.includes('replay is not available for this car yet.`'), 'the fallback sentence lives in telemetry.js');
+  // a link is an ordinary one in the same tab to /<slug>/setups/, built from SITE like the page's fetches
+  assert.match(list, /h\('a', \{ href: new URL\(`\$\{p\.slug\}\/setups\/`, SITE\)\.href \}, p\.text\)/);
+  assert.ok(!/target:\s*'_blank'/.test(list));
+  assert.ok(!/trackEvent\(/.test(list), 'the link is not tracked');
+  // fetched once, through json(), the first time the list holds a drive of another car; no error text, no retry
+  assert.equal([...src.matchAll(/json\('setups-data\/replay-cars\.json'\)/g)].length, 1);
+  const ask = body('askReplayCars');
+  assert.match(ask, /if \(RC\.asked\) return;\s*RC\.asked = true;/);
+  assert.match(ask, /json\('setups-data\/replay-cars\.json'\)\.then\(/);
+  assert.match(ask, /renderReplayBar\(\)/, 'drawn again when it arrives');
+  assert.ok(!/setTimeout|retry/i.test(ask));
+  const other = list.slice(list.indexOf('d.carModel !== S.game.replay.carModel'));
+  assert.ok(other.indexOf('askReplayCars()') > 0 && other.indexOf('askReplayCars()') < other.indexOf('otherCarLine('));
+  // the fetch helper is the page's own, shared with boot()
+  assert.match(src, /\nconst json = path => fetch\(new URL\(path, SITE\)\)/);
+  assert.equal([...src.matchAll(/const json = path =>/g)].length, 1);
+  // a link in that line looks like the page's other links
+  assert.match(css, /\.replaylist li\.other a\{color:var\(--link-text\);text-decoration:underline;text-decoration-color:var\(--link-line\)\}/);
+  // the two lines that stay
+  assert.ok(src.includes('This drive was recorded with another car: ${drive.carModel}.'));
+  assert.ok(src.includes("'Replay is not available for this car yet.'"));
+});
+
+test('drive round 77: the README says a drive of another car is listed with a link to that car\'s page', () => {
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
+  assert.ok(readme.includes("a drive of another car is listed with a link to that car's page)"));
+  assert.ok(!readme.includes('listed but cannot be loaded here'));
+  assert.ok(readme.includes('`setups-data/replay-cars.json`'));
 });

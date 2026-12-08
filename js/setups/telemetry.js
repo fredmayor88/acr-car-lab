@@ -237,6 +237,24 @@ export function noDriveText(keepSeconds) {
     : 'No drive recorded yet. The companion app keeps the newest driving while the game runs.';
 }
 
+/** The line after a drive of another car in the list. index: setups-data/replay-cars.json (carModel -> the pages
+ *  that take it, [{ slug, name }]), or nothing while it is not there; ownSlug: this page, never linked.
+ *  -> parts to show in a row: { text } plain, { text, slug } a link to that car's Setups page. One page that takes the
+ *  carModel: "<carModel>: open this drive on <that car's page>"; two or more: "<carModel>: open this drive on that car's
+ *  page: <name> or <name>" (names joined by ", ", the last by " or "). No page to point to: the old sentence. */
+export function otherCarLine(carModel, index, ownSlug) {
+  const pages = (Array.isArray(index?.[carModel]) ? index[carModel] : []).filter(c => c.slug !== ownSlug);
+  if (!pages.length) return [{ text: `${carModel}: replay is not available for this car yet.` }];
+  const head = `${carModel}: open this drive on `;
+  if (pages.length === 1) return [{ text: head }, { text: "that car's page", slug: pages[0].slug }];
+  const parts = [{ text: `${head}that car's page: ` }];
+  pages.forEach((c, i) => {
+    if (i > 0) parts.push({ text: i === pages.length - 1 ? ' or ' : ', ' });
+    parts.push({ text: c.name, slug: c.slug });
+  });
+  return parts;
+}
+
 /** One line of the list, without the stage name. started: Date, nowDate: Date.
  *  -> 'started 14:05 (6 min ago) · 1:22 · 1.3 km' | 'started 14:05 (6 min ago) · still driving · 1.3 km' */
 export function driveLine(drive, nowDate, timeText = d => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })) {
