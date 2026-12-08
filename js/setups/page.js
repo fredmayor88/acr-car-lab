@@ -2464,9 +2464,10 @@ function setGGSize(big, keep = true) {
 
 // ------------------------------------------------------------------ the sideways chart
 //
-// The car's nose points up and sits at the bottom middle. A dot is where the car really goes (its
-// speed split along the direction of travel, slideAt): to the left when it slides left, farther
-// from the bottom when it is faster. Built like the g-g chart: the same three layers, the same
+// The car's nose points up and sits at the bottom middle. A dot is at the slide angle (the direction
+// the car really goes, from slideAt) and as far from the car as its sideways speed, in km/h. The chart
+// is mirrored, so a slide in a left turn is on the left and one in a right turn on the right (see
+// slideXY). Built like the g-g chart: the same three layers, the same
 // offscreen canvases, the same marking of pieces. Under the canvas, the score of the whole drive.
 
 /** The chart's state for the run: the pieces (slidePoints), the edge, the score, the marks, the

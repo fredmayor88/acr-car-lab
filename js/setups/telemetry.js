@@ -652,6 +652,14 @@ const SLIDE_PIECES = new WeakMap(); // cols -> slidePoints
 const SLIDE_SCORES = new WeakMap(); // cols -> sidewaysScore
 const SLIDE_HOLE_S = 0.1; // sidewaysScore: a gap in the recording longer than this is left out
 const SLIDE_COUNT_DEG = 5; // sidewaysScore and slides: only a slide angle over this counts (degrees)
+const SLIDE_COUNT_MARGIN_DEG = 0.001; // isSlid: float rounding of the recorded positions is about 0.0001 degrees
+
+/** Is the car sliding at this moment: the angle between its direction of travel and its long axis,
+ *  atan2(|side|, |ahead|), is more than 5 degrees (by a margin, so that exactly 5 is reliably not).
+ *  The one rule of sidewaysScore and slides. Values that are not numbers: false. */
+export function isSlid(side, ahead) {
+  return Math.atan2(Math.abs(side), Math.abs(ahead)) * 180 / Math.PI > SLIDE_COUNT_DEG + SLIDE_COUNT_MARGIN_DEG;
+}
 const SLIDE_MIN_M = 100; // sidewaysScore: a drive shorter than this has no score
 
 /** The speed at record i split along the direction the car really goes (see travel), in km/h:
@@ -719,7 +727,7 @@ export function sidewaysScore(cols) {
     if (!(dt >= 0 && dt <= SLIDE_HOLE_S) || !Number.isFinite(speed)) continue;
     const s = slideAt(cols, i);
     distance += speed / 3.6 * dt;
-    if (Math.atan2(Math.abs(s.side), Math.abs(s.ahead)) * 180 / Math.PI > SLIDE_COUNT_DEG) sideways += Math.abs(s.side) / 3.6 * dt;
+    if (isSlid(s.side, s.ahead)) sideways += Math.abs(s.side) / 3.6 * dt;
   }
   const r = distance < SLIDE_MIN_M ? null : { score: Math.round(sideways), sideways, distance };
   SLIDE_SCORES.set(cols, r);
@@ -752,9 +760,9 @@ export function slides(cols, most = 5) {
     }
     const angle = p => Math.atan2(Math.abs(sp.side[p]), Math.abs(sp.ahead[p])) * 180 / Math.PI;
     for (let a = 0; a < count;) {
-      if (!(angle(a) > SLIDE_COUNT_DEG + 1e-6)) { a++; continue; }
+      if (!isSlid(sp.side[a], sp.ahead[a])) { a++; continue; }
       let b = a, score = 0, peak = 0, from = -1, to = -1;
-      for (; b < count && angle(b) > SLIDE_COUNT_DEG + 1e-6; b++) {
+      for (; b < count && isSlid(sp.side[b], sp.ahead[b]); b++) {
         score += Math.abs(sp.side[b]) / 3.6 * sp.step;
         peak = Math.max(peak, angle(b));
         if (first[b] >= 0) { if (from < 0) from = first[b]; to = last[b]; }

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { columns, slice, join, staticNames, drives, driveLine, marks, ground, gearText, playStep, playKey, travel, wheelStates, mapLine, mapAround, zoomSpan, followSpan, panSpan, gAt, ggPoints, ggSpan, ggScale, ggClamp, slideAt, slidePoints, slideScale, slideRing, sidewaysScore, slides, mapSlides, keyForReplay, mapKinds, mapZoom, mapPick, mapPan, dragSpan, wheelTurns, speedStep,
+import { columns, slice, join, staticNames, drives, driveLine, marks, ground, gearText, playStep, playKey, travel, wheelStates, mapLine, mapAround, zoomSpan, followSpan, panSpan, gAt, ggPoints, ggSpan, ggScale, ggClamp, slideAt, slidePoints, slideScale, slideRing, isSlid, sidewaysScore, slides, mapSlides, keyForReplay, mapKinds, mapZoom, mapPick, mapPan, dragSpan, wheelTurns, speedStep,
   FIELDS, RECORD_BYTES, PACKET_BYTES } from '../js/setups/telemetry.js';
 import { levelFrame } from '../js/setups/replay.js';
 
@@ -956,6 +956,10 @@ test('sidewaysScore: the metres moved sideways while sliding over 5 degrees, a t
   near(s0.sideways, 0, 1e-6);
   assert.equal(s0.score, 0, 'straight');
   assert.ok(!('seconds' in s0), 'no time is worked out any more');
+  assert.equal(score({ travel: dir(5) }).score, 0, 'exactly 5 degrees do not count');
+  assert.equal(score({ travel: dir(5) }).sideways, 0, 'not a metre of it');
+  assert.equal(score({ travel: dir(-5) }).sideways, 0, 'to the right either');
+  near(score({ travel: dir(5.1) }).sideways, 60 / 3.6 * Math.sin(5.1 * DEG) * 60, 0.01, '5.1 degrees count');
   assert.equal(score({ travel: dir(4) }).score, 0, '4 degrees do not count');
   assert.equal(score({ travel: dir(4) }).sideways, 0);
   const s30 = score({ travel: dir(30) });
@@ -974,8 +978,8 @@ test('sidewaysScore: the metres moved sideways while sliding over 5 degrees, a t
   for (let i = 600; i < stand.n; i++) stand.speedKmh[i] = 3;
   const sr = sidewaysScore(stand);
   assert.ok(sr.distance > 100);
-  assert.equal(sr.score, sidewaysScore(slideDriven({ h: 0, travel: dir(30), kmh: 60, n: 601 }))?.score ?? 250, 'as the moving half alone');
-  assert.equal(sr.score, 250);
+  assert.equal(sr.score, 250, 'as the moving half alone');
+  assert.equal(sr.score, sidewaysScore(slideDriven({ h: 0, travel: dir(30), kmh: 60, n: 601 })).score, 'the same as a drive of only that half');
   // cached
   const c = slideDriven({ h: 0, travel: [0, 0, 1], kmh: 60, n: 1201 });
   assert.strictEqual(sidewaysScore(c), sidewaysScore(c));
@@ -1262,7 +1266,21 @@ test('slides: 5 pieces (0.25 s) are not a slide, 6 (0.3 s) are; 4 degrees are no
   assert.equal(slides(slideDrive(slideRuns([10, 6, 30]))).length, 1);
   assert.equal(slides(slideDrive(slideRuns([10, 20, 4]))).length, 0);
   assert.equal(slides(slideDrive(slideRuns([10, 20, 6]))).length, 1);
-  assert.equal(slides(slideDrive(slideRuns([10, 20, 9]))).length, 1, '9 degrees were not a slide when 10 was the limit');
+  assert.equal(slides(slideDrive(slideRuns([10, 20, 5]))).length, 0, 'exactly 5 degrees is not a slide');
+  assert.equal(slides(slideDrive(slideRuns([10, 20, -5]))).length, 0, 'to the right either');
+  assert.equal(slides(slideDrive(slideRuns([10, 20, 5.1]))).length, 1, '5.1 degrees are');
+  // a run that dips to exactly 5 degrees in the middle is two runs
+  assert.equal(slides(slideDrive(slideRuns([10, 8, 30], [0, 3, 5], [0, 8, 30]))).length, 2);
+  // isSlid: the one rule of both
+  assert.equal(isSlid(0, 50), false);
+  assert.equal(isSlid(50 * Math.tan(5 * DEG), 50), false, 'exactly 5 degrees, with the float margin');
+  assert.equal(isSlid(-50 * Math.tan(5 * DEG), -50), false, 'either side, backwards too');
+  assert.equal(isSlid(50 * Math.tan(5.1 * DEG), 50), true);
+  assert.equal(isSlid(-50 * Math.tan(5.1 * DEG), -50), true);
+  assert.equal(isSlid(10, 0), true, 'going straight sideways');
+  assert.equal(isSlid(0, 0), false);
+  assert.equal(isSlid(NaN, 5), false);
+  assert.equal(slides(slideDrive(slideRuns([10, 20, 9]))).length, 1, '9 degrees are a slide');
 });
 
 test('slides: a slide in the drive\'s first piece, one in its last piece, a hole in the time inside a run', () => {

@@ -1358,7 +1358,7 @@ test('drive round 42: drawSlide places every layer with one helper, the car at t
   assert.match(g, /devicePixelRatio/);
   assert.match(g, /stale/);
   assert.match(g, /\.checked/);
-  // the base line, a half ring every 50 km/h with its number, a ray every 15 degrees from -75 to 75
+  // the base line, a half ring at every ring step with its number, a ray every 15 degrees from -75 to 75
   assert.match(g, /ctx\.moveTo\(0, cy\); ctx\.lineTo\(W, cy\)/);
   assert.match(g, /const ring = slideRing\(edge\);\s*for \(let v = ring; v <= edge \+ 1e-9; v \+= ring\)/);
   assert.match(g, /ctx\.arc\(cx, cy, v \* k, Math\.PI, 2 \* Math\.PI\)/);
