@@ -1955,12 +1955,12 @@ function renderReplayBar() {
     bar.replaceChildren(
       h('div', { class: 'replayctl' },
         h('div', { class: 'replayrow' },
-          skipButton(-REPLAY_SKIP_S, '−2 s', 'replay-skipback', 'Back 2 seconds'),
+          skipButton(-REPLAY_SKIP_S, '−2 s', 'replay-skipback', 'Back 2 seconds (Ctrl+Left arrow)'),
           stepButton(-1, '|◀', 'replay-back', 'Back one sample (Left arrow; Shift: 0.1 s)'),
           h('button', { type: 'button', class: 'pushbtn', id: 'replay-rev', onclick: () => togglePlay(-1) }),
           h('button', { type: 'button', class: 'pushbtn', id: 'replay-play', onclick: () => togglePlay(1) }),
           stepButton(1, '▶|', 'replay-fwd', 'Forward one sample (Right arrow; Shift: 0.1 s)'),
-          skipButton(REPLAY_SKIP_S, '+2 s', 'replay-skipfwd', 'Forward 2 seconds'),
+          skipButton(REPLAY_SKIP_S, '+2 s', 'replay-skipfwd', 'Forward 2 seconds (Ctrl+Right arrow)'),
           speed,
           h('span', { class: 'replaytime', id: 'replaytime' }),
           connected
@@ -2178,8 +2178,8 @@ function setReplaySpeed(speed) {
 /**
  * The replay's keys, from anywhere on the page while a drive is loaded: Space pauses while playing,
  * else plays in the direction set; Shift+Space turns the direction around and plays; Left/Right one
- * sample, with Shift 0.1 s; - and + one step slower and faster. Not where the key belongs to something else (keyForReplay): a field,
- * a dialog, a control reached with Tab, a browser shortcut.
+ * sample, with Shift 0.1 s, with Ctrl (Ctrl+Left and Ctrl+Right) 2 s, as the skip buttons; - and + one step slower and faster.
+ * Not where the key belongs to something else (keyForReplay): a field, a dialog, a control reached with Tab, a browser shortcut.
  */
 function replayKeys(e) {
   const R = S.replay;
@@ -2188,9 +2188,10 @@ function replayKeys(e) {
   const slower = e.key === '-' || e.key === '_', faster = e.key === '+' || e.key === '=';
   if (!space && !arrow && !slower && !faster) return;
   const t = e.target;
+  const skip = arrow && e.ctrlKey && !e.shiftKey;
   if (!keyForReplay({ tag: t.tagName ?? '', type: t.type ?? '', editable: Boolean(t.isContentEditable),
     inPlayer: Boolean(t.closest?.('.replayctl')), inDialog: Boolean(t.closest?.('dialog[open], [role="dialog"], [aria-modal="true"]')),
-    byKeyboard: focusByKeyboard, ctrl: e.ctrlKey, alt: e.altKey, meta: e.metaKey })) return;
+    byKeyboard: focusByKeyboard, ctrl: e.ctrlKey, alt: e.altKey, meta: e.metaKey, skip })) return;
   e.preventDefault(); // not also a click on a focused button, a toggled box or a scroll of the page
   if (slower || faster) {
     setReplaySpeed(speedStep(REPLAY_SPEEDS, R.speed, faster ? 1 : -1));
@@ -2202,7 +2203,8 @@ function replayKeys(e) {
     togglePlay(key.dir);
   } else {
     const dir = e.key === 'ArrowRight' ? 1 : -1;
-    if (e.shiftKey) jumpBy(dir * 0.1);
+    if (skip) skipBy(dir * REPLAY_SKIP_S);
+    else if (e.shiftKey) jumpBy(dir * 0.1);
     else stepRecord(dir);
   }
 }

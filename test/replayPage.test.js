@@ -778,9 +778,9 @@ test('drive round 24: buttons that jump 2 seconds back and forward, without touc
   assert.ok(at('replay-skipback') > 0 && at('replay-skipback') < at('replay-back'), 'first in the row');
   assert.ok(at('replay-skipfwd') > at('replay-fwd') && at('replay-skipfwd') < row.indexOf('speed,'), 'after the forward step, before the speed');
   assert.ok(row.includes("'−2 s'") && row.includes("'+2 s'"));
-  assert.ok(row.includes("'Back 2 seconds'") && row.includes("'Forward 2 seconds'"));
-  assert.match(row, /skipButton\(-REPLAY_SKIP_S, '−2 s', 'replay-skipback', 'Back 2 seconds'\)/);
-  assert.match(row, /skipButton\(REPLAY_SKIP_S, '\+2 s', 'replay-skipfwd', 'Forward 2 seconds'\)/);
+  assert.ok(row.includes("'Back 2 seconds (Ctrl+Left arrow)'") && row.includes("'Forward 2 seconds (Ctrl+Right arrow)'"));
+  assert.match(row, /skipButton\(-REPLAY_SKIP_S, '−2 s', 'replay-skipback', 'Back 2 seconds \(Ctrl\+Left arrow\)'\)/);
+  assert.match(row, /skipButton\(REPLAY_SKIP_S, '\+2 s', 'replay-skipfwd', 'Forward 2 seconds \(Ctrl\+Right arrow\)'\)/);
   const skip = body('skipBy');
   assert.doesNotMatch(skip, /playing/);
   assert.match(skip, /R\.time = Math\.max\(R\.cols\.t\[0\], Math\.min\(R\.cols\.t\[R\.cols\.n - 1\], R\.time \+ dt\)\);/);
@@ -790,6 +790,24 @@ test('drive round 24: buttons that jump 2 seconds back and forward, without touc
   assert.match(body('jumpBy'), /R\.playing = false/, 'the arrow keys still pause');
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
   assert.ok(readme.includes('-2 s and +2 s buttons jump 2 seconds'));
+});
+
+test('drive round 63: Ctrl+Left and Ctrl+Right skip 2 seconds, through the same skipBy as the buttons', () => {
+  const k = body('replayKeys');
+  assert.match(k, /const skip = arrow && e\.ctrlKey && !e\.shiftKey;/, 'Shift excluded');
+  assert.match(k, /keyForReplay\(\{[^}]*\bskip\b[^}]*\}\)/, 'the fact is handed to the rule');
+  assert.ok(k.indexOf('keyForReplay(') < k.indexOf('skipBy('), 'the rule is asked before the skip');
+  assert.ok(k.indexOf('keyForReplay(') < k.indexOf('e.preventDefault()'), 'and before preventDefault');
+  assert.match(k, /if \(skip\) skipBy\(dir \* REPLAY_SKIP_S\);/);
+  assert.ok(k.indexOf('skipBy(') < k.indexOf('jumpBy('), 'the skip comes before the Shift step');
+  assert.doesNotMatch(k, /e\.repeat[^;]*skip|skip[^;]*e\.repeat/, 'held, the key repeats');
+  const doc = src.slice(src.indexOf('The replay\'s keys, from anywhere'), src.indexOf('function replayKeys('));
+  assert.ok(doc.includes('Ctrl+Left and Ctrl+Right'), 'the comment names the pair');
+  assert.ok(src.includes("'Back 2 seconds (Ctrl+Left arrow)'") && src.includes("'Forward 2 seconds (Ctrl+Right arrow)'"));
+  assert.match(src, /skipButton\(-REPLAY_SKIP_S, '−2 s', 'replay-skipback', 'Back 2 seconds \(Ctrl\+Left arrow\)'\)/);
+  assert.match(src, /skipButton\(REPLAY_SKIP_S, '\+2 s', 'replay-skipfwd', 'Forward 2 seconds \(Ctrl\+Right arrow\)'\)/);
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
+  assert.ok(readme.includes('The -2 s and +2 s buttons jump 2 seconds back and forward, and so do Ctrl+Left and Ctrl+Right.'));
 });
 
 test('drive round 25: a drag with the right button moves the zoomed timeline', () => {

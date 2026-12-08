@@ -1105,6 +1105,30 @@ test('keyForReplay: the replay takes the key unless the key clearly belongs to s
   for (const m of ['ctrl', 'alt', 'meta']) assert.equal(k({ [m]: true }), false, m);
 });
 
+test('drive round 63: keyForReplay takes Ctrl+arrow only with the skip fact, by the same rule as the other keys', () => {
+  const k = o => keyForReplay({ tag: 'BODY', type: '', editable: false, inPlayer: false, inDialog: false, byKeyboard: false, ctrl: true, alt: false, meta: false, skip: true, ...o });
+  assert.equal(k({}), true, 'on the body');
+  assert.equal(k({ inPlayer: true, tag: 'BUTTON' }), true, 'inside the player');
+  assert.equal(k({ tag: 'BUTTON' }), true, 'a button clicked with the mouse');
+  assert.equal(k({ tag: 'BUTTON', inPlayer: true, byKeyboard: true }), true, 'a button of the player with the keyboard focus');
+  assert.equal(k({ tag: 'INPUT', type: 'text' }), false, 'a text input');
+  assert.equal(k({ tag: 'INPUT', type: 'number', inPlayer: true }), false, 'a number input in the player');
+  assert.equal(k({ tag: 'SELECT', inPlayer: true }), false, 'a select');
+  assert.equal(k({ tag: 'TEXTAREA' }), false);
+  assert.equal(k({ tag: 'DIV', editable: true }), false);
+  assert.equal(k({ inDialog: true }), false, 'a dialog');
+  assert.equal(k({ tag: 'A', byKeyboard: true }), false, 'a control outside the player reached with Tab');
+  assert.equal(k({ alt: true }), false, 'Alt');
+  assert.equal(k({ meta: true }), false, 'Meta');
+  // Ctrl without the skip fact (Space, plain steps, - and +, Ctrl+Shift+arrow) is still refused
+  assert.equal(k({ skip: false }), false, 'Ctrl without the fact');
+  assert.equal(keyForReplay({ tag: 'BODY', type: '', editable: false, inPlayer: false, inDialog: false, byKeyboard: false, ctrl: true, alt: false, meta: false }), false, 'no fact at all');
+  // the skip fact does not take a key that has no Ctrl, and does not change the old keys
+  assert.equal(k({ ctrl: false, skip: false }), true);
+  assert.equal(k({ ctrl: false, skip: true }), true, 'the page decides the fact; without Ctrl the old rule holds');
+  assert.equal(k({ ctrl: false, skip: false, tag: 'INPUT', type: 'text' }), false);
+});
+
 test('drive round 62: typingIn, the rule of a field the player types or picks in, shared by the replay\'s keys and the camera keys', () => {
   const t = o => typingIn({ tag: 'BODY', type: '', editable: false, ...o });
   assert.equal(t({}), false, 'body');
