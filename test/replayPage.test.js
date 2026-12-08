@@ -1720,7 +1720,8 @@ test('drive round 52: the timeline\'s help says what the two bars are, right aft
 
 test('drive round 52: the README names the two pedal bars', () => {
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
-  assert.ok(readme.includes('Two bars next to the car show the pedals: red the brake, green the throttle'));
+  // fix 1: where they stand
+  assert.ok(readme.includes('Two bars to the right of the car as drawn show the pedals: red the brake, green the throttle'));
   assert.ok(readme.includes('**Pedals**'));
 });
 

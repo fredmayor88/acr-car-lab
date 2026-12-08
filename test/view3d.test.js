@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Axle } from '../js/setups/derived.js';
 import { Corner, rotation } from '../js/setups/kinematics.js';
-import { View3D, boxSegs, buildScene, crewSegs, layout, travelLabel, accelLabel, pedalAnchor, pedalBars } from '../js/setups/view3d.js';
+import { View3D, boxSegs, buildScene, crewSegs, layout, travelLabel, accelLabel, pedalCorners, pedalBars } from '../js/setups/view3d.js';
 
 const json = p => JSON.parse(readFileSync(new URL(`../${p}`, import.meta.url), 'utf8'));
 
@@ -499,36 +499,57 @@ test('the wheels turn: five spokes per wheel from the rim circle\'s centre, poin
   assert.match(src, /colours\.spoke = colours\.chassis;/);
 });
 
-test('drive round 52: the pedal bars stand on one point of the level frame, beside the wider axle on the car\'s right, 1.25 m up', () => {
+test('drive round 52 fix 1: the pedal bars go by the eight corners of a box around the car in the level frame', () => {
   const pose = { R: [[Math.cos(0.3), 0, Math.sin(0.3)], [0, 1, 0], [-Math.sin(0.3), 0, Math.cos(0.3)]], t: [0.4, 0.2, -0.3] };
   const pedals = { gas: 0.5, brake: 0.2 };
-  const half = Math.max(scene.car.track.front, scene.car.track.rear) / 2;
-  assert.notEqual(scene.car.track.front, scene.car.track.rear, 'the Stratos has two tracks, so the wider one counts');
-  near(pedalAnchor({ ...scene, pose, pedals }), [-(half + 0.45), 1.25, 0], 1e-12, 'outside the wider half track, to the right (x negative)');
-  // the pose does not move it
-  near(pedalAnchor({ ...scene, pose: IDENTITY, pedals }), [-(half + 0.45), 1.25, 0], 1e-12, 'the same with another pose');
-  // the wider axle decides
-  const wideRear = { ...scene, car: { ...scene.car, track: { front: 1.4, rear: 1.6 } }, pose, pedals };
-  near(pedalAnchor(wideRear), [-1.25, 1.25, 0], 1e-12, 'the rear');
-  const wideFront = { ...scene, car: { ...scene.car, track: { front: 1.7, rear: 1.5 } }, pose, pedals };
-  near(pedalAnchor(wideFront), [-1.3, 1.25, 0], 1e-12, 'the front');
+  // a made-up car: wheelbase 2.4 m, 45 % on the front, so the front axle at z 1.32 and the rear at -1.08
+  const axle = { tyre: { radius: 0.3 }, m: { travel: 0.05 } };
+  const made = track => ({ car: { track, wheelbase: 2.4, frontWeight: 0.45 }, axles: { front: axle, rear: axle }, pose, pedals });
+  const key = list => list.map(c => c.map(v => Math.round(v * 1e9) / 1e9).join(' ')).sort();
+  const box = (x, zf, zr) => { const out = []; for (const sx of [-x, x]) for (const y of [0, 1.2]) for (const z of [zf, zr]) out.push([sx, y, z]); return out; };
+  // the wider axle decides x: its half track + 0.2 m, both sides; y 0 and 1.2 m; z the axles' z + and - 0.35 m
+  let c = pedalCorners(made({ front: 1.5, rear: 1.6 }));
+  assert.equal(c.length, 8);
+  assert.deepEqual(key(c), key(box(1.0, 1.32 + 0.35, -1.08 - 0.35)), 'the rear is wider');
+  c = pedalCorners(made({ front: 1.7, rear: 1.5 }));
+  assert.deepEqual(key(c), key(box(1.05, 1.67, -1.43)), 'the front is wider');
+  // the axles' z are buildScene's (layout)
+  const L = layout(scene), half = Math.max(scene.car.track.front, scene.car.track.rear) / 2;
+  assert.deepEqual(key(pedalCorners({ ...scene, pose, pedals })), key(box(half + 0.2, L.zf + 0.35, L.zr - 0.35)), 'the Stratos');
+  // the pose does not move them
+  assert.deepEqual(key(pedalCorners({ ...scene, pose: IDENTITY, pedals })), key(pedalCorners({ ...scene, pose, pedals })));
   // none without a pose or pedals
-  assert.equal(pedalAnchor({ ...scene, pedals }), null, 'no pose');
-  assert.equal(pedalAnchor({ ...scene, pose, pedals: null }), null);
-  assert.equal(pedalAnchor({ ...scene, pose }), null);
+  assert.equal(pedalCorners({ ...scene, pedals }), null, 'no pose');
+  assert.equal(pedalCorners({ ...scene, pose, pedals: null }), null);
+  assert.equal(pedalCorners({ ...scene, pose }), null);
   // no segment of their own: the bars are drawn in screen space
   assert.equal(buildScene({ ...scene, pose, pedals }).length, buildScene({ ...scene, pose }).length);
 });
 
-test('drive round 52: the two bars from the projected point: brake left, throttle right, 9 x 46 px, 4 px apart, filled from the bottom', () => {
-  const bars = pedalBars([100.4, 200.6], { gas: 0.5, brake: 0.25 });
+test('drive round 52 fix 1: the two bars to the right of the projected corners, at their middle height, kept inside the canvas', () => {
+  const W = 1051, H = 540, v = { gas: 0.5, brake: 0.25 };
+  // corners as View3D.project gives them ([x, y, depth]), or null for one that does not project
+  const pts = [[100.4, 50, 3], [180.2, 120, 3], null, [150, 90.6, 3], [120, 70, 4]];
+  const bars = pedalBars(pts, W, H, v);
   assert.equal(bars.length, 2);
-  // the bottom middle at the point (rounded to whole px), the gap in the middle
-  assert.deepEqual(bars.map(b => [b.kind, b.x, b.y, b.w, b.h]), [['brake', 89, 155, 9, 46], ['throttle', 102, 155, 9, 46]]);
+  // the pair's left edge 14 px right of the largest x (rounded to whole px); the middle between the smallest and the largest y
+  assert.deepEqual(bars.map(b => [b.kind, b.x, b.y, b.w, b.h]), [['brake', 194, 62, 9, 46], ['throttle', 207, 62, 9, 46]]);
   assert.equal(bars[0].fill, 0.25 * 46);
   assert.equal(bars[1].fill, 0.5 * 46);
-  // clamped: under 0 is 0, over 1 is 1, not a number is 0
-  const fill = (gas, brake) => pedalBars([0, 0], { gas, brake }).map(b => b.fill);
+  // a corner that does not project is left out: the same as without it
+  assert.deepEqual(pedalBars(pts.filter(Boolean), W, H, v), bars);
+  assert.deepEqual(pedalBars([null, [300, 200, 2], undefined, [310, 260, 2]], W, H, v).map(b => [b.x, b.y]), [[324, 207], [337, 207]]);
+  // none projects: nothing
+  assert.equal(pedalBars([null, null, null], W, H, v), null);
+  assert.equal(pedalBars([], W, H, v), null);
+  // moved inside the canvas, at least 8 px from each edge, not shrunk
+  const at = list => pedalBars(list, W, H, v).map(b => [b.x, b.y, b.w, b.h]);
+  assert.deepEqual(at([[1040, 200, 1], [1000, 300, 1]]), [[W - 8 - 22, 227, 9, 46], [W - 8 - 9, 227, 9, 46]], 'the right edge');
+  assert.deepEqual(at([[-300, 200, 1], [-100, 300, 1]]), [[8, 227, 9, 46], [21, 227, 9, 46]], 'the left edge');
+  assert.deepEqual(at([[300, -100, 1], [320, -50, 1]]), [[334, 8, 9, 46], [347, 8, 9, 46]], 'the top edge');
+  assert.deepEqual(at([[300, 600, 1], [320, 700, 1]]), [[334, H - 8 - 46, 9, 46], [347, H - 8 - 46, 9, 46]], 'the bottom edge');
+  // the values: under 0 is 0, over 1 is 1, not a number is 0
+  const fill = (gas, brake) => pedalBars([[0, 0, 1]], W, H, { gas, brake }).map(b => b.fill);
   assert.deepEqual(fill(1, 0), [0, 46]);
   assert.deepEqual(fill(-0.2, 1.3), [46, 0]);
   assert.deepEqual(fill(NaN, undefined), [0, 0]);
@@ -541,13 +562,14 @@ test('drive round 52: the view draws the bars last, in --brake and --throttle, w
   assert.match(src, /throttle: col\('--throttle'\)/);
   assert.match(src, /brake: col\('--brake'\)/);
   const draw = src.slice(src.indexOf('  draw() {'), src.indexOf('\n  }\n', src.indexOf('  draw() {')));
-  const at = draw.indexOf('pedalAnchor(this.scene)');
+  const at = draw.indexOf('pedalCorners(this.scene)');
   assert.ok(at > 0, 'drawn in draw()');
   assert.ok(at > draw.indexOf('accelLabel(this.scene)') && at > draw.indexOf('travelLabel(this.scene)') && at > draw.indexOf('for (const l of lines)'), 'after the segments and the labels');
   assert.ok(at < draw.indexOf("if (this.mode === 'push') this.drawHandles"), 'before the handles, which a replay never has');
   const bars = draw.slice(at);
-  assert.match(bars, /this\.project\(/);
-  assert.match(bars, /pedalBars\(/);
+  // fix 1: every corner projected, then the bars from them and the canvas size
+  assert.match(bars, /pedalBars\(corners\.map\(p => this\.project\(p, W, H\)\), W, H, this\.scene\.pedals\)/);
+  assert.match(bars, /if \(pedals\) \{/);
   assert.match(bars, /fillStyle = colours\.pill;/, 'the ground\'s colour inside');
   assert.match(bars, /globalAlpha = PEDAL_GROUND_ALPHA;\s*ctx\.fillStyle = colours\.pill;/, 'faint');
   const alpha = Number(/const PEDAL_GROUND_ALPHA = ([\d.]+);/.exec(src)[1]);
@@ -561,4 +583,6 @@ test('drive round 52: the view draws the bars last, in --brake and --throttle, w
   assert.doesNotMatch(bars.slice(0, bars.indexOf("if (this.mode === 'push')")), /fillText|strokeText/, 'no text');
   const doc = src.slice(src.indexOf('The scene as line segments'), src.indexOf('export function buildScene'));
   assert.match(doc, /scene\.pedals \{ gas, brake \} \| null/);
+  assert.match(doc, /to the right of the car as drawn/);
+  assert.doesNotMatch(src, /pedalAnchor/);
 });

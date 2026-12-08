@@ -95,7 +95,7 @@ running game; what differs on the other cars is listed under "What differs from 
   it to zoom it, drag with the right mouse button to move it, double-click an empty place to put the car back in the middle; its line is
   red where the car slows down and green where it speeds up, and unticking **Colours** on the map
   turns that off). A click on the line jumps there; a point on the line shows where. The wheels turn with each wheel's own recorded speed, so a spinning or a locked
-  wheel shows. Two bars next to the car show the pedals: red the brake, green the throttle, and a full bar is a pedal pressed all the way (untick **Pedals** to hide them). The recording holds how far each spring is
+  wheel shows. Two bars to the right of the car as drawn show the pedals: red the brake, green the throttle, and a full bar is a pedal pressed all the way (untick **Pedals** to hide them). The recording holds how far each spring is
   compressed, not the setup, so the drive is drawn with the setup and tyres selected on the page,
   and a line under it warns when that is most likely not the setup that was driven (the check sees
   the adjuster ring and the spring rate only); the table of values says it too and greys the values worked out from the setup. A changed setup draws the same recorded motion with
