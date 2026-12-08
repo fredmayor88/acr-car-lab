@@ -38,7 +38,9 @@ const given = { car, axles, setup: {}, tyres: {}, pressure: {} };
 for (const w of ['front', 'rear']) {
   const toe = v[`Wheels.${A[w]}.Toe`] ?? 0;
   const m = axles[w].measure({ ring: v[`Suspensions.${A[w]}.AdjusterRing`], k: v[`Suspensions.${A[w]}.SpringStiffness`], toe });
-  given.setup[w] = { ring: v[`Suspensions.${A[w]}.AdjusterRing`], k: v[`Suspensions.${A[w]}.SpringStiffness`], rod: m.rod ?? 0 };
+  // the anti-roll bar as the page takes it: the setup's, else the car's own
+  given.setup[w] = { ring: v[`Suspensions.${A[w]}.AdjusterRing`], k: v[`Suspensions.${A[w]}.SpringStiffness`], rod: m.rod ?? 0,
+    arb: v[`Axles.${A[w]}.ARBStiffness`] ?? car.arb?.[w] ?? 0 };
   given.tyres[w] = car.compounds[compound][w].tyre;
   given.pressure[w] = v[`Wheels.${A[w]}.TyrePressure`];
 }
@@ -54,7 +56,7 @@ console.log(`\n1. packet time: ${(cols.step * 1000).toFixed(4)} ms   (expected 3
 let s0 = -1; for (let i = 0; i < n && s0 < 0; i++) if (cols.speedKmh[i] < 0.5 && [0, 1, 2, 3].every(k => cols.wheelLoad[i * 4 + k] > 0)) s0 = i + Math.min(100, n - i - 1);
 if (s0 >= 0) {
   const L = [0, 1, 2, 3].map(k => cols.wheelLoad[s0 * 4 + k]);
-  console.log(`\n2. standing (record ${s0}): wheel loads ${L.map(x => x.toFixed(0)).join(' ')} N = ${(L.reduce((a, b) => a + b) / 9.81).toFixed(1)} kg on the tyres`);
+  console.log(`\n2. standing (record ${s0}): wheel loads ${L.map(x => x.toFixed(0)).join(' ')} N = ${(L.reduce((a, b) => a + b) / 9.81).toFixed(1)} kg on the tyres; anti-roll bars ${given.setup.front.arb} / ${given.setup.rear.arb} N/m (the setup check counts them)`);
   console.log(`   (expected: the car's mass ${car.mass.toFixed(1)} kg + its fuel + the crew, see game-files/FINDINGS.md "The car's weight"; order: front left, front right, rear left, rear right)`);
   console.log(`   spring compression ${[0, 1, 2, 3].map(k => mm(cols.suspensionTravel[s0 * 4 + k])).join(' ')} mm; tyre pressure ${[0, 1, 2, 3].map(k => cols.wheelsPressure[s0 * 4 + k].toFixed(1)).join(' ')} psi (expected: the setup's ${given.pressure.front} / ${given.pressure.rear})`);
   const P = k => [0, 1, 2].map(j => cols.tyreContactPoint[s0 * 12 + k * 3 + j]);

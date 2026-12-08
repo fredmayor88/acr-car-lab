@@ -352,26 +352,40 @@ function standstill(cols) {
  * Is the selected setup the one that was driven? On the longest standstill (under 0.5 km/h for
  * at least 0.5 s), each wheel's spring compression under its recorded load, by the page's model,
  * against the recorded one (means over the standstill). The load the spring carries is the tyre's
- * less the hub's own weight. It sees the adjuster ring and the spring rate, not dampers, anti-roll
- * bars, camber or toe. Independently, more than HELD_SHARE of the records held at an end of the
- * travel table does not fit either.
+ * less the hub's own weight and less what the axle's anti-roll bar carries: the bar's rate
+ * (`given.setup[w].arb`, N/m, missing = 0) x (the left wheel's travel - the right one's), each
+ * travel taken from the recorded compression through the travel table; the bar pushes up on the
+ * more compressed side and down on the other, as in dynamics.js. It sees the adjuster ring, the
+ * spring rate and the bars' rates (the bars count when the car stands leaning), not dampers,
+ * camber or toe. Independently, more than HELD_SHARE of the records held at an end of the travel
+ * table does not fit either.
  * -> { state: 'fits' | 'off' | 'unchecked', mm: largest difference (mm, one decimal) | null,
  *      held: share of records with a wheel held at a table end (0..1, as buildReplay's) }
  */
 export function checkSetup(cols, given) {
-  const { held } = travels(cols, given);
+  const { geo, held } = travels(cols, given);
   const still = standstill(cols);
   let worst = null;
   if (still) {
     const [a, b] = still, count = b - a + 1;
+    const load = [0, 0, 0, 0], x = [0, 0, 0, 0];
+    for (let k = 0; k < 4; k++) {
+      for (let i = a; i <= b; i++) { load[k] += cols.wheelLoad[i * 4 + k]; x[k] += cols.suspensionTravel[i * 4 + k]; }
+      load[k] /= count; x[k] /= count;
+    }
+    // each wheel's travel at its recorded compression, as buildReplay takes it
+    const travel = x.map((xk, k) => {
+      const w = WHEELS[k][0];
+      return travelFor(geo[w], given.axles[w].freeLength + given.setup[w].ring - xk).t;
+    });
     worst = 0;
     for (let k = 0; k < 4; k++) {
-      const w = WHEELS[k][0], axle = given.axles[w], s = given.setup[w];
-      let load = 0, x = 0;
-      for (let i = a; i <= b; i++) { load += cols.wheelLoad[i * 4 + k]; x += cols.suspensionTravel[i * 4 + k]; }
-      // the page's own static model, under this load (derived.js)
-      const t = axle.staticTravel(s.ring, s.k, s.rod, load / count - (axle.hub.Mass || 0) * G);
-      worst = Math.max(worst, Math.abs(axle.forces(t, s.rod, s.ring, s.k).x - x / count));
+      const [w, side] = WHEELS[k], axle = given.axles[w], s = given.setup[w];
+      // the axle's bar: rate x (left travel - right travel); k ^ 1 is the other wheel of the axle
+      const bar = s.arb ? s.arb * (side > 0 ? travel[k] - travel[k ^ 1] : travel[k ^ 1] - travel[k]) : 0;
+      // the page's own static model, under the load this spring carries (derived.js)
+      const t = axle.staticTravel(s.ring, s.k, s.rod, load[k] - (axle.hub.Mass || 0) * G - side * bar);
+      worst = Math.max(worst, Math.abs(axle.forces(t, s.rod, s.ring, s.k).x - x[k]));
     }
   }
   const mm = worst === null ? null : Math.round(worst * 1e4) / 10;

@@ -226,7 +226,13 @@ test('the replay is rebuilt for a changed setup only once the value stops changi
   assert.match(f, /now - RP\.changedAt < 300/);
   assert.match(f, /rebuildReplay\(\);/);
   const key = body('replayKey');
-  for (const k of ['AdjusterRing', 'SpringStiffness', 'Toe', 'TyrePressure', 'S.compound']) assert.ok(key.includes(k), k);
+  for (const k of ['AdjusterRing', 'SpringStiffness', 'Toe', 'TyrePressure', 'ARBStiffness', 'S.compound']) assert.ok(key.includes(k), k);
+});
+
+test('drive round 68: the setup check gets each axle\'s anti-roll bar rate, from the same source as the simulation', () => {
+  const g = body('replayGiven');
+  assert.match(g, /setup\[w\] = \{ ring: a\.ring, k: a\.k, rod: rodOf\(w\), arb: setupFor\(w\)\.arb \};/);
+  assert.match(body('setupFor'), /arb: v\[`Axles\.\$\{A\}\.ARBStiffness`\] \?\? S\.game\.arb\?\.\[w\] \?\? 0,/);
 });
 
 test('drive round 2: the controls row is back, reverse, play, forward; the three titles exactly', () => {

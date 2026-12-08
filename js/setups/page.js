@@ -1485,7 +1485,7 @@ function replaySpeed() {
 function replayKey() {
   const v = S.current.values;
   return [S.compound, ...['Front', 'Rear'].flatMap(A => [`Suspensions.${A}.AdjusterRing`, `Suspensions.${A}.SpringStiffness`,
-    `Wheels.${A}.Toe`, `Wheels.${A}.TyrePressure`].map(id => v[id]))].join(' ');
+    `Wheels.${A}.Toe`, `Wheels.${A}.TyrePressure`, `Axles.${A}.ARBStiffness`].map(id => v[id]))].join(' ');
 }
 
 /** The steering rod's length change the setup's toe gives this axle, as Axle.measure works it out. */
@@ -1500,7 +1500,8 @@ function replayGiven() {
   const setup = {}, tyres = {}, pressure = {};
   for (const w of ['front', 'rear']) {
     const a = S.axles[w].values(axleValues(w, S.current.values));
-    setup[w] = { ring: a.ring, k: a.k, rod: rodOf(w) };
+    // the anti-roll bar's rate as the simulation takes it: the setup's, else the car's own
+    setup[w] = { ring: a.ring, k: a.k, rod: rodOf(w), arb: setupFor(w).arb };
     tyres[w] = comp[w].tyre;
     pressure[w] = S.current.values[`Wheels.${cap(w)}.TyrePressure`];
   }

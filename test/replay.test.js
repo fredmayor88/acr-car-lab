@@ -295,6 +295,61 @@ test('more than 1% held at a table end: off', () => {
   assert.equal(FIT_MM, 3);
 });
 
+// The Skoda Fabia RS Rally2 (ACR 0.7, 2026-12-08), standing at the start line of a gravel stage on
+// its `Gravel · Balanced` default (hard gravel tyres), leaning: roll -0.9 degrees. Its anti-roll
+// bars (2,250 N/m front, 16,750 rear) carry load from one side to the other, which a check without
+// them takes for a wrong spring.
+const skodaStill = fixture('replay-skoda-still.bin');
+const skodaCar = JSON.parse(readFileSync(new URL('../setups-data/skoda-fabia-rs-rally2-2022.game.json', import.meta.url), 'utf8')).car;
+const skodaGravel = JSON.parse(readFileSync(new URL('../setups-data/skoda-fabia-rs-rally2-2022.json', import.meta.url), 'utf8'))
+  .setups.find(s => s.name === 'Gravel · Balanced').values;
+const skoda = {
+  car: skodaCar,
+  axles: { front: new Axle(skodaCar, 'front'), rear: new Axle(skodaCar, 'rear') },
+  setup: Object.fromEntries(['Front', 'Rear'].map(A => [A.toLowerCase(), {
+    ring: skodaGravel[`Suspensions.${A}.AdjusterRing`], k: skodaGravel[`Suspensions.${A}.SpringStiffness`], rod: 0,
+    arb: skodaGravel[`Axles.${A}.ARBStiffness`],
+  }])),
+  tyres: { front: skodaCar.compounds.GravelHard.front.tyre, rear: skodaCar.compounds.GravelHard.rear.tyre },
+};
+const withoutBars = g => ({ ...g, setup: Object.fromEntries(['front', 'rear'].map(w => { const { arb, ...s } = g.setup[w]; return [w, s]; })) });
+
+test('the Skoda fixture: a standstill on gravel, leaning, on its Gravel · Balanced values', () => {
+  assert.equal(skodaStill.n, 450);
+  assert.deepEqual([skoda.setup.front, skoda.setup.rear], [
+    { ring: 0.227, k: 25000, rod: 0, arb: 2250 }, { ring: 0.209, k: 22500, rod: 0, arb: 16750 }]);
+  for (let i = 0; i < skodaStill.n; i++) assert.ok(skodaStill.speedKmh[i] < 0.5);
+  assert.ok(skodaStill.roll[0] * 180 / Math.PI < -0.8);
+});
+
+test('the setup check counts the anti-roll bars: with them the driven Skoda setup fits, under 2 mm', () => {
+  const c = checkSetup(skodaStill, skoda);
+  assert.equal(c.state, 'fits');
+  assert.ok(c.mm < 2, `${c.mm} mm`);
+  assert.equal(c.held, 0);
+});
+
+test('without the bars (left out or 0) the same standstill is off, by more than 3 mm', () => {
+  const zero = { ...skoda, setup: { front: { ...skoda.setup.front, arb: 0 }, rear: { ...skoda.setup.rear, arb: 0 } } };
+  const a = checkSetup(skodaStill, withoutBars(skoda)), b = checkSetup(skodaStill, zero);
+  assert.equal(a.state, 'off'); assert.ok(a.mm > 3, `${a.mm} mm`);
+  assert.deepEqual(b, a);
+});
+
+test('with the bars in, a wrong spring rate is still off', () => {
+  const c = checkSetup(skodaStill, { ...skoda, setup: { ...skoda.setup, rear: { ...skoda.setup.rear, k: 30000 } } });
+  assert.equal(c.state, 'off'); assert.ok(c.mm > 10, `${c.mm} mm`);
+});
+
+test('the bar pushes up on the more compressed side of its axle and down on the other', () => {
+  // The bars with their sign turned (as if they pulled the more compressed side down) take the
+  // check further off than no bars at all; the right way round they bring it closer.
+  const only = (front, rear) => ({ ...skoda, setup: { front: { ...skoda.setup.front, arb: front }, rear: { ...skoda.setup.rear, arb: rear } } });
+  const none = checkSetup(skodaStill, only(0, 0)).mm, right = checkSetup(skodaStill, only(2250, 16750)).mm;
+  const wrong = checkSetup(skodaStill, only(-2250, -16750)).mm;
+  assert.ok(right < none && none < wrong, `${right} < ${none} < ${wrong}`);
+});
+
 test('the body frame sits at the loaded radius of the tyres at the setup pressure, as the page draws it at rest', () => {
   // the static squash of a front tyre: the corner's sprung load and its hub's weight, at k for this psi
   const axle = given.axles.front, tyre = given.tyres.front, load = axle.load + axle.hub.Mass * 9.81;
