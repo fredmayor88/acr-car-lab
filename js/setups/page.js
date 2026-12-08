@@ -2479,15 +2479,17 @@ function slideState(cols) {
 }
 
 /** Where a speed goes on a sideways chart of W x H px with the edge `edge` (km/h of sideways speed): [x, y].
- *  The car is at the bottom middle. The dot is in the direction the car really goes (the slide angle, nose
- *  up) at the distance |side| from the car, so straight driving, at any speed, is at the car. A value beyond
- *  the picture goes on its border, backwards on the base line. */
+ *  The car is at the bottom middle. The dot is at the angle of the car's direction of travel from the nose
+ *  (the slide angle) at the distance |side| from the car, so straight driving, at any speed, is at the car.
+ *  The chart is mirrored: side is positive when the car goes to its left, so the nose points to the right of
+ *  where the car goes and the dot is drawn on the right. In a slide that is the side of the turn: a left turn
+ *  is on the left. A value beyond the picture goes on its border, backwards on the base line. */
 const slideXY = (side, ahead, W, H, edge) => {
-  const cx = W / 2, cy = H - 12, k = (cy - 8) / edge;
+  const cx = W / 2, cy = H - 14, k = (cy - 8) / edge;
   const sx = Number.isFinite(side) ? side : 0, sy = Number.isFinite(ahead) ? ahead : 0;
   const h = Math.hypot(sx, sy), d = Math.abs(sx);
   const ux = h > 0 ? sx / h * d : 0, uy = h > 0 ? sy / h * d : 0;
-  return [Math.max(2, Math.min(W - 2, cx - ux * k)), Math.max(2, Math.min(cy, cy - uy * k))];
+  return [Math.max(2, Math.min(W - 2, cx + ux * k)), Math.max(2, Math.min(cy, cy - uy * k))];
 };
 
 /** Piece p is shown from now on: marked, and added to the offscreen canvas when that is current. */
@@ -2547,7 +2549,7 @@ function drawSlide() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, W, H);
   // the base line, a half ring at every ring step of sideways speed with its number, a ray every 15 degrees (0 is the middle line)
-  const cx = W / 2, cy = H - 12, k = (cy - 8) / edge, R0 = edge * k;
+  const cx = W / 2, cy = H - 14, k = (cy - 8) / edge, R0 = edge * k;
   ctx.strokeStyle = col('--line');
   ctx.lineWidth = 1;
   ctx.beginPath();
@@ -2578,8 +2580,17 @@ function drawSlide() {
     const d = Math.min(R0 - 10, (cx - half) / Math.abs(sin));
     ctx.fillText(text, cx - sin * d, cy - Math.cos(a * Math.PI / 180) * d);
   }
-  ctx.textAlign = 'start';
+  // under the base line: a slide in a left turn is on the left; shorter words when the long ones would come
+  // nearer than 6 px to the car's triangle (it reaches 4 px each side of the middle)
   ctx.textBaseline = 'alphabetic';
+  const wide = Math.max(ctx.measureText('Left turn').width, ctx.measureText('Right turn').width) > cx - 14;
+  const names = wide ? ['Left', 'Right'] : ['Left turn', 'Right turn'];
+  ctx.fillStyle = col('--muted-text');
+  ctx.textAlign = 'left';
+  ctx.fillText(names[0], 4, H - 3);
+  ctx.textAlign = 'right';
+  ctx.fillText(names[1], W - 4, H - 3);
+  ctx.textAlign = 'start';
   // the layers are in device pixels
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   if (whole && sl.cloud) ctx.drawImage(sl.cloud, 0, 0);
@@ -2774,12 +2785,12 @@ function layout() {
                       'aria-controls': 'slide-help', 'aria-label': 'What the sideways chart shows', onclick: () => toggleBoxHelp('slide-helpbtn', 'slide-help') }, '?'),
                     h('button', { type: 'button', class: 'ggsize', id: 'slidesize', onclick: () => setSlideSize(!$('#replayslidebox').classList.contains('big')) }))),
                 h('canvas', { class: 'replayslide', id: 'replayslide', role: 'img',
-                  title: 'The car\'s nose points up. The dot leaves the car when the car slides. Double-click to clear.',
+                  title: 'Slides in left turns are on the left, in right turns on the right. Double-click to clear.',
                   'aria-label': 'Sideways chart of the part of the drive played so far' }),
                 h('div', { class: 'slidescore', id: 'slidescore' }, 'Sideways score: ', h('span', { id: 'slidescoreval' }, '–')),
                 h('div', { class: 'boxhelp', id: 'slide-help', hidden: true },
-                  h('p', {}, 'The car\'s nose points up. The dot leaves the car when the car slides: its direction is where the car really goes, and its distance from the car is how fast the car moves sideways, in km/h.'),
-                  h('p', {}, 'Sideways score: how many metres the car moved sideways for every minute of driving, over the whole drive. Only moments with a slide angle over 5° count.'),
+                  h('p', {}, 'The dot leaves the car when the car slides. It goes to the left in a left turn and to the right in a right turn. Its angle from the middle line is the slide angle, and its distance from the car is how fast the car moves sideways, in km/h.'),
+                  h('p', {}, 'Sideways score: how many metres the car moved sideways while sliding, over the whole drive. Only moments with a slide angle over 5° count. The same angle at a higher speed scores more.'),
                   h('p', {}, 'Double-click the sideways chart to clear the part you have played.')))),
               h('div', { class: 'viewctl viewopts' },
                 h('div', { class: 'warnbox', id: 'warnbox', hidden: true, role: 'status' }),

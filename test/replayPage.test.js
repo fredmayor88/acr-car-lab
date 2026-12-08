@@ -1275,14 +1275,14 @@ test('drive round 42: the sideways box is built in layout beside the G chart box
   assert.ok(bar.includes("'aria-controls': 'slide-help'") && bar.includes("'aria-label': 'What the sideways chart shows'") && bar.includes("'aria-expanded': 'false'"));
   assert.match(bar, /onclick: \(\) => toggleBoxHelp\('slide-helpbtn', 'slide-help'\)/);
   assert.match(bar, /onclick: \(\) => setSlideSize\(!\$\('#replayslidebox'\)\.classList\.contains\('big'\)\)/);
-  assert.match(box, /h\('canvas', \{ class: 'replayslide', id: 'replayslide', role: 'img',\s*title: 'The car\\'s nose points up\. The dot leaves the car when the car slides\. Double-click to clear\.',\s*'aria-label': 'Sideways chart of the part of the drive played so far' \}\)/);
+  assert.match(box, /h\('canvas', \{ class: 'replayslide', id: 'replayslide', role: 'img',\s*title: 'Slides in left turns are on the left, in right turns on the right\. Double-click to clear\.',\s*'aria-label': 'Sideways chart of the part of the drive played so far' \}\)/);
   assert.ok(box.indexOf("id: 'replayslide'") < box.indexOf("id: 'slidescore'"), 'the score line under the canvas');
   assert.match(box, /h\('div', \{ class: 'slidescore', id: 'slidescore' \}, 'Sideways score: ', h\('span', \{ id: 'slidescoreval' \}, '–'\)\)/);
   const panel = box.slice(box.indexOf("id: 'slide-help'"));
   assert.match(panel, /^id: 'slide-help', hidden: true/);
   assert.equal([...panel.matchAll(/h\('p', \{\}/g)].length, 3);
-  const p1 = panel.indexOf("'The car\\'s nose points up. The dot leaves the car when the car slides: its direction is where the car really goes, and its distance from the car is how fast the car moves sideways, in km/h.'");
-  const p2 = panel.indexOf("'Sideways score: how many metres the car moved sideways for every minute of driving, over the whole drive. Only moments with a slide angle over 5° count.'");
+  const p1 = panel.indexOf("'The dot leaves the car when the car slides. It goes to the left in a left turn and to the right in a right turn. Its angle from the middle line is the slide angle, and its distance from the car is how fast the car moves sideways, in km/h.'");
+  const p2 = panel.indexOf("'Sideways score: how many metres the car moved sideways while sliding, over the whole drive. Only moments with a slide angle over 5° count. The same angle at a higher speed scores more.'");
   const p3 = panel.indexOf("'Double-click the sideways chart to clear the part you have played.'");
   assert.ok(p1 > 0 && p2 > p1 && p3 > p2, 'three paragraphs in order');
   assert.ok(!l.includes("class: 'simhelp', id: 'slide-help'"));
@@ -1330,22 +1330,22 @@ test('drive round 42: drawMoment marks the sideways pieces with ggSpan, drawn or
 test('drive round 42: drawSlide places every layer with one helper, the car at the bottom middle, rays and rings from the car', () => {
   assert.match(src, /const slideXY = \(side, ahead, W, H, edge\) => \{/);
   const xy = src.slice(src.indexOf('const slideXY'), src.indexOf('const slideXY') + 600);
-  assert.match(xy, /cx = W \/ 2, cy = H - 12, k = \(cy - 8\) \/ edge/);
-  assert.match(xy, /Math\.max\(2, Math\.min\(W - 2, cx - ux \* k\)\)/);
+  assert.match(xy, /cx = W \/ 2, cy = H - 14, k = \(cy - 8\) \/ edge/);
+  assert.match(xy, /Math\.max\(2, Math\.min\(W - 2, cx \+ ux \* k\)\)/);
   assert.match(xy, /Math\.max\(2, Math\.min\(cy, cy - uy \* k\)\)/);
   // round 44: the distance from the car is the sideways speed, the direction is where the car goes
   const fn = new Function(`${src.slice(src.indexOf('const slideXY'), src.indexOf('\n};\n', src.indexOf('const slideXY')) + 3)}\nreturn slideXY;`)();
-  const W = 150, H = 128, edge = 40, cx = 75, cy = 116, k = (cy - 8) / edge; // the small canvas
+  const W = 150, H = 128, edge = 40, cx = 75, cy = 114, k = (cy - 8) / edge; // the small canvas
   const at = (side, ahead) => fn(side, ahead, W, H, edge);
   const near2 = (p, x, y, m) => assert.ok(Math.abs(p[0] - x) < 1e-9 && Math.abs(p[1] - y) < 1e-9, `${m}: ${p}`);
   near2(at(0, 100), cx, cy, 'straight and fast: at the car');
   near2(at(0, 0), cx, cy, 'standing: at the car');
   const r30 = Math.PI / 6;
-  near2(at(30, 30 / Math.tan(r30)), cx - 30 * Math.sin(r30) * k, cy - 30 * Math.cos(r30) * k, '30 degrees at 60 km/h: 30 km/h out, on the 30 degree ray');
-  near2(at(15, 15 / Math.tan(r30)), cx - 15 * Math.sin(r30) * k, cy - 15 * Math.cos(r30) * k, '30 degrees at 30 km/h: 15 km/h out');
-  near2(at(-10, 10), cx + 10 * Math.SQRT1_2 * k, cy - 10 * Math.SQRT1_2 * k, 'to the right');
-  near2(at(20, -20), cx - 20 * Math.SQRT1_2 * k, cy, 'backwards: on the base line');
-  near2(at(500, 0), 2, cy, 'beyond the edge: on the border');
+  near2(at(30, 30 / Math.tan(r30)), cx + 30 * Math.sin(r30) * k, cy - 30 * Math.cos(r30) * k, '30 degrees at 60 km/h: 30 km/h out, on the 30 degree ray');
+  near2(at(15, 15 / Math.tan(r30)), cx + 15 * Math.sin(r30) * k, cy - 15 * Math.cos(r30) * k, '30 degrees at 30 km/h: 15 km/h out');
+  near2(at(-10, 10), cx - 10 * Math.SQRT1_2 * k, cy - 10 * Math.SQRT1_2 * k, 'the car goes to its right: the chart shows it on the left (a slide in a right turn)');
+  near2(at(20, -20), cx + 20 * Math.SQRT1_2 * k, cy, 'backwards: on the base line');
+  near2(at(500, 0), W - 2, cy, 'beyond the edge: on the border');
   near2(at(NaN, 5), cx, cy, 'not a number: at the car');
   const g = body('drawSlide');
   assert.equal([...g.matchAll(/drawImage\(/g)].length, 2, 'cloud and played pieces');
@@ -1395,7 +1395,8 @@ test('drive round 42: the README names the sideways chart and its score', () => 
   assert.ok(readme.includes('**Sideways chart**'));
   assert.ok(readme.includes('sideways score'));
   assert.ok(readme.includes('how fast the car moves sideways'), 'the dot is the sideways speed');
-  assert.ok(readme.includes('metres moved sideways for every minute'), 'the score is per minute');
+  assert.ok(readme.includes('metres moved sideways while sliding'), 'the score is a total of metres');
+  assert.ok(!readme.includes('every minute'), 'not per minute');
   assert.ok(!readme.includes('against where its nose points'), 'the first wording is gone');
 });
 
@@ -1410,7 +1411,12 @@ test('drive round 42 fix 1: the sideways box is as tall as the G chart box: its 
   assert.match(css, /\.replayggbox\.big \.replaygg\{width:min\(300px, max\(150px, calc\(100cqw - 180px\)\)\)\}/);
   // the drawing takes its scale and base line from the height, labels from the width
   const g = body('drawSlide');
-  assert.match(g, /cy = H - 12, k = \(cy - 8\) \/ edge/);
+  assert.match(g, /cy = H - 14, k = \(cy - 8\) \/ edge/);
+  // round 45: two labels under the base line, the shorter words when the long ones would come near the car
+  assert.match(g, /const wide = Math\.max\(ctx\.measureText\('Left turn'\)\.width, ctx\.measureText\('Right turn'\)\.width\) > cx - 14;/);
+  assert.match(g, /const names = wide \? \['Left', 'Right'\] : \['Left turn', 'Right turn'\];/);
+  assert.match(g, /ctx\.textAlign = 'left';\s*ctx\.fillText\(names\[0\], 4, H - 3\);\s*ctx\.textAlign = 'right';\s*ctx\.fillText\(names\[1\], W - 4, H - 3\);/);
+  assert.ok(g.indexOf("names[0]") > g.indexOf("ctx.fillStyle = col('--muted-text')"), 'in the muted colour');
   assert.match(g, /\(cx - half\) \/ Math\.abs\(sin\)/);
 });
 

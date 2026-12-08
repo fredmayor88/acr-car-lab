@@ -651,7 +651,7 @@ export function ggClamp(lat, long, edge) {
 const SLIDE_PIECES = new WeakMap(); // cols -> slidePoints
 const SLIDE_SCORES = new WeakMap(); // cols -> sidewaysScore
 const SLIDE_HOLE_S = 0.1; // sidewaysScore: a gap in the recording longer than this is left out
-const SLIDE_COUNT_DEG = 5; // sidewaysScore: only moments with a slide angle over this count
+const SLIDE_COUNT_DEG = 5; // sidewaysScore and slides: only a slide angle over this counts (degrees)
 const SLIDE_MIN_M = 100; // sidewaysScore: a drive shorter than this has no score
 
 /** The speed at record i split along the direction the car really goes (see travel), in km/h:
@@ -704,38 +704,35 @@ export function slideScale(points) {
   return Math.max(20, Math.ceil(top / step - 1e-9) * step);
 }
 
-/** One number for the whole drive: the metres the car moved to its side for every minute it was
- *  moving, counting only the moments with a slide angle over 5 degrees. Over the records after the
- *  first, with dt from 0 to 0.1 s (a larger one is a hole in the recording, a negative one is out
- *  too) and a speed that is a number: `distance` is the sum of speed / 3.6 * dt, `seconds` the sum
- *  of dt while the car goes somewhere (travel gives a direction), `sideways` the sum of
- *  |side| / 3.6 * dt over the moments over 5 degrees. null when under 100 m were driven or the car
- *  never moved. Worked out once per cols. -> { score (rounded), sideways (m), seconds, distance (m) } | null */
+/** One number for the whole drive: the metres the car moved to its side while sliding, a total over
+ *  the drive (the sum over the moments with a slide angle over 5 degrees of sin(angle) x speed x time,
+ *  so the same angle at twice the speed scores twice). Over the records after the first, with dt from
+ *  0 to 0.1 s (a larger one is a hole in the recording, a negative one is out too) and a speed that is
+ *  a number: `distance` is the sum of speed / 3.6 * dt, `sideways` the sum of |side| / 3.6 * dt over
+ *  the moments over 5 degrees, `score` the sideways metres rounded. null when under 100 m were driven.
+ *  Worked out once per cols. -> { score, sideways (m), distance (m) } | null */
 export function sidewaysScore(cols) {
   if (SLIDE_SCORES.has(cols)) return SLIDE_SCORES.get(cols);
-  let sideways = 0, seconds = 0, distance = 0;
+  let sideways = 0, distance = 0;
   for (let i = 1; i < cols.n; i++) {
     const dt = cols.t[i] - cols.t[i - 1], speed = cols.speedKmh[i];
     if (!(dt >= 0 && dt <= SLIDE_HOLE_S) || !Number.isFinite(speed)) continue;
     const s = slideAt(cols, i);
     distance += speed / 3.6 * dt;
-    if (!(Math.hypot(s.side, s.ahead) > 0)) continue;
-    seconds += dt;
     if (Math.atan2(Math.abs(s.side), Math.abs(s.ahead)) * 180 / Math.PI > SLIDE_COUNT_DEG) sideways += Math.abs(s.side) / 3.6 * dt;
   }
-  const r = distance < SLIDE_MIN_M || !(seconds > 0) ? null : { score: Math.round(60 * sideways / seconds), sideways, seconds, distance };
+  const r = distance < SLIDE_MIN_M ? null : { score: Math.round(sideways), sideways, distance };
   SLIDE_SCORES.set(cols, r);
   return r;
 }
 
 const SLIDE_LISTS = new WeakMap(); // cols -> every slide, best first
 const MAP_SLIDES = new WeakMap(); // cols -> mapSlides
-const SLIDE_MIN_DEG = 10; // slides: the slide angle from which a piece counts as sliding
 const SLIDE_MIN_PIECES = 6; // slides: at least this many neighbouring pieces (0.3 s)
 
 /** The parts of the drive where the car slid the most, best first, at most `most`:
  *  [{ from, to, score, peak }]. A slide is a run of neighbouring pieces of slidePoints whose slide angle
- *  atan2(|side|, |ahead|) is at least 10 degrees, at least 6 pieces (0.3 s) long. from: the first record
+ *  atan2(|side|, |ahead|) is over 5 degrees (SLIDE_COUNT_DEG, as in the score), at least 6 pieces (0.3 s) long. from: the first record
  *  of its first piece, to: the last record of its last piece (a record belongs to the piece slidePoints
  *  puts it in; a run whose pieces hold no record is no slide). score: the metres the car moved to its
  *  side in it, the sum over its pieces of |side| / 3.6 * step. peak: its largest angle in degrees.
@@ -753,9 +750,9 @@ export function slides(cols, most = 5) {
     }
     const angle = p => Math.atan2(Math.abs(sp.side[p]), Math.abs(sp.ahead[p])) * 180 / Math.PI;
     for (let a = 0; a < count;) {
-      if (!(angle(a) >= SLIDE_MIN_DEG - 1e-6)) { a++; continue; }
+      if (!(angle(a) > SLIDE_COUNT_DEG + 1e-6)) { a++; continue; }
       let b = a, score = 0, peak = 0, from = -1, to = -1;
-      for (; b < count && angle(b) >= SLIDE_MIN_DEG - 1e-6; b++) {
+      for (; b < count && angle(b) > SLIDE_COUNT_DEG + 1e-6; b++) {
         score += Math.abs(sp.side[b]) / 3.6 * sp.step;
         peak = Math.max(peak, angle(b));
         if (first[b] >= 0) { if (from < 0) from = first[b]; to = last[b]; }

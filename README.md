@@ -91,7 +91,7 @@ running game; what differs on the other cars is listed under "What differs from 
   brake pedal, and the
   numbers in the top left at that moment (the tyre's load as recorded), the gear, speed, revs and
   longitudinal and lateral g in a box bottom right (tick **G chart** for a chart of the g over the part
-  played so far; double-click it to clear), a chart where the dot leaves the car when it slides, in the direction the car really goes and as far as how fast the car moves sideways, with one sideways score for the whole drive: the metres moved sideways for every minute of driving, counting only a slide angle over 5° (tick **Sideways chart**), and a map of the line driven around the car top right (bottom left on a narrow view; scroll over
+  played so far; double-click it to clear), a chart where the dot leaves the car when it slides, on the left in a left turn and on the right in a right turn, as far from the car as how fast the car moves sideways, with one sideways score for the whole drive: the metres moved sideways while sliding, counting only a slide angle over 5° (tick **Sideways chart**), and a map of the line driven around the car top right (bottom left on a narrow view; scroll over
   it to zoom it, drag with the right mouse button to move it, double-click an empty place to put the car back in the middle; its line is
   red where the car slows down and green where it speeds up, and unticking **Colours** on the map
   turns that off). A click on the line jumps there; a point on the line shows where. The wheels turn with each wheel's own recorded speed, so a spinning or a locked
