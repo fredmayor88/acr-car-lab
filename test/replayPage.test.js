@@ -1284,8 +1284,8 @@ test('drive round 42: the sideways box is built in layout beside the G chart box
   const panel = box.slice(box.indexOf("id: 'slide-help'"));
   assert.match(panel, /^id: 'slide-help', hidden: true/);
   assert.equal([...panel.matchAll(/h\('p', \{\}/g)].length, 3);
-  const p1 = panel.indexOf("'The dot leaves the car when the car slides. It goes to the left in a left turn and to the right in a right turn. Its angle from the middle line is the slide angle, and its distance from the car is how fast the car moves sideways, in km/h.'");
-  const p2 = panel.indexOf("'Sideways score: how many metres the car moved sideways while sliding, over the whole drive. Only moments with a slide angle over 5° count. The same angle at a higher speed scores more.'");
+  const p1 = panel.indexOf("'The triangle at the bottom is the car. The dot moves away from it when the car slides: to the left in a left turn, to the right in a right turn. The dot\\'s angle from the middle line is the slide angle, and its distance from the triangle is how fast the car moves sideways, in km/h.'");
+  const p2 = panel.indexOf("'Sideways score: one number for the whole drive. Every slide adds to it: the bigger the slide angle and the higher the speed, the more it adds. Only moments with a slide angle over 5° count.'");
   const p3 = panel.indexOf("'Double-click the sideways chart to clear the part you have played.'");
   assert.ok(p1 > 0 && p2 > p1 && p3 > p2, 'three paragraphs in order');
   assert.ok(!l.includes("class: 'simhelp', id: 'slide-help'"));
@@ -1398,7 +1398,8 @@ test('drive round 42: the README names the sideways chart and its score', () => 
   assert.ok(readme.includes('**Sideways chart**'));
   assert.ok(readme.includes('sideways score'));
   assert.ok(readme.includes('how fast the car moves sideways'), 'the dot is the sideways speed');
-  assert.ok(readme.includes('metres moved sideways while sliding'), 'the score is a total of metres');
+  assert.ok(readme.includes('every slide adds to it, more for a bigger slide angle and a higher speed'), 'the score is a score, not a length');
+  assert.ok(!readme.includes('metres moved sideways'), 'not metres');
   assert.ok(!readme.includes('every minute'), 'not per minute');
   assert.ok(!readme.includes('against where its nose points'), 'the first wording is gone');
 });
