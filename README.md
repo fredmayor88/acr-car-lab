@@ -45,7 +45,7 @@ running game; what differs on the other cars is listed under "What differs from 
   stops (the rubber zones shaded),
   at the wheel, the anti-roll bars; in kg, or in kN with **kN** ticked) are always
   there (the button in their top left corner collapses them to one line, and opens them again); the ride heights sit outboard of the tyres on the side facing the camera; the help is
-  behind the **?** in the bottom left. **Tyres** (on at first) shows or hides the tyres, leaving
+  behind the **?** at the right end of the row of options in the bottom right. **Tyres** (on at first) shows or hides the tyres, leaving
   the rims and discs. The driver, co-driver (heads at the game's first-person camera, mirrored for the co-driver) and
   the fuel tank (at its position, sized to its 80 litres) are drawn schematically. **Collision boxes** (off at first) shows the boxes the game uses for the body
   hitting things (from the car's Blueprint); their flat bottom is the floor, which stops the body
@@ -90,8 +90,8 @@ running game; what differs on the other cars is listed under "What differs from 
   accelerating, into the corner when turning), red brake lights on the rear of the body that get thicker with the
   brake pedal, and the
   numbers in the top left at that moment (the tyre's load as recorded), the gear, speed, revs and
-  longitudinal and lateral g in a box bottom right (tick **G chart** for a chart of the g over the part
-  played so far; double-click it to clear), a chart where the dot leaves the car when it slides, on the left in a left turn and on the right in a right turn, as far from the car as how fast the car moves sideways, with one sideways score for the whole drive: every slide adds to it, more for a bigger slide angle and a higher speed, and a smooth slide counts in full (the angle goes up once and comes down once; a slide whose angle goes up and down more than that loses part of its score); a slide counts when its angle is over 5° for at least 0.3 s (tick **Sideways chart**), and a map of the line driven around the car top right (bottom left on a narrow view; scroll over
+  longitudinal and lateral g in a box bottom right (open **G chart** at the left for a chart of the g over the part
+  played so far; double-click it to clear), a chart where the dot leaves the car when it slides, on the left in a left turn and on the right in a right turn, as far from the car as how fast the car moves sideways, with one sideways score for the whole drive: every slide adds to it, more for a bigger slide angle and a higher speed, and a smooth slide counts in full (the angle goes up once and comes down once; a slide whose angle goes up and down more than that loses part of its score); a slide counts when its angle is over 5° for at least 0.3 s (open **Sideways chart** at the left), and a map of the line driven around the car top right (bottom left on a narrow view; scroll over
   it to zoom it, drag with the right mouse button to move it, double-click an empty place to put the car back in the middle; its line is
   red where the car slows down and green where it speeds up, and unticking **Colours** on the map
   turns that off). A click on the line jumps there; a point on the line shows where. The wheels turn with each wheel's own recorded speed, so a spinning or a locked
@@ -171,8 +171,8 @@ from the companion app), `setups-replay-play` (**Play** pressed on a loaded driv
 `setups-replay-open-file` (a recorded drive opened from a file),
 `setups-slide-list-open` (the list of the slides opened with its arrow),
 `setups-slide-jump` (a slide clicked in that list),
-`setups-gchart-on` (the **G chart** box ticked),
-`setups-sideways-chart-on` (the **Sideways chart** box ticked) and
+`setups-gchart-on` (the G chart opened),
+`setups-sideways-chart-on` (the sideways chart opened) and
 `setups-map-slides-on` (**Slides** ticked on the map). No value, name or
 file content is sent, only the event's name.
 

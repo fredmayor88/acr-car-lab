@@ -503,27 +503,28 @@ test('drive round 7: the chart box is built in layout with its exact titles and 
   // 150 and 300 px, the big one held to the view's width, above the options row, beside the map when narrow
   assert.match(css, /\.replaygg\{[^}]*width:150px;aspect-ratio:1/);
   assert.match(css, /\.replayggbox\.big \.replaygg\{width:min\(300px, max\(150px, calc\(100cqw - 180px\)\)\)\}/);
-  // round 42: both chart boxes stand in one row, which holds the place the G chart's box held alone
-  assert.match(css, /\.replayboxes\{[^}]*left:10px;bottom:46px/);
+  // round 42: both chart boxes stand together; round 60: in one column, its bottom where the view's ? was (10 px up)
+  assert.match(css, /\.replayboxes\{[^}]*left:10px;bottom:10px/);
   assert.match(css, /\.replayggbox\[hidden\]\{display:none\}/);
   assert.match(css, /@container \(max-width:800px\)\{[^@]*\.replayboxes\{left:170px\}/);
 });
 
-test('drive round 7: the G chart checkbox sits in the options row, shown with a run, remembered', () => {
+test('drive round 7, round 60: the G chart opens from its tab (no checkbox now), shown with a run, remembered', () => {
   const l = body('layout');
   const opts = l.slice(l.indexOf("class: 'viewctl viewopts'"), l.indexOf("id: 'viewempty'"));
-  assert.match(opts, /id: 'ggwrap', hidden: true[^]*id: 'ggbox'[^]*'G chart'/);
+  assert.ok(!opts.includes("'G chart'") && !src.includes("id: 'ggwrap'") && !src.includes("id: 'ggbox'"), 'round 60: the checkbox is gone');
+  assert.match(l, /id: 'ggtab'[^]*'▸ G chart'/);
   for (const k of ['GG_KEY = \'acr-car-lab-ggchart\'', 'GG_WHOLE_KEY = \'acr-car-lab-ggwhole\'', 'GG_SIZE_KEY = \'acr-car-lab-ggsize\'']) {
     assert.ok(src.includes(`const ${k};`), k);
   }
-  assert.match(l, /localStorage\.setItem\(GG_KEY/);
+  assert.match(body('setChartOpen'), /localStorage\.setItem\(key, open \? 'shown' : 'hidden'\);/);
   assert.match(l, /localStorage\.setItem\(GG_WHOLE_KEY/);
-  assert.match(l, /checked: localStorage\.getItem\(GG_KEY\) === 'shown'/);
+  assert.match(src, /gg: localStorage\.getItem\(GG_KEY\) === 'shown'/);
   assert.match(l, /checked: localStorage\.getItem\(GG_WHOLE_KEY\) !== 'hidden'/);
   const r = body('renderAll');
-  assert.match(r, /\$\('#ggwrap'\)\.hidden = !S\.replay;/);
-  assert.match(r, /\$\('#replayggbox'\)\.hidden = !\(S\.replay && \$\('#ggbox'\)\.checked\);/);
-  assert.match(css, /#ggwrap\[hidden\]\{display:none\}/);
+  assert.match(r, /showCharts\(\);/);
+  assert.match(body('showCharts'), /\$\('#replayggbox'\)\.hidden = !\(on && CHART_OPEN\.gg\);/);
+  assert.doesNotMatch(css, /#ggwrap/);
 });
 
 test('drive round 7: drawMoment marks the pieces shown with ggSpan, drawn or not; a double-click, Close and a new run clear', () => {
@@ -574,7 +575,8 @@ test('drive round 8: ggXY goes through ggClamp; the help ends with the line abou
 
 test('drive round 8: the README says how to clear the chart', () => {
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
-  assert.ok(readme.includes('(tick **G chart** for a chart of the g over the part played so far; double-click it to clear)'));
+  assert.ok(readme.includes('(open **G chart** at the left for a chart of the g over the part played so far; double-click it to clear)'));
+  assert.ok(!readme.includes('tick **G chart**') && !readme.includes('tick **Sideways chart**'), 'round 60: no checkbox to tick');
 });
 
 test('drive round 9: the replay\'s keys hang on the document, ask keyForReplay, and touch only their own keys', () => {
@@ -1378,7 +1380,7 @@ test('drive round 42: the sideways box is built in layout beside the G chart box
   const l = body('layout');
   const row = l.slice(l.indexOf("class: 'replayboxes'"), l.indexOf("class: 'viewctl viewopts'"));
   assert.match(l, /h\('div', \{ class: 'replayboxes', id: 'replayboxes' \}/);
-  assert.ok(row.indexOf("id: 'replayggbox'") > 0 && row.indexOf("id: 'replayggbox'") < row.indexOf("id: 'replayslidebox'"), 'the G chart first, the sideways chart to its right');
+  assert.ok(row.indexOf("id: 'replayggbox'") > 0 && row.indexOf("id: 'replayggbox'") < row.indexOf("id: 'replayslidebox'"), 'the G chart first, the sideways chart under it (round 60: a column)');
   assert.ok(l.indexOf("class: 'replayboxes'") < l.indexOf("class: 'viewctl viewopts'") && l.indexOf("class: 'replayboxes'") > l.indexOf("id: 'replaymapbox'"));
   const box = row.slice(row.indexOf("id: 'replayslidebox'"));
   assert.match(box, /^id: 'replayslidebox', hidden: true/);
@@ -1407,21 +1409,26 @@ test('drive round 42: the sideways box is built in layout beside the G chart box
   assert.match(l, /\$\('#replayslide'\)\.addEventListener\('dblclick', clearSlide\);/);
   assert.match(l, /onThemeChange\(\(\) => \{[^}]*drawSlide\(\);[^}]*\}\)/);
   assert.match(l, /RP\.slide\) RP\.slide\.stale = RP\.slide\.cloudStale = true/);
-  assert.match(l, /setSlideSize\(localStorage\.getItem\(SLIDE_SIZE_KEY\) === 'big', false\);/);
+  assert.match(l, /setSlideSize\(localStorage\.getItem\(SLIDE_SIZE_KEY\) === 'big' && !ggBig, false\);/); // round 60: one big at a time
   const size = body('setSlideSize');
   for (const t of ["'Make the chart bigger'", "'Make the chart smaller'", "'−'", 'SLIDE_SIZE_KEY', 'drawSlide()']) assert.ok(size.includes(t), t);
 });
 
-test('drive round 42: the sideways checkbox is in the options row, shown with a run, remembered, off at first', () => {
+test('drive round 42, round 60: the sideways chart opens from its tab (no checkbox now), shown with a run, remembered, collapsed at first', () => {
   const l = body('layout');
   const opts = l.slice(l.indexOf("class: 'viewctl viewopts'"), l.indexOf("id: 'viewempty'"));
-  assert.match(opts, /id: 'slidewrap', hidden: true \},\s*h\('input', \{ type: 'checkbox', id: 'slidebox', checked: localStorage\.getItem\(SLIDE_KEY\) === 'shown'[^]*'Sideways chart'\)/);
+  assert.ok(!opts.includes("'Sideways chart'") && !src.includes("id: 'slidewrap'") && !src.includes("id: 'slidebox'"), 'round 60: the checkbox is gone');
+  assert.match(l, /id: 'slidetab'[^]*'▸ Sideways chart'/);
   for (const k of ["SLIDE_KEY = 'acr-car-lab-slidechart'", "SLIDE_WHOLE_KEY = 'acr-car-lab-slidewhole'", "SLIDE_SIZE_KEY = 'acr-car-lab-slidesize'"]) assert.ok(src.includes(`const ${k};`), k);
-  assert.match(opts, /localStorage\.setItem\(SLIDE_KEY, e\.target\.checked \? 'shown' : 'hidden'\);\s*\$\('#replayslidebox'\)\.hidden = !\(S\.replay && e\.target\.checked\);\s*drawSlide\(\);/);
-  const r = body('renderAll');
-  assert.match(r, /\$\('#slidewrap'\)\.hidden = !S\.replay;/);
-  assert.match(r, /\$\('#replayslidebox'\)\.hidden = !\(S\.replay && \$\('#slidebox'\)\.checked\);/);
-  assert.match(css, /#slidewrap\[hidden\]\{display:none\}/);
+  // open only when kept as 'shown': collapsed at first
+  assert.match(src, /slide: localStorage\.getItem\(SLIDE_KEY\) === 'shown'/);
+  const set = body('setChartOpen');
+  assert.match(set, /const \[tab, strip, key\] = name === 'gg' \? \['ggtab', 'ggstrip', GG_KEY\] : \['slidetab', 'slidestrip', SLIDE_KEY\];/);
+  assert.match(set, /localStorage\.setItem\(key, open \? 'shown' : 'hidden'\);\s*showCharts\(\);/);
+  assert.match(set, /if \(open && name === 'gg'\) drawGG\(\);\s*if \(open && name === 'slide'\) drawSlide\(\);/);
+  assert.match(body('renderAll'), /showCharts\(\);/);
+  assert.match(body('showCharts'), /\$\('#replayslidebox'\)\.hidden = !\(on && CHART_OPEN\.slide\);/);
+  assert.doesNotMatch(css, /#slidewrap/);
 });
 
 test('drive round 42: drawMoment marks the sideways pieces with ggSpan, drawn or not; a double-click, Close and a new run clear', () => {
@@ -1497,8 +1504,8 @@ test('drive round 42: drawSlide places every layer with one helper, the car at t
   assert.doesNotMatch(src.slice(src.indexOf('function drawSlide'), src.indexOf('function drawSlide') + 6000), /for \(let p = 0; p < [^)]*\.n\b/);
 });
 
-test('drive round 42: the sideways chart\'s css: the row, the square canvas in two sizes, the score line, the help panel', () => {
-  assert.match(css, /\.replayboxes\{[^}]*position:absolute[^}]*display:flex[^}]*align-items:flex-end[^}]*gap:8px/);
+test('drive round 42: the sideways chart\'s css: the column (round 60), the square canvas in two sizes, the score line, the help panel', () => {
+  assert.match(css, /\.replayboxes\{[^}]*position:absolute[^}]*display:flex;flex-direction:column;align-items:flex-start;gap:8px/);
   assert.match(css, /\.replayggbox,\.replayslidebox\{[^}]*position:relative/);
   assert.match(css, /\.replayslidebox\[hidden\]\{display:none\}/);
   // the width is the G chart canvas's (150 px, big the same min(...)); the height is in the next test
@@ -1545,13 +1552,14 @@ test('drive round 42 fix 1: the sideways box is as tall as the G chart box: its 
   assert.match(g, /\(cx - half\) \/ Math\.abs\(sin\)/);
 });
 
-test('drive round 42 fix 1: the row of boxes lets the pointer through; the two boxes take it', () => {
+test('drive round 42 fix 1: the column of boxes lets the pointer through; the two boxes and the tabs take it', () => {
   assert.match(css, /\.replayboxes\{[^}]*pointer-events:none/);
   assert.match(css, /\.replayggbox,\.replayslidebox\{[^}]*pointer-events:auto/);
-  // the help panels and every control are inside the boxes
+  assert.match(css, /\.charttab\{[^}]*pointer-events:auto/);
+  // the help panels and every control are inside the column
   const l = body('layout');
   const row = l.slice(l.indexOf("class: 'replayboxes'"), l.indexOf("class: 'viewctl viewopts'"));
-  for (const id of ['ggwhole', 'gg-helpbtn', 'ggsize', 'replaygg', 'gg-help', 'slidewhole', 'slide-helpbtn', 'slidesize', 'replayslide', 'slide-help']) assert.ok(row.includes(`id: '${id}'`), id);
+  for (const id of ['ggtab', 'ggstrip', 'ggwhole', 'gg-helpbtn', 'ggsize', 'replaygg', 'gg-help', 'slidetab', 'slidestrip', 'slidewhole', 'slide-helpbtn', 'slidesize', 'replayslide', 'slide-help']) assert.ok(row.includes(`id: '${id}'`), id);
 });
 
 test('drive round 43: the best slides are an orange band under the line of the map, with a Slides checkbox beside Colours and a line in the help', () => {
@@ -1621,23 +1629,34 @@ test('drive round 48: the map zooms out to the drive\'s own size: the wheel and 
   assert.equal([...src.matchAll(/mapZoom\(/g)].length, 3, 'storedMapRadius, mapWheel, useReplay');
 });
 
-test('drive round 48, round 52: the options row, from the left: Sideways chart, G chart, Pedals, Wheels welded, Collision boxes, kN, Tyres, Dampers off, Float on top', () => {
+test('drive round 48, round 52, round 60: the options row, from the left: Pedals, Wheels welded, Collision boxes, kN, Tyres, Dampers off, Float on top, then the view\'s ?', () => {
   const l = body('layout');
   const opts = l.slice(l.indexOf("class: 'viewctl viewopts'"), l.indexOf("id: 'viewempty'"));
   const row = opts.slice(opts.indexOf("h('div', { class: 'viewrow' }"));
-  const names = ['Sideways chart', 'G chart', 'Pedals', 'Wheels welded', 'Collision boxes', 'kN', 'Tyres', 'Dampers off', 'Float on top'];
-  const seen = [...row.matchAll(/\}\), '([^']+)'\)/g)].map(m => m[1]).filter(t => names.includes(t));
-  assert.deepEqual(seen, names);
+  const names = ['Pedals', 'Wheels welded', 'Collision boxes', 'kN', 'Tyres', 'Dampers off', 'Float on top'];
+  const seen = [...row.matchAll(/\}\), '([^']+)'\)/g)].map(m => m[1]);
+  assert.deepEqual(seen, names, 'round 60: the two chart checkboxes are gone, nothing else in between');
   const labels = [...row.matchAll(/h\('label', \{ class: 'exag[^']*'[^}]*\}/g)].map(m => m[0]);
-  assert.equal(labels.length, 9);
-  assert.match(labels[0], /id: 'slidewrap'/, 'the first label of the row');
-  assert.match(labels[1], /id: 'ggwrap'/, 'the next');
-  assert.match(labels[2], /id: 'pedalwrap'/, 'round 52: directly after G chart');
-  assert.match(labels[3], /id: 'weldbox'/);
-  // the ids, keys and the boxes of the charts stay
-  assert.ok(row.includes("id: 'slidebox'") && row.includes("id: 'ggbox'"));
-  assert.ok(row.indexOf("id: 'slidebox'") < row.indexOf("id: 'ggbox'"));
-  assert.ok(l.indexOf("id: 'replayggbox'") < l.indexOf("id: 'replayslidebox'"), 'the G chart\'s box stays left of the sideways box');
+  assert.equal(labels.length, 7);
+  assert.match(labels[0], /id: 'pedalwrap'/, 'round 60: the first label of the row');
+  assert.match(labels[1], /id: 'weldbox'/);
+  assert.ok(!src.includes("'Sideways chart'),") && !src.includes("'G chart'),"), 'no label G chart or Sideways chart anywhere');
+  for (const id of ['slidewrap', 'ggwrap', 'slidebox', 'ggbox']) assert.ok(!src.includes(`'${id}'`) && !src.includes(`#${id}`) && !css.includes(`#${id}`), id);
+  // round 60: after Float on top, in the same row, the panel of the view's help (out of the row's flow) and its ? last
+  const tail = row.slice(row.indexOf("'Float on top')"));
+  assert.match(tail, /^'Float on top'\),\s*(?:\/\/[^\n]*\s*)?h\('div', \{ class: 'simhelp', id: 'simhelp', hidden: true \}\),\s*h\('button', \{ type: 'button', class: 'helpbtn', id: 'helpbtn', hidden: true, 'aria-expanded': 'false',\s*'aria-controls': 'simhelp', 'aria-label': 'How the 3D view works', onclick: toggleHelp \}, '\?'\)\)\),\s*h\('div', \{ class: 'viewempty', $/, 'the last item of the row, and of the options');
+  assert.equal(src.split("id: 'helpbtn'").length, 2, 'one ? of the view');
+  // its look as before (round, 26 px, over .viewctl button), but in the row's flow; the panel above the row, right edges level
+  assert.match(css, /\.helpbtn,\.viewctl \.helpbtn\{position:absolute;left:10px;bottom:10px;width:26px;height:26px;border-radius:50%;padding:0;/);
+  assert.match(css, /#helpbtn\{position:static;margin-left:8px\}/);
+  assert.match(css, /\.viewopts \.viewrow\{position:relative\}/);
+  assert.match(css, /#simhelp\{z-index:6;left:auto;right:0;bottom:100%;margin-bottom:6px;width:max-content\}/);
+  // the timeline's ? stays where it is
+  assert.match(css, /\.replaybar \.helpbtn\{right:10px;left:auto;bottom:10px\}/);
+  // round 60: the chart boxes in one column, the G chart's before (over) the sideways chart's, each with its tab before it
+  const col = l.slice(l.indexOf("class: 'replayboxes'"), l.indexOf("class: 'viewctl viewopts'"));
+  const at = id => col.indexOf(`id: '${id}'`);
+  assert.ok(at('ggtab') > 0 && at('ggtab') < at('replayggbox') && at('replayggbox') < at('slidetab') && at('slidetab') < at('replayslidebox'), 'G chart tab, G chart box, sideways tab, sideways box');
 });
 
 // ------------------------------------------------------------------ round 50: the list of the best slides
@@ -1790,18 +1809,18 @@ test('drive round 51: the help of the timeline has a line for the orange blocks,
 
 // ------------------------------------------------------------------ round 52: the pedals next to the car
 
-test('drive round 52: a Pedals checkbox right after G chart, ticked at first, kept, shown with a drive like G chart', () => {
+test('drive round 52: a Pedals checkbox right after G chart (round 60: first in the row), ticked at first, kept, shown with a drive', () => {
   const l = body('layout');
   const opts = l.slice(l.indexOf("class: 'viewctl viewopts'"), l.indexOf("id: 'viewempty'"));
-  assert.match(opts, /'G chart'\),\s*h\('label', \{ class: 'exag', id: 'pedalwrap', hidden: true,\s*title: 'The brake and throttle pedals as two bars next to the car, while a drive is played' \},\s*h\('input', \{ type: 'checkbox', id: 'pedalbox', checked: localStorage\.getItem\(PEDAL_KEY\) !== 'hidden',/);
+  assert.match(opts, /h\('div', \{ class: 'viewrow' \},\s*h\('label', \{ class: 'exag', id: 'pedalwrap', hidden: true,\s*title: 'The brake and throttle pedals as two bars next to the car, while a drive is played' \},\s*h\('input', \{ type: 'checkbox', id: 'pedalbox', checked: localStorage\.getItem\(PEDAL_KEY\) !== 'hidden',/);
   assert.ok(src.includes("const PEDAL_KEY = 'acr-car-lab-pedals';"));
   const label = opts.slice(opts.indexOf("id: 'pedalwrap'"), opts.indexOf("id: 'weldbox'"));
   assert.match(label, /\}\), 'Pedals'\),\s*h\('label', \{ class: 'exag weld', $/, 'the text Pedals, then the next label');
   // ticking or unticking: kept, and the moment drawn again at the next frame, also while paused
   assert.match(label, /onchange: e => \{\s*localStorage\.setItem\(PEDAL_KEY, e\.target\.checked \? 'shown' : 'hidden'\);\s*RP\.dirty = true;[^\n]*\s*\}/);
   assert.equal([...src.matchAll(/localStorage\.setItem\(PEDAL_KEY/g)].length, 1);
-  // shown with a drive only, as G chart's label
-  assert.match(body('renderAll'), /\$\('#ggwrap'\)\.hidden = !S\.replay;\s*\$\('#pedalwrap'\)\.hidden = !S\.replay;/);
+  // shown with a drive only, as the map
+  assert.match(body('renderAll'), /\$\('#replaymapbox'\)\.hidden = !S\.replay;\s*\$\('#pedalwrap'\)\.hidden = !S\.replay;/);
   assert.match(css, /\.viewctl #pedalwrap\[hidden\]\{display:none\}/);
 });
 
@@ -1930,11 +1949,12 @@ test('drive round 58: a click on a row of the slide list sends setups-slide-jump
 
 // ------------------------------------------------------------------ round 59: three more counted events (a box ticked)
 
-test('drive round 59: ticking G chart, Sideways chart or the map\'s Slides sends one event each, only when ticked, only from the box\'s onchange', () => {
+test('drive round 59, round 60: opening the G chart or the sideways chart from its tab, or ticking the map\'s Slides, sends one event each, only from that control', () => {
   const l = body('layout');
   const cases = [
-    ['setups-gchart-on', "id: 'ggbox'", /localStorage\.setItem\(GG_KEY, e\.target\.checked \? 'shown' : 'hidden'\);[^]*?drawGG\(\);\s*if \(e\.target\.checked\) trackEvent\('setups-gchart-on'\);\s*\} \}\), 'G chart'\)/],
-    ['setups-sideways-chart-on', "id: 'slidebox'", /localStorage\.setItem\(SLIDE_KEY, e\.target\.checked \? 'shown' : 'hidden'\);[^]*?drawSlide\(\);\s*if \(e\.target\.checked\) trackEvent\('setups-sideways-chart-on'\);\s*\} \}\), 'Sideways chart'\)/],
+    // round 60: from the tab's click only; not the strip that collapses the box, not setChartOpen, not the kept choice
+    ['setups-gchart-on', "id: 'ggtab'", /onclick: \(\) => \{ setChartOpen\('gg', true\); trackEvent\('setups-gchart-on'\); \} \}, '▸ G chart'\)/],
+    ['setups-sideways-chart-on', "id: 'slidetab'", /onclick: \(\) => \{ setChartOpen\('slide', true\); trackEvent\('setups-sideways-chart-on'\); \} \}, '▸ Sideways chart'\)/],
     ['setups-map-slides-on', "id: 'mapslides'", /localStorage\.setItem\(MAPSLIDES_KEY, e\.target\.checked \? '1' : '0'\); drawMap\(\); drawTimeline\(\); if \(e\.target\.checked\) trackEvent\('setups-map-slides-on'\); \} \}\), 'Slides'\)/],
   ];
   for (const [name, id, rule] of cases) {
@@ -1946,4 +1966,95 @@ test('drive round 59: ticking G chart, Sideways chart or the map\'s Slides sends
   }
   // nothing else sets one of these boxes ticked, so nothing else could send the events
   assert.doesNotMatch(src, /#?(ggbox|slidebox|mapslides)'\)(\??)\.checked = /);
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
+  assert.ok(readme.includes('`setups-gchart-on` (the G chart opened)'));
+  assert.ok(readme.includes('`setups-sideways-chart-on` (the sideways chart opened)'));
+  assert.ok(readme.includes('It also sends nineteen events'));
+  // round 60: the strips collapse without an event; setChartOpen and showCharts send none
+  for (const name of ['setChartOpen', 'showCharts', 'renderAll']) assert.ok(!body(name).includes('trackEvent'), name);
+  for (const strip of ['ggstrip', 'slidestrip']) {
+    const at = l.indexOf(`id: '${strip}'`);
+    const btn = l.slice(at, l.indexOf('}, \'◂\')', at));
+    assert.match(btn, /onclick: \(\) => setChartOpen\('(gg|slide)', false\) $/, strip);
+  }
+});
+
+test('drive round 60: each chart box has a strip along its left side that collapses it to a tab; the tab opens it', () => {
+  const l = body('layout');
+  const col = l.slice(l.indexOf("class: 'replayboxes'"), l.indexOf("class: 'viewctl viewopts'"));
+  for (const [name, box, tab, strip, title] of [['gg', 'replayggbox', 'ggtab', 'ggstrip', 'G chart'], ['slide', 'replayslidebox', 'slidetab', 'slidestrip', 'sideways chart']]) {
+    const text = name === 'gg' ? 'G chart' : 'Sideways chart';
+    assert.ok(col.includes(`h('button', { type: 'button', class: 'charttab', id: '${tab}', hidden: true, 'aria-expanded': 'false', 'aria-controls': '${box}',\n                title: 'Show the ${title}', 'aria-label': 'Show the ${title}', onclick: () => { setChartOpen('${name}', true); trackEvent(`), tab);
+    assert.ok(col.includes(`}, '▸ ${text}'),`), `${tab}: the sign, then the name`);
+    // the strip: the box's first child, before its header
+    const b = col.slice(col.indexOf(`h('div', { class: '${box}', id: '${box}', hidden: true },`));
+    assert.match(b, new RegExp(String.raw`^h\('div', \{ class: '${box}', id: '${box}', hidden: true \},\s*h\('button', \{ type: 'button', class: 'chartstrip', id: '${strip}', 'aria-expanded': 'true', 'aria-controls': '${box}',\s*title: 'Hide the ${title}', 'aria-label': 'Hide the ${title}', onclick: \(\) => setChartOpen\('${name}', false\) \}, '◂'\),\s*h\('div', \{ class: 'ggbar' \}`), strip);
+  }
+  // setChartOpen run on stand-ins: the choice kept under the old keys and values, the boxes and tabs as it says, focus moved along
+  const store = {}, ls = { setItem: (k, v) => { store[k] = v; }, getItem: k => store[k] ?? null };
+  const el = id => ({ id, hidden: false, focus() { focused = id; } });
+  let focused = null, drawn = [];
+  const els = Object.fromEntries(['replayggbox', 'ggtab', 'ggstrip', 'replayslidebox', 'slidetab', 'slidestrip'].map(id => [id, el(id)]));
+  const doc = { getElementById: id => els[id] ?? null, activeElement: null };
+  const make = replay => new Function('document', 'localStorage', '$', 'S', 'GG_KEY', 'SLIDE_KEY', 'drawGG', 'drawSlide',
+    `const CHART_OPEN = { gg: localStorage.getItem(GG_KEY) === 'shown', slide: localStorage.getItem(SLIDE_KEY) === 'shown' };\n${body('setChartOpen')}\n${body('showCharts')}\nreturn { setChartOpen, showCharts, CHART_OPEN };`)(
+    doc, ls, sel => els[sel.slice(1)], { replay }, 'acr-car-lab-ggchart', 'acr-car-lab-slidechart', () => drawn.push('gg'), () => drawn.push('slide'));
+  // nothing kept: both collapsed; no drive: neither the boxes nor the tabs
+  let f = make(null);
+  f.showCharts();
+  assert.deepEqual(Object.values(els).filter(e => !e.id.endsWith('strip')).map(e => e.hidden), [true, true, true, true]);
+  f = make({});
+  f.showCharts();
+  assert.deepEqual([els.replayggbox.hidden, els.ggtab.hidden, els.replayslidebox.hidden, els.slidetab.hidden], [true, false, true, false], 'with a drive: two tabs');
+  doc.activeElement = els.ggtab;
+  f.setChartOpen('gg', true);
+  assert.equal(store['acr-car-lab-ggchart'], 'shown');
+  assert.deepEqual([els.replayggbox.hidden, els.ggtab.hidden], [false, true]);
+  assert.equal(focused, 'ggstrip', 'the focus goes from the tab to the strip of the opened box');
+  assert.deepEqual(drawn, ['gg']);
+  doc.activeElement = null; focused = null;
+  f.setChartOpen('slide', true);
+  assert.equal(store['acr-car-lab-slidechart'], 'shown');
+  assert.equal(focused, null, 'no focus moved when the button had none');
+  assert.deepEqual(drawn, ['gg', 'slide']);
+  doc.activeElement = els.slidestrip;
+  f.setChartOpen('slide', false);
+  assert.equal(store['acr-car-lab-slidechart'], 'hidden');
+  assert.deepEqual([els.replayslidebox.hidden, els.slidetab.hidden], [true, false]);
+  assert.equal(focused, 'slidetab');
+  assert.deepEqual(drawn, ['gg', 'slide'], 'nothing drawn when collapsed');
+  // kept from before: read with the old values, so each visitor's choice carries over
+  assert.equal(make({}).CHART_OPEN.gg, true);
+  assert.equal(make({}).CHART_OPEN.slide, false);
+  assert.match(src, /const CHART_OPEN = \{ gg: localStorage\.getItem\(GG_KEY\) === 'shown', slide: localStorage\.getItem\(SLIDE_KEY\) === 'shown' \};/);
+  // css: the column at the left edge, bottom 10 px, on top of the table; the strip along the box's left side; the tab
+  assert.match(css, /\.replayboxes\{position:absolute;left:10px;bottom:10px;z-index:1;display:flex;flex-direction:column;align-items:flex-start;gap:8px;pointer-events:none\}/);
+  assert.match(css, /\.replayggbox,\.replayslidebox\{[^}]*padding-left:15px/);
+  assert.match(css, /\.chartstrip\{position:absolute;left:0;top:0;bottom:0;width:15px;box-sizing:border-box;[^}]*border-right:1px solid var\(--line\)/);
+  assert.match(css, /\.charttab\[hidden\]\{display:none\}/);
+  assert.match(css, /@container \(max-width:800px\)\{[^@]*\.replayboxes\{left:170px\}/);
+});
+
+test('drive round 60: only one chart is big at a time', () => {
+  for (const [fn, other, otherFn] of [['setGGSize', 'replayslidebox', 'setSlideSize'], ['setSlideSize', 'replayggbox', 'setGGSize']]) {
+    assert.match(body(fn), new RegExp(String.raw`if \(big && document\.getElementById\('${other}'\)\?\.classList\.contains\('big'\)\) ${otherFn}\(false, keep\);`), fn);
+  }
+  // run on stand-ins: making one big makes the other small, and its kept size follows
+  const kept = {};
+  const box = () => { const c = new Set(); return { classList: { toggle: (k, on) => (on ? c.add(k) : c.delete(k)), contains: k => c.has(k) } }; };
+  const btn = () => ({ setAttribute() {} });
+  const els = { replayggbox: box(), ggsize: btn(), replayslidebox: box(), slidesize: btn() };
+  const { setGGSize, setSlideSize } = new Function('document', 'localStorage', 'GG_SIZE_KEY', 'SLIDE_SIZE_KEY', 'drawGG', 'drawSlide',
+    `${body('setGGSize')}\n${body('setSlideSize')}\nreturn { setGGSize, setSlideSize };`)(
+    { getElementById: id => els[id] }, { setItem: (k, v) => { kept[k] = v; } }, 'gg', 'slide', () => {}, () => {});
+  setGGSize(true);
+  assert.deepEqual([els.replayggbox.classList.contains('big'), els.replayslidebox.classList.contains('big'), kept.gg], [true, false, 'big']);
+  setSlideSize(true);
+  assert.deepEqual([els.replayggbox.classList.contains('big'), els.replayslidebox.classList.contains('big'), kept.gg, kept.slide], [false, true, 'small', 'big']);
+  setSlideSize(false);
+  setGGSize(false);
+  assert.deepEqual([els.replayggbox.classList.contains('big'), els.replayslidebox.classList.contains('big')], [false, false]);
+  // both kept big from before: the sideways chart opens small
+  const l = body('layout');
+  assert.match(l, /const ggBig = localStorage\.getItem\(GG_SIZE_KEY\) === 'big';\s*setGGSize\(ggBig, false\);[^\n]*\n[^\n]*\n?\s*setSlideSize\(localStorage\.getItem\(SLIDE_SIZE_KEY\) === 'big' && !ggBig, false\);/);
 });

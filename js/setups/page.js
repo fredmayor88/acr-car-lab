@@ -1236,14 +1236,16 @@ const SPEED_KEY = 'acr-car-lab-replayspeed'; // localStorage: the speed chosen l
 const REPEAT_MS = [400, 60]; // a step button held: the first repeat after, then one every
 const MAPCOL_KEY = 'acr-car-lab-mapcolours'; // localStorage: '0' = the map's line without colours
 const MAPSLIDES_KEY = 'acr-car-lab-mapslides'; // localStorage: '1' = the map with the band on the best slides
-const GG_KEY = 'acr-car-lab-ggchart'; // localStorage: 'shown' | 'hidden', the G chart checkbox
+const GG_KEY = 'acr-car-lab-ggchart'; // localStorage: 'shown' = the G chart open, anything else = collapsed to its tab
 const GG_WHOLE_KEY = 'acr-car-lab-ggwhole'; // 'shown' | 'hidden': the whole drive as a cloud in the chart
 const GG_SIZE_KEY = 'acr-car-lab-ggsize'; // 'big' | 'small'
 const PEDAL_KEY = 'acr-car-lab-pedals'; // localStorage: 'hidden' = the Pedals checkbox off (ticked otherwise)
-const SLIDE_KEY = 'acr-car-lab-slidechart'; // 'shown' | 'hidden', the sideways chart checkbox
+const SLIDE_KEY = 'acr-car-lab-slidechart'; // 'shown' = the sideways chart open, anything else = collapsed to its tab
 const SLIDE_WHOLE_KEY = 'acr-car-lab-slidewhole'; // 'shown' | 'hidden': the whole drive as a cloud in the sideways chart
 const SLIDE_SIZE_KEY = 'acr-car-lab-slidesize'; // 'big' | 'small'
 const SLIDE_LIST_KEY = 'acr-car-lab-slidelist'; // 'open' | 'closed': the list of the slides next to the sideways score
+// the two charts, open or collapsed to their tab (setChartOpen); the kept choices, with the values the checkboxes kept
+const CHART_OPEN = { gg: localStorage.getItem(GG_KEY) === 'shown', slide: localStorage.getItem(SLIDE_KEY) === 'shown' };
 const MAP_RADIUS_M = 80; // the map: from the car in the middle to the middle of each edge (m), at first
 const MAPRADIUS_KEY = 'acr-car-lab-mapradius'; // localStorage: the map's radius after zooming it with the wheel (m)
 const MAP_RADIUS_KEPT_MAX = 1e6; // a kept radius is read with this upper limit: no drive is loaded yet, useReplay limits it to the drive's
@@ -2243,7 +2245,7 @@ function drawTimeline() {
 function startReplay() {
   if (RP.on || !S.measures || !S.replay) return;
   stopSim();
-  showHelp(false); // it would lie over the G chart; the stored choice is kept
+  showHelp(false); // closed when a drive starts, as before; the stored choice is kept
   RP.on = true;
   RP.last = 0;
   RP.dirty = true;
@@ -2510,10 +2512,12 @@ function drawGG() {
   ctx.fill();
 }
 
-/** The chart's size, 'big' (300 px) or 'small' (150 px): the box, its button, and the choice kept. */
+/** The chart's size, 'big' (300 px) or 'small' (150 px): the box, its button, and the choice kept. Only one chart is
+ *  big at a time: made big, the sideways chart is made small (and its kept size follows). */
 function setGGSize(big, keep = true) {
   const box = document.getElementById('replayggbox'), btn = document.getElementById('ggsize');
   if (!box || !btn) return;
+  if (big && document.getElementById('replayslidebox')?.classList.contains('big')) setSlideSize(false, keep);
   box.classList.toggle('big', big);
   const label = big ? 'Make the chart smaller' : 'Make the chart bigger';
   btn.textContent = big ? '−' : '+';
@@ -2683,10 +2687,12 @@ function drawSlide() {
   if (val && val.textContent !== text) val.textContent = text;
 }
 
-/** The sideways chart's size, 'big' (300 px) or 'small' (150 px): the box, its button, and the choice kept. */
+/** The sideways chart's size, 'big' (300 px) or 'small' (150 px): the box, its button, and the choice kept. Only one
+ *  chart is big at a time: made big, the G chart is made small (and its kept size follows). */
 function setSlideSize(big, keep = true) {
   const box = document.getElementById('replayslidebox'), btn = document.getElementById('slidesize');
   if (!box || !btn) return;
+  if (big && document.getElementById('replayggbox')?.classList.contains('big')) setGGSize(false, keep);
   box.classList.toggle('big', big);
   const label = big ? 'Make the chart smaller' : 'Make the chart bigger';
   btn.textContent = big ? '−' : '+';
@@ -2704,6 +2710,29 @@ function setSlideList(open, keep = true) {
   btn.setAttribute('aria-expanded', String(open));
   btn.textContent = open ? '◂' : '▸';
   if (keep) localStorage.setItem(SLIDE_LIST_KEY, open ? 'open' : 'closed');
+}
+
+/** A chart open (its box) or collapsed (its tab), from a click on the tab or on the strip at the box's left side: the
+ *  choice kept, the boxes and tabs shown as it says, the focus moved from the button that went to the one that came,
+ *  and the opened chart drawn. Sends no event: the tab's click does. */
+function setChartOpen(name, open) {
+  const [tab, strip, key] = name === 'gg' ? ['ggtab', 'ggstrip', GG_KEY] : ['slidetab', 'slidestrip', SLIDE_KEY];
+  const moveFocus = document.activeElement === document.getElementById(open ? tab : strip);
+  CHART_OPEN[name] = open;
+  localStorage.setItem(key, open ? 'shown' : 'hidden');
+  showCharts();
+  if (moveFocus) document.getElementById(open ? strip : tab)?.focus();
+  if (open && name === 'gg') drawGG();
+  if (open && name === 'slide') drawSlide();
+}
+
+/** Each chart's box when open, its tab when collapsed; neither while no drive is loaded. */
+function showCharts() {
+  const on = Boolean(S.replay);
+  $('#replayggbox').hidden = !(on && CHART_OPEN.gg);
+  $('#ggtab').hidden = !(on && !CHART_OPEN.gg);
+  $('#replayslidebox').hidden = !(on && CHART_OPEN.slide);
+  $('#slidetab').hidden = !(on && !CHART_OPEN.slide);
 }
 
 /** The texts of the row at place k (0 = the best) for a slide that starts `start` seconds after the drive's
@@ -2877,9 +2906,15 @@ function layout() {
                     h('p', {}, 'Double-click an empty place on the map to put the car back in the middle.')))),
               // the display and simulation options, bottom right, in one column with what stands
               // above them: the warnings about the setup, then gear, speed and revs while a run is loaded
-              // the g-g chart: a small box in the bottom left corner, a header over the canvas
+              // round 60: the two charts in one column at the left edge, the G chart over the sideways chart. Each box has
+              // a strip along its left side that collapses it to a tab, which stands in the box's place and opens it again
+              // the g-g chart: a small box, a header over the canvas
               h('div', { class: 'replayboxes', id: 'replayboxes' },
+              h('button', { type: 'button', class: 'charttab', id: 'ggtab', hidden: true, 'aria-expanded': 'false', 'aria-controls': 'replayggbox',
+                title: 'Show the G chart', 'aria-label': 'Show the G chart', onclick: () => { setChartOpen('gg', true); trackEvent('setups-gchart-on'); } }, '▸ G chart'),
               h('div', { class: 'replayggbox', id: 'replayggbox', hidden: true },
+                h('button', { type: 'button', class: 'chartstrip', id: 'ggstrip', 'aria-expanded': 'true', 'aria-controls': 'replayggbox',
+                  title: 'Hide the G chart', 'aria-label': 'Hide the G chart', onclick: () => setChartOpen('gg', false) }, '◂'),
                 h('div', { class: 'ggbar' },
                   h('label', {}, h('input', { type: 'checkbox', id: 'ggwhole', checked: localStorage.getItem(GG_WHOLE_KEY) !== 'hidden',
                     onchange: e => {
@@ -2895,8 +2930,12 @@ function layout() {
                   'aria-label': 'G-G chart of the part of the drive played so far' }),
                 h('div', { class: 'boxhelp', id: 'gg-help', hidden: true },
                   h('p', {}, 'Double-click the G chart to clear the part you have played.'))),
-              // the sideways chart: the same kind of box, to the right of the G chart's
+              // the sideways chart: the same kind of box, under the G chart's
+              h('button', { type: 'button', class: 'charttab', id: 'slidetab', hidden: true, 'aria-expanded': 'false', 'aria-controls': 'replayslidebox',
+                title: 'Show the sideways chart', 'aria-label': 'Show the sideways chart', onclick: () => { setChartOpen('slide', true); trackEvent('setups-sideways-chart-on'); } }, '▸ Sideways chart'),
               h('div', { class: 'replayslidebox', id: 'replayslidebox', hidden: true },
+                h('button', { type: 'button', class: 'chartstrip', id: 'slidestrip', 'aria-expanded': 'true', 'aria-controls': 'replayslidebox',
+                  title: 'Hide the sideways chart', 'aria-label': 'Hide the sideways chart', onclick: () => setChartOpen('slide', false) }, '◂'),
                 h('div', { class: 'ggbar' },
                   h('label', {}, h('input', { type: 'checkbox', id: 'slidewhole', checked: localStorage.getItem(SLIDE_WHOLE_KEY) !== 'hidden',
                     onchange: e => {
@@ -2927,22 +2966,6 @@ function layout() {
                   ...[['gear', 'Gear'], ['speed', 'Speed'], ['revs', 'Revs'], ['long', 'Long g'], ['lat', 'Lat g']].map(([name, label]) =>
                     h('div', {}, h('span', {}, label), h('span', { class: 'v', id: `replaydash-${name}` })))),
                 h('div', { class: 'viewrow' },
-                  h('label', { class: 'exag', id: 'slidewrap', hidden: true },
-                    h('input', { type: 'checkbox', id: 'slidebox', checked: localStorage.getItem(SLIDE_KEY) === 'shown',
-                      onchange: e => {
-                        localStorage.setItem(SLIDE_KEY, e.target.checked ? 'shown' : 'hidden');
-                        $('#replayslidebox').hidden = !(S.replay && e.target.checked);
-                        drawSlide();
-                        if (e.target.checked) trackEvent('setups-sideways-chart-on');
-                      } }), 'Sideways chart'),
-                  h('label', { class: 'exag', id: 'ggwrap', hidden: true },
-                    h('input', { type: 'checkbox', id: 'ggbox', checked: localStorage.getItem(GG_KEY) === 'shown',
-                      onchange: e => {
-                        localStorage.setItem(GG_KEY, e.target.checked ? 'shown' : 'hidden');
-                        $('#replayggbox').hidden = !(S.replay && e.target.checked);
-                        drawGG();
-                        if (e.target.checked) trackEvent('setups-gchart-on');
-                      } }), 'G chart'),
                   h('label', { class: 'exag', id: 'pedalwrap', hidden: true,
                     title: 'The brake and throttle pedals as two bars next to the car, while a drive is played' },
                     h('input', { type: 'checkbox', id: 'pedalbox', checked: localStorage.getItem(PEDAL_KEY) !== 'hidden',
@@ -2964,7 +2987,11 @@ function layout() {
                     } }), 'Dampers off'),
                   h('label', { class: 'exag' },
                     h('input', { type: 'checkbox', id: 'float', checked: true,
-                      onchange: e => setFloat(e.target.checked) }), 'Float on top'))),
+                      onchange: e => setFloat(e.target.checked) }), 'Float on top'),
+                  // round 60: the 3D view's help at the end of the row; its panel above the row, right edges level
+                  h('div', { class: 'simhelp', id: 'simhelp', hidden: true }),
+                  h('button', { type: 'button', class: 'helpbtn', id: 'helpbtn', hidden: true, 'aria-expanded': 'false',
+                    'aria-controls': 'simhelp', 'aria-label': 'How the 3D view works', onclick: toggleHelp }, '?'))),
               h('div', { class: 'viewempty', id: 'viewempty' }),
               // the table of values; its collapse button, ? and panel are beside it, not in it, because renderReadout replaces
               // its children at every drawn moment (setReadoutOpen gives the button its sign and words)
@@ -2973,10 +3000,7 @@ function layout() {
                 h('button', { type: 'button', class: 'readfold', id: 'readout-fold', 'aria-controls': 'readout', onclick: () => setReadoutOpen(!readoutOpen) }),
                 h('button', { type: 'button', class: 'minihelp', id: 'readout-helpbtn', 'aria-expanded': 'false',
                   'aria-controls': 'readout-help', 'aria-label': 'What the table shows', onclick: () => toggleBoxHelp('readout-helpbtn', 'readout-help') }, '?'),
-                h('div', { class: 'boxhelp', id: 'readout-help', hidden: true })),
-              h('div', { class: 'simhelp', id: 'simhelp', hidden: true }),
-              h('button', { type: 'button', class: 'helpbtn', id: 'helpbtn', hidden: true, 'aria-expanded': 'false',
-                'aria-controls': 'simhelp', 'aria-label': 'How the 3D view works', onclick: toggleHelp }, '?')),
+                h('div', { class: 'boxhelp', id: 'readout-help', hidden: true }))),
             h('div', { class: 'replaybar', id: 'replaybar' }),
             resizeBar())),
         h('section', { class: 'measures', id: 'measures' }),
@@ -2997,8 +3021,10 @@ function layout() {
   $('.viewstage').addEventListener('dblclick', mapDoubleClick, { capture: true });
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) $('.viewstage').addEventListener(ev, endMapDrag);
   setReadoutOpen(localStorage.getItem(READOUT_KEY) !== 'closed', false);
-  setGGSize(localStorage.getItem(GG_SIZE_KEY) === 'big', false);
-  setSlideSize(localStorage.getItem(SLIDE_SIZE_KEY) === 'big', false);
+  const ggBig = localStorage.getItem(GG_SIZE_KEY) === 'big';
+  setGGSize(ggBig, false);
+  // only one chart is big at a time: both kept big from before, the sideways chart opens small
+  setSlideSize(localStorage.getItem(SLIDE_SIZE_KEY) === 'big' && !ggBig, false);
   setSlideList(localStorage.getItem(SLIDE_LIST_KEY) === 'open', false);
   $('#replaygg').addEventListener('dblclick', clearGG);
   $('#replayslide').addEventListener('dblclick', clearSlide);
@@ -3031,11 +3057,8 @@ function renderAll() {
     $('#helpbtn').hidden = false;
     $('#replaydash').hidden = !S.replay;
     $('#replaymapbox').hidden = !S.replay;
-    $('#ggwrap').hidden = !S.replay;
     $('#pedalwrap').hidden = !S.replay;
-    $('#replayggbox').hidden = !(S.replay && $('#ggbox').checked);
-    $('#slidewrap').hidden = !S.replay;
-    $('#replayslidebox').hidden = !(S.replay && $('#slidebox').checked);
+    showCharts();
     if (S.replay) startReplay();
     else startSim();
   }

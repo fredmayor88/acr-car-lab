@@ -489,8 +489,7 @@ a.act{text-decoration:none}
 /* the head row is 30 px high: the 18 px ? button centred on it has 6 px free above and below (round 35) */
 .simtable thead th{height:30px;padding-top:0;padding-bottom:0;vertical-align:middle}
 .simtable tbody th{color:var(--muted-text);font-family:-apple-system,"Segoe UI",sans-serif}
-.viewctl .weld[hidden],.viewctl #ggwrap[hidden]{display:none}
-.viewctl #slidewrap[hidden]{display:none}
+.viewctl .weld[hidden]{display:none}
 .viewctl #pedalwrap[hidden]{display:none}
 .simtable .air{color:var(--accent-text)}
 /* the tyre's squash: a fixed place 7ch wide ("50.0 mm"), right-aligned, so the loads before it line up */
@@ -538,16 +537,22 @@ a.act{text-decoration:none}
 .simhelp{position:absolute;left:44px;bottom:10px;max-width:360px;font-size:12px;color:var(--fg);
   background:var(--surface);border:1px solid var(--line);border-radius:2px;padding:8px 11px}
 .simhelp[hidden]{display:none}
-/* the 3D view's help, also in a replay: over the G chart's box and the other boxes of the view */
-#simhelp{z-index:6}
+/* the 3D view's help, also in a replay: over the chart boxes and the other boxes of the view. Round 60: its ? ends the
+   row of options (bottom right) and the panel opens above that row, its right edge at the row's right edge (the row is
+   its containing block; out of the row's flow) */
+#simhelp{z-index:6;left:auto;right:0;bottom:100%;margin-bottom:6px;width:max-content}
+.viewopts .viewrow{position:relative}
 .simhelp p{margin:0 0 6px}
 .simhelp p:last-child{margin:0;color:var(--muted-text)}
-.helpbtn{position:absolute;left:10px;bottom:10px;width:26px;height:26px;border-radius:50%;padding:0;cursor:pointer;
+/* the round ?; in the row of options the look is repeated under .viewctl, whose `button` rule is more specific */
+.helpbtn,.viewctl .helpbtn{position:absolute;left:10px;bottom:10px;width:26px;height:26px;border-radius:50%;padding:0;cursor:pointer;
   font:600 13px -apple-system,"Segoe UI",sans-serif;color:var(--accent-text);background:var(--surface);
   border:1px solid var(--accent-edge)}
 .helpbtn[hidden]{display:none}
 .helpbtn[aria-expanded="true"]{background:var(--accent-wash);border-color:var(--accent)}
 .helpbtn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* round 60: the 3D view's ? is the last item of the row of options, in its flow, as far from Float on top as the labels are apart */
+#helpbtn{position:static;margin-left:8px}
 
 /* the number fields: a range bar under the number, and dragging on the number scrubs */
 .numwrap{position:relative;display:inline-flex}
@@ -697,16 +702,29 @@ body.vresizing,body.vresizing *{cursor:ns-resize !important;user-select:none}
 .mapcolwrap{display:flex;align-items:center;gap:3px;padding:1px 5px 1px 3px;
   font-size:11px;color:var(--muted-text);background:var(--surface);border-radius:0 2px 0 0;cursor:pointer;pointer-events:auto}
 .mapcolwrap input{margin:0}
-/* the g-g chart: a small box with a header over the canvas, bottom left, above the row of options (so a
-   big chart never covers it); big, it is held to the view's width less the gear, speed and revs box's room */
-/* round 42: the G chart's box and the sideways chart's stand in one row, level at the bottom, 8 px apart; the row
-   holds the place the G chart's box held alone (with the G chart off, the sideways box takes its place) */
-/* the row is no hit area: the strip above the shorter box and the gap between them lets the pointer through to the view */
-.replayboxes{position:absolute;left:10px;bottom:46px;display:flex;align-items:flex-end;gap:8px;pointer-events:none}
+/* the g-g chart: a small box with a header over the canvas, bottom left (round 60: the row of options is to its right);
+   big, it is held to the view's width less the gear, speed and revs box's room */
+/* round 60: the G chart's box (or its tab) stands directly on the sideways chart's box (or its tab), in one column at the
+   view's left edge, 8 px apart, left edges level; the column's bottom is where the 3D view's ? was, 10 px up. It lies
+   on top of the table of values (z-index), so a big chart covers the table, not the other way round */
+/* the column is no hit area: the room beside and between the boxes lets the pointer through to the view */
+.replayboxes{position:absolute;left:10px;bottom:10px;z-index:1;display:flex;flex-direction:column;align-items:flex-start;gap:8px;pointer-events:none}
 .replayggbox,.replayslidebox{position:relative;pointer-events:auto;box-sizing:border-box;background:var(--surface);
-  border:1px solid var(--line);border-radius:2px}
+  border:1px solid var(--line);border-radius:2px;padding-left:15px}
 .replayggbox[hidden]{display:none}
 .replayslidebox[hidden]{display:none}
+/* round 60: the strip along the box's whole left side that collapses it: 14 px and a line between it and the chart */
+.chartstrip{position:absolute;left:0;top:0;bottom:0;width:15px;box-sizing:border-box;padding:0;border:0;border-right:1px solid var(--line);
+  display:flex;align-items:center;justify-content:center;font:10px/1 -apple-system,"Segoe UI",sans-serif;color:var(--muted-text);
+  background:var(--surface);cursor:pointer}
+.chartstrip:hover{color:var(--accent-text);background:var(--accent-wash)}
+.chartstrip:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+/* a collapsed chart: a tab at the same left edge, the sign then the name */
+.charttab{pointer-events:auto;font:11.5px -apple-system,"Segoe UI",sans-serif;color:var(--muted-text);background:var(--surface);
+  border:1px solid var(--line);border-radius:2px;padding:3px 8px 3px 4px;cursor:pointer;white-space:nowrap}
+.charttab:hover{color:var(--accent-text);border-color:var(--accent-edge)}
+.charttab:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.charttab[hidden]{display:none}
 .ggbar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 6px;font-size:11.5px;
   color:var(--muted-text);border-bottom:1px solid var(--line)}
 .ggbar label{display:flex;align-items:center;gap:4px;cursor:pointer}
