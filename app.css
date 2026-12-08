@@ -454,7 +454,10 @@ a.act{text-decoration:none}
 .reset{font:inherit;font-size:11.5px;color:var(--accent-text);background:none;border:0;cursor:pointer;padding:2px}
 /* while a drive is loaded the setup is locked (renderEditor): the fields and selectors read as before, in their own
    text colour, but look locked: no field background, the default cursor; the browser's grey text is kept off */
-.edhead .cap.lockline{color:var(--accent-text);font-weight:600}
+/* the locked line is a notice box in the page's orange (--slide: the name comes from the slide marks, the colour is
+   the page's orange), so the eye cannot miss it; it is not the colour of errors, nothing is wrong */
+.edhead .cap.lockline{color:var(--slide);font-weight:600;font-size:13.5px;line-height:1.4;border-left:3px solid var(--slide);
+  background:color-mix(in srgb, var(--slide) 12%, transparent);padding:7px 10px;border-radius:2px;display:inline-block;margin:2px 0 12px}
 .num:disabled{cursor:default;background:transparent;opacity:1;-webkit-text-fill-color:var(--fg-strong)}
 .pctl select:disabled,.tyrectl select:disabled{cursor:default;background:transparent;opacity:1;color:var(--fg);-webkit-text-fill-color:var(--fg)}
 .reset:disabled{cursor:default;opacity:.4}

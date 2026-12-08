@@ -2611,11 +2611,22 @@ test('drive round 65: the editor\'s head while locked: the locked line replaces 
   assert.ok(head > 0 && lock > head && changedLine > lock, 'the first sentence, the locked line, then the changed line');
   assert.match(e, /S\.current\.kind === 'drive' \? 'From the drive file\.'/);
   assert.match(e, /`\$\{diff\.size\} value\$\{diff\.size > 1 \? 's' : ''\} changed\.`/);
-  // the accent colour of the page's notes, not the colour of errors
+  // a small notice box in the page's orange (--slide), not the colour of errors
   const rule = css.match(/\.cap\.lockline\{([^}]*)\}/);
   assert.ok(rule, '.cap.lockline');
-  assert.match(rule[1], /color:var\(--accent-text\)/);
+  assert.match(rule[1], /(?:^|;)color:var\(--slide\)(?:;|$)/, 'text');
+  assert.match(rule[1], /font-weight:600/);
+  assert.match(rule[1], /font-size:13\.5px/);
+  assert.match(rule[1], /line-height:1\.4/);
+  assert.match(rule[1], /border-left:3px solid var\(--slide\)/, 'left border only');
+  assert.doesNotMatch(rule[1], /(?:^|;)border:/);
+  assert.match(rule[1], /background:color-mix\(in srgb, var\(--slide\) 12%, transparent\)/, 'the wash');
+  assert.match(rule[1], /padding:7px 10px/);
+  assert.match(rule[1], /border-radius:2px/);
+  assert.match(rule[1], /display:inline-block/, 'as wide as its text');
+  assert.match(rule[1], /margin:2px 0 12px/);
   assert.doesNotMatch(rule[1], /warn/);
+  assert.match(css, /\/\*[^*]*--slide[^*]*\*\/\s*\.edhead \.cap\.lockline/, 'a comment says why --slide');
 });
 
 test('drive round 65: the lock goes on and off with the drive, the editor drawn again at both; the gearing is read again at Close', () => {
