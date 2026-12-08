@@ -911,7 +911,7 @@ function selectDriveSetup() {
 // It is edited, checked and saved into the game like an own setup.
 
 const SHARE_LABEL = 'Share setup';
-// where the browser refuses the clipboard (the link is put into the address bar): not approved yet, kept here alone
+// where the browser refuses the clipboard (the link is put into the address bar)
 const SHARE_REFUSED = 'The link is in the address bar.';
 const LINK_BAD = 'This link does not hold a setup for this car.';
 

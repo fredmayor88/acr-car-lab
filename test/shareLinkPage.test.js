@@ -39,7 +39,7 @@ test('the wording, word for word', () => {
   for (const t of ['Share setup', 'Copied', 'From a link', 'From a link.', 'This link does not hold a setup for this car.']) {
     assert.ok(src.includes(`'${t}'`), t);
   }
-  // the fallback's wording is not approved yet: one constant, the text nowhere else
+  // the fallback's wording: one constant, the text nowhere else
   assert.equal(src.split('The link is in the address bar').length, 2);
   assert.match(constant('SHARE_REFUSED'), /= 'The link is in the address bar\.';/);
 });
