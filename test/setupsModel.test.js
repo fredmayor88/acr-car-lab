@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { changed, check, decimals, format, options, parse, problems, settle, step }
+import { changed, check, decimals, format, options, parse, problems, rangeTip, settle, step }
   from '../js/setups/model.js';
 
 const data = JSON.parse(readFileSync('setups-data/lancia-stratos.json', 'utf8'));
@@ -107,4 +107,14 @@ test('the 3D view: +x is the car\'s left, and the Front view looks at the front 
   v.cam = { yaw: 0, pitch: 0.06, dist: 4.3 };
   assert.ok(P([0, 0.3, 1.3])[2] < P([0, 0.3, -0.9])[2], 'front view: the front is nearer');
   assert.ok(P([0.7, 0.3, 0])[0] > 500, 'front view: +x (left) on the right of the screen');
+});
+
+test('drive round 65: the tooltip of the range bar: the range, and how to set it only while the value can be changed', () => {
+  assert.equal(rangeTip(spring), '35000 to 80000 N/m. Click or drag to set.');
+  assert.equal(rangeTip(spring, false), '35000 to 80000 N/m. Click or drag to set.');
+  assert.equal(rangeTip(spring, true), '35000 to 80000 N/m.');
+  const plates = P('Differentials.Rear.LSDFrictionPlates');
+  assert.equal(plates.unit, '');
+  assert.equal(rangeTip(plates, true), `${plates.min} to ${plates.max}.`);
+  assert.equal(rangeTip(plates), `${plates.min} to ${plates.max}. Click or drag to set.`);
 });

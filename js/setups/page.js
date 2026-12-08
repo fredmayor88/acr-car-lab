@@ -14,7 +14,7 @@ import { Axle, travelBar } from './derived.js';
 import { ORBIT_KEYS, View3D, layout as viewLayout } from './view3d.js';
 import { AxleSim, BodySim } from './dynamics.js';
 import { Corner } from './kinematics.js';
-import { changed, check, decimals, format, isNumeric, options, parse, problems, settle, step } from './model.js';
+import { changed, check, decimals, format, isNumeric, options, parse, problems, rangeTip, settle, step } from './model.js';
 import { addSetup, listSetups, parseSave, serializeSave, valuesFromSave } from './savefile.js';
 import { connectFailure, createCompanion, permissionState, refusalText, saveChanged, saveThrough,
   connectsOnLoad, watchPermission } from './companion.js';
@@ -188,7 +188,7 @@ function restoreCurrent(kept) {
  * that changed, or null when nothing did.
  */
 function applyGearing(rec) {
-  if (!rec || !S.current) return null;
+  if (!rec || !S.current || setupLocked()) return null; // while a drive is loaded: read again at Close (closeReplay)
   if (standIn && sameGearing(rec, standIn.rec)) return null; // the record of the setup that is not on screen
   const { values, changedIds } = applyToSetups(P(), S.current.values, rec);
   const compound = compoundForSurface(S.data, S.compound, rec.tyre);
@@ -925,7 +925,12 @@ function showSaved(name) {
   }
 }
 
+/** The one question every change of a setup value or of the tyres asks first. While a drive is loaded the setup is
+ *  locked: the replay is for reading the values next to it, and a change would not show in the recorded motion. */
+const setupLocked = () => Boolean(S.replay);
+
 function setValue(id, v) {
+  if (setupLocked()) return; // nothing written, nothing counted
   trackEvent('setups-edit-value');
   S.current.values = settle(P(), { ...S.current.values, [id]: v });
   S.saved = '';
@@ -1543,6 +1548,7 @@ function useReplay({ cols, drive, setup = null }, { choose = false } = {}) {
   DF.saveError = '';
   DF.loading = 0;
   S.replay = { cols, drive, setup, replay: null, marks: [], check: null, states: null, time: cols.t[0] ?? 0, playing: false, dir: 1, speed: replaySpeed() };
+  S.errors = {}; // the setup is locked now: a field's unfinished text is dropped, and the field shows the setup's value
   RL.state = 'closed';
   RL.progress = null;
   RP.trace = null;
@@ -1628,6 +1634,10 @@ function closeReplay() {
   RL.progress = null;
   store.remove('replay').catch(() => {});
   SIM.dirty = true; // press and lift draws the car at once
+  // the setup is no longer locked: the Gearing tab's gearing, not applied while the drive was loaded, is read and
+  // applied as at the page's start (boot), so the two tabs agree again
+  applyGearing(readSharedGearing(slug));
+  if (!standIn) { rememberCurrent(); shareGearing(); }
   renderAll();
 }
 
@@ -3464,9 +3474,10 @@ function renderMeasures() {
 
 /** The tyres fitted: not a setup value, picked per stage in the game. Shown under the setup's last section, Brakes. */
 function tyrePicker() {
+  const locked = setupLocked();
   return h('div', { class: 'ctl tyrectl' },
     h('label', { for: 'compound' }, 'Tyres fitted'),
-    h('select', { id: 'compound', onchange: e => { S.compound = e.target.value; rememberCurrent(); shareGearing(); renderAll(); } },
+    h('select', { id: 'compound', disabled: locked, onchange: e => { if (setupLocked()) return; S.compound = e.target.value; rememberCurrent(); shareGearing(); renderAll(); } },
       ...S.data.compounds.map(c => h('option', { value: c.id, selected: c.id === S.compound }, c.label))),
     h('span', { class: 'hint' }, 'Picked per stage in the game, not part of the setup.'));
 }
@@ -3496,14 +3507,15 @@ function hintFor(p) {
 function control(p) {
   const v = S.current.values[p.id];
   const base = S.current.base[p.id];
+  const locked = setupLocked(); // while a drive is loaded: shown as it is, not changed
   if (!isNumeric(p)) {
     const opts = options(p, S.current.values);
-    return h('select', { id: `in-${p.id}`, onchange: e => setValue(p.id, e.target.value), 'aria-label': p.label },
+    return h('select', { id: `in-${p.id}`, disabled: locked, onchange: e => setValue(p.id, e.target.value), 'aria-label': p.label },
       ...opts.map(o => h('option', { value: o.id, selected: o.id === v }, o.label)));
   }
   const d = decimals(p.step);
   const input = h('input', {
-    id: `in-${p.id}`, class: 'num' + (S.errors[p.id] ? ' bad' : ''), type: 'text', inputmode: 'decimal',
+    id: `in-${p.id}`, class: 'num' + (S.errors[p.id] ? ' bad' : ''), type: 'text', inputmode: 'decimal', disabled: locked,
     value: v === undefined ? '' : Number(v).toFixed(d), 'aria-label': `${p.label}${p.unit ? ', ' + p.unit : ''}`,
     'aria-invalid': S.errors[p.id] ? 'true' : null,
     onkeydown: e => {
@@ -3515,6 +3527,7 @@ function control(p) {
       else if (e.key === 'Escape') { e.target.value = Number(v).toFixed(d); delete S.errors[p.id]; e.target.blur(); }
     },
     onchange: e => {
+      if (setupLocked()) return; // no value, and no error for a text that can no longer be finished
       const r = parse(p, e.target.value);
       if (!r.ok) { S.errors[p.id] = r.error; delete S.notes[p.id]; renderEditor(); return; }
       delete S.errors[p.id];
@@ -3524,12 +3537,12 @@ function control(p) {
   });
   const btn = (dir, label) => h('button', {
     type: 'button', class: 'stepbtn', 'aria-label': `${dir > 0 ? 'Increase' : 'Decrease'} ${p.label}`,
-    disabled: dir > 0 ? v >= p.max : v <= p.min,
+    disabled: locked || (dir > 0 ? v >= p.max : v <= p.min),
     onclick: e => { delete S.errors[p.id]; delete S.notes[p.id]; setValue(p.id, step(p, v, dir, e.shiftKey ? 10 : 1)); },
   }, label);
   // where the value sits in the allowed range; the tick is the setup's own value
   const pct = x => `${(Math.max(0, Math.min(1, (x - p.min) / (p.max - p.min || 1))) * 100).toFixed(2)}%`;
-  const bar = h('span', { class: 'rangebar', title: `${p.min} to ${p.max}${p.unit ? ' ' + p.unit : ''}. Click or drag to set.` },
+  const bar = h('span', { class: 'rangebar', title: rangeTip(p, locked) },
     h('span', { class: 'rangefill', style: `width:${pct(v)}` }),
     base !== undefined && h('span', { class: 'rangebase', style: `left:${pct(base)}` }),
     h('span', { class: 'rangepos', style: `left:${pct(v)}` }));
@@ -3551,7 +3564,7 @@ function onGrid(p, raw) {
 function scrubbable(p, input, bar) {
   let drag = null;
   const start = (e, kind) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || setupLocked()) return;
     drag = { kind, x0: e.clientX, v0: S.current.values[p.id], moving: kind === 'bar', id: e.pointerId };
     if (kind === 'bar') {
       e.preventDefault();
@@ -3602,7 +3615,7 @@ function scrubbable(p, input, bar) {
 let liveFrame = 0;
 /** Set a value while it is being dragged: this row now, the measurements and 3D once per frame. */
 function setLive(p, v) {
-  if (v === S.current.values[p.id]) return;
+  if (setupLocked() || v === S.current.values[p.id]) return; // locked: nothing written, nothing counted
   trackEvent('setups-edit-value');
   S.current.values = settle(P(), { ...S.current.values, [p.id]: v });
   S.saved = '';
@@ -3632,6 +3645,7 @@ function renderEditor() {
   const diff = changed(P(), S.current.values, S.current.base);
   const bad = new Map(problems(P(), S.current.values).map(x => [x.id, x.error]));
   const focused = document.activeElement?.id;
+  const locked = setupLocked();
   const sections = [];
   let cur = null;
   for (const p of P()) {
@@ -3645,7 +3659,7 @@ function renderEditor() {
         S.errors[p.id] ? h('span', { class: 'bad' }, S.errors[p.id])
           : bad.has(p.id) ? h('span', { class: 'bad' }, bad.get(p.id))
             : S.notes[p.id] ? h('span', { class: 'warnnote' }, S.notes[p.id]) : hintFor(p)),
-      diff.has(p.id) ? h('button', { type: 'button', class: 'reset', title: `Back to ${format(p, S.current.base[p.id])}`,
+      diff.has(p.id) ? h('button', { type: 'button', class: 'reset', disabled: locked, title: `Back to ${format(p, S.current.base[p.id])}`,
         onclick: () => { delete S.errors[p.id]; delete S.notes[p.id]; setValue(p.id, S.current.base[p.id]); } }, 'reset') : h('span')));
   }
   el.replaceChildren(
@@ -3654,12 +3668,15 @@ function renderEditor() {
       h('p', { class: 'cap' }, S.current.kind === 'default' ? `The game's default setup, ACR ${S.data.gameVersion}.`
         : S.current.kind === 'drive' ? 'From the drive file.'
           : `Your setup for ${S.current.track}, made in ACR ${S.current.version}.`,
-        ' Type a value or use − and + (Shift for ten steps, arrow keys in a field).'),
+        !locked && ' Type a value or use − and + (Shift for ten steps, arrow keys in a field).'),
+      ...(locked ? [h('p', { class: 'cap lockline' }, 'The setup is locked while a drive is loaded. Close the drive to change it.')] : []),
       // its own line, always there (empty while nothing changed), so the header keeps its height
       h('p', { class: 'cap changedline' }, diff.size ? `${diff.size} value${diff.size > 1 ? 's' : ''} changed.` : '')),
     ...sections.map(s => h('div', { class: 'psection' }, h('h3', {}, s.name), ...s.rows)),
     tyrePicker());
-  if (focused) document.getElementById(focused)?.focus();
+  el.classList.toggle('locked', locked);
+  // the field that had the focus gets it back; a locked editor has no field to take it
+  if (focused && !locked) document.getElementById(focused)?.focus();
 }
 
 function renderView() {

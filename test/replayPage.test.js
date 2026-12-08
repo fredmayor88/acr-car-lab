@@ -2538,3 +2538,122 @@ test('drive round 64 fix 1: the names column is 10ch, the buttons over it still 
   assert.equal(decl('.simtable .tnow', 'margin-left'), '-1px');
   assert.equal(decl('.simtable .tbar', 'overflow'), 'hidden');
 });
+
+// ------------------------------------------------------------------ round 65: the setup's values are locked while a drive is loaded
+
+/** The names of the top-level functions whose source asks the question `q`. */
+const askers = q => [...src.matchAll(/\n(?:async )?function (\w+)\(/g)].map(m => m[1]).filter(n => body(n).includes(q));
+
+test('drive round 65: one shared question, true exactly while a drive is loaded, asked by every path that writes a value or the tyres', () => {
+  assert.match(src, /\nconst setupLocked = \(\) => Boolean\(S\.replay\);/);
+  assert.equal(src.split('const setupLocked =').length, 2, 'defined once');
+  // asked in these places and nowhere else: the list, Save setup… and its dialog are not gated
+  assert.deepEqual(askers('setupLocked()').sort(), ['applyGearing', 'control', 'renderEditor', 'scrubbable', 'setLive', 'setValue', 'tyrePicker']);
+  for (const name of ['pick', 'renderList', 'renderStatus', 'saveClicked', 'openSaveDialog', 'selectDriveSetup', 'showSaved']) {
+    assert.doesNotMatch(body(name), /setupLocked/, name);
+  }
+  // the question, not the condition written out in each place (setLive's readout line is older and not about the lock)
+  for (const name of ['setValue', 'setLive', 'applyGearing', 'tyrePicker', 'control', 'scrubbable', 'renderEditor']) {
+    assert.doesNotMatch(body(name).replace('if (!S.replay) renderReadout();', ''), /S\.replay/, name);
+  }
+  // asked first: before anything is counted or written
+  const first = (name, re) => assert.match(body(name), re, name);
+  first('setValue', /function setValue\(id, v\) \{\s*if \(setupLocked\(\)\) return;[^\n]*\n\s*trackEvent\('setups-edit-value'\);/);
+  first('setLive', /function setLive\(p, v\) \{\s*if \(setupLocked\(\) \|\| v === S\.current\.values\[p\.id\]\) return;[^\n]*\n\s*trackEvent\('setups-edit-value'\);/);
+  first('applyGearing', /function applyGearing\(rec\) \{\s*if \(!rec \|\| !S\.current \|\| setupLocked\(\)\) return null;/);
+  // the tyre selector's handler and the number's typed text: nothing written, not even an error
+  assert.match(body('tyrePicker'), /onchange: e => \{ if \(setupLocked\(\)\) return; S\.compound = e\.target\.value;/);
+  assert.match(body('control'), /onchange: e => \{\s*if \(setupLocked\(\)\) return;[^\n]*\n\s*const r = parse\(p, e\.target\.value\);/);
+  // a scrub does not start: no drag, no capture, no scrubbing cursor on the page
+  const scrub = body('scrubbable');
+  const gate = scrub.indexOf('if (e.button !== 0 || setupLocked()) return;');
+  assert.ok(gate > 0 && gate < scrub.indexOf('drag = {'), 'refused before the drag starts');
+  // still one counted event for an edit, in the two places it was
+  assert.equal(src.split("trackEvent('setups-edit-value')").length, 3);
+});
+
+test('drive round 65: the controls get disabled from the question; the bar keeps only the range in its tooltip', () => {
+  const c = body('control');
+  assert.match(c, /const locked = setupLocked\(\);/);
+  assert.match(c, /h\('select', \{ id: `in-\$\{p\.id\}`, disabled: locked, onchange: e => setValue\(p\.id, e\.target\.value\)/, 'option selectors');
+  assert.match(c, /id: `in-\$\{p\.id\}`, class: 'num' \+ \(S\.errors\[p\.id\] \? ' bad' : ''\), type: 'text', inputmode: 'decimal', disabled: locked,/, 'number fields');
+  assert.match(c, /disabled: locked \|\| \(dir > 0 \? v >= p\.max : v <= p\.min\),/, '− and +');
+  assert.match(c, /h\('span', \{ class: 'rangebar', title: rangeTip\(p, locked\) \}/, 'the bar\'s tooltip');
+  assert.match(src, /import \{[^}]*\brangeTip\b[^}]*\} from '\.\/model\.js';/);
+  assert.equal(src.split('Click or drag to set.').length, 1, 'the bar\'s text lives in model.js (rangeTip) now');
+  const t = body('tyrePicker');
+  assert.match(t, /const locked = setupLocked\(\);/);
+  assert.match(t, /h\('select', \{ id: 'compound', disabled: locked, onchange:/, 'Tyres fitted');
+  const e = body('renderEditor');
+  assert.match(e, /const locked = setupLocked\(\);/);
+  assert.match(e, /h\('button', \{ type: 'button', class: 'reset', disabled: locked, title: `Back to \$\{format\(p, S\.current\.base\[p\.id\]\)\}`/, 'reset');
+  assert.match(e, /el\.classList\.toggle\('locked', locked\);/);
+  // the focus goes back to the field that had it, never into a disabled one
+  assert.match(e, /if \(focused && !locked\) document\.getElementById\(focused\)\?\.focus\(\);/);
+  assert.doesNotMatch(e, /if \(focused\) document/);
+});
+
+test('drive round 65: the editor\'s head while locked: the locked line replaces the how-to sentence, the rest stays', () => {
+  const e = body('renderEditor');
+  const LOCKED = 'The setup is locked while a drive is loaded. Close the drive to change it.';
+  assert.equal(src.split(`'${LOCKED}'`).length, 2, 'the exact text, once');
+  assert.ok(e.includes("!locked && ' Type a value or use − and + (Shift for ten steps, arrow keys in a field).'"), 'the how-to only while not locked');
+  assert.ok(e.includes(`...(locked ? [h('p', { class: 'cap lockline' }, '${LOCKED}')] : [])`), 'a line of its own');
+  const head = e.indexOf("S.current.kind === 'default' ? `The game's default setup, ACR ${S.data.gameVersion}.`");
+  const lock = e.indexOf(LOCKED), changedLine = e.indexOf("h('p', { class: 'cap changedline' }");
+  assert.ok(head > 0 && lock > head && changedLine > lock, 'the first sentence, the locked line, then the changed line');
+  assert.match(e, /S\.current\.kind === 'drive' \? 'From the drive file\.'/);
+  assert.match(e, /`\$\{diff\.size\} value\$\{diff\.size > 1 \? 's' : ''\} changed\.`/);
+  // the accent colour of the page's notes, not the colour of errors
+  const rule = css.match(/\.cap\.lockline\{([^}]*)\}/);
+  assert.ok(rule, '.cap.lockline');
+  assert.match(rule[1], /color:var\(--accent-text\)/);
+  assert.doesNotMatch(rule[1], /warn/);
+});
+
+test('drive round 65: the lock goes on and off with the drive, the editor drawn again at both; the gearing is read again at Close', () => {
+  // S.replay is set in useReplay only, and cleared in Close (and where a drive that cannot be shown is dropped)
+  assert.deepEqual(askers('S.replay = {'), ['useReplay']);
+  const use = body('useReplay');
+  const set = use.indexOf('S.replay = {'), errors = use.indexOf('S.errors = {};'), drawn = use.lastIndexOf('renderAll();');
+  assert.ok(set > 0 && errors > set && drawn > errors, 'an unfinished text\'s error is dropped, then the editor is drawn locked');
+  assert.match(src, /\nfunction renderAll\(\) \{[^]*?renderEditor\(\);/);
+  const close = body('closeReplay');
+  const cleared = close.indexOf('S.replay = null;'), applied = close.indexOf('applyGearing(readSharedGearing(slug));');
+  const shared = close.indexOf('if (!standIn) { rememberCurrent(); shareGearing(); }'), redrawn = close.lastIndexOf('renderAll();');
+  assert.ok(cleared > 0 && applied > cleared && shared > applied && redrawn > shared, 'unlocked, the shared gearing applied as at the start, then drawn');
+  assert.equal(close.split('applyGearing(').length, 2, 'applied once, after the lock is off');
+  // nothing else unlocks: playing, pausing and picking another setup leave S.replay alone
+  for (const name of ['pick', 'togglePlay', 'renderList']) assert.doesNotMatch(body(name), /S\.replay = /, name);
+});
+
+test('drive round 65: a locked field looks locked but reads as before; the changed mark stays', () => {
+  const rules = [...css.replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{}]+)\{([^}]*)\}/g)].map(m => [m[1].trim().split(',').map(s => s.trim()), m[2]]);
+  const rule = sel => rules.filter(([s]) => s.includes(sel)).map(([, b]) => b).join(';');
+  const num = rule('.num:disabled');
+  assert.match(num, /cursor:default/);
+  assert.match(num, /background:transparent/, 'a quieter background');
+  assert.match(num, /opacity:1/);
+  assert.match(num, /-webkit-text-fill-color:var\(--fg-strong\)/, 'the number keeps its colour');
+  assert.doesNotMatch(num, /(?:^|;)color:/, 'the colour of .num stays');
+  for (const sel of ['.pctl select:disabled', '.tyrectl select:disabled']) {
+    const r = rule(sel);
+    assert.match(r, /cursor:default/, sel);
+    assert.match(r, /background:transparent/, sel);
+    assert.match(r, /opacity:1/, sel);
+    assert.match(r, /color:var\(--fg\)/, sel);
+  }
+  assert.match(rule('.editor.locked .rangebar'), /cursor:default/, 'the bar: no pointer look');
+  assert.match(rule('.reset:disabled'), /cursor:default/);
+  assert.match(rule('.stepbtn:disabled'), /cursor:default/);
+  // nothing of the lock hides the changed mark or the bar's position
+  for (const [sels, b] of rules) {
+    if (sels.some(s => s.includes('.locked') || s.includes(':disabled'))) assert.doesNotMatch(b, /display:none|visibility:hidden/, sels.join(','));
+  }
+  assert.match(css, /\.prow\.changed \.plabel::after\{/);
+});
+
+test('drive round 65: the README says the values are locked while a drive is loaded', () => {
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
+  assert.ok(readme.includes('then calipers, then pads) follow it. While a drive is loaded the values are locked; **Close** the drive to change them.'));
+});

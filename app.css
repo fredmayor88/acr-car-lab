@@ -452,6 +452,12 @@ a.act{text-decoration:none}
 .phint{font-size:12px;color:var(--muted-text);min-width:0}
 .warnnote{color:var(--muted-text);font-style:italic}
 .reset{font:inherit;font-size:11.5px;color:var(--accent-text);background:none;border:0;cursor:pointer;padding:2px}
+/* while a drive is loaded the setup is locked (renderEditor): the fields and selectors read as before, in their own
+   text colour, but look locked: no field background, the default cursor; the browser's grey text is kept off */
+.edhead .cap.lockline{color:var(--accent-text);font-weight:600}
+.num:disabled{cursor:default;background:transparent;opacity:1;-webkit-text-fill-color:var(--fg-strong)}
+.pctl select:disabled,.tyrectl select:disabled{cursor:default;background:transparent;opacity:1;color:var(--fg);-webkit-text-fill-color:var(--fg)}
+.reset:disabled{cursor:default;opacity:.4}
 
 .savebox{border-top:1px solid var(--line);padding-top:20px}
 .saverow{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-end;margin:8px 0 14px}
@@ -573,6 +579,7 @@ a.act{text-decoration:none}
 .rangefill{position:absolute;left:4px;bottom:2px;height:2px;background:var(--accent-edge);max-width:calc(100% - 8px)}
 .rangepos{position:absolute;bottom:0;width:2px;height:6px;margin-left:3px;background:var(--accent);transform:translateX(-1px)}
 .rangebase{position:absolute;bottom:1px;width:1px;height:4px;margin-left:4px;background:var(--muted-text)}
+.editor.locked .rangebar{cursor:default} /* still shows where the value sits; a click or drag sets nothing (scrubbable) */
 body.scrubbing,body.scrubbing *{cursor:ew-resize !important;user-select:none}
 
 /* "Float on top": the 3D view pinned to the top of the window, the editor scrolling under it */

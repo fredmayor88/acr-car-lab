@@ -67,7 +67,7 @@ running game; what differs on the other cars is listed under "What differs from 
   bump stop, droop stop, wheel rate, motion ratio and ride frequency explains them on hover.
 - **Editor:** every setup value, by − / + (Shift: ten steps), arrow keys, or typing. Values are
   checked against the car's legal range and step; options that depend on another choice (disc,
-  then calipers, then pads) follow it.
+  then calipers, then pads) follow it. While a drive is loaded the values are locked; **Close** the drive to change them.
 - **Save setup…:** a button on the right of the save-file line (of the companion line while the
   companion app is connected), whenever a setup is shown. Saving goes only through the
   [companion app](#companion-app); without it connected, the button says so beside it and opens

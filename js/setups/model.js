@@ -24,6 +24,11 @@ export function format(p, v) {
   return o ? o.label : String(v);
 }
 
+/** The tooltip of the bar under a number: its range, and how to set it unless the value is locked (a drive loaded). */
+export function rangeTip(p, locked = false) {
+  return `${p.min} to ${p.max}${p.unit ? ' ' + p.unit : ''}.${locked ? '' : ' Click or drag to set.'}`;
+}
+
 /** Every option a parameter can ever take, whatever it depends on. */
 export function allOptions(p) {
   if (p.options) return p.options;
