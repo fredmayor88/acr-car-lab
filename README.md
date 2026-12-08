@@ -158,7 +158,7 @@ How the numbers are made:
 ### What the page counts
 
 Like every page it is counted once per load (GoatCounter, under its own path
-`/<slug>/setups/`). It also sends sixteen events through `js/tracking.js`, each at most once per page
+`/<slug>/setups/`). It also sends nineteen events through `js/tracking.js`, each at most once per page
 view: `setups-open-save` (a save file opened), `setups-open-save-error` (the file picked was not
 the setups file, or could not be read), `setups-pick-default` and `setups-pick-own` (a setup
 picked from the list), `setups-edit-value` (a value changed), `setups-click-wireframe` (a click
@@ -169,8 +169,11 @@ or touch on the 3D view), `setups-companion-connect` (a click on **Connect** tha
 **Save setup…** while the app is not connected), `setups-replay-load` (a recorded drive loaded
 from the companion app), `setups-replay-play` (**Play** pressed on a loaded drive),
 `setups-replay-open-file` (a recorded drive opened from a file),
-`setups-slide-list-open` (the list of the slides opened with its arrow) and
-`setups-slide-jump` (a slide clicked in that list). No value, name or
+`setups-slide-list-open` (the list of the slides opened with its arrow),
+`setups-slide-jump` (a slide clicked in that list),
+`setups-gchart-on` (the **G chart** box ticked),
+`setups-sideways-chart-on` (the **Sideways chart** box ticked) and
+`setups-map-slides-on` (**Slides** ticked on the map). No value, name or
 file content is sent, only the event's name.
 
 ### Companion app

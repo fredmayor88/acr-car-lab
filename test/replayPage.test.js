@@ -255,7 +255,7 @@ test('drive round 2: Space and Shift+Space act through playKey with the set dire
   assert.match(k, /togglePlay\(key\.dir\)/);
   assert.match(src, /import \{[^}]*playKey[^}]*\} from '\.\/telemetry\.js'/);
   assert.equal([...src.matchAll(/trackEvent\('setups-replay-play'\)/g)].length, 1);
-  assert.equal([...src.matchAll(/trackEvent\(/g)].length, 15);
+  assert.equal([...src.matchAll(/trackEvent\(/g)].length, 18);
 });
 
 test('drive round 7: the five titles of the two play buttons, and the direction set is pressed', () => {
@@ -1816,4 +1816,24 @@ test('drive round 58: a click on a row of the slide list sends setups-slide-jump
   assert.equal([...src.matchAll(/'setups-slide-jump'/g)].length, 1);
   assert.match(body('fillSlideList'), /class: 'sliderow', title: 'Jump to the start of this slide', onclick: \(\) => \{ trackEvent\('setups-slide-jump'\); jumpToSlide\(cols\.t\[s\.from\]\); \} \}/);
   assert.doesNotMatch(body('jumpToSlide'), /trackEvent/);
+});
+
+// ------------------------------------------------------------------ round 59: three more counted events (a box ticked)
+
+test('drive round 59: ticking G chart, Sideways chart or the map\'s Slides sends one event each, only when ticked, only from the box\'s onchange', () => {
+  const l = body('layout');
+  const cases = [
+    ['setups-gchart-on', "id: 'ggbox'", /localStorage\.setItem\(GG_KEY, e\.target\.checked \? 'shown' : 'hidden'\);[^]*?drawGG\(\);\s*if \(e\.target\.checked\) trackEvent\('setups-gchart-on'\);\s*\} \}\), 'G chart'\)/],
+    ['setups-sideways-chart-on', "id: 'slidebox'", /localStorage\.setItem\(SLIDE_KEY, e\.target\.checked \? 'shown' : 'hidden'\);[^]*?drawSlide\(\);\s*if \(e\.target\.checked\) trackEvent\('setups-sideways-chart-on'\);\s*\} \}\), 'Sideways chart'\)/],
+    ['setups-map-slides-on', "id: 'mapslides'", /localStorage\.setItem\(MAPSLIDES_KEY, e\.target\.checked \? '1' : '0'\); drawMap\(\); drawTimeline\(\); if \(e\.target\.checked\) trackEvent\('setups-map-slides-on'\); \} \}\), 'Slides'\)/],
+  ];
+  for (const [name, id, rule] of cases) {
+    assert.equal([...src.matchAll(new RegExp(`'${name}'`, 'g'))].length, 1, `${name} is in the page once`);
+    const at = l.indexOf(id);
+    assert.ok(at > 0, id);
+    assert.match(l.slice(at, at + 700), rule, name);
+    assert.ok(l.slice(at, at + 700).indexOf(name) > 0);
+  }
+  // nothing else sets one of these boxes ticked, so nothing else could send the events
+  assert.doesNotMatch(src, /#?(ggbox|slidebox|mapslides)'\)(\??)\.checked = /);
 });

@@ -2828,7 +2828,7 @@ function layout() {
                         onchange: e => { localStorage.setItem(MAPCOL_KEY, e.target.checked ? '1' : '0'); drawMap(); } }), 'Colours'),
                     h('label', { class: 'mapcolwrap', id: 'mapslidewrap', title: 'Orange edge: the best slides of the drive. The stronger the colour, the higher the slide\'s score.' },
                       h('input', { type: 'checkbox', id: 'mapslides', checked: localStorage.getItem(MAPSLIDES_KEY) === '1',
-                        onchange: e => { localStorage.setItem(MAPSLIDES_KEY, e.target.checked ? '1' : '0'); drawMap(); drawTimeline(); } }), 'Slides')),
+                        onchange: e => { localStorage.setItem(MAPSLIDES_KEY, e.target.checked ? '1' : '0'); drawMap(); drawTimeline(); if (e.target.checked) trackEvent('setups-map-slides-on'); } }), 'Slides')),
                   h('button', { type: 'button', class: 'minihelp', id: 'map-helpbtn', 'aria-expanded': 'false',
                     'aria-controls': 'map-help', 'aria-label': 'What the map shows', onclick: () => toggleBoxHelp('map-helpbtn', 'map-help') }, '?'),
                   h('div', { class: 'boxhelp', id: 'map-help', hidden: true },
@@ -2896,6 +2896,7 @@ function layout() {
                         localStorage.setItem(SLIDE_KEY, e.target.checked ? 'shown' : 'hidden');
                         $('#replayslidebox').hidden = !(S.replay && e.target.checked);
                         drawSlide();
+                        if (e.target.checked) trackEvent('setups-sideways-chart-on');
                       } }), 'Sideways chart'),
                   h('label', { class: 'exag', id: 'ggwrap', hidden: true },
                     h('input', { type: 'checkbox', id: 'ggbox', checked: localStorage.getItem(GG_KEY) === 'shown',
@@ -2903,6 +2904,7 @@ function layout() {
                         localStorage.setItem(GG_KEY, e.target.checked ? 'shown' : 'hidden');
                         $('#replayggbox').hidden = !(S.replay && e.target.checked);
                         drawGG();
+                        if (e.target.checked) trackEvent('setups-gchart-on');
                       } }), 'G chart'),
                   h('label', { class: 'exag', id: 'pedalwrap', hidden: true,
                     title: 'The brake and throttle pedals as two bars next to the car, while a drive is played' },
