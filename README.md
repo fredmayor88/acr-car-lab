@@ -615,7 +615,7 @@ carries it itself. `test/preview.test.js` runs it for both paths.
 | `js/theme.js` | Light and dark theme toggle, shared by every page. |
 | `js/svg.js` | SVG helpers. |
 | `js/charts/*.js` | One file per chart: a pure `layout()` and a `render()`. |
-| `js/tracking.js` | GoatCounter event wrapper, deduped and queued until the script loads. |
+| `js/tracking.js` | GoatCounter event wrapper, deduped and queued until the script loads; each event carries its own page's address as the referrer. |
 | `js/app.js` | Gearing page wiring. |
 | `js/drivetrain.js` | The drivetrain pages' theme toggle and tracking (`read-drivetrain-workings`, promo and issues clicks). |
 | `app.css` | Shared styles. |

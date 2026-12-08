@@ -1,6 +1,8 @@
 // GoatCounter events, deduped. Same wrapper as gremlin-curve-converter: the script loads
 // async, so events raised before it arrives are queued rather than dropped. On page load,
 // drain any queued events even if no track() calls happen after goatcounter arrives.
+// Each event carries its own page's address (no query, no fragment) as the referrer, so
+// GoatCounter's referrer list under an event names the page it happened on, not the previous one.
 
 const seen = new Set();
 let queue = [];
@@ -21,7 +23,10 @@ export function flush() {
 export function track(name) {
   if (seen.has(name)) return;
   seen.add(name);
-  queue.push({ path: name, title: name, event: true });
+  const event = { path: name, title: name, event: true };
+  const loc = globalThis.location;
+  if (loc) event.referrer = loc.origin + loc.pathname;
+  queue.push(event);
   flush();
 }
 

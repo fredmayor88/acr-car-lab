@@ -86,3 +86,45 @@ test('the Setups page sends its nineteen events, and the README names them', () 
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
   for (const n of names) assert.ok(readme.includes('`' + n + '`'), n);
 });
+
+function withLocation(loc, fn) {
+  const had = Object.getOwnPropertyDescriptor(globalThis, 'location');
+  if (loc) Object.defineProperty(globalThis, 'location', { value: loc, configurable: true, writable: true });
+  else delete globalThis.location;
+  try { fn(); } finally {
+    if (had) Object.defineProperty(globalThis, 'location', had); else delete globalThis.location;
+  }
+}
+
+const fakeLocation = {
+  origin: 'https://example.test',
+  pathname: '/some-car/setups/',
+  search: '?a=1',
+  hash: '#x',
+  href: 'https://example.test/some-car/setups/?a=1#x',
+};
+
+test('an event carries its page address, without query or fragment, as the referrer', () => {
+  withLocation(fakeLocation, () => {
+    track('copy-settings');
+    assert.equal(_queue()[0].referrer, 'https://example.test/some-car/setups/');
+  });
+});
+
+test('without a location the queued event has no referrer key', () => {
+  withLocation(null, () => {
+    track('copy-settings');
+    assert.deepEqual(_queue()[0], { path: 'copy-settings', title: 'copy-settings', event: true });
+    assert.equal('referrer' in _queue()[0], false);
+  });
+});
+
+test('the event handed to goatcounter.count carries the referrer', () => {
+  withLocation(fakeLocation, () => {
+    const seen = [];
+    globalThis.window.goatcounter = { count: e => seen.push(e) };
+    track('copy-link');
+    assert.equal(seen.length, 1);
+    assert.equal(seen[0].referrer, 'https://example.test/some-car/setups/');
+  });
+});
