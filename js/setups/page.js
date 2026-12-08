@@ -21,7 +21,8 @@ import { connectFailure, createCompanion, permissionState, refusalText, saveChan
 import * as store from './store.js';
 import { RECORD_BYTES, columns, driveLine, drives, dragSpan, followSpan, gAt, gearText, ggClamp, ggPoints, ggScale, ggSpan, ground, join, mapAround, mapPick, marks, keyForReplay, mapPan, mapReach, mapZoom, panSpan, playKey,
   playStep, sidewaysScore, slideAt, slidePoints, slideBlock, slideRing, slideScale, slides, speedStep, travel, wheelStates, wheelTurns, zoomSpan } from './telemetry.js';
-import { DRIVE_FILE_EXT, DriveFileError, decodeDrive, driveFileName, encodeDrive } from './drivefile.js';
+import { DRIVE_FILE_EXT, DriveFileError, decodeDrive, driveFileName, encodeDrive, readDriveSetup } from './drivefile.js';
+import { driveSetupChoice, driveSetupOwn } from './drivesetup.js';
 import { WHEELS, buildReplay, checkSetup, levelFrame } from './replay.js';
 import { applyToSetups, compoundForSurface, isGearingParam, keptInSaveOnly, onChange as onSharedGearing,
   publish as publishGearing, read as readSharedGearing, readCurrent, recordFromSetups,
@@ -39,7 +40,9 @@ const S = {
   stages: [], // [{ id, name, location, surfaces }]: what a setup can be saved for
   axles: null, measures: null,
   saveStatus: 'idle', saveError: '', save: null, mine: [], saveFile: null,
-  current: null, // { kind: 'default'|'save', key, name, base, values }
+  // { kind: 'default'|'save'|'drive', key, name, surface, base, values }; a 'drive' setup (a drive file's, see
+  // driveEntries) also has `entry`: the list entry it came from, { key, name, surface, values, compound }
+  current: null,
   compound: null,
   notes: {}, errors: {},
   saved: '',
@@ -130,11 +133,14 @@ async function boot() {
 // gearing record found in the browser at boot (may be null); otherwise null.
 let standIn = null;
 
-/** Keep the setup on screen per car, so a return to this tab opens on it (js/gearSync.js). */
+/** Keep the setup on screen per car, so a return to this tab opens on it (js/gearSync.js). A drive file's setup is
+ *  kept with itself (`setup`): the drive it came from may be closed by then. */
 function rememberCurrent() {
   if (!S.current) return;
   standIn = null; // what is on screen is now what the browser keeps
-  writeCurrent(slug, { kind: S.current.kind, key: S.current.key, values: S.current.values, compound: S.compound });
+  const e = S.current.kind === 'drive' ? S.current.entry : null;
+  writeCurrent(slug, { kind: S.current.kind, key: S.current.key, values: S.current.values, compound: S.compound,
+    ...(e ? { setup: { name: e.name, surface: e.surface, values: e.values, compound: e.compound } } : {}) });
 }
 
 /** Publish the gearing on screen (gear set, final drive, tyres fitted) for the Gearing tab. */
@@ -144,20 +150,27 @@ function shareGearing() {
 
 /**
  * The setup kept from the last visit, if it still exists: its own values as the base, the kept
- * values on top, so the edits show as edits.
+ * values on top, so the edits show as edits. A drive file's setup comes from the kept one itself
+ * (rememberCurrent), so it is back before the kept drive is.
  */
 function restoreCurrent(kept) {
-  if (!kept || (kept.kind !== 'default' && kept.kind !== 'save') || typeof kept.key !== 'string') return;
-  const src = { kind: kept.kind, key: kept.key };
-  const exists = src.kind === 'default' ? S.data.setups.some(s => s.name === src.key)
-    : S.mine.some(x => x.time.getTime() + x.name === src.key);
-  if (!exists) return;
-  const own = setupOf(src);
+  if (!kept || (kept.kind !== 'default' && kept.kind !== 'save' && kept.kind !== 'drive') || typeof kept.key !== 'string') return;
+  let src = { kind: kept.kind, key: kept.key }, own;
+  if (src.kind === 'drive') {
+    own = driveSetupAsOwn(driveSetupOwn(readDriveSetup(kept.setup), driveCar()));
+    if (!own) return;
+    src = { kind: 'drive', key: own.entry.key };
+  } else {
+    const exists = src.kind === 'default' ? S.data.setups.some(s => s.name === src.key)
+      : S.mine.some(x => x.time.getTime() + x.name === src.key);
+    if (!exists) return;
+    own = setupOf(src);
+  }
   const edits = kept.values && typeof kept.values === 'object' ? kept.values : {};
   const known = Object.fromEntries(S.data.params.filter(p => Object.prototype.hasOwnProperty.call(edits, p.id))
     .map(p => [p.id, edits[p.id]]));
   S.current = { ...src, ...own, base: { ...own.values }, values: settle(paramsFor(own.surface), { ...own.values, ...known }) };
-  S.compound = S.data.compounds.some(c => c.id === kept.compound) ? kept.compound : compoundFor(own.surface);
+  S.compound = S.data.compounds.some(c => c.id === kept.compound) ? kept.compound : own.entry?.compound ?? compoundFor(own.surface);
   S.notes = {}; S.errors = {}; S.saved = ''; S.saveName = null;
 }
 
@@ -474,8 +487,10 @@ function saveTarget() {
   return { track: S.current?.track ?? recent?.track ?? null, surface: S.current?.surface ?? null };
 }
 
+/** The save dialog's first name: an own setup's (or a drive file's, which is one too) with "(edited)", a default's
+ *  with "Car Lab" before it. */
 function defaultSaveName() {
-  return S.current.kind === 'save' ? `${S.current.name} (edited)` : `Car Lab ${S.current.name}`;
+  return S.current.kind === 'save' || S.current.kind === 'drive' ? `${S.current.name} (edited)` : `Car Lab ${S.current.name}`;
 }
 
 function cmpVersion(a, b) {
@@ -780,9 +795,11 @@ function companionLine(saveAs) {
 
 // ------------------------------------------------------------------ choosing a setup
 
-/** A list setup as it is in the game or the save file: `{ name, values, surface, track, version, index }`. */
+/** A list setup as it is in the game, the save file or a drive file: `{ name, values, surface, track, version, index }`
+ *  (a drive file's also `entry`); null for a drive file's setup that is no longer in the list. */
 function setupOf(src) {
   let name, values, surface, track = null, version = null, index = null;
+  if (src.kind === 'drive') return driveSetupAsOwn(driveEntries().find(e => e.key === src.key));
   if (src.kind === 'default') {
     const d = S.data.setups.find(s => s.name === src.key);
     name = `${d.surface} · ${d.preset}`; values = { ...d.values }; surface = d.surface;
@@ -798,16 +815,61 @@ function setupOf(src) {
 /** The tyres a setup for `surface` starts on. */
 const compoundFor = surface => S.data.defaultCompound[surface] ?? (surface === 'Snow' ? 'FullSnow' : S.data.compounds[0].id);
 
+// ------------------------------------------------------------------ a drive file's setup
+//
+// A drive file can hold the setup selected when it was saved (drivefile.js). Opening it selects the list setup that is
+// the same, else the file's setup itself, as a setup of kind 'drive' (drivesetup.js): one more entry, first in the
+// list, while that drive is loaded and for as long as it is the setup on screen. It is edited, checked and saved into
+// the game like an own setup.
+
+/** What drivesetup.js needs of the car: its settings, default setups, tyres and surfaces. */
+function driveCar() {
+  return { params: S.data.params, setups: S.data.setups, compounds: S.data.compounds,
+    surfaces: [...new Set([...S.data.setups.map(d => d.surface), ...allSurfaces()])], paramsFor, compoundFor };
+}
+
+/** The page's list setups, in the list's order, as drivesetup.js compares them: { src, name, surface, values }. */
+function listForDrive() {
+  return [...S.data.setups.map(d => ({ kind: 'default', key: d.name })), ...S.mine.map(s => ({ kind: 'save', key: s.time.getTime() + s.name }))]
+    .map(src => ({ src, ...setupOf(src) }));
+}
+
+/** The loaded drive's setup, if it holds one: driveSetupChoice's answer (null: none, or its surface is not the car's). */
+const loadedDriveChoice = () => (S.replay?.setup ? driveSetupChoice(S.replay.setup, driveCar(), listForDrive()) : null);
+
+/** The list's entries for a drive file's setup, first in the list: the loaded drive's (unless a list setup is the same)
+ *  and the one on screen, once each. */
+function driveEntries() {
+  const out = [];
+  const loaded = loadedDriveChoice();
+  if (loaded?.entry) out.push(loaded.entry);
+  if (S.current?.kind === 'drive' && !out.some(e => e.key === S.current.key)) out.push(S.current.entry);
+  return out;
+}
+
+/** A drive file's setup (drivesetup.js's) in setupOf's shape, or null. */
+function driveSetupAsOwn(entry) {
+  return entry ? { name: entry.name, values: { ...entry.values }, surface: entry.surface, track: null, version: null, index: null, entry } : null;
+}
+
+/** Opening a drive file: the setup it holds on screen, as a click on it in the list would, with its tyres. Asks first
+ *  when the setup on screen has unsaved changes; on No it stays. */
+function selectDriveSetup() {
+  const choice = loadedDriveChoice();
+  if (choice) pick(choice.src, { compound: choice.compound });
+}
+
 /**
- * Show a list setup. It brings its own gearing and tyres, so they are shared with the Gearing
- * tab, except at boot (which shares only after applying the Gearing tab's). -> switched?
+ * Show a list setup. It brings its own gearing and tyres (`compound`: these tyres instead), so they are shared with
+ * the Gearing tab, except at boot (which shares only after applying the Gearing tab's). -> switched?
  */
-function pick(src, { boot = false } = {}) {
+function pick(src, { boot = false, compound = null } = {}) {
   if (S.current && changed(P(), S.current.values, S.current.base).size
       && !confirm('Your changes to this setup are not saved. Switch anyway?')) return false;
   const own = setupOf(src);
+  if (!own) return false;
   S.current = { ...src, ...own, base: { ...own.values } };
-  S.compound = compoundFor(own.surface);
+  S.compound = compound ?? own.entry?.compound ?? compoundFor(own.surface);
   S.notes = {}; S.errors = {}; S.saved = ''; S.saveName = null;
   renderAll();
   if (!boot) {
@@ -1224,10 +1286,12 @@ function stopSim() {
 // (js/setups/replay.js). Offered only on the cars whose data says so (car.replay); no other car's
 // page asks the app anything about recordings. The app is asked only when the list is opened or a
 // drive is loaded. The run loaded last is kept in the browser (store.js, key 'replay'): its columns
-// and its car, stage and start, never the raw records. While a run is loaded press and lift is off.
+// and its car, stage and start (and the setup its file held), never the raw records. While a run is loaded press and
+// lift is off.
 // A loaded drive can also be saved to a file the player chooses (the browser's "Save as" dialog where it has one,
 // else a download) and opened again later with the ordinary file picker (js/setups/drivefile.js): all in the
-// page, the app is not asked, and the page keeps no list, handle or folder of those files.
+// page, the app is not asked, and the page keeps no list, handle or folder of those files. The file holds the setup
+// on screen when it was saved; opening it selects that setup (see "a drive file's setup" above).
 
 const REPLAY_SKIP_S = 2; // the skip buttons: seconds of the drive's own time
 const REPLAY_SPEEDS = [0.02, 0.05, 0.1, 0.25, 0.5, 1];
@@ -1449,12 +1513,13 @@ function closeBoxHelps() {
   }
 }
 
-/** A run onto the page: { cols, drive: { track, started } }. Starts paused, at its start. */
-function useReplay({ cols, drive }) {
+/** A run onto the page: { cols, drive: { track, started }, setup: a drive file's setup or null }. Starts paused, at its
+ *  start. `choose`: a drive file just opened, whose setup is put on screen (selectDriveSetup) before the run is built. */
+function useReplay({ cols, drive, setup = null }, { choose = false } = {}) {
   DF.error = '';
   DF.saveError = '';
   DF.loading = 0;
-  S.replay = { cols, drive, replay: null, marks: [], check: null, states: null, time: cols.t[0] ?? 0, playing: false, dir: 1, speed: replaySpeed() };
+  S.replay = { cols, drive, setup, replay: null, marks: [], check: null, states: null, time: cols.t[0] ?? 0, playing: false, dir: 1, speed: replaySpeed() };
   RL.state = 'closed';
   RL.progress = null;
   RP.trace = null;
@@ -1472,15 +1537,17 @@ function useReplay({ cols, drive }) {
   setMapDragCursor(false);
   closeBoxHelps();
   showHelp(false); // another drive: the 3D view's help closes too, its stored choice stays
+  if (choose) selectDriveSetup(); // first: the run is built once, for the setup it is drawn with
   compute();
   if (S.measures) rebuildReplay();
   renderAll();
 }
 
-/** Keep the run in the browser: its columns, car, stage and start. */
+/** Keep the run in the browser: its columns, car, stage, start and the setup its file held (null: none). */
 function keepReplay() {
   const R = S.replay;
-  store.put('replay', { version: REPLAY_KEPT_VERSION, carModel: S.game.replay.carModel, track: R.drive.track, started: R.drive.started.getTime(), cols: R.cols })
+  store.put('replay', { version: REPLAY_KEPT_VERSION, carModel: S.game.replay.carModel, track: R.drive.track, started: R.drive.started.getTime(), cols: R.cols,
+    setup: R.setup })
     .catch(e => console.warn('The drive could not be kept in the browser:', e));
 }
 
@@ -1497,7 +1564,8 @@ async function restoreReplay() {
   }
   if (kept?.carModel !== S.game.replay.carModel) return;
   try {
-    useReplay({ cols: kept.cols, drive: { track: kept.track, started: new Date(kept.started) } });
+    // its setup comes back too (a drive kept before setups were saved has none); the setup on screen stays
+    useReplay({ cols: kept.cols, drive: { track: kept.track, started: new Date(kept.started) }, setup: readDriveSetup(kept.setup) });
   } catch (e) {
     console.warn('The kept drive could not be shown:', e);
     S.replay = null;
@@ -1681,7 +1749,7 @@ async function openDriveFile() {
       renderReplayBar();
       return;
     }
-    useReplay({ cols: drive.cols, drive: { track: drive.track, started: drive.started } });
+    useReplay({ cols: drive.cols, drive: { track: drive.track, started: drive.started }, setup: drive.setup }, { choose: true });
     keepReplay();
     trackEvent('setups-replay-open-file');
   } catch (e) {
@@ -3105,6 +3173,8 @@ function renderList() {
       onclick: () => { trackEvent(src.kind === 'default' ? 'setups-pick-default' : 'setups-pick-own'); pick(src); } },
       h('span', { class: 't' }, title), sub && h('span', { class: 's' }, sub), warn && h('span', { class: 'w' }, warn)));
   };
+  // a drive file's setup: first, while its drive is loaded and while it is on screen
+  const fromDrive = driveEntries().map(e => item({ kind: 'drive', key: e.key }, e.name, 'From the drive file'));
   const defaults = S.data.setups.map(s => item({ kind: 'default', key: s.name }, s.name, `Game default · ACR ${S.data.gameVersion}`));
   const mine = S.mine.map(s => {
     const v = settle(paramsFor(s.surface), { ...(S.data.setups.find(d => d.surface === s.surface) ?? S.data.setups[0]).values, ...valuesFromSave(S.data.params, s.raw) });
@@ -3116,6 +3186,7 @@ function renderList() {
   });
   el.replaceChildren(toggle,
     h('div', { class: 'listbody' },
+      fromDrive.length ? h('ul', {}, ...fromDrive) : null,
       h('h3', {}, 'Game defaults'), h('ul', {}, ...defaults),
       h('h3', {}, 'Your setups'),
       S.saveStatus === 'ready' ? (mine.length ? h('ul', {}, ...mine) : h('p', { class: 'hint' }, 'None for this car yet.'))
@@ -3498,7 +3569,8 @@ function renderEditor() {
     h('div', { class: 'edhead' },
       h('h2', {}, S.current.name),
       h('p', { class: 'cap' }, S.current.kind === 'default' ? `The game's default setup, ACR ${S.data.gameVersion}.`
-        : `Your setup for ${S.current.track}, made in ACR ${S.current.version}.`,
+        : S.current.kind === 'drive' ? 'From the drive file.'
+          : `Your setup for ${S.current.track}, made in ACR ${S.current.version}.`,
         ' Type a value or use − and + (Shift for ten steps, arrow keys in a field).'),
       // its own line, always there (empty while nothing changed), so the header keeps its height
       h('p', { class: 'cap changedline' }, diff.size ? `${diff.size} value${diff.size > 1 ? 's' : ''} changed.` : '')),

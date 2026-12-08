@@ -1324,7 +1324,7 @@ test('drive round 38: a drive is saved to a file and opened again, all in the pa
   assert.match(open, /e\.code === 'newer'/);
   assert.ok(!/companion\./.test(open), 'the app is asked nothing');
   assert.deepEqual([...open.matchAll(/trackEvent\(('[^']*')\)/g)].map(m => m[1]), ["'setups-replay-open-file'"], 'the one event of round 58, no other');
-  assert.match(src, /import \{ DRIVE_FILE_EXT, DriveFileError, decodeDrive, driveFileName, encodeDrive \} from '\.\/drivefile\.js';/);
+  assert.match(src, /import \{ DRIVE_FILE_EXT, DriveFileError, decodeDrive, driveFileName, encodeDrive, readDriveSetup \} from '\.\/drivefile\.js';/);
   // saving: the dialog before the bytes, the name from the module, the download otherwise, an abort shows nothing
   const save = body('saveDrive');
   const dialog = save.indexOf('window.showSaveFilePicker({ suggestedName: driveFileName(drive),');
@@ -2139,4 +2139,140 @@ test('drive round 61: a saved drive holds the setup on screen when Save is press
   const off = await run({ state: 'off' });
   assert.equal(off.name, 'Lancia Stratos HF - Greece Loutraki - Aghii Theodori 2026-12-07 23-35.acrdrive');
   assert.equal(off.setup, null);
+});
+
+// ------------------------------------------------------------------ round 61: opening a drive file selects its setup
+
+test('drive round 61: the drive file\'s setup is an entry first in the list, with its one line, picked as an own setup', () => {
+  const list = body('renderList');
+  assert.match(list, /const fromDrive = driveEntries\(\)\.map\(e => item\(\{ kind: 'drive', key: e\.key \}, e\.name, 'From the drive file'\)\);/);
+  assert.match(list, /h\('div', \{ class: 'listbody' \},\s*fromDrive\.length \? h\('ul', \{\}, \.\.\.fromDrive\) : null,\s*h\('h3', \{\}, 'Game defaults'\)/, 'first in the list, before the defaults');
+  assert.equal(src.split("'From the drive file'").length, 2, 'the line under it, once');
+  // marked like the others; a click counts as setups-pick-own and goes through pick (the same question)
+  assert.match(list, /const on = S\.current && S\.current\.kind === src\.kind && S\.current\.key === src\.key;/);
+  assert.match(list, /trackEvent\(src\.kind === 'default' \? 'setups-pick-default' : 'setups-pick-own'\); pick\(src\);/);
+  // the one new visible text, also as the editor's line for such a setup
+  assert.match(body('renderEditor'), /S\.current\.kind === 'drive' \? 'From the drive file\.'/);
+});
+
+test('drive round 61: the entries: the loaded drive\'s (unless the list has it) and the one on screen, once each, loaded first', () => {
+  const entries = (loaded, current) => new Function('loadedDriveChoice', 'S', `${body('driveEntries')}\nreturn driveEntries();`)(() => loaded, { current });
+  const A = { key: 'a', name: 'A' }, B = { key: 'b', name: 'B' };
+  assert.deepEqual(entries(null, { kind: 'default', key: 'x' }), [], 'no drive loaded, a default on screen');
+  assert.deepEqual(entries({ src: { kind: 'default', key: 'x' }, compound: 'c' }, { kind: 'default', key: 'x' }), [], 'found in the list: no entry');
+  assert.deepEqual(entries({ src: { kind: 'drive', key: 'a' }, compound: 'c', entry: A }, { kind: 'default', key: 'x' }), [A]);
+  assert.deepEqual(entries({ src: { kind: 'drive', key: 'a' }, compound: 'c', entry: A }, { kind: 'drive', key: 'a', entry: A }), [A], 'once');
+  assert.deepEqual(entries({ src: { kind: 'drive', key: 'a' }, compound: 'c', entry: A }, { kind: 'drive', key: 'b', entry: B }), [A, B]);
+  assert.deepEqual(entries(null, { kind: 'drive', key: 'b', entry: B }), [B], 'closed, still on screen');
+  assert.deepEqual(entries(null, null), []);
+  // the loaded drive's: from S.replay.setup, against the page's list (defaults, then own setups)
+  assert.match(src, /const loadedDriveChoice = \(\) => \(S\.replay\?\.setup \? driveSetupChoice\(S\.replay\.setup, driveCar\(\), listForDrive\(\)\) : null\);/);
+  assert.match(body('listForDrive'), /\[\.\.\.S\.data\.setups\.map\(d => \(\{ kind: 'default', key: d\.name \}\)\), \.\.\.S\.mine\.map\(s => \(\{ kind: 'save', key: s\.time\.getTime\(\) \+ s\.name \}\)\)\]/);
+  assert.match(body('driveCar'), /surfaces: \[\.\.\.new Set\(\[\.\.\.S\.data\.setups\.map\(d => d\.surface\), \.\.\.allSurfaces\(\)\]\)\]/);
+});
+
+test('drive round 61: opening a file puts its setup on screen through pick (asked first), before the run is built; nothing else does', () => {
+  const open = body('openDriveFile');
+  assert.match(open, /useReplay\(\{ cols: drive\.cols, drive: \{ track: drive\.track, started: drive\.started \}, setup: drive\.setup \}, \{ choose: true \}\);/);
+  const use = body('useReplay');
+  assert.match(use, /function useReplay\(\{ cols, drive, setup = null \}, \{ choose = false \} = \{\}\)/);
+  assert.match(use, /S\.replay = \{ cols, drive, setup, replay: null,/);
+  const chosen = use.indexOf('if (choose) selectDriveSetup();');
+  assert.ok(chosen > 0 && chosen < use.indexOf('compute();') && chosen < use.indexOf('rebuildReplay()'), 'chosen before the run is built');
+  assert.equal(src.split('selectDriveSetup()').length, 3, 'defined once, called only from useReplay');
+  assert.match(src, /\{ choose: true \}/);
+  assert.equal(src.split('{ choose: true }').length, 2, 'only a drive file just opened chooses');
+  assert.match(body('selectDriveSetup'), /const choice = loadedDriveChoice\(\);\s*if \(choice\) pick\(choice\.src, \{ compound: choice\.compound \}\);/);
+  // the question comes before anything changes, and a refusal changes nothing
+  const pick = body('pick');
+  assert.ok(pick.indexOf("confirm('Your changes to this setup are not saved. Switch anyway?')") < pick.indexOf('setupOf(src)'));
+  // the app's drives have no setup; the kept drive brings its own back and selects nothing
+  assert.match(body('loadDrive'), /useReplay\(\{ cols, drive: \{ track: d\.track, started: d\.started \} \}\);/);
+  assert.match(body('restoreReplay'), /useReplay\(\{ cols: kept\.cols, drive: \{ track: kept\.track, started: new Date\(kept\.started\) \}, setup: readDriveSetup\(kept\.setup\) \}\);/);
+  assert.match(body('keepReplay'), /cols: R\.cols,\s*setup: R\.setup \}\)/);
+  assert.match(src, /const REPLAY_KEPT_VERSION = 1;/, 'an old kept drive reads as one without a setup');
+  // no new counted event
+  assert.deepEqual([...open.matchAll(/trackEvent\(('[^']*')\)/g)].map(m => m[1]), ["'setups-replay-open-file'"]);
+  assert.doesNotMatch(body('selectDriveSetup') + body('driveEntries') + body('useReplay'), /trackEvent\(/);
+});
+
+test('drive round 61: pick takes the tyres given, else a drive setup\'s own, else the surface\'s; a refusal or a gone entry switches nothing', () => {
+  const run = (src, opts, { answer = true, edited = false, own } = {}) => {
+    const calls = [];
+    const S = { current: { kind: 'default', key: 'x', values: { a: edited ? 2 : 1 }, base: { a: 1 } }, compound: 'Before' };
+    const pick = new Function('S', 'P', 'changed', 'confirm', 'setupOf', 'compoundFor', 'renderAll', 'rememberCurrent', 'shareGearing',
+      `${body('pick')}\nreturn pick;`)(S, () => [{ id: 'a' }], (ps, v, b) => new Set(ps.filter(p => v[p.id] !== b[p.id]).map(p => p.id)),
+      () => { calls.push('asked'); return answer; }, () => own, s => `${s}Soft`, () => calls.push('render'), () => calls.push('remember'), () => calls.push('share'));
+    return { ok: pick(src, opts), S, calls };
+  };
+  const drive = { name: 'D', values: { a: 5 }, surface: 'Gravel', track: null, version: null, index: null, entry: { key: 'k', compound: 'GravelHard' } };
+  const def = { name: 'T', values: { a: 7 }, surface: 'Tarmac', track: null, version: null, index: null };
+  assert.equal(run({ kind: 'drive', key: 'k' }, {}, { own: drive }).S.compound, 'GravelHard');
+  assert.equal(run({ kind: 'drive', key: 'k' }, { compound: 'GravelMedium' }, { own: drive }).S.compound, 'GravelMedium');
+  assert.equal(run({ kind: 'default', key: 'T' }, {}, { own: def }).S.compound, 'TarmacSoft');
+  assert.equal(run({ kind: 'default', key: 'T' }, { compound: 'TarmacHard' }, { own: def }).S.compound, 'TarmacHard');
+  const d = run({ kind: 'drive', key: 'k' }, {}, { own: drive }).S.current;
+  assert.deepEqual([d.kind, d.key, d.base, d.values, d.entry.key], ['drive', 'k', { a: 5 }, { a: 5 }, 'k'], 'nothing shows as an edit');
+  // unsaved changes: asked; No keeps the setup and its tyres
+  const no = run({ kind: 'drive', key: 'k' }, { compound: 'GravelHard' }, { answer: false, edited: true, own: drive });
+  assert.deepEqual([no.ok, no.S.current.key, no.S.compound, no.calls], [false, 'x', 'Before', ['asked']]);
+  const yes = run({ kind: 'drive', key: 'k' }, {}, { edited: true, own: drive });
+  assert.deepEqual([yes.ok, yes.S.current.key, yes.calls], [true, 'k', ['asked', 'render', 'remember', 'share']]);
+  // an entry that is gone: nothing switches, nothing throws
+  const gone = run({ kind: 'drive', key: 'k' }, {}, { own: null });
+  assert.deepEqual([gone.ok, gone.S.current.key, gone.calls], [false, 'x', []]);
+});
+
+test('drive round 61: a drive file\'s setup on screen comes back after a reload with its edits, kept with itself', async () => {
+  const { readDriveSetup } = await import('../js/setups/drivefile.js');
+  const { driveSetupOwn } = await import('../js/setups/drivesetup.js');
+  const { settle } = await import('../js/setups/model.js');
+  const data = JSON.parse(readFileSync(new URL('../setups-data/lancia-stratos.json', import.meta.url), 'utf8'));
+  const paramsFor = () => data.params;
+  const compoundFor = s => data.defaultCompound[s];
+  let stored = null;
+  const S = { data, mine: [], current: null, compound: null, notes: {}, errors: {}, saved: '', saveName: null };
+  const fns = new Function('S', 'slug', 'writeCurrent', 'readDriveSetup', 'driveSetupOwn', 'settle', 'paramsFor', 'compoundFor', 'allSurfaces', 'setupOf', 'standIn',
+    `${body('rememberCurrent')}\n${body('restoreCurrent')}\n${body('driveCar')}\n${body('driveSetupAsOwn')}\nreturn { rememberCurrent, restoreCurrent, driveSetupAsOwn, driveCar };`)(
+    S, 'car', (_, v) => { stored = JSON.parse(JSON.stringify(v)); }, readDriveSetup, driveSetupOwn, settle, paramsFor, compoundFor, () => ['Snow'],
+    () => { throw new Error('setupOf is not for a drive setup'); }, null);
+  const gravel = data.setups.find(d => d.surface === 'Gravel');
+  const entry = driveSetupOwn({ name: 'From a file', surface: 'Gravel', values: { ...gravel.values, 'Suspensions.Front.SpringStiffness': 57500 }, compound: 'GravelHard' }, fns.driveCar());
+  const own = fns.driveSetupAsOwn(entry);
+  S.current = { kind: 'drive', key: entry.key, ...own, base: { ...own.values }, values: { ...own.values, 'Suspensions.Rear.SpringStiffness': 65000 } };
+  S.compound = 'GravelMedium';
+  fns.rememberCurrent();
+  assert.deepEqual(stored.setup, { name: 'From a file', surface: 'Gravel', values: entry.values, compound: 'GravelHard' });
+  assert.equal(stored.kind, 'drive');
+  S.current = null; S.compound = null;
+  fns.restoreCurrent(stored);
+  assert.equal(S.current.kind, 'drive');
+  assert.equal(S.current.key, entry.key);
+  assert.equal(S.current.name, 'From a file');
+  assert.deepEqual(S.current.base, entry.values);
+  assert.equal(S.current.values['Suspensions.Rear.SpringStiffness'], 65000, 'the edit is back, as an edit');
+  assert.equal(S.current.base['Suspensions.Rear.SpringStiffness'], entry.values['Suspensions.Rear.SpringStiffness']);
+  assert.equal(S.compound, 'GravelMedium');
+  assert.deepEqual(S.current.entry, entry);
+  // a kept setup that is not well formed, or of a surface the car does not have: nothing is restored
+  for (const setup of [undefined, null, { ...stored.setup, values: 'x' }, { ...stored.setup, surface: 'Moon' }]) {
+    S.current = null;
+    fns.restoreCurrent({ ...stored, setup });
+    assert.equal(S.current, null, JSON.stringify(setup));
+  }
+  // the other kinds keep no setup with them
+  S.current = { kind: 'default', key: 'Gravel · Balanced', values: {}, entry: undefined };
+  fns.rememberCurrent();
+  assert.ok(!('setup' in stored));
+});
+
+test('drive round 61: every place that reads a setup\'s kind knows the drive file\'s', () => {
+  assert.match(body('setupOf'), /if \(src\.kind === 'drive'\) return driveSetupAsOwn\(driveEntries\(\)\.find\(e => e\.key === src\.key\)\);/);
+  assert.match(body('pick'), /const own = setupOf\(src\);\s*if \(!own\) return false;/);
+  assert.match(body('defaultSaveName'), /S\.current\.kind === 'save' \|\| S\.current\.kind === 'drive' \? `\$\{S\.current\.name\} \(edited\)`/);
+  // Close of the save file and Disconnect leave it on screen: it is not in the save file
+  for (const name of ['closeSaveFile', 'disconnectCompanion']) assert.match(body(name), /if \(S\.current\?\.kind === 'save'\) \{/, name);
+  // saved into the game like an own setup: no template of its own, then showSaved makes it the saved setup
+  assert.match(body('templateIn'), /if \(S\.current\.kind !== 'save'\) return undefined;/);
+  assert.match(body('restoreCurrent'), /kept\.kind !== 'default' && kept\.kind !== 'save' && kept\.kind !== 'drive'/);
 });

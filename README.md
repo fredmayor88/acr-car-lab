@@ -108,8 +108,15 @@ running game; what differs on the other cars is listed under "What differs from 
   and brings it back. The page keeps the drive loaded last in the browser (IndexedDB,
   `js/setups/store.js`), so it is there after a reload and without the app. **Save to a file…** writes the drive to a file
   you choose (`.acrdrive`; the browser's Save as dialog where it has one, else a download), and **Open a drive file…**
-  reads it again, with the app connected or not; the page keeps no list of those files. The code:
+  reads it again, with the app connected or not; the page keeps no list of those files. The file also holds the setup
+  selected on the page when it was saved (its name, surface, values with any unsaved changes, and the tyres), and the
+  file's name holds the setup's name after the stage; when the line under the drive says it is most likely not the
+  setup that was driven, the file holds no setup. Opening a file that holds a setup selects the setup in the list that
+  is the same (name, surface and values), with the file's tyres; if there is none, the file's setup is one more entry,
+  first in the list, marked "From the drive file", which can be edited and saved into the game like your own setups.
+  The code:
   `js/setups/telemetry.js` (the records, the drives, the marks, the ground), `js/setups/drivefile.js` (the drive file),
+  `js/setups/drivesetup.js` (the drive file's setup on the page),
   `js/setups/replay.js`
   (a moment drawn with the setup, the check), the "replay" section of `js/setups/page.js`.
 
