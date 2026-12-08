@@ -83,8 +83,14 @@ test('every car: both axles solve, every default setup rests between its stops w
           assert.ok(Number.isFinite(m[k]), `${slug} ${s.name} ${w}: ${k}`);
         }
         assert.ok(Math.abs(m.travel) < 0.11, `${slug} ${s.name} ${w}: travel ${m.travel}`);
-        // the softest: the Alpine's front on its gravel default, at its measured weight, 0.999 Hz
-        assert.ok(m.frequency > 0.95 && m.frequency < 3.5, `${slug} ${s.name} ${w}: ${m.frequency} Hz`);
+        // one exception, pinned: the Alpine's front on its gravel and snow defaults (the same front
+        // spring), at its measured weight (lighter in front than its data's centre of gravity says),
+        // is 0.999 Hz
+        if (slug === 'alpine-a110-1-8-1973' && ['Gravel · Balanced', 'Snow · Balanced'].includes(s.name) && w === 'front') {
+          assert.ok(m.frequency > 0.999 && m.frequency < 1, `${slug} ${s.name} ${w}: ${m.frequency} Hz`);
+        } else {
+          assert.ok(m.frequency > 1 && m.frequency < 3.5, `${slug} ${s.name} ${w}: ${m.frequency} Hz`);
+        }
         assert.ok(m.motionRatio > 0.15 && m.motionRatio < 1.05, `${slug} ${w}: motion ratio ${m.motionRatio}`);
         assert.ok(m.bump && m.droop, `${slug} ${w}: both stops`);
       }
