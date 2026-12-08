@@ -53,10 +53,15 @@ export function shouldShow(storage) {
   }
 }
 
+/** The browser's localStorage, or null where reading it throws (blocked storage). */
+export function browserStorage() {
+  try { return globalThis.localStorage ?? null; } catch { return null; }
+}
+
 /** Remember that the visitor has been told. Blocked storage is not an error. */
-export function markSeen(storage = globalThis.localStorage) {
+export function markSeen(storage) {
   try {
-    storage.setItem(SEEN_KEY, SEEN);
+    (storage ?? browserStorage()).setItem(SEEN_KEY, SEEN);
   } catch {
     // storage blocked: the bar is gone for this page view only
   }
@@ -85,22 +90,27 @@ export function buildBar(doc, href, storage, count = track) {
   x.className = 'newsclose';
   x.setAttribute('aria-label', NEWS.close);
   x.textContent = '✕';
-  x.addEventListener('click', () => { bar.remove(); markSeen(storage); count('news-setups-close'); });
+  x.addEventListener('click', () => {
+    // focus inside the bar would drop to <body>: hand it to the page's first control
+    const held = doc.activeElement && bar.contains?.(doc.activeElement);
+    bar.remove();
+    if (held) doc.querySelector('.wrap > header')?.querySelector('a[href], button')?.focus();
+    markSeen(storage);
+    count('news-setups-close');
+  });
   end.append(x);
   bar.append(end);
   return bar;
 }
 
 /** Put the bar before the page's header, if this page and this browser should have it. */
-export function showNews(doc = globalThis.document, loc = globalThis.location) {
-  let storage = null;
-  try { storage = globalThis.localStorage; } catch { /* blocked */ }
-  const root = ROOT();
+export function showNews(doc = globalThis.document, loc = globalThis.location,
+  storage = browserStorage(), root = ROOT(), count = track) {
   if (!isShownOn(loc.pathname, root)) return null;
   if (storage && !shouldShow(storage)) return null;
   const header = doc.querySelector('.wrap > header');
   if (!header) return null;
-  const bar = buildBar(doc, setupsHref(loc.pathname, root), storage);
+  const bar = buildBar(doc, setupsHref(loc.pathname, root), storage, count);
   header.before(bar);
   return bar;
 }

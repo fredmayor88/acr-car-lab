@@ -87,6 +87,7 @@ const SAVES_PATH = '%LOCALAPPDATA%\\acr\\Saved\\SaveGames';
 const SAVE_FILE = 'CarSetupsDataSaveSlot.sav';
 
 async function boot() {
+  markNewsSeen(); // a Setups page opened: the news bar about this tab never shows again
   // the page keeps the edited field in place itself (anchored); the browser's own scroll
   // anchoring would compensate a second time
   document.documentElement.style.overflowAnchor = 'none';
@@ -121,7 +122,6 @@ async function boot() {
   renderAll();
   // the drive replayed last, kept in the browser: there without the app (never asks the app)
   if (S.game.replay) restoreReplay().catch(e => console.error(e));
-  markNewsSeen(); // a Setups page opened: the news bar about this tab never shows again
   onSharedGearing(slug, takeGearing);
   // Back or Forward from the bfcache does not boot again
   window.addEventListener('pageshow', e => { if (e.persisted) takeGearing(readSharedGearing(slug)); });

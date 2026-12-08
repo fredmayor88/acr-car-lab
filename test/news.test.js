@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { NEWS, SEEN_KEY, SETUPS_KEYS, buildBar, isShownOn, markSeen, pageKind, setupsHref, shouldShow } from '../js/news.js';
+import { NEWS, SEEN_KEY, SETUPS_KEYS, buildBar, isShownOn, markSeen, pageKind, setupsHref, shouldShow, showNews } from '../js/news.js';
 import { _queue, resetTracking } from '../js/tracking.js';
 
 const store = (items = {}) => ({
@@ -64,16 +64,23 @@ test('the same under a first folder, counted from the site root', () => {
 });
 
 // a small fake document: just what buildBar uses
-function fakeDoc() {
+function fakeDoc(header = null) {
+  const doc = { inserted: [], activeElement: null, querySelector: sel => (sel === '.wrap > header' ? header : null) };
   const make = tag => {
     const e = { tag, children: [], attrs: {}, handlers: {}, removed: false };
     e.setAttribute = (k, v) => { e.attrs[k] = v; };
     e.append = (...c) => { e.children.push(...c); };
     e.addEventListener = (t, fn) => { e.handlers[t] = fn; };
     e.remove = () => { e.removed = true; };
+    e.contains = o => flat(e).includes(o);
+    e.focus = () => { e.doc.activeElement = e; };
+    e.before = o => { e.doc.inserted.push([o, e]); };
+    e.querySelector = sel => (sel === 'a[href], button' ? e.firstControl ?? null : null);
+    e.doc = doc;
     return e;
   };
-  return { createElement: make };
+  doc.createElement = make;
+  return doc;
 }
 const flat = e => [e, ...(e.children ?? []).flatMap(c => (typeof c === 'string' ? [] : flat(c)))];
 
@@ -148,6 +155,80 @@ test('wiring: the gears, changelog and drivetrain modules import it; the Setups 
   const page = read('setups/page.js');
   assert.match(page, /import \{ markSeen as markNewsSeen \} from '\.\.\/news\.js';/);
   assert.equal(page.match(/markNewsSeen\(\)/g).length, 1);
+  assert.match(page, /async function boot\(\) \{\n  markNewsSeen\(\);/); // first thing, before any fetch
   const home = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   assert.match(home, /<script type="module" src="js\/news\.js"><\/script>/);
+});
+
+test('markSeen() with no argument does not throw where reading localStorage throws', () => {
+  const had = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, get() { throw new Error('blocked'); } });
+  try {
+    assert.doesNotThrow(() => markSeen());
+  } finally {
+    if (had) Object.defineProperty(globalThis, 'localStorage', had); else delete globalThis.localStorage;
+  }
+});
+
+test('closing the bar moves focus to the header first control when the bar held it, else leaves it', () => {
+  for (const held of [true, false]) {
+    const first = { focus() { doc.activeElement = first; } };
+    const header = { firstControl: first, querySelector: () => first };
+    const doc = fakeDoc(header);
+    const bar = buildBar(doc, '../setups/', store(), () => {});
+    const x = flat(bar).find(e => e.tag === 'button');
+    const other = {};
+    doc.activeElement = held ? x : other;
+    x.handlers.click();
+    assert.equal(doc.activeElement, held ? first : other, `held ${held}`);
+  }
+});
+
+const ROOTED = '/acr-car-lab-preview/';
+const place = (pathname, { storage = store() } = {}) => {
+  const header = { before: o => doc.inserted.push([o, header]) };
+  const doc = fakeDoc(header);
+  const bar = showNews(doc, { pathname }, storage, ROOTED, () => {});
+  return { doc, bar, header };
+};
+const linkOf = bar => flat(bar).find(e => e.tag === 'a');
+
+test('showNews: without a header there is no bar and nothing is inserted', () => {
+  const doc = fakeDoc(null);
+  assert.equal(showNews(doc, { pathname: ROOTED + 'x/gears/' }, store(), ROOTED, () => {}), null);
+  assert.equal(doc.inserted.length, 0);
+});
+
+test('showNews: the bar goes in before the header', () => {
+  const { doc, bar, header } = place(ROOTED + 'lancia-stratos/gears/');
+  assert.deepEqual(doc.inserted, [[bar, header]]);
+});
+
+test('showNews: a storage that cannot be read still shows the bar', () => {
+  assert.ok(place(ROOTED + 'lancia-stratos/gears/', { storage: blocked }).bar);
+});
+
+test('showNews: a Setups path shows nothing, even when storage says not seen', () => {
+  const { doc, bar } = place(ROOTED + 'lancia-stratos/setups/');
+  assert.equal(bar, null);
+  assert.equal(doc.inserted.length, 0);
+});
+
+test('showNews: under a first folder a car page links to ../setups/, the site changelog has no link', () => {
+  assert.equal(linkOf(place(ROOTED + 'lancia-stratos/changelog/').bar).href, '../setups/');
+  assert.equal(linkOf(place(ROOTED + 'changelog/').bar), undefined);
+});
+
+test('showNews: a browser that has seen it gets nothing', () => {
+  const { doc, bar } = place(ROOTED + 'lancia-stratos/gears/', { storage: store({ [SEEN_KEY]: 'seen' }) });
+  assert.equal(bar, null);
+  assert.equal(doc.inserted.length, 0);
+});
+
+test('the link click counts news-setups-open through the real track', () => {
+  resetTracking();
+  const bar = buildBar(fakeDoc(), '../setups/', store());
+  linkOf(bar).handlers.click({});
+  assert.deepEqual(_queue().map(e => e.path), ['news-setups-open']);
+  resetTracking();
 });
