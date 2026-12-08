@@ -1116,7 +1116,7 @@ const READOUT_HELP_FIRST = {
 const READOUT_HELP_COMMON = [
   "Suspension: how far the wheel has moved from where it rests. + means compressed, − means extended.",
   "The bar next to the number: where the wheel is in its whole travel, droop stop on the left, bump stop on the right. The bright line is the wheel now, the thin mark is where it rests.",
-  "Spring force: the force of the spring at the wheel. The suspension's levers are taken into account: it is the force in the spring itself × the motion ratio.",
+  "Spring: the force of the spring at the wheel. The suspension's levers are taken into account: it is the force in the spring itself × the motion ratio.",
   "Tyre: the load on the tyre, and how far that load squashes it.",
   "Stops: the force of a rubber bump stop or droop stop at the wheel. The levers are taken into account as for the spring force.",
   "Anti-roll bars: what each bar pushes with. It comes from the difference between the left and the right wheel.",
@@ -1197,11 +1197,11 @@ function renderReadout(snap, arb) {
   }
   box.replaceChildren(...(warn ? [h('p', { class: 'readwarn bad' }, warn)] : []),
     h('table', { class: 'simtable' },
-      // fixed widths, wide enough for the longest texts ("+100 mm" and its bar, the head "Spring force", "12.00 kN, 50.0 mm",
+      // fixed widths, wide enough for the longest texts ("+100 mm" and its bar, "12.00 kN", "12.00 kN, 50.0 mm",
       // "droop 11.66 kN"), so the panel keeps its size as the numbers change. The Suspension column: 2ch of gap, the
       // number's field (7ch), 1ch, the bar (90px; app.css .tbar)
-      h('colgroup', {}, ...['12ch', 'calc(10ch + 90px)', '14ch', '20ch', '16ch'].map(w => h('col', { style: `width:${w}` }))),
-      h('thead', {}, h('tr', {}, h('th', {}, ''), h('th', {}, 'Suspension'), h('th', {}, 'Spring force'), h('th', {}, 'Tyre: load, squash'), h('th', {}, 'Stops'))),
+      h('colgroup', {}, ...['12ch', 'calc(10ch + 90px)', '10ch', '20ch', '16ch'].map(w => h('col', { style: `width:${w}` }))),
+      h('thead', {}, h('tr', {}, h('th', {}, ''), h('th', {}, 'Suspension'), h('th', {}, 'Spring'), h('th', {}, 'Tyre: load, squash'), h('th', {}, 'Stops'))),
       h('tbody', {}, ...order.map(([w, side]) => row(snap.find(c => c.w === w && c.side === side))))),
     h('p', { class: 'arbline' }, `Anti-roll bars: front ${kn(arb.front)}, rear ${kn(arb.rear)}`));
 }

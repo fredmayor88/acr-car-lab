@@ -656,10 +656,10 @@ test('drive round 10: the README names the g arrow, the brake lights and the map
   }
 });
 
-test('drive round 11: the read-out\'s spring column is named Spring force, and Spring holds is nowhere', () => {
+test('drive round 11: the read-out\'s spring column is named Spring (round 64; was Spring force), and Spring holds is nowhere', () => {
   const b = body('renderReadout');
   const heads = [...b.matchAll(/h\('th', \{\}, '([^']*)'\)/g)].map(m => m[1]).filter(Boolean);
-  assert.deepEqual(heads.slice(0, 4), ['Suspension', 'Spring force', 'Tyre: load, squash', 'Stops']);
+  assert.deepEqual(heads.slice(0, 4), ['Suspension', 'Spring', 'Tyre: load, squash', 'Stops']);
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
   assert.ok(!src.includes('Spring holds') && !readme.includes('Spring holds'));
   for (const f of ['js/setups/view3d.js', 'js/setups/telemetry.js', 'js/setups/replay.js']) {
@@ -1057,7 +1057,7 @@ test('drive round 33: the table of values has its own help, kept apart from the 
     'The rest is worked out from them with the setup selected here: the travel from rest, the spring force, the stops and the anti-roll bars. They are right only with the setup you drove.']);
   assert.deepEqual(common, ['Suspension: how far the wheel has moved from where it rests. + means compressed, − means extended.',
     'The bar next to the number: where the wheel is in its whole travel, droop stop on the left, bump stop on the right. The bright line is the wheel now, the thin mark is where it rests.',
-    "Spring force: the force of the spring at the wheel. The suspension's levers are taken into account: it is the force in the spring itself × the motion ratio.",
+    "Spring: the force of the spring at the wheel. The suspension's levers are taken into account: it is the force in the spring itself × the motion ratio.",
     'Tyre: the load on the tyre, and how far that load squashes it.',
     'Stops: the force of a rubber bump stop or droop stop at the wheel. The levers are taken into account as for the spring force.',
     'Anti-roll bars: what each bar pushes with. It comes from the difference between the left and the right wheel.',
@@ -1118,15 +1118,17 @@ test('drive round 34: the table of values is right-aligned in its four value col
   // each value column holds its longest text (heads included) and 12 px of gap before it (at 6 px per ch at least)
   const longest = [
     ['Suspension', '0 mm', '−15 mm', '+100 mm'],
-    ['Spring force', '344 kg', '12.00 kN'],
+    ['Spring', '344 kg', '12.00 kN'],
     ['Tyre: load, squash', '212 kg, 8.6 mm', '12.00 kN, 50.0 mm', 'in the air'],
     ['Stops', 'bump 950 kg', 'droop 11.66 kN', '—'],
   ].map(col => Math.max(...col.map(s => s.length)));
-  assert.deepEqual(longest, [10, 12, 18, 14]);
+  assert.deepEqual(longest, [10, 8, 18, 14]);
   longest.forEach((len, k) => assert.ok((widths[k + 1] - len) * 6 + cols[k + 1].px >= 12, `column ${k + 2}: ${widths[k + 1]}ch for ${len} characters`));
   // round 64: the Suspension column holds the number's field and the bar (the round 64 test); the others keep their widths
-  assert.match(src, /h\('colgroup', \{\}, \.\.\.\['12ch', 'calc\(10ch \+ 90px\)', '14ch', '20ch', '16ch'\]/);
-  assert.match(css, /\.simtable\{[^}]*width:calc\(72ch \+ 90px\)/);
+  // round 64: the Spring column as narrow as its contents allow, "12.00 kN" and the 2ch of gap
+  assert.equal(widths[2], longest[1] + 2, 'the Spring column: its longest value and the gap, no more');
+  assert.match(src, /h\('colgroup', \{\}, \.\.\.\['12ch', 'calc\(10ch \+ 90px\)', '10ch', '20ch', '16ch'\]/);
+  assert.match(css, /\.simtable\{[^}]*width:calc\(68ch \+ 90px\)/);
 });
 
 test('drive round 60: the Suspension cell is a signed number of whole millimetres', () => {
@@ -1285,7 +1287,7 @@ test('drive round 36: the tyre\'s load and squash each line up, inside the one c
   const w = Number(sq[1].match(/width:(\d+)ch/)[1]);
   assert.ok(w >= '50.0 mm'.length, `${w}ch holds 50.0 mm`);
   // the longest tyre text, "12.00 kN, " plus the squash's place, fits the column (20ch)
-  const col = Number(src.match(/\['12ch', 'calc\(10ch \+ 90px\)', '14ch', '(\d+)ch', '16ch'\]/)[1]);
+  const col = Number(src.match(/\['12ch', 'calc\(10ch \+ 90px\)', '10ch', '(\d+)ch', '16ch'\]/)[1]);
   assert.ok('12.00 kN, '.length + w <= col, 'the longest tyre text fits its column');
   assert.ok(col - ('12.00 kN, '.length + w) >= 0);
   assert.match(css, /\.simtable \.air\{/, 'in the air keeps its colour rule');
@@ -2489,4 +2491,20 @@ test('drive round 64: each wheel\'s travel bar lies in its row, in the Suspensio
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
   assert.ok(readme.includes('(each corner\'s travel from rest with a bar beside it showing where the wheel is in its whole travel, droop stop on the left and bump stop on the right, the rubber zones shaded and a thin mark where it rests; the force through spring and stops, the tyre\'s load and squash, what a bump or droop stop carries at the wheel, the anti-roll bars;'));
   assert.ok(!readme.includes('a bar per wheel showing where it is between its droop and bump stops'));
+});
+
+test('drive round 64: the table\'s spring column is headed Spring, and the box is no wider than with the upright bars', () => {
+  const r = body('renderReadout');
+  assert.ok(r.includes("h('th', {}, 'Suspension'), h('th', {}, 'Spring'), h('th', {}, 'Tyre: load, squash'),"), 'the head is exactly Spring');
+  assert.ok(!src.includes("'Spring force'"), 'the old head is gone');
+  // the help line begins "Spring:" and is otherwise as it was; Stops still says "as for the spring force"
+  const common = src.match(/const READOUT_HELP_COMMON = \[([^]*?)\n\];/)[1].match(/"([^"]+)"/g).map(s => s.slice(1, -1));
+  assert.ok(common.includes("Spring: the force of the spring at the wheel. The suspension's levers are taken into account: it is the force in the spring itself × the motion ratio."));
+  assert.ok(!common.some(s => s.startsWith('Spring force:')));
+  assert.ok(common.includes('Stops: the force of a rubber bump stop or droop stop at the wheel. The levers are taken into account as for the spring force.'));
+  // the box's width: today's table (74ch) and the upright bars beside it (24 px of gap, 2 x 14 px and 4 px between) against
+  // the table now, for any monospace font from 6 to 7.5 px per ch (Consolas at 11.5 px: 6.3 px)
+  const t = css.match(/\.simtable\{[^}]*width:calc\((\d+)ch \+ (\d+)px\)/);
+  const [ch, px] = [Number(t[1]), Number(t[2])];
+  for (let w = 6; w <= 7.5; w += 0.1) assert.ok(ch * w + px < 74 * w + 24 + 2 * 14 + 4, `${w.toFixed(1)} px per ch: ${ch * w + px} px`);
 });
