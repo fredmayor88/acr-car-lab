@@ -3242,7 +3242,7 @@ function layout() {
                 h('div', { class: 'slidelist', id: 'slidelist', hidden: true }),
                 h('div', { class: 'boxhelp', id: 'slide-help', hidden: true },
                   h('p', {}, 'The triangle at the bottom is the car. The dot moves away from it when the car slides: to the left in a left turn, to the right in a right turn. The dot\'s angle from the middle line is the slide angle, and its distance from the triangle is how fast the car moves sideways, in km/h.'),
-                  h('p', {}, 'Sideways score: one number for the whole drive. Every slide adds to it: the bigger the slide angle and the higher the speed, the more it adds. A smooth slide counts in full: the angle goes up once and comes down once. If the angle goes up and down more than that, the slide loses part of its score. A slide counts when its angle is over 5° for at least 0.3 s.'),
+                  h('p', {}, 'Sideways score: one number for the whole drive. Every slide adds to it: the bigger the slide angle and the higher the speed, the more it adds. A smooth slide counts in full: the angle goes up once and comes down once. If the angle goes up and down more than that, the slide loses part of its score. A slide counts when its angle is over 5° for at least 0.3 s. A slide that ends with the car stopped scores nothing.'),
                   h('p', {}, 'The arrow next to the score opens the list of all the slides of the drive, the best first. Click a slide to jump to its start.'),
                   h('p', {}, 'Double-click the sideways chart to clear the part you have played.')))),
               h('div', { class: 'viewctl viewopts' },

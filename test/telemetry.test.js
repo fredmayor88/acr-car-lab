@@ -1042,9 +1042,10 @@ test('sidewaysScore: the sum of the slides\' scores, a total; the angle and the 
   assert.equal(score({ travel: [0, 0, -1] }).score, 0, 'backwards, nose first');
   assert.equal(score({ travel: [0, 0, 1], n: 40 }), null, 'under 100 m');
   assert.equal(score({ travel: [0, 0, 1], kmh: 3 }), null, 'creeping: 50 m');
-  // standing time changes nothing: the second half of the records is at 3 km/h
+  // standing time changes nothing: the first half of the records is at 3 km/h (the standing is at the start: a slide
+  // that ends with the car stopped scores nothing since round 80, so the moving half is the end)
   const stand = slideDriven({ h: 0, travel: dir(30), kmh: 60, n: 1201 });
-  for (let i = 600; i < stand.n; i++) stand.speedKmh[i] = 3;
+  for (let i = 0; i < 600; i++) stand.speedKmh[i] = 3;
   const sr = sidewaysScore(stand);
   assert.ok(sr.distance > 100);
   assert.equal(sr.score, 750, 'as the moving half alone');
@@ -1845,4 +1846,81 @@ test('otherCarLine: this page is never linked', () => {
   // only itself: nothing to point to
   const own = { A: [{ slug: 'me', name: 'Me' }] };
   assert.deepEqual(otherCarLine('A', own, 'me'), [{ text: OLD('A') }]);
+});
+
+// ------------------------------------------------------------------ drive round 80: a slide that ends with the car stopped scores nothing
+
+/** fastDrive of the runs, then 3 s (60 pieces) of straight driving; speed 0 from record `from` on, NaN from `nan` to `from`. */
+const stopDrive = (runs, { stop = Infinity, nan = Infinity } = {}) => {
+  const c = fastDrive([...slideRuns(...runs), ...Array(60).fill(0)]);
+  for (let i = nan; i < Math.min(stop, c.n); i++) c.speedKmh[i] = NaN;
+  for (let i = stop; i < c.n; i++) c.speedKmh[i] = 0;
+  return c;
+};
+const ONE = [[10, 20, 30]]; // pieces 10 to 29: records 200 to 599, 400 records of 0.0025 s
+const REC_S = 400; // records in one second
+
+test('round 80: a slide followed at once by a standstill is failed: not listed, not in the score', () => {
+  const c = stopDrive(ONE, { stop: 600 });
+  assert.deepEqual(slides(c), []);
+  assert.equal(sidewaysScore(c).score, 0);
+  assert.equal(sidewaysScore(c).total, 0);
+  const at = stopDrive(ONE);
+  at.speedKmh[599] = 2; // the slide's own last record counts
+  assert.deepEqual(slides(at), []);
+});
+
+test('round 80: the stop 0.9 s after the slide fails it, 1.1 s after it does not', () => {
+  const none = slides(stopDrive(ONE))[0], total = sidewaysScore(stopDrive(ONE)).total;
+  assert.ok(none.score > 1);
+  assert.equal(none.failed, false);
+  assert.deepEqual(slides(stopDrive(ONE, { stop: 599 + 360 })), [], '0.9 s');
+  const late = stopDrive(ONE, { stop: 599 + 440 });
+  assert.equal(slides(late)[0].score, none.score, '1.1 s: scored as before');
+  assert.equal(slides(late)[0].failed, false);
+  assert.equal(sidewaysScore(late).total, total);
+  assert.equal(slides(stopDrive(ONE, { stop: 599 + REC_S }))[0], undefined, 'exactly 1 s still counts');
+});
+
+test('round 80: a slide that starts from a standstill and ends moving is scored; only its end counts', () => {
+  const c = stopDrive(ONE);
+  for (let i = 0; i < 200; i++) c.speedKmh[i] = 0;
+  assert.equal(slides(c).length, 1);
+  assert.equal(slides(c)[0].score, slides(stopDrive(ONE))[0].score);
+});
+
+test('round 80: a hole after the slide, the end of the recording, a speed that is not a number: no stop shown, scored', () => {
+  const base = slides(stopDrive(ONE))[0].score;
+  const hole = stopDrive(ONE, { stop: 600 });
+  for (let i = 600; i < hole.n; i++) hole.t[i] += 1.5; // the stop is 1.5 s later in time
+  assert.equal(slides(hole)[0].score, base, 'a hole');
+  const end = fastDrive([...Array(10).fill(0), ...Array(20).fill(30)]); // the recording ends with the slide
+  assert.equal(slides(end).length, 1);
+  assert.equal(slides(end)[0].failed, false);
+  const nan = stopDrive(ONE, { nan: 600, stop: 599 + 440 });
+  assert.equal(slides(nan)[0].score, base, 'a speed that is not a number');
+});
+
+test('round 80: two slides, the second failed: the first keeps its score and its share is 1; the drive scores the first alone', () => {
+  const c = stopDrive([[10, 20, 30], [20, 20, 30]]); // second: pieces 50 to 69, records 1000 to 1399
+  const first = slides(stopDrive([[10, 20, 30]]))[0];
+  for (let i = 1400; i < c.n; i++) c.speedKmh[i] = 0;
+  const r = slides(c);
+  assert.equal(r.length, 1);
+  assert.equal(r[0].from, 200);
+  assert.equal(r[0].score, first.score);
+  assert.equal(sidewaysScore(c).total, first.score);
+  const share = mapSlides(c);
+  assert.equal(Math.max(...share), 1);
+  assert.ok([...share].every(v => v === 0 || v === 1));
+});
+
+test('round 80: a drive whose only slide failed lists none and scores 0, not null; the map has no slide', () => {
+  const c = stopDrive(ONE, { stop: 600 });
+  const sc = sidewaysScore(c);
+  assert.ok(sc && sc.distance >= 100, 'metres were driven');
+  assert.equal(sc.score, 0);
+  assert.deepEqual(slides(c), []);
+  const m = mapSlides(c);
+  assert.ok(m.length > 0 && [...m].every(v => v === 0));
 });

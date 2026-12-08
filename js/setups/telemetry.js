@@ -824,7 +824,7 @@ export function slideScale(points, aspect = 0) {
 }
 
 /** One number for the whole drive: the sum of the scores of every slide of the drive (see slides: all
- *  of them, also those the list leaves out), so a bigger angle, a higher speed and a longer slide score
+ *  of them, also those the list leaves out; a slide that ends with the car stopped scores 0), so a bigger angle, a higher speed and a longer slide score
  *  more, and a slide whose angle goes up and down more than once scores less. A moment over 5 degrees
  *  that is not part of a slide (a run under 0.3 s) adds nothing. `total` is that sum, `score` the total
  *  rounded. `distance`: over the records after the first, with dt from 0 to 0.1 s (a larger one is a
@@ -853,10 +853,21 @@ const SLIDE_LISTS = new WeakMap(); // cols -> the slides scoring at least SLIDE_
 const MAP_SLIDES = new WeakMap(); // cols -> mapSlides
 const SLIDE_MIN_PIECES = 6; // slides: at least this many neighbouring pieces (0.3 s)
 const SLIDE_MIN_SCORE = 1; // slides: a slide scoring under this many points is left out of the list (sidewaysScore still counts it)
+const SLIDE_STOP_S = 1; // allSlides: seconds of the drive's time after a slide's last record in which a speed under TRAVEL_KMH (the car standing) makes the slide failed
 const SLIDE_WEIGHT_DEG = 10; // slides: a piece at this angle counts its sideways metres once, at twice it twice (degrees)
 
-/** Every slide of the drive, in drive order: [{ from, to, score, peak, smooth }] (see slides).
- *  Worked out once per cols; slides and sidewaysScore both read it. */
+/** Does the car stand at the end of the slide: some record from `to` (included) to SLIDE_STOP_S (1 s) of the
+ *  drive's time after it has a speed under TRAVEL_KMH (5 km/h). Only records that exist count (a hole or the
+ *  end of the recording shows no stop), and a speed that is not a number shows none. */
+function standsAfter(cols, to) {
+  const T = cols.t, end = T[to] + SLIDE_STOP_S;
+  for (let j = to; j < cols.n && T[j] <= end; j++) if (cols.speedKmh[j] < TRAVEL_KMH) return true;
+  return false;
+}
+
+/** Every slide of the drive, in drive order: [{ from, to, score, peak, smooth, failed }] (see slides).
+ *  A failed slide (failed: true, see standsAfter: the car stands within 1 s of its end) has score 0, the rest of
+ *  its entry stays. Worked out once per cols; slides and sidewaysScore both read it. */
 function allSlides(cols) {
   let all = SLIDE_ALL.get(cols);
   if (all) return all;
@@ -881,7 +892,8 @@ function allSlides(cols) {
     }
     if (b - a >= SLIDE_MIN_PIECES && from >= 0) {
       const needed = 2 * (peak - SLIDE_COUNT_DEG), smooth = moved > needed ? needed / moved : 1;
-      all.push({ from, to, score: raw * smooth, peak, smooth });
+      const failed = standsAfter(cols, to);
+      all.push({ from, to, score: failed ? 0 : raw * smooth, peak, smooth, failed });
     }
     a = b;
   }
@@ -890,7 +902,7 @@ function allSlides(cols) {
 }
 
 /** The parts of the drive where the car slid the most, best first, at most `most`:
- *  [{ from, to, score, peak, smooth }]. A slide is a run of neighbouring pieces of slidePoints whose slide angle
+ *  [{ from, to, score, peak, smooth, failed }]. A slide is a run of neighbouring pieces of slidePoints whose slide angle
  *  atan2(|side|, |ahead|) is over 5 degrees (SLIDE_COUNT_DEG), at least 6 pieces (0.3 s) long. from: the first record
  *  of its first piece, to: the last record of its last piece (a record belongs to the piece slidePoints
  *  puts it in; a run whose pieces hold no record is no slide). peak: its largest angle in degrees.
@@ -899,7 +911,9 @@ function allSlides(cols) {
  *  that, smooth is that need divided by the sum, else 1 (one rise and one fall, or a constant angle).
  *  score: the sum over its pieces of |side| / 3.6 * step * angle / 10 (the sideways metres, counted once
  *  at 10 degrees and twice at 20), times smooth. Equal scores: the earlier one first. Only slides with
- *  at least 1 point (SLIDE_MIN_SCORE) are listed, however small their share of the best one's score,
+ *  failed: the car stands at its end (some record from `to` to 1 s of the drive's time after it, SLIDE_STOP_S, has a
+ *  speed under 5 km/h, TRAVEL_KMH): a failed slide scores 0, so it is not listed (and adds nothing to sidewaysScore).
+ *  Only slides with at least 1 point (SLIDE_MIN_SCORE) are listed, however small their share of the best one's score,
  *  so a drive without real slides lists none. Worked out once per cols. */
 export function slides(cols, most = 7) {
   let best = SLIDE_LISTS.get(cols);
