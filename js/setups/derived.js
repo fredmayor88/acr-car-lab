@@ -44,14 +44,27 @@ const G = 9.81;
 export const CREW_KG = 230.7;
 
 /**
+ * What one tyre carries that its spring does not (kg): the hub, and on a live axle (a body flagged
+ * IsAxle, kinematics.js) half of the axle's own body, which rides on its two wheels with the hubs.
+ * The suspension's other bodies (arms, struts) are counted with the car's body, as they always were.
+ * Measured on the Alfa Romeo GTA (2026-12-08): its rear springs hold 254 N a side less than the wheel
+ * load less the hub, and half its 50 kg axle is 245 N.
+ */
+export function unsprungKg(car, which) {
+  const axle = (car.suspension?.[which]?.Bodies || []).filter(b => b.IsAxle).reduce((s, b) => s + (b.Mass || 0), 0);
+  return (car.hub[which].Mass || 0) + axle / 2;
+}
+
+/**
  * What one spring of each axle holds up (N), with the car as the game runs it: its data mass,
- * its fuel and the crew, less the four hubs, split front to rear by its centre of gravity. A car
- * measured on a recording (`car.running`: extraKg in place of the crew, frontShare the front
- * axle's share of the sprung weight) runs at its own numbers.
+ * its fuel and the crew, less what the tyres carry on their own (unsprungKg), split front to rear
+ * by its centre of gravity. A car measured on a recording (`car.running`: extraKg in place of the
+ * crew, frontShare the front axle's share of the sprung weight) runs at its own numbers. This is
+ * weight; what the springs push with at rest is this plus `car.running.springExtraN` (Axle).
  */
 export function sprungLoads(car) {
-  const hubs = 2 * ((car.hub.front.Mass || 0) + (car.hub.rear.Mass || 0));
-  const sprung = car.mass + (car.fuel?.litres ?? 0) * (car.fuel?.density ?? 0.74) + (car.running?.extraKg ?? CREW_KG) - hubs;
+  const unsprung = 2 * (unsprungKg(car, 'front') + unsprungKg(car, 'rear'));
+  const sprung = car.mass + (car.fuel?.litres ?? 0) * (car.fuel?.density ?? 0.74) + (car.running?.extraKg ?? CREW_KG) - unsprung;
   const front = car.running?.frontShare ?? car.frontWeight;
   return { front: sprung * front * G / 2, rear: sprung * (1 - front) * G / 2 };
 }
@@ -165,7 +178,14 @@ export class Axle {
     this.designLoad = this.forces(0, 0, this.ring0, this.k0).wheel;
     this.load = sprungLoads(car)[which];
     this.sprungMass = this.load / G;
-    this.cornerMass = this.sprungMass + (this.hub.Mass || 0);
+    // what the tyre carries on its own: the hub, and half of a live axle's body
+    this.unsprungMass = unsprungKg(car, which);
+    this.cornerMass = this.sprungMass + this.unsprungMass;
+    // A measured difference, not a part: the force at the wheel (N, a side) that this axle's springs
+    // hold at rest more (+) or less (-) than the weight on them (`load`), as recorded on a car whose
+    // springs do not match its weight (`car.running.springExtraN`, tools/build_setups_game.mjs). The
+    // suspension's other parts take it back, so it moves where the car rests, not what it weighs.
+    this.springExtra = car.running?.springExtraN?.[which] ?? 0;
   }
 
   lineLength(state, line) {
@@ -265,10 +285,11 @@ export class Axle {
   }
 
   /**
-   * Wheel travel (bump +) where spring and stops hold `load` (N, at the wheel; the corner's
-   * sprung load unless given), for this ring and spring rate.
+   * Wheel travel (bump +) where spring and stops hold `load` (N, at the wheel; unless given, what
+   * they hold at rest: the corner's sprung load and the measured springExtra), for this ring and
+   * spring rate.
    */
-  staticTravel(ring, k, rod, load = this.load) {
+  staticTravel(ring, k, rod, load = this.load + this.springExtra) {
     // past the end of what the links can reach, the wheel is held: a bump that far carries
     // anything, a droop that far nothing
     const f = t => {

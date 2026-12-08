@@ -159,10 +159,25 @@ function geometryAt(g, t) {
   return { toe: lerp(g.toe[j], g.toe[k], f), c: [lerp(g.cx[j], g.cx[k], f), lerp(g.cy[j], g.cy[k], f), lerp(g.cz[j], g.cz[k], f)] };
 }
 
-/** The wheel travel of every wheel of every record, for this setup: { geo, travel, held (records) }. */
+/**
+ * On a live axle (kinematics.js), how far along the axle its spring sits, from its own wheel (0)
+ * towards the other (1), as dynamics.js takes it; 0 on an independent suspension.
+ */
+export function springAlong(axle) {
+  const live = axle.corner.axle, s = axle.spring;
+  return live && s.hubBody === live.name ? Math.max(0, Math.min(1, s.hubPoint[0] / live.width)) : 0;
+}
+
+/**
+ * The wheel travel of every wheel of every record, for this setup: { geo, travel, held (records) }.
+ * On a live axle the two springs sit on the one rigid axle, inboard of the wheels: each spring
+ * follows the axle's height where it sits, (1 - a) of its own wheel's travel and a of the other's
+ * (a = springAlong). The table gives the travel with both wheels at one height; the two wheels'
+ * own travels are those two equations solved.
+ */
 function travels(cols, given) {
-  const geo = {}, n = cols.n;
-  for (const w of ['front', 'rear']) geo[w] = geometry(given.axles[w], given.setup[w].rod);
+  const geo = {}, along = {}, n = cols.n;
+  for (const w of ['front', 'rear']) { geo[w] = geometry(given.axles[w], given.setup[w].rod); along[w] = springAlong(given.axles[w]); }
   const travel = new Float64Array(n * 4);
   let held = 0;
   for (let i = 0; i < n; i++) {
@@ -172,6 +187,13 @@ function travels(cols, given) {
       const r = travelFor(geo[w], axle.freeLength + given.setup[w].ring - cols.suspensionTravel[i * 4 + k]);
       travel[i * 4 + k] = r.t;
       any ||= r.held;
+    }
+    for (const [w, k] of [['front', 0], ['rear', 2]]) {
+      const a = along[w];
+      if (!a) continue;
+      const l = travel[i * 4 + k], r = travel[i * 4 + k + 1];
+      travel[i * 4 + k] = ((1 - a) * l - a * r) / (1 - 2 * a);
+      travel[i * 4 + k + 1] = ((1 - a) * r - a * l) / (1 - 2 * a);
     }
     if (any) held++;
   }
@@ -221,7 +243,7 @@ export function buildReplay(cols, given) {
   for (const w of ['front', 'rear']) {
     const axle = given.axles[w], tyre = given.tyres[w];
     const psi = given.pressure?.[w] ?? tyre.pressureIdeal ?? 25;
-    const squash = (axle.load + (axle.hub.Mass || 0) * G) / (tyre.stiffnessDeflated + (tyre.stiffnessPerPsi || 0) * psi);
+    const squash = (axle.load + axle.unsprungMass * G) / (tyre.stiffnessDeflated + (tyre.stiffnessPerPsi || 0) * psi);
     frame[w] = { z: w === 'front' ? wb * (1 - fw) : -wb * fw, half: car.track[w] / 2,
       yc: tyre.radius - squash - staticTravel(axle, given.setup[w]) };
   }
@@ -358,14 +380,16 @@ function standstill(cols) {
  * against the recorded one (means over the settled end of the standstill: its last 2 seconds, or
  * all of it when it is shorter). A car that is slow to come to rest says so in its data
  * (`car.running.settleSeconds`): on a standstill shorter than that the check gives no verdict
- * ('unchecked'). The load the spring carries is the tyre's
- * less the hub's own weight and less what the axle's anti-roll bar carries: the bar's rate
+ * ('unchecked'). The load the spring carries is the tyre's less what the tyre carries on its own
+ * (the hub, and half of a live axle's body: derived.js unsprungKg), plus the axle's measured
+ * springExtra (derived.js Axle), and less what the axle's anti-roll bar carries: the bar's rate
  * (`given.setup[w].arb`, N/m, missing = 0) x (the left wheel's travel - the right one's), each
  * travel taken from the recorded compression through the travel table; the bar pushes up on the
- * more compressed side and down on the other, as in dynamics.js. It sees the adjuster ring, the
- * spring rate and the bars' rates (the bars count when the car stands leaning), not dampers,
- * camber or toe. Independently, more than HELD_SHARE of the records held at an end of the travel
- * table does not fit either.
+ * more compressed side and down on the other, as in dynamics.js. On a live axle the mean of its
+ * two springs is held against its two wheels' mean load (the bar drops out). It sees the adjuster
+ * ring, the spring rate and the bars' rates (the bars count when the car stands leaning), not
+ * dampers, camber or toe. Independently, more than HELD_SHARE of the records held at an end of
+ * the travel table does not fit either.
  * -> { state: 'fits' | 'off' | 'unchecked', mm: largest difference (mm, one decimal) | null,
  *      held: share of records with a wheel held at a table end (0..1, as buildReplay's) }
  */
@@ -394,9 +418,19 @@ export function checkSetup(cols, given) {
       const [w, side] = WHEELS[k], axle = given.axles[w], s = given.setup[w];
       // the axle's bar: rate x (left travel - right travel); k ^ 1 is the other wheel of the axle
       const bar = s.arb ? s.arb * (side > 0 ? travel[k] - travel[k ^ 1] : travel[k ^ 1] - travel[k]) : 0;
-      // the page's own static model, under the load this spring carries (derived.js)
-      const t = axle.staticTravel(s.ring, s.k, s.rod, load[k] - (axle.hub.Mass || 0) * G - side * bar);
-      worst = Math.max(worst, Math.abs(axle.forces(t, s.rod, s.ring, s.k).x - x[k]));
+      // what this spring carries: the tyre's load less what the tyre carries on its own (the hub,
+      // half of a live axle) and the bar's share, and the axle's measured springExtra (derived.js).
+      // On a live axle the two springs sit on one rigid axle, and what splits the load between its
+      // two wheels (the springs inboard of them, the bar, the axle's links) is not all in the
+      // model: there the mean of the two springs is held against the axle's mean load.
+      let carried = load[k] - axle.unsprungMass * G - side * bar + axle.springExtra, xk = x[k];
+      if (axle.corner.axle) {
+        carried = (load[k] + load[k ^ 1]) / 2 - axle.unsprungMass * G + axle.springExtra;
+        xk = (x[k] + x[k ^ 1]) / 2;
+      }
+      // the page's own static model, under that load (derived.js)
+      const t = axle.staticTravel(s.ring, s.k, s.rod, carried);
+      worst = Math.max(worst, Math.abs(axle.forces(t, s.rod, s.ring, s.k).x - xk));
     }
   }
   const mm = worst === null ? null : Math.round(worst * 1e4) / 10;

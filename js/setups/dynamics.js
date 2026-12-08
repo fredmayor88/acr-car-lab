@@ -118,10 +118,14 @@ export class AxleSim {
     };
   }
 
-  /** Force at the wheel pushing the body up (N), at travel t (bump +) moving at speed v (bump +). */
+  /**
+   * Force at the wheel pushing the body up (N), at travel t (bump +) moving at speed v (bump +).
+   * Less the axle's measured springExtra (derived.js Axle): what its springs hold more than the
+   * weight on them, which the suspension's other parts take back.
+   */
   force(t, v, dampers = true) {
     const s = this.stopForces(t);
-    const F = this.springAt(t) + s.bump - s.droop;
+    const F = this.springAt(t) + s.bump - s.droop - this.axle.springExtra;
     if (!dampers) return F;
     const mrD = this.mr.damper(t);
     return F + damperForce(v * mrD, this.damper) * mrD;
@@ -129,11 +133,12 @@ export class AxleSim {
 
   /**
    * The same on a live axle, with the other wheel at travel t2 moving at v2: what this corner's
-   * spring, damper and stops push up with at this wheel (`self`) and at the other one (`other`).
+   * spring, damper and stops push up with at this wheel (`self`) and at the other one (`other`);
+   * the springExtra (see force) is this wheel's own.
    */
   forceSplit(t, v, t2, v2, dampers = true) {
     if (!this.live) return { self: this.force(t, v, dampers), other: 0 };
-    let self = 0, other = 0;
+    let self = -this.axle.springExtra, other = 0;
     const add = (x, f) => { self += (1 - x) * f; other += x * f; };
     const at = (x, a, b) => (1 - x) * a + x * b;
     const L = this.lever;
@@ -159,8 +164,9 @@ export class BodySim {
    * inertia is the data's, taken as it is about `z0` (the shift would change it by about 2 kg m2 in 900).
    * Starts at rest, where the static travels balance the weight.
    *
-   * Each wheel is its hub's mass on its tyre: a spring (the game's vertical stiffness at the
-   * setup's pressure) with the tyre's own damping, so the tyres squash under load. Welded: the
+   * Each wheel is its unsprung mass (the hub, and half of a live axle's body) on its tyre: a
+   * spring (the game's vertical stiffness at the setup's pressure) with the tyre's own damping, so
+   * the tyres squash under load. Welded: the
    * tyre also pulls, so the wheels never leave the ground. Not welded: it only pushes, so the car
    * can be lifted off the ground and dropped.
    */
@@ -176,7 +182,7 @@ export class BodySim {
     for (const [w, z] of [['front', pos.zf], ['rear', pos.zr]]) {
       const ax = axles[w];
       const tyre = opts.tyres?.[w] ?? { stiffness: 2e5, damping: 450 };
-      const m = ax.axle.hub.Mass || 30;
+      const m = ax.axle.unsprungMass || 30;
       for (const side of [1, -1]) {
         this.corners.push({ w, side, x: side * car.track[w] / 2, z, ax, m, tyre,
           // tyre squash at rest: it carries the corner's sprung load and the wheel's own weight

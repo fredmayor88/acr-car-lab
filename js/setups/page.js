@@ -296,7 +296,7 @@ function compute() {
     const tyre = comp[w].tyre;
     // the tyre squashes under the corner's weight: the wheel centre sits lower by that much
     const stiffness = tyreStiffness(tyre, S.current.values[`Wheels.${cap(w)}.TyrePressure`]);
-    const squash = (S.axles[w].load + (S.axles[w].hub.Mass || 0) * 9.81) / stiffness;
+    const squash = (S.axles[w].load + S.axles[w].unsprungMass * 9.81) / stiffness;
     const loadedRadius = tyre.radius - squash;
     const m = S.axles[w].measure(axleValues(w, S.current.values), loadedRadius);
     const discId = S.current.values[`Brakes.${cap(w)}.Disc`];
@@ -987,9 +987,9 @@ function floorPoints(L) {
   return out;
 }
 
-/** Along the car, the whole car's centre of mass in the simulation: the body's at `z0` (where the sprung loads balance, BodySim), each hub's at its axle. */
+/** Along the car, the whole car's centre of mass in the simulation: the body's at `z0` (where the sprung loads balance, BodySim), each axle's unsprung mass (hubs, a live axle's body) at that axle. */
 function centreOfMassZ(L, z0) {
-  const hubs = ['front', 'rear'].map(w => [2 * (S.axles[w].hub.Mass || 0), w === 'front' ? L.zf : L.zr]);
+  const hubs = ['front', 'rear'].map(w => [2 * S.axles[w].unsprungMass, w === 'front' ? L.zf : L.zr]);
   const body = 2 * (S.axles.front.sprungMass + S.axles.rear.sprungMass);
   return (body * z0 + hubs.reduce((a, [m, z]) => a + m * z, 0)) / (body + hubs.reduce((a, [m]) => a + m, 0));
 }
@@ -1155,7 +1155,7 @@ function renderReadout(snap, arb) {
     snap = [];
     for (const w of ['front', 'rear']) for (const side of [1, -1]) {
       const M = S.measures[w], load = S.axles[w].load;
-      snap.push({ w, side, fromRest: 0, force: load, tyre: load + (S.axles[w].hub.Mass || 0) * 9.81, squash: M.squash,
+      snap.push({ w, side, fromRest: 0, force: load, tyre: load + S.axles[w].unsprungMass * 9.81, squash: M.squash,
         // at the wheel, as the simulation reports them: the rubber's force × its motion ratio
         stops: { bump: M.m.bump?.compression > 0 ? M.m.bump.share * load : 0, droop: M.m.droop?.compression > 0 ? M.m.droop.share * load : 0 } });
     }

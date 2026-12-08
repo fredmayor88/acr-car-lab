@@ -446,3 +446,81 @@ test('the body frame sits at the loaded radius of the tyres at the setup pressur
   const a = lo.at(0.3), b = hi.at(0.3);
   for (let w = 0; w < 4; w++) assert.ok(Math.abs(a.residual[w] - b.residual[w]) < 5e-5);
 });
+
+// The three cars measured last (ACR 0.7, 2026-12-08), each standing at the start line of an Alsace
+// tarmac stage on its untouched `Tarmac · Balanced` default (soft tarmac tyres): the whole
+// standstill, thinned (tools/make_replay_fixture.mjs). The page's given for that setup: the ring
+// and spring rate of the setup, else the car's own; the bar of the setup, else the car's own; the
+// toe through the steering rod. `scale` multiplies an axle's spring rate; `car` replaces the car.
+function tarmacGiven(slug, scale = {}, car) {
+  const game = car ?? JSON.parse(readFileSync(new URL(`../setups-data/${slug}.game.json`, import.meta.url), 'utf8')).car;
+  const v = JSON.parse(readFileSync(new URL(`../setups-data/${slug}.json`, import.meta.url), 'utf8'))
+    .setups.find(s => s.name === 'Tarmac · Balanced').values;
+  const axles = { front: new Axle(game, 'front'), rear: new Axle(game, 'rear') };
+  const setup = {}, pressure = {};
+  for (const [w, A] of [['front', 'Front'], ['rear', 'Rear']]) {
+    const ax = axles[w];
+    setup[w] = { ring: v[`Suspensions.${A}.AdjusterRing`] ?? ax.ring0, k: (v[`Suspensions.${A}.SpringStiffness`] ?? ax.k0) * (scale[w] ?? 1),
+      rod: ax.hasToe ? ax.rodSign * (v[`Wheels.${A}.Toe`] ?? 0) : 0, arb: v[`Axles.${A}.ARBStiffness`] ?? game.arb?.[w] ?? 0 };
+    pressure[w] = v[`Wheels.${A}.TyrePressure`];
+  }
+  return { car: game, axles, setup, pressure, tyres: { front: game.compounds.TarmacSoft.front.tyre, rear: game.compounds.TarmacSoft.rear.tyre } };
+}
+const alfaStill = fixture('replay-alfa-still.bin');
+const alfa = tarmacGiven('alfa-romeo-gta-1300-junior-1972');
+
+test('the Alfa fixture: its start-line standstill on its Tarmac · Balanced values, 15.7 s, every 10th record', () => {
+  assert.equal(alfaStill.n, 524);
+  for (let i = 0; i < alfaStill.n; i++) assert.ok(alfaStill.speedKmh[i] < 0.5);
+  assert.ok(Math.abs(alfaStill.t[alfaStill.n - 1] - 15.69) < 0.01, `${alfaStill.t[alfaStill.n - 1]} s`);
+  // no spring rate or ring setting: the car's own; the bars the car's own (4,500 N/m front, none rear)
+  assert.deepEqual([alfa.setup.front.k, alfa.setup.rear.k, alfa.setup.front.arb, alfa.setup.rear.arb], [200000, 26000, 4500, 0]);
+  assert.ok(alfa.axles.rear.corner.axle && !alfa.axles.front.corner.axle, 'a live axle at the rear');
+});
+
+test("a live axle's own body rides on its wheels: the Alfa's driven setup fits, with its 50 kg axle counted on the tyres", () => {
+  assert.ok(Math.abs(alfa.axles.rear.unsprungMass - (alfa.car.hub.rear.Mass + 25)) < 1e-9);
+  assert.equal(alfa.axles.front.unsprungMass, alfa.car.hub.front.Mass);
+  const c = checkSetup(alfaStill, alfa);
+  assert.equal(c.state, 'fits'); assert.ok(c.mm <= 1.5, `${c.mm} mm`); assert.equal(c.held, 0);
+});
+
+test('the Alfa: a spring rate 1.5 times its own is off, at either axle', () => {
+  const front = checkSetup(alfaStill, tarmacGiven('alfa-romeo-gta-1300-junior-1972', { front: 1.5 }));
+  const rear = checkSetup(alfaStill, tarmacGiven('alfa-romeo-gta-1300-junior-1972', { rear: 1.5 }));
+  assert.equal(front.state, 'off'); assert.ok(front.mm > 6, `front ${front.mm} mm`);
+  assert.equal(rear.state, 'off'); assert.ok(rear.mm > 20, `rear ${rear.mm} mm`);
+});
+
+test("a live axle: the check holds its two springs' mean against the axle's mean load, so load moved from one of its wheels to the other changes nothing", () => {
+  const moved = (k, n) => { const c = copy(alfaStill); for (let i = 0; i < c.n; i++) { c.wheelLoad[i * 4 + k] -= n; c.wheelLoad[i * 4 + (k ^ 1)] += n; } return c; };
+  const before = checkSetup(alfaStill, alfa);
+  assert.deepEqual(checkSetup(moved(2, 150), alfa), before);
+  // an independent axle is read wheel by wheel: the same move at the front shows
+  assert.ok(checkSetup(moved(0, 150), alfa).mm > before.mm + 1, `${checkSetup(moved(0, 150), alfa).mm} against ${before.mm}`);
+});
+
+test("a live axle: each wheel's travel comes from both springs, and the axle solved with those travels gives both springs back", () => {
+  for (const [slug, cols] of [['alfa-romeo-gta-1300-junior-1972', alfaStill], ['lancia-fulvia-coupe-hf-1970', fixture('replay-fulvia-still.bin')]]) {
+    const g = tarmacGiven(slug), ax = g.axles.rear, ring = g.setup.rear.ring, c = copy(cols);
+    for (const [left, right] of [[0.03, -0.01], [-0.02, 0.025], [0.01, 0.01]]) {
+      c.suspensionTravel[2] = ring + left; c.suspensionTravel[3] = ring + right;
+      const r = buildReplay(c, g), tl = r.travel[2], tr = r.travel[3];
+      const back = (a, b) => ax.freeLength + ring - ax.springLength(ax.corner.solve(a, 0, b)) - ring;
+      assert.ok(Math.abs(back(tl, tr) - left) < 1e-3, `${slug} left ${back(tl, tr)} against ${left}`);
+      assert.ok(Math.abs(back(tr, tl) - right) < 1e-3, `${slug} right ${back(tr, tl)} against ${right}`);
+      if (left !== right) assert.ok(Math.abs(tl - tr) > 1.3 * Math.abs(left - right), `${slug}: the axle tilts more than its springs differ`);
+      ax.corner.solve(0, 0);
+    }
+  }
+});
+
+test('the check counts a measured springExtra: 300 N more a side on the Skoda rear springs takes its driven setup off', () => {
+  const withExtra = n => {
+    const c = { ...skodaCar, running: { ...skodaCar.running, springExtraN: { rear: n } } };
+    return { ...skoda, car: c, axles: { front: new Axle(c, 'front'), rear: new Axle(c, 'rear') } };
+  };
+  assert.deepEqual(checkSetup(skodaStill, withExtra(0)), checkSetup(skodaStill, skoda));
+  const c = checkSetup(skodaStill, withExtra(300));
+  assert.equal(c.state, 'off'); assert.ok(c.mm > 10, `${c.mm} mm`);
+});

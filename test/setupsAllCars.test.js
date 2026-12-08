@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { Axle, CREW_KG, rubberForce, sprungLoads, springForce, travelBar } from '../js/setups/derived.js';
+import { Axle, CREW_KG, rubberForce, sprungLoads, springForce, travelBar, unsprungKg } from '../js/setups/derived.js';
 import { AxleSim, BodySim } from '../js/setups/dynamics.js';
 import { check } from '../js/setups/model.js';
 
@@ -174,18 +174,63 @@ const MEASURED = ['skoda-fabia-rs-rally2-2022', 'fiat-131-abarth-1976', 'mini-co
 
 test('the loaded weight of every car without a measurement of its own: exactly the old formula', () => {
   // 4 cars (the Stratos, the Alpine A110, the Alfa Romeo GTA, the Lancia Fulvia): none has a
-  // `running` entry; each takes the 230.7 kg constant
+  // `running` entry; each takes the 230.7 kg constant. What the tyres carry on their own is the
+  // hubs, and on the two with a live axle half of its body a side as well (unsprungKg)
   let seen = 0;
   for (const slug of cars) {
     const { game } = load(slug);
     if (MEASURED.includes(slug)) continue;
     assert.equal(game.running, undefined, slug);
-    const hubs = 2 * ((game.hub.front.Mass || 0) + (game.hub.rear.Mass || 0));
+    const axle = { 'alfa-romeo-gta-1300-junior-1972': 25, 'lancia-fulvia-coupe-hf-1970': 15 }[slug] ?? 0;
+    const hubs = 2 * ((game.hub.front.Mass || 0) + ((game.hub.rear.Mass || 0) + axle));
     const sprung = game.mass + (game.fuel?.litres ?? 0) * (game.fuel?.density ?? 0.74) + CREW_KG - hubs;
     assert.deepEqual(sprungLoads(game), { front: sprung * game.frontWeight * 9.81 / 2, rear: sprung * (1 - game.frontWeight) * 9.81 / 2 }, slug);
     seen++;
   }
   assert.equal(seen, 4);
+});
+
+test('what a tyre carries on its own: the hub, and half of a live axle; on the 18 cars without a live axle exactly the hub', () => {
+  const live = { 'alfa-romeo-gta-1300-junior-1972': 25, 'lancia-fulvia-coupe-hf-1970': 15 };
+  for (const slug of cars) {
+    const { game, axles } = load(slug);
+    for (const w of ['front', 'rear']) {
+      const extra = w === 'rear' ? live[slug] ?? 0 : 0;
+      assert.equal(unsprungKg(game, w), (game.hub[w].Mass || 0) + extra, `${slug} ${w}`);
+      assert.equal(axles[w].unsprungMass, unsprungKg(game, w));
+      assert.equal(axles[w].cornerMass, axles[w].sprungMass + axles[w].unsprungMass);
+      if (!extra) assert.equal(axles[w].unsprungMass, game.hub[w].Mass || 0, `${slug} ${w}`);
+    }
+    // the corners add up to the whole running car
+    const total = game.mass + game.fuel.litres * game.fuel.density + (game.running?.extraKg ?? CREW_KG);
+    assert.ok(Math.abs(2 * (axles.front.cornerMass + axles.rear.cornerMass) - total) < 1e-9, slug);
+  }
+});
+
+test('a measured springExtra: the springs hold the weight on them plus it at rest, the weight stays, and a car without one is as before', () => {
+  const { data, game } = load('skoda-fabia-rs-rally2-2022');
+  const extra = { ...game, running: { ...game.running, springExtraN: { rear: 300 } } };
+  const plain = { front: new Axle(game, 'front'), rear: new Axle(game, 'rear') };
+  const more = { front: new Axle(extra, 'front'), rear: new Axle(extra, 'rear') };
+  assert.deepEqual([plain.front.springExtra, plain.rear.springExtra, more.front.springExtra, more.rear.springExtra], [0, 0, 0, 300]);
+  assert.deepEqual(sprungLoads(extra), sprungLoads(game));
+  const v = data.setups.find(s => s.name === 'Tarmac · Balanced').values, g = given(v, 'rear');
+  const rest = more.rear.measure(g, 0.3).travel;
+  assert.ok(Math.abs(rest - plain.rear.staticTravel(g.ring, g.k, 0, plain.rear.load + 300)) < 1e-9);
+  assert.equal(more.front.measure(given(v, 'front'), 0.3).travel, plain.front.measure(given(v, 'front'), 0.3).travel);
+  assert.ok(rest > plain.rear.measure(g, 0.3).travel + 0.005, 'the springs hold more: the car rests lower');
+  // in the body simulation the suspension's other parts take the extra back: the corner still holds its weight
+  const sim = new AxleSim(more.rear, g, rest);
+  assert.ok(Math.abs(sim.force(rest, 0) - more.rear.load) < 0.01 * more.rear.load, `${sim.force(rest, 0)} against ${more.rear.load}`);
+  // and the body, left alone, stays at that rest
+  const sims = {};
+  for (const w of ['front', 'rear']) sims[w] = new AxleSim(more[w], { ...given(v, w), arb: v[`Axles.${cap(w)}.ARBStiffness`] }, more[w].measure(given(v, w), 0.3).travel);
+  const body = new BodySim(extra, sims, { zf: game.wheelbase * (1 - game.frontWeight), zr: -game.wheelbase * game.frontWeight });
+  body.advance(3);
+  for (const c of body.snapshot()) {
+    const r = more[c.w].measure(given(v, c.w), 0.3).travel;
+    assert.ok(Math.abs(c.travel - r) < 1e-4, `${c.w} ${c.side}: ${(c.travel - r) * 1000} mm`);
+  }
 });
 
 test('the static travel under another load: left out, the axle load; more load, more travel', () => {
