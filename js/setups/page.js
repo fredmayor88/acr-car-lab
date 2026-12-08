@@ -1700,11 +1700,15 @@ async function openDriveFile() {
 }
 
 /** Save the loaded drive to a file the player chooses: the "Save as" dialog first (inside the click), where the
- *  browser has it, else an ordinary download. The drive is the one loaded when the button was pressed. */
+ *  browser has it, else an ordinary download. The drive is the one loaded when the button was pressed, and the file
+ *  holds the setup and tyres on screen then (with their unsaved changes), its name in the file's name; not when the
+ *  check says it is most likely not the setup driven. */
 async function saveDrive() {
   const R = S.replay;
   if (!R) return;
-  const drive = { cols: R.cols, carModel: S.game.replay.carModel, track: R.drive.track, started: R.drive.started };
+  const setup = R.check?.state === 'off' ? null
+    : { name: S.current.name, surface: S.current.surface ?? '', values: { ...S.current.values }, compound: S.compound };
+  const drive = { cols: R.cols, carModel: S.game.replay.carModel, track: R.drive.track, started: R.drive.started, setup, setupName: setup?.name };
   DF.saveError = '';
   showSaveError();
   try {

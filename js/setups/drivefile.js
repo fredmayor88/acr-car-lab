@@ -3,8 +3,12 @@
 //
 // Layout: the text ACRDRIVE (bytes 0 to 7); H, an unsigned 32-bit little-endian number (bytes 8 to 11): the
 // header's length; H bytes of UTF-8 JSON { version, carModel, track, started (ms since 1970 UTC), n, step,
-// columns: [{ name, type: f64 | f32 | i32, per }] }; then every column's values, little endian, in the
+// columns: [{ name, type: f64 | f32 | i32, per }], setup? }; then every column's values, little endian, in the
 // order of `columns`, n x per values each. Nothing after the last column. Not compressed.
+//
+// `setup` (optional, and only in files saved with a setup): the setup selected on the page when the drive was saved,
+// { name, surface, values: { <parameter id>: value }, compound: the tyres' id }. A page that does not know it opens the
+// file all the same; a `setup` that is not well formed is read as none.
 
 import { FIELDS } from './telemetry.js';
 
@@ -33,11 +37,13 @@ const bad = why => new DriveFileError('not-a-drive', why);
 const columnList = () => [{ name: 'clock', type: 'f64', per: 1 }, { name: 't', type: 'f64', per: 1 },
   ...Object.entries(FIELDS).map(([name, { type, n }]) => ({ name, type, per: n }))];
 
-/** { cols, carModel, track, started: Date } -> Uint8Array */
-export function encodeDrive({ cols, carModel, track, started }) {
+/** { cols, carModel, track, started: Date, setup?: { name, surface, values, compound } | null } -> Uint8Array.
+ *  Without a setup the header is as it was before setups were saved. */
+export function encodeDrive({ cols, carModel, track, started, setup }) {
   const list = columnList();
-  const header = new TextEncoder().encode(JSON.stringify({ version: DRIVE_FILE_VERSION, carModel, track,
-    started: started.getTime(), n: cols.n, step: cols.step, columns: list }));
+  const head = { version: DRIVE_FILE_VERSION, carModel, track, started: started.getTime(), n: cols.n, step: cols.step, columns: list };
+  if (setup) head.setup = { name: setup.name, surface: setup.surface, values: setup.values, compound: setup.compound };
+  const header = new TextEncoder().encode(JSON.stringify(head));
   let size = 12 + header.length;
   for (const { type, per } of list) size += cols.n * per * TYPES[type].BYTES_PER_ELEMENT;
   const out = new Uint8Array(size);
@@ -60,7 +66,28 @@ export function encodeDrive({ cols, carModel, track, started }) {
 
 const whole = v => Number.isInteger(v);
 
-/** bytes: ArrayBuffer | Uint8Array -> { cols, carModel, track, started: Date }; throws DriveFileError */
+// the most values a setup in a file may hold (a car has about 45 settings today)
+const SETUP_VALUES_MAX = 200;
+const plain = v => !!v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype;
+// a setup's value on the page: a number for a range, an option's id for a choice (true or false for a switch)
+const setupValue = v => typeof v === 'string' || typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v));
+
+/**
+ * A drive file's setup, checked: { name (cut to 100 characters), surface, values, compound } as new objects, or null
+ * when `v` is not a well-formed setup (not a plain object, a field missing or of another type, a value that is not a
+ * string, a finite number or true/false, more than 200 values).
+ */
+export function readDriveSetup(v) {
+  if (!plain(v)) return null;
+  const { name, surface, values, compound } = v;
+  if (typeof name !== 'string' || typeof surface !== 'string' || typeof compound !== 'string' || !plain(values)) return null;
+  const entries = Object.entries(values);
+  if (entries.length > SETUP_VALUES_MAX || !entries.every(([, x]) => setupValue(x))) return null;
+  return { name: name.slice(0, NAME_MAX), surface, values: Object.fromEntries(entries), compound };
+}
+
+/** bytes: ArrayBuffer | Uint8Array -> { cols, carModel, track, started: Date, setup: { name, surface, values, compound } | null };
+ *  throws DriveFileError. A header whose setup is not well formed still gives the drive, with setup null. */
 export function decodeDrive(bytes) {
   const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   if (u8.length < 12) throw bad('too short');
@@ -113,18 +140,19 @@ export function decodeDrive(bytes) {
   const t = cols.t;
   for (let k = 0; k < t.length; k++) if (!Number.isFinite(t[k]) || (k > 0 && t[k] < t[k - 1])) throw bad('the time');
   if (t[t.length - 1] - t[0] > MAX_SPAN_S) throw bad('the time is too long');
-  return { cols, carModel: head.carModel.slice(0, NAME_MAX), track: head.track.slice(0, NAME_MAX), started: new Date(head.started) };
+  return { cols, carModel: head.carModel.slice(0, NAME_MAX), track: head.track.slice(0, NAME_MAX), started: new Date(head.started),
+    setup: readDriveSetup(head.setup) };
 }
 
 /** a name made safe for a file name: the characters Windows does not allow become '-', spaces and dots at both ends go;
  *  anything that is not a string counts as empty */
 const cleanName = v => (typeof v === 'string' ? v : '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-').replace(/^[ .]+|[ .]+$/g, '');
 
-/** -> the file's name: '<car> - <track> <date> <time>', e.g. 'Lancia Stratos HF - Greece Loutraki - Aghii Theodori 2026-12-07 17-05.acrdrive'
- *  (the start in local time). A car or a track that is empty after cleaning is left out, with its ' - '; with neither, 'drive'. */
-export function driveFileName({ carModel, track, started }) {
-  const car = cleanName(carModel), trk = cleanName(track);
-  const name = car && trk ? `${car} - ${trk}` : car || trk || 'drive';
+/** -> the file's name: '<car> - <track> - <setup> <date> <time>', e.g.
+ *  'Lancia Stratos HF - Greece Loutraki - Aghii Theodori - Gravel · Balanced 2026-12-07 17-05.acrdrive' (the start in local time).
+ *  A car, a track or a setup name that is empty after cleaning (or not given) is left out, with its ' - '; with none, 'drive'. */
+export function driveFileName({ carModel, track, started, setupName }) {
+  const name = [carModel, track, setupName].map(cleanName).filter(Boolean).join(' - ') || 'drive';
   const p = n => String(n).padStart(2, '0');
   return `${name} ${started.getFullYear()}-${p(started.getMonth() + 1)}-${p(started.getDate())} ${p(started.getHours())}-${p(started.getMinutes())}${DRIVE_FILE_EXT}`;
 }

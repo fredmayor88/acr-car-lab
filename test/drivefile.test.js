@@ -268,6 +268,92 @@ test('the time column: finite, never going back, equal neighbours allowed, at mo
   refused(withTimes(-Infinity, 0), 'not-a-drive');
 });
 
+// ------------------------------------------------------------------ round 61: the setup selected when the drive was saved
+
+const setup = () => ({ name: 'Gravel · Balanced', surface: 'Gravel', compound: 'GravelSoft',
+  values: { 'Suspensions.Front.SpringStiffness': 52000, 'Gearbox.GearboxMain.GearsSet': 'GearsSet_2', 'Wheels.Front.Camber': -1.5 } });
+const headOf = bytes => {
+  const H = new DataView(bytes.buffer, bytes.byteOffset).getUint32(8, true);
+  return { H, text: new TextDecoder().decode(bytes.subarray(12, 12 + H)) };
+};
+
+test('round 61: a setup goes into the header with its four fields, and comes back', () => {
+  const c = cols(), bytes = encodeDrive({ ...item(c), setup: { ...setup(), extra: 'not saved' } });
+  const head = JSON.parse(headOf(bytes).text);
+  assert.deepEqual(head.setup, setup());
+  assert.deepEqual(Object.keys(head.setup), ['name', 'surface', 'values', 'compound']);
+  assert.equal(head.version, 1, 'the version stays 1: the field is optional');
+  const back = decodeDrive(bytes);
+  assert.deepEqual(back.setup, setup());
+  assert.equal(back.cols.n, c.n);
+  assert.equal(back.track, 'Greece Loutraki - Aghii Theodori');
+});
+
+test('round 61: without a setup the header is the same as before, byte for byte, and setup is null', () => {
+  const c = cols();
+  // the header as the page wrote it before setups were saved
+  const before = JSON.stringify({ version: 1, carModel: 'peugeot_208_rally4', track: 'Greece Loutraki - Aghii Theodori',
+    started: started.getTime(), n: c.n, step: c.step, columns: [{ name: 'clock', type: 'f64', per: 1 }, { name: 't', type: 'f64', per: 1 },
+      ...Object.entries(FIELDS).map(([name, { type, n }]) => ({ name, type, per: n }))] });
+  const plain = encodeDrive(item(c));
+  assert.equal(headOf(plain).text, before);
+  for (const none of [null, undefined]) assert.deepEqual(encodeDrive({ ...item(c), setup: none }), plain);
+  assert.equal(decodeDrive(plain).setup, null);
+});
+
+test('round 61: the setup\'s name is cut to 100 characters, like the other names', () => {
+  const r = decodeDrive(header(goodHeader({ setup: { ...setup(), name: 'n'.repeat(150) } }), goodBody()));
+  assert.equal(r.setup.name, 'n'.repeat(100));
+});
+
+test('round 61: a setup that is not well formed is read as none, and the drive still opens', () => {
+  const bad = [
+    null, 'Gravel', 5, true, [setup()], [],
+    ...['name', 'surface', 'values', 'compound'].map(k => { const s = setup(); delete s[k]; return s; }),
+    { ...setup(), name: 5 }, { ...setup(), name: null }, { ...setup(), surface: 1 }, { ...setup(), surface: null },
+    { ...setup(), compound: ['GravelSoft'] }, { ...setup(), compound: null },
+    { ...setup(), values: null }, { ...setup(), values: [1, 2] }, { ...setup(), values: 'a' },
+    { ...setup(), values: { a: null } }, { ...setup(), values: { a: { b: 1 } } }, { ...setup(), values: { a: [1] } },
+    { ...setup(), values: { a: 1, b: null } },
+    { ...setup(), values: Object.fromEntries(Array.from({ length: 201 }, (_, k) => [`p${k}`, k])) },
+  ];
+  for (const s of bad) {
+    const r = decodeDrive(header(goodHeader({ setup: s }), goodBody()));
+    assert.equal(r.setup, null, JSON.stringify(s)?.slice(0, 80));
+    assert.equal(r.cols.n, 1);
+    assert.equal(r.carModel, 'c');
+  }
+  // a number that JSON cannot hold (written as null) is a value of a wrong type too
+  const inf = decodeDrive(encodeDrive({ ...item(cols()), setup: { ...setup(), values: { a: Infinity } } }));
+  assert.equal(inf.setup, null);
+  // the edges that are fine: 200 values, an empty set of values, true/false, empty texts
+  const many = Object.fromEntries(Array.from({ length: 200 }, (_, k) => [`p${k}`, k]));
+  assert.equal(Object.keys(decodeDrive(header(goodHeader({ setup: { ...setup(), values: many } }), goodBody())).setup.values).length, 200);
+  for (const s of [{ ...setup(), values: {} }, { ...setup(), values: { a: true, b: false, c: '', d: 0 } }, { name: '', surface: '', values: {}, compound: '' }]) {
+    assert.deepEqual(decodeDrive(header(goodHeader({ setup: s }), goodBody())).setup, s);
+  }
+  // fields the page does not know are left out
+  assert.deepEqual(decodeDrive(header(goodHeader({ setup: { ...setup(), author: 'x' } }), goodBody())).setup, setup());
+});
+
+test('round 61: the file\'s name holds the setup\'s name after the track, cleaned like the others', () => {
+  const at = (y, mo, d, h, mi) => new Date(y, mo - 1, d, h, mi, 5);
+  const base = { carModel: 'Lancia Stratos HF', track: 'Greece Loutraki - Aghii Theodori', started: at(2026, 12, 7, 23, 35) };
+  assert.equal(driveFileName({ ...base, setupName: 'Gravel · Balanced' }),
+    'Lancia Stratos HF - Greece Loutraki - Aghii Theodori - Gravel · Balanced 2026-12-07 23-35.acrdrive');
+  // cleaned: the characters Windows does not allow, spaces and dots at the ends
+  assert.equal(driveFileName({ ...base, setupName: ' . Loose: 2/3 "wet"? . ' }),
+    'Lancia Stratos HF - Greece Loutraki - Aghii Theodori - Loose- 2-3 -wet-- 2026-12-07 23-35.acrdrive');
+  // empty after cleaning, or not given: the name as before
+  const plain = 'Lancia Stratos HF - Greece Loutraki - Aghii Theodori 2026-12-07 23-35.acrdrive';
+  for (const setupName of ['', ' .. ', undefined, null, 7]) assert.equal(driveFileName({ ...base, setupName }), plain, String(setupName));
+  assert.equal(driveFileName(base), plain);
+  // with no car or no track, the setup still joins what is there
+  assert.equal(driveFileName({ track: 'T', started: at(2026, 1, 2, 3, 4), setupName: 'S' }), 'T - S 2026-01-02 03-04.acrdrive');
+  assert.equal(driveFileName({ carModel: 'C', started: at(2026, 1, 2, 3, 4), setupName: 'S' }), 'C - S 2026-01-02 03-04.acrdrive');
+  assert.equal(driveFileName({ started: at(2026, 1, 2, 3, 4), setupName: 'S' }), 'S 2026-01-02 03-04.acrdrive');
+});
+
 test('started must give a valid date', () => {
   for (const s of [1e300, 8.64e15 + 1, -8.64e15 - 1]) {
     refused(header(goodHeader({ started: s }), goodBody()), 'not-a-drive');

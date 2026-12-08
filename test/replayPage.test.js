@@ -1336,7 +1336,7 @@ test('drive round 38: a drive is saved to a file and opened again, all in the pa
   assert.match(save, /if \(e\?\.name === 'AbortError'\) return;/);
   assert.ok(save.indexOf("e?.name === 'AbortError'") < save.indexOf("DF.saveError = 'The drive could not be saved"), 'an abort sets no line');
   assert.match(save, /console\.warn\(/);
-  assert.match(save, /const drive = \{ cols: R\.cols, carModel: S\.game\.replay\.carModel, track: R\.drive\.track, started: R\.drive\.started \};/);
+  assert.match(save, /const drive = \{ cols: R\.cols, carModel: S\.game\.replay\.carModel, track: R\.drive\.track, started: R\.drive\.started, setup, setupName: setup\?\.name \};/);
   assert.ok(!/companion\./.test(save), 'the app is asked nothing');
   // no file handle or anything of the save is kept in the page's state or storage
   assert.ok(!/(?:S|RL|RP)\.[a-zA-Z]*(?:handle|file|save)[a-zA-Z]* =/i.test(save + open), 'nothing stored in S, RL or RP');
@@ -2101,4 +2101,42 @@ test('drive round 60: only one chart is big at a time', () => {
   // both kept big from before: the sideways chart opens small
   const l = body('layout');
   assert.match(l, /const ggBig = localStorage\.getItem\(GG_SIZE_KEY\) === 'big';\s*setGGSize\(ggBig, false\);[^\n]*\n[^\n]*\n?\s*setSlideSize\(localStorage\.getItem\(SLIDE_SIZE_KEY\) === 'big' && !ggBig, false\);/);
+});
+
+// ------------------------------------------------------------------ round 61: the drive file holds the setup selected
+
+test('drive round 61: a saved drive holds the setup on screen when Save is pressed, and its name is in the file\'s name, unless the check says off', async () => {
+  const save = body('saveDrive');
+  assert.match(save, /const setup = R\.check\?\.state === 'off' \? null\s*: \{ name: S\.current\.name, surface: S\.current\.surface \?\? '', values: \{ \.\.\.S\.current\.values \}, compound: S\.compound \};/);
+  // run on stand-ins, with the real file module
+  const { decodeDrive, driveFileName, encodeDrive, DRIVE_FILE_EXT } = await import('../js/setups/drivefile.js');
+  const { columns } = await import('../js/setups/telemetry.js');
+  const cols = columns(readFileSync(new URL('./fixtures/replay-drive.bin', import.meta.url)));
+  const run = async (check, during = () => {}) => {
+    const got = {};
+    const S = { replay: { cols, check, drive: { track: 'Greece Loutraki - Aghii Theodori', started: new Date(2026, 11, 7, 23, 35) } },
+      game: { replay: { carModel: 'Lancia Stratos HF' } },
+      current: { kind: 'save', key: 'k', name: 'Gravel · Balanced', surface: 'Gravel', values: { a: 1, b: 'X' }, base: { a: 2, b: 'X' } },
+      compound: 'GravelHard' };
+    const window = { showSaveFilePicker: async ({ suggestedName }) => {
+      got.name = suggestedName;
+      during(S);
+      return { createWritable: async () => ({ write: async b => { got.bytes = b; }, close: async () => {} }) };
+    } };
+    const saveDrive = new Function('S', 'DF', 'showSaveError', 'driveFileName', 'encodeDrive', 'DRIVE_FILE_EXT', 'window', 'h', 'console',
+      `${save}\nreturn saveDrive;`)(S, { saveError: '' }, () => {}, driveFileName, encodeDrive, DRIVE_FILE_EXT, window, () => ({}), console);
+    await saveDrive();
+    return { name: got.name, setup: decodeDrive(got.bytes).setup };
+  };
+  const named = 'Lancia Stratos HF - Greece Loutraki - Aghii Theodori - Gravel · Balanced 2026-12-07 23-35.acrdrive';
+  const held = { name: 'Gravel · Balanced', surface: 'Gravel', values: { a: 1, b: 'X' }, compound: 'GravelHard' };
+  for (const check of [{ state: 'fits' }, { state: 'unchecked' }, null]) {
+    // an edit made while the dialog is open is not in the file: the setup is the one on screen at the press
+    const r = await run(check, S => { S.current.values.a = 99; S.current.name = 'Other'; S.compound = 'GravelSoft'; });
+    assert.equal(r.name, named, JSON.stringify(check));
+    assert.deepEqual(r.setup, held, JSON.stringify(check));
+  }
+  const off = await run({ state: 'off' });
+  assert.equal(off.name, 'Lancia Stratos HF - Greece Loutraki - Aghii Theodori 2026-12-07 23-35.acrdrive');
+  assert.equal(off.setup, null);
 });
