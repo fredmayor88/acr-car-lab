@@ -659,6 +659,7 @@ body.vresizing,body.vresizing *{cursor:ns-resize !important;user-select:none}
 .swatch{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:7px;vertical-align:baseline}
 .swatch.air{background:var(--accent)}
 .swatch.bump{background:var(--warn)}
+.swatch.slide{background:var(--slide)}
 /* gear, speed and revs: bottom right, directly above the row of options, in their column; digits of equal width, so it keeps its width */
 .replaydash{min-width:132px;box-sizing:border-box;padding:6px 9px;font-size:11.5px;color:var(--muted-text);
   background:var(--surface);border:1px solid var(--line);border-radius:2px;pointer-events:none}

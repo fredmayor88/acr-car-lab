@@ -452,7 +452,7 @@ test('drive round 6: the ground lines take the marks\' states, built and set wit
   const line = r.indexOf("h('p', {}, 'The ground lines under the car have the same colours at those places.')");
   const scroll = r.indexOf("'Scroll over the timeline to zoom in and out. Shift and scroll moves it, and so does a drag with the right mouse button.'");
   assert.ok(bump > 0 && line > bump && scroll > line, 'bump stop line, this line, the scroll line');
-  assert.ok(!/h\('p'/.test(r.slice(bump, line)), 'directly after');
+  assert.equal([...r.slice(bump, line).matchAll(/h\('p'/g)].length, 1, 'directly after: only the round 51 slides line between');
 });
 
 // ------------------------------------------------------------------ drive round 7: g values and the g-g chart
@@ -566,7 +566,7 @@ test('drive round 8: ggXY goes through ggClamp; the help ends with the line abou
   assert.ok(scroll > 0);
   for (const gone of ['Double-click the G chart', 'Map colours:', 'Click the line on the map']) assert.ok(!help.includes(gone), gone);
   assert.ok(!help.slice(scroll + 10).includes("h('p'"), 'the last line');
-  assert.equal([...help.matchAll(/h\('p', \{\}/g)].length, 7, 'seven lines in all (round 27 added the tracks line)');
+  assert.equal([...help.matchAll(/h\('p', \{\}/g)].length, 8, 'eight lines in all (round 27 added the tracks line, round 51 the slides line)');
   // only the last line has a colour rule, and it is the normal one, so the scrolling line is normal too
   assert.match(css, /#replay-help p:last-child\{color:var\(--fg\)\}/);
   assert.doesNotMatch(css, /#replay-help p:(?!last-child)[^{]*\{[^}]*muted/);
@@ -910,7 +910,7 @@ test('drive round 27: the help says whose tracks the ground lines are', () => {
   const tracks = "h('p', {}, 'The lines in front of the car are the tracks of the front wheels. The lines behind the car are the tracks of the rear wheels.'),";
   const scroll = "h('p', {}, 'Scroll over the timeline";
   assert.ok(help.includes(ground + '\n        ' + tracks + '\n        ' + scroll), 'directly between the ground lines line and the scrolling line');
-  assert.equal([...help.matchAll(/h\('p', \{\}/g)].length, 7);
+  assert.equal([...help.matchAll(/h\('p', \{\}/g)].length, 8);
   assert.ok(!help.slice(help.indexOf(scroll) + 10).includes("h('p'"), 'the scrolling line is still the last');
 });
 
@@ -1568,7 +1568,7 @@ test('drive round 50: the rows are built from slides() once per drive, not when 
   // once per loaded drive: when the drive is taken on, and nowhere else
   assert.match(body('useReplay'), /fillSlideList\(cols\);/);
   assert.equal([...src.matchAll(/fillSlideList\(/g)].length, 2, 'its definition and useReplay');
-  assert.equal([...src.matchAll(/\bslides\(/g)].length, 1, 'slides() is called in fillSlideList only');
+  assert.equal([...src.matchAll(/\bslides\(/g)].length, 2, 'slides() is called in fillSlideList and, round 51, in drawTimeline (telemetry caches the list per drive)');
   for (const name of ['drawSlide', 'drawMoment', 'slideState', 'markSlide']) assert.ok(!body(name).includes('slides('), name);
   // the texts of a row, run: the place, the start as m:ss like the replay bar's clock, the score rounded
   const texts = new Function(`${body('clockText')}\n${src.slice(src.indexOf('const slideRowTexts'), src.indexOf('\n', src.indexOf('const slideRowTexts')))}\nreturn slideRowTexts;`)();
@@ -1621,4 +1621,48 @@ test('drive round 50: the css: the button at the right end of the 22 px score li
   assert.match(css, /\.sliderow:hover\{color:var\(--accent-text\);background:var\(--accent-wash\)\}/);
   assert.match(css, /\.sliderow:focus-visible\{outline:2px solid var\(--accent\)/);
   assert.match(css, /\.slidenone\{[^}]*color:var\(--muted-text\)/);
+});
+
+test('drive round 51: the timeline marks the best slides in the colour of the map band while Slides on the map is ticked', () => {
+  const t = body('drawTimeline');
+  // the gate: the map's checkbox, then the same list as the map
+  assert.match(t, /getElementById\('mapslides'\)\?\.checked/);
+  assert.match(t, /slides\(R\.cols\)/);
+  const at = t.indexOf("getElementById('mapslides')");
+  const grey = t.indexOf("ctx.fillStyle = col('--muted');");
+  assert.ok(at > 0 && grey > at, 'drawn before the grey shape');
+  assert.ok(at > t.indexOf('const band = H - 14'), 'after the band is known');
+  const b = t.slice(at, grey);
+  // the colour: the map band's variable, read like the others
+  assert.match(b, /ctx\.fillStyle = col\('--slide'\)/);
+  // across: the times of the first and last record through the own span, at least 3 px (slideBlock)
+  assert.match(b, /slideBlock\(T\[s\.from\], T\[s\.to\], from, to, W\)/);
+  assert.match(b, /if \(!blk\) continue;/);
+  // strength: the map band's formula, the best being the first of the list, and back to 1 after
+  assert.match(b, /globalAlpha = 0\.4 \+ 0\.55 \* \(s\.score \/ list\[0\]\.score\)/);
+  assert.match(b, /globalAlpha = 1;/);
+  assert.ok(b.lastIndexOf('globalAlpha = 1;') > b.indexOf('globalAlpha = 0.4'), 'reset after the blocks');
+  // down: the whole main band, between the two rows of marks, above the strip
+  assert.match(b, /ctx\.fillRect\(blk\.x, 7, blk\.w, band - strip\)/);
+  // the grey shape, the marks, the time now and the strip are as before, after it
+  const rest = t.slice(grey);
+  assert.match(rest, /m\.kind === 'air' \? 0 : H - 5 - strip, Math\.max\(2, x\(m\.to\) - a\), 5\)/);
+  assert.match(rest, /ctx\.fillRect\(Math\.round\(x\(R\.time\)\) - 1, 0, 2, H\)/);
+  assert.match(src, /import \{[^}]*\bslideBlock\b[^}]*\} from '\.\/telemetry\.js'/);
+});
+
+test('drive round 51: ticking or unticking Slides draws the timeline again at once', () => {
+  const l = body('layout');
+  assert.match(l, /localStorage\.setItem\(MAPSLIDES_KEY, e\.target\.checked \? '1' : '0'\); drawMap\(\); drawTimeline\(\);/);
+  // the Colours checkbox does not touch the timeline
+  assert.match(l, /localStorage\.setItem\(MAPCOL_KEY, e\.target\.checked \? '1' : '0'\); drawMap\(\); \}/);
+});
+
+test('drive round 51: the help of the timeline has a line for the orange blocks, with an orange swatch, right after the bump stop line', () => {
+  const b = body('renderReplayBar');
+  const help = b.slice(b.indexOf("id: 'replay-help'"));
+  const bump = "h('p', {}, h('span', { class: 'swatch bump' }), 'Along the bottom: a wheel is on its bump stop, with the setup selected here.'),";
+  const slide = "h('p', {}, h('span', { class: 'swatch slide' }), 'Orange: the best slides of the drive, the same as on the map. The Slides checkbox on the map turns them off.'),";
+  assert.ok(help.includes(bump + '\n        ' + slide), 'directly after the bump stop line');
+  assert.match(css, /\.swatch\.slide\{[^}]*background:var\(--slide\)/);
 });

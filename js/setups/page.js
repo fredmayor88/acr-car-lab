@@ -20,7 +20,7 @@ import { connectFailure, createCompanion, permissionState, refusalText, saveChan
   connectsOnLoad, watchPermission } from './companion.js';
 import * as store from './store.js';
 import { RECORD_BYTES, columns, driveLine, drives, dragSpan, followSpan, gAt, gearText, ggClamp, ggPoints, ggScale, ggSpan, ground, join, mapAround, mapPick, marks, keyForReplay, mapPan, mapReach, mapZoom, panSpan, playKey,
-  playStep, sidewaysScore, slideAt, slidePoints, slideRing, slideScale, slides, speedStep, travel, wheelStates, wheelTurns, zoomSpan } from './telemetry.js';
+  playStep, sidewaysScore, slideAt, slidePoints, slideBlock, slideRing, slideScale, slides, speedStep, travel, wheelStates, wheelTurns, zoomSpan } from './telemetry.js';
 import { DRIVE_FILE_EXT, DriveFileError, decodeDrive, driveFileName, encodeDrive } from './drivefile.js';
 import { WHEELS, buildReplay, checkSetup, levelFrame } from './replay.js';
 import { applyToSetups, compoundForSurface, isGearingParam, keptInSaveOnly, onChange as onSharedGearing,
@@ -1844,6 +1844,7 @@ function renderReplayBar() {
         h('p', {}, 'Grey shape: how far the suspension is pressed in, for the wheel that is pressed in the most. Higher means further in.'),
         h('p', {}, h('span', { class: 'swatch air' }), 'Along the top: a wheel is in the air.'),
         h('p', {}, h('span', { class: 'swatch bump' }), 'Along the bottom: a wheel is on its bump stop, with the setup selected here.'),
+        h('p', {}, h('span', { class: 'swatch slide' }), 'Orange: the best slides of the drive, the same as on the map. The Slides checkbox on the map turns them off.'),
         h('p', {}, 'The ground lines under the car have the same colours at those places.'),
         h('p', {}, 'The lines in front of the car are the tracks of the front wheels. The lines behind the car are the tracks of the rear wheels.'),
         h('p', {}, 'Scroll over the timeline to zoom in and out. Shift and scroll moves it, and so does a drag with the right mouse button.')));
@@ -2164,6 +2165,19 @@ function drawTimeline() {
   }
   const { peak } = RP.trace, { lo, hi } = RP.peaks; // the height scale is the whole drive's
   const band = H - 14; // between the two rows of marks
+  // the best slides (the map's list), while the map's Slides is ticked: a block over the whole main band, in the
+  // map band's colour and strength; the grey shape, the marks, the time now and the strip are drawn over it
+  if (document.getElementById('mapslides')?.checked) {
+    const list = slides(R.cols);
+    ctx.fillStyle = col('--slide');
+    for (const s of list) {
+      const blk = slideBlock(T[s.from], T[s.to], from, to, W);
+      if (!blk) continue;
+      ctx.globalAlpha = 0.4 + 0.55 * (s.score / list[0].score);
+      ctx.fillRect(blk.x, 7, blk.w, band - strip);
+    }
+    ctx.globalAlpha = 1;
+  }
   ctx.fillStyle = col('--muted');
   for (let p = 0; p < cols; p++) {
     const v = peak[p] === -Infinity ? lo : peak[p];
@@ -2797,7 +2811,7 @@ function layout() {
                         onchange: e => { localStorage.setItem(MAPCOL_KEY, e.target.checked ? '1' : '0'); drawMap(); } }), 'Colours'),
                     h('label', { class: 'mapcolwrap', id: 'mapslidewrap', title: 'Orange edge: the best slides of the drive. The stronger the colour, the higher the slide\'s score.' },
                       h('input', { type: 'checkbox', id: 'mapslides', checked: localStorage.getItem(MAPSLIDES_KEY) !== '0',
-                        onchange: e => { localStorage.setItem(MAPSLIDES_KEY, e.target.checked ? '1' : '0'); drawMap(); } }), 'Slides')),
+                        onchange: e => { localStorage.setItem(MAPSLIDES_KEY, e.target.checked ? '1' : '0'); drawMap(); drawTimeline(); } }), 'Slides')),
                   h('button', { type: 'button', class: 'minihelp', id: 'map-helpbtn', 'aria-expanded': 'false',
                     'aria-controls': 'map-help', 'aria-label': 'What the map shows', onclick: () => toggleBoxHelp('map-helpbtn', 'map-help') }, '?'),
                   h('div', { class: 'boxhelp', id: 'map-help', hidden: true },

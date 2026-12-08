@@ -481,6 +481,17 @@ function kindAt(cols, pts, i) {
   return g <= -KIND_G + 1e-6 ? -1 : g >= KIND_G - 1e-6 ? 1 : 0;
 }
 
+/** Where a slide's block goes on a timeline of `width` px showing the times from … to (s): the slide runs
+ *  from its first record's time t0 to its last one's t1. { x, w } in px: x from the left edge (negative or
+ *  beyond the width when the slide reaches past the span, the canvas clips it), w at least `minWidth`
+ *  (a narrower block is widened around its middle). null when the slide lies wholly outside the span. */
+export function slideBlock(t0, t1, from, to, width, minWidth = 3) {
+  if (t1 < from || t0 > to) return null;
+  const span = (to - from) || 1, a = (t0 - from) / span * width, b = (t1 - from) / span * width;
+  const w = Math.max(minWidth, b - a);
+  return { x: (a + b) / 2 - w / 2, w };
+}
+
 /** One value per point of mapLine(cols): -1 where the car slows down (the smoothed longitudinal g is
  *  at most -0.1), 1 where it speeds up (at least 0.1), else 0. -> Int8Array. Worked out once per cols. */
 export function mapKinds(cols) {

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { columns, slice, join, staticNames, drives, driveLine, marks, ground, gearText, playStep, playKey, travel, wheelStates, mapLine, mapAround, zoomSpan, followSpan, panSpan, gAt, ggPoints, ggSpan, ggScale, ggClamp, slideAt, slidePoints, slideScale, slideRing, isSlid, sidewaysScore, slides, mapSlides, keyForReplay, mapKinds, mapZoom, mapReach, mapPick, mapPan, dragSpan, wheelTurns, speedStep,
+import { columns, slice, join, staticNames, drives, driveLine, marks, ground, gearText, playStep, playKey, travel, wheelStates, mapLine, mapAround, zoomSpan, followSpan, panSpan, gAt, ggPoints, ggSpan, ggScale, ggClamp, slideAt, slidePoints, slideScale, slideRing, isSlid, sidewaysScore, slides, slideBlock, mapSlides, keyForReplay, mapKinds, mapZoom, mapReach, mapPick, mapPan, dragSpan, wheelTurns, speedStep,
   FIELDS, RECORD_BYTES, PACKET_BYTES } from '../js/setups/telemetry.js';
 import { levelFrame } from '../js/setups/replay.js';
 
@@ -1499,6 +1499,30 @@ test('round 50: sidewaysScore: the total of every slide, those under 1 point and
   assert.ok(sidewaysScore(slideDrive(slideRuns([200, 6, 30]))).total > 0, '6 pieces are a slide');
   // under 100 m: still null
   assert.equal(sidewaysScore(slideDrive(slideRuns([10, 20, 30]))), null);
+});
+
+test('slideBlock: a slide block on the timeline, across from its first record time to its last, at least 3 px wide around its middle, none outside the span', () => {
+  // the whole drive, 0 to 100 s, 1000 px: 10 px a second
+  assert.deepEqual(slideBlock(20, 30, 0, 100, 1000), { x: 200, w: 100 });
+  // zoomed to 20 .. 40 s: 50 px a second, from the span's own start
+  assert.deepEqual(slideBlock(25, 30, 20, 40, 1000), { x: 250, w: 250 });
+  // partly outside: the block is not cut, the canvas clips it
+  const a = slideBlock(10, 30, 20, 40, 1000);
+  assert.equal(a.x, -500);
+  assert.equal(a.w, 1000);
+  // narrower than 3 px: 3 px, around its middle
+  const n = slideBlock(50, 50.1, 0, 100, 1000); // 1 px, the middle at 500.5
+  near(n.w, 3, 1e-9);
+  near(n.x, 499, 1e-9, 'around the middle');
+  assert.equal(slideBlock(50, 50, 0, 100, 1000).w, 3, 'a slide of one record');
+  assert.equal(slideBlock(50, 50.3, 0, 100, 1000).w, 3, 'exactly 3 px is 3 px');
+  near(slideBlock(50, 50.4, 0, 100, 1000).w, 4, 1e-9, 'over 3 px stays as it is');
+  // outside the visible span: none (touching the edge is inside)
+  assert.equal(slideBlock(0, 19.9, 20, 40, 1000), null, 'before');
+  assert.equal(slideBlock(40.1, 50, 20, 40, 1000), null, 'after');
+  assert.notEqual(slideBlock(0, 20, 20, 40, 1000), null, 'touches the start of the span');
+  assert.notEqual(slideBlock(40, 50, 20, 40, 1000), null, 'touches the end of the span');
+  assert.ok(Number.isFinite(slideBlock(10, 10, 10, 10, 1000).x), 'a span of 0 s does not divide by 0');
 });
 
 test('mapSlides: inside a marked slide its score divided by the best score (1 for the best), 0 elsewhere, also for the slides under 1 point', () => {
