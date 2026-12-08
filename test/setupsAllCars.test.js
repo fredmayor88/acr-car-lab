@@ -127,11 +127,11 @@ test('the loaded weight: each car measured on a recording runs at its own weight
   // the spring compression at rest by the model, against the recorded axle means at standstill
   // (2026-12-08: the Tarmac default on an Alsace stage). The Mini's springs and its rear ring are
   // the car's own, taken as the page takes them. A case: the slug, its running weight, its data
-  // mass and its fuel in litres (null: not pinned), each spring's load in N, the recorded rest in mm
+  // mass and its fuel in litres, each spring's load in N, the recorded rest in mm
   // and the margin for it in mm
   const cases = [
-    ['fiat-131-abarth-1976', { extraKg: 268.4, frontShare: 0.5199 }, 875.1, null, { front: 2528.8, rear: 2335.0 }, { front: 71.5, rear: 97.6 }, 2.5],
-    ['mini-cooper-s-1964', { extraKg: 193.8, frontShare: 0.6034 }, null, null, { front: 2061.5, rear: 1355.1 }, { front: 16.3, rear: 10.9 }, 1],
+    ['fiat-131-abarth-1976', { extraKg: 268.4, frontShare: 0.5199 }, 875.1, 46, { front: 2528.8, rear: 2335.0 }, { front: 71.5, rear: 97.6 }, 2.5],
+    ['mini-cooper-s-1964', { extraKg: 193.8, frontShare: 0.6034 }, 588.0, 20, { front: 2061.5, rear: 1355.1 }, { front: 16.3, rear: 10.9 }, 1],
     ['peugeot-306-ii-maxi-1997', { extraKg: 290.0, frontShare: 0.6279 }, 833.9, 20, { front: 2872.4, rear: 1702.0 }, { front: 42.9, rear: 45.4 }, 1],
     ['peugeot-208-rally4', { extraKg: 254.7, frontShare: 0.5425 }, 984.6, 20, { front: 2931.4, rear: 2472.5 }, { front: 66.4, rear: 62.1 }, 1],
     ['lancia-037-evoluzione-2-1984', { extraKg: 263.8, frontShare: 0.4454 }, 870.1, 46, { front: 2134.5, rear: 2658.1 }, { front: 43.9, rear: 67.4 }, 1],
@@ -140,10 +140,10 @@ test('the loaded weight: each car measured on a recording runs at its own weight
   for (const [slug, running, dataMass, litres, springN, recorded, margin] of cases) {
     const { data, game, axles } = load(slug);
     assert.deepEqual(game.running, running, slug);
-    if (dataMass) assert.ok(Math.abs(game.mass - dataMass) < 0.05, `${slug}: ${game.mass}`);
-    if (litres) assert.equal(game.fuel.litres, litres, slug);
+    assert.ok(Math.abs(game.mass - dataMass) < 0.05, `${slug}: ${game.mass}`);
+    assert.equal(game.fuel.litres, litres, slug);
     const total = game.mass + game.fuel.litres * game.fuel.density + game.running.extraKg;
-    if (litres) assert.ok(Math.abs(total - (dataMass + litres * 0.74 + running.extraKg)) < 0.2, `${slug}: ${total}`);
+    assert.ok(Math.abs(total - (dataMass + litres * 0.74 + running.extraKg)) < 0.2, `${slug}: ${total}`);
     const loads = sprungLoads(game);
     for (const w of ['front', 'rear']) {
       assert.ok(Math.abs(loads[w] - springN[w]) < 1, `${slug} ${w}: ${loads[w]}`);

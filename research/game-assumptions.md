@@ -107,7 +107,7 @@ The world is in metres, Y up. Facing along +z, +x is to the left.
 | `tyreContactHeading` is a unit vector along the tyre on the ground, pointing **backwards**. | Front wheels follow `steerAngle`; rear wheels stay within 0.7° of the car's direction. | `replay.js`: the front wheels' steering. | 5 |
 | `heading = atan2(−forward.x, forward.z)`, forward being the car's direction on the level. | Against the contact points: within 0.05° at standstill, 95% within 0.4° driving. | `replay.js`: `levelFrame`. | 5 |
 | `pitch` positive is nose up; `roll` positive is left side down. The body's rotation is pitch about x after roll about z. | Standing on a slope: pitch 2.87° on ground 2.82° nose up; roll 2.84° on ground 2.78° left side down. Driving, they agree with the plane through the four wheels to about ±0.2° and ±0.3°. | `replay.js`: `rotation`. | 2, 5 |
-| `steerAngle` is positive to the **right**; about 33° at the front wheels per unit (Stratos), 26° on the Skoda, 27° on the Fiat 131 and the Mini. | r = −0.999 against the wheels' own direction. Skoda Fabia RS Rally2: about −26° of road wheel per unit (−26.4° on gravel, −25.1° on tarmac). Fiat 131 Abarth −26.7° and Mini Cooper S −26.6°. Peugeot 306 Maxi −25.0° (−24.8° on its second start), Peugeot 208 Rally4 −26.3°, Lancia 037 −25.8°, Fiat 124 Abarth −31.3° (2026-12-08, tarmac default). The five cars of the 2026-12-08 tarmac recording give −26.6° to −34.6°. | Nothing reads it for drawing (the wheels' direction is recorded); a test compares. | 5 |
+| `steerAngle` is positive to the **right**; about 33° at the front wheels per unit (Stratos), 26° on the Skoda, 27° on the Fiat 131 and the Mini. | r = −0.999 against the wheels' own direction. Skoda Fabia RS Rally2: about −26° of road wheel per unit (−26.4° on gravel, −25.1° on tarmac). Fiat 131 Abarth −26.7° and Mini Cooper S −26.6°. Peugeot 306 Maxi −25.0° (−24.8° on its second start), Peugeot 208 Rally4 −26.3°, Lancia 037 −25.8°, Fiat 124 Abarth −31.3° (2026-12-08, tarmac default). Over the nine cars of the tarmac recordings of 2026-12-08 the road wheel turns −25.0° to −34.6° per unit. | Nothing reads it for drawing (the wheels' direction is recorded); a test compares. | 5 |
 | `velocity` is in the world; its y is the body's vertical speed. | Used only while no wheel has load (a jump): the body's height follows it between the last and the next loaded moment. | `replay.js`: the stretch with no loaded wheel. | (in the tests) |
 
 ### How well the model fits (the baseline to compare an update with)
@@ -145,7 +145,8 @@ was driven.
   and checks the springs, the rings and the anti-roll bars at standstill (the bars count when the
   car stands leaning); it cannot see dampers, camber or toe.
 - The Stratos, the Skoda Fabia RS Rally2, the Fiat 131 Abarth, the Mini Cooper S, the Peugeot 306
-  Maxi, the Peugeot 208 Rally4, the Lancia 037 and the Fiat 124 Abarth were recorded and pass (eight cars). The Alpine A110, the Alfa Romeo GTA and the Lancia Fulvia were recorded (2026-12-08) and
+  Maxi, the Peugeot 208 Rally4, the Lancia 037 and the Fiat 124 Abarth were recorded and pass (eight
+  cars). The Alpine A110, the Alfa Romeo GTA and the Lancia Fulvia were recorded (2026-12-08) and
   do not pass yet (the next three items). Before the replay is offered for another car, one
   recording of that car on a known setup must pass `fit.mjs` (lines 2 to 5 at least).
 - A car needs time to settle after the stage starts: most are at rest within a second, the Alpine
