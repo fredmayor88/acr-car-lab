@@ -507,17 +507,33 @@ a.act{text-decoration:none}
    (travel, spring force, stops, anti-roll bars, travel bars); the load column is recorded and stays. Each selector
    has three classes and a pseudo-class or more, so it wins over `.simtable td.onstop` / `td.dim` (0,2,1) and
    `.readout .arbline` (0,2,0) */
-.readout .readwarn{margin:0 0 4px;font-size:11.5px}
+.readout .readwarn{margin:0;font-size:11.5px}
+/* round 60: open, the warning line is as high as the head row (30 px) and starts after the collapse button, which stays
+   in the box's top left corner; the head row is under it, at 7 + 30 px */
+.readout > .readwarn{padding-left:22px;line-height:30px}
 .readout.offsetup .simtable td:nth-child(2),.readout.offsetup .simtable td:nth-child(3),.readout.offsetup .simtable td:nth-child(5),
 .readout.offsetup .arbline,.readout.offsetup .tbars{color:var(--muted-text);opacity:.55}
 .readout.offsetup .simtable td.onstop{color:var(--muted-text);font-weight:400}
 /* the ? of the table of values: over the empty first head cell (lower when the warning line is above the table), and
    its panel under the box. The wrapper lets the pointer through, so both ask for it. No older rule reaches them: they
    are not inside .readout, .simtable or .viewctl; .minihelp has the look */
-#readout-helpbtn{position:absolute;left:10px;top:13px;pointer-events:auto}
-.readout.offsetup ~ #readout-helpbtn{top:34.8px}
+#readout-helpbtn{position:absolute;left:32px;top:13px;pointer-events:auto}
+.readout.offsetup ~ #readout-helpbtn{top:43px}
 #readout-help{left:0;top:100%;margin-top:6px;width:360px;pointer-events:auto}
 .readout[hidden] ~ .minihelp,.readout[hidden] ~ .boxhelp{display:none}
+/* round 60: the button that collapses the table to a short bar and opens it again: in the box's top left corner, centred
+   on the first 30 px line (the head row, the warning line or the bar), at the same place in every state, so two clicks
+   without moving the pointer close and open the table. The ? is 4 px to its right. */
+#readout-fold{position:absolute;left:10px;top:13px;pointer-events:auto;width:18px;height:18px;box-sizing:border-box;padding:0;
+  font:11px/1 -apple-system,"Segoe UI",sans-serif;color:var(--muted-text);background:var(--surface);
+  border:1px solid var(--line);border-radius:2px;cursor:pointer}
+#readout-fold:hover{color:var(--accent-text);border-color:var(--accent-edge)}
+#readout-fold:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.readout[hidden] ~ #readout-fold{display:none}
+.readoutwrap.folded #readout-helpbtn,.readoutwrap.folded #readout-help{display:none}
+/* collapsed: one line, the word after the button's room, then the warning; a warning that does not fit goes on the next
+   line, never cut off */
+.readbar{display:flex;flex-wrap:wrap;column-gap:10px;padding-left:22px;line-height:30px}
 /* push and pull help: behind the ? in the bottom left */
 .simhelp{position:absolute;left:44px;bottom:10px;max-width:360px;font-size:12px;color:var(--fg);
   background:var(--surface);border:1px solid var(--line);border-radius:2px;padding:8px 11px}

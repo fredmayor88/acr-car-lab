@@ -1004,7 +1004,8 @@ test('drive round 32: the table of values says when the setup is not the one dri
   assert.match(stop[0], /^\.readout\.offsetup \.simtable td\.onstop$/); // 0,4,1 against .simtable td.onstop 0,2,1
   assert.match(stop[1], /font-weight:400/);
   assert.match(stop[1], /color:var\(--muted-text\)/);
-  assert.match(css, /\.readout \.readwarn\{[^}]*margin:0 0 4px/);
+  // round 60: no margin; open, the line is 30 px high (see the round 60 test), so the table starts under it as before
+  assert.match(css, /\.readout \.readwarn\{[^}]*margin:0[;}]/);
   assert.doesNotMatch(css.match(/\.readout \.readwarn\{[^}]*\}/)[0], /color/, 'the colour is .bad\'s');
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
   assert.ok(readme.includes('the table of values says it too and greys the values worked out from the setup.'));
@@ -1054,7 +1055,7 @@ test('drive round 33: the table of values has its own help, kept apart from the 
   assert.match(css, /#readout-helpbtn\{[^}]*pointer-events:auto/);
   // centred on the head row (measured: head cell centre 15 px, or 36.8 px under the warning line; the button is 18 px high)
   assert.match(css, /#readout-helpbtn\{[^}]*top:13px/); // round 35: the head row is 30 px high now
-  assert.match(css, /\.readout\.offsetup ~ #readout-helpbtn\{top:34\.8px\}/);
+  assert.match(css, /\.readout\.offsetup ~ #readout-helpbtn\{top:43px\}/); // round 60: under a warning line of 30 px
   assert.match(css, /#readout-help\{[^}]*pointer-events:auto/);
   assert.match(css, /#readout-help\{[^}]*width:360px/);
   assert.match(css, /#readout-help\{[^}]*top:100%/);
@@ -1125,6 +1126,84 @@ test('drive round 60: the Suspension cell is a signed number of whole millimetre
   for (const gone of ["'at rest'", 'mm compressed', "'compressed' : 'extended'"]) assert.ok(!src.includes(gone), gone);
 });
 
+test('drive round 60: the table collapses to a short bar with its button, which the redraw never builds', () => {
+  const lay = body('layout');
+  const wrap = lay.slice(lay.indexOf("class: 'readoutwrap', id: 'readoutwrap'"));
+  // the button is beside the table box, before the ?, like the ? outside the part renderReadout rebuilds
+  const box = wrap.indexOf("class: 'readout', id: 'readout', hidden: true }),");
+  const fold = wrap.indexOf("id: 'readout-fold'");
+  assert.ok(box > 0 && fold > box && fold < wrap.indexOf("id: 'readout-helpbtn'"), 'box, then the button, then the ?');
+  assert.match(wrap, /h\('button', \{ type: 'button', class: 'readfold', id: 'readout-fold', 'aria-controls': 'readout', onclick: \(\) => setReadoutOpen\(!readoutOpen\) \}\)/);
+  const r = body('renderReadout');
+  assert.ok(!r.includes('readout-fold') && !r.includes('readfold') && !r.includes('setReadoutOpen'), 'the redraw neither builds nor touches it');
+  // the choice: kept under its key, 'closed' or 'open'; anything else is open; read once when the page is laid out
+  assert.ok(src.includes("const READOUT_KEY = 'acr-car-lab-readout';"));
+  assert.match(lay, /setReadoutOpen\(localStorage\.getItem\(READOUT_KEY\) !== 'closed', false\);/);
+  assert.equal([...src.matchAll(/localStorage\.setItem\(READOUT_KEY/g)].length, 1, 'stored in setReadoutOpen only');
+  // setReadoutOpen run on stand-ins: the two states of the button, the wrapper's class, the help closed, the choice, a redraw
+  const fn = new Function('document', 'localStorage', 'READOUT_KEY', 'renderReadout', 'lastReadout',
+    `let readoutOpen = true;\n${body('setReadoutOpen')}\nreturn { set: setReadoutOpen, open: () => readoutOpen };`);
+  const attrs = {}, btn = { textContent: '', title: '', setAttribute: (k, v) => { attrs[k] = v; } };
+  const helpAttrs = {}, help = { hidden: false }, helpBtn = { setAttribute: (k, v) => { helpAttrs[k] = v; } };
+  const classes = new Set(), wrapEl = { classList: { toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)) } };
+  const doc = { getElementById: id => ({ 'readout-fold': btn, readoutwrap: wrapEl, 'readout-help': help, 'readout-helpbtn': helpBtn })[id] ?? null };
+  const kept = {}, store = { setItem: (k, v) => { kept[k] = v; } };
+  let redraws = 0;
+  const last = ['snap', 'arb'];
+  const f = fn(doc, store, 'acr-car-lab-readout', (...a) => { redraws++; assert.deepEqual(a, last); }, last);
+  f.set(false);
+  assert.equal(f.open(), false);
+  assert.deepEqual([btn.textContent, btn.title, attrs['aria-label'], attrs['aria-expanded']], ['▾', 'Show the table', 'Show the table', 'false']);
+  assert.ok(classes.has('folded'));
+  assert.equal(help.hidden, true, 'an open help panel closes');
+  assert.equal(helpAttrs['aria-expanded'], 'false');
+  assert.equal(kept['acr-car-lab-readout'], 'closed');
+  assert.equal(redraws, 1, 'drawn again as the bar, with the numbers drawn last');
+  f.set(true);
+  assert.deepEqual([btn.textContent, btn.title, attrs['aria-label'], attrs['aria-expanded']], ['▴', 'Hide the table', 'Hide the table', 'true']);
+  assert.ok(!classes.has('folded'));
+  assert.equal(kept['acr-car-lab-readout'], 'open');
+  assert.equal(redraws, 2);
+  help.hidden = false;
+  delete kept['acr-car-lab-readout'];
+  f.set(true, false);
+  assert.equal(help.hidden, false, 'opening leaves the help as it is');
+  assert.ok(!('acr-car-lab-readout' in kept), 'keep = false stores nothing');
+  // collapsed: one line, the button's room, the word, and the warning after it whenever there is one; nothing else
+  const bar = r.slice(r.indexOf('if (!readoutOpen)'), r.indexOf('return;', r.indexOf('if (!readoutOpen)')));
+  assert.ok(bar.length > 0, 'a branch for the collapsed bar');
+  assert.match(bar, /box\.replaceChildren\(h\('div', \{ class: 'readbar' \}, h\('span', \{\}, 'Suspension'\), \.\.\.\(warn \? \[h\('span', \{ class: 'readwarn bad' \}, warn\)\] : \[\]\)\)\);/);
+  assert.ok(r.indexOf('const warn = ') < r.indexOf('if (!readoutOpen)'), 'the warning is worked out first, at every redraw');
+  assert.ok(r.indexOf('if (!readoutOpen)') < r.indexOf("h('div', { class: 'readrow' }"), 'before the table is built');
+  // css: the button at the box's top left corner, the same place open or collapsed, with or without a warning
+  const rules = [...css.replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{}]+)\{([^}]*)\}/g)].map(m => [m[1].trim(), m[2]]);
+  const decl = (sel, prop) => {
+    const m = rules.filter(([s]) => s.split(',').map(x => x.trim()).includes(sel)).map(([, b]) => b.match(new RegExp(`(?:^|;)${prop}:([^;]+)`))).find(Boolean);
+    return m && m[1].trim();
+  };
+  assert.equal(decl('#readout-fold', 'position'), 'absolute');
+  assert.equal(decl('#readout-fold', 'left'), '10px');
+  assert.equal(decl('#readout-fold', 'top'), '13px');
+  assert.equal(decl('#readout-fold', 'pointer-events'), 'auto');
+  const fw = Number.parseFloat(decl('#readout-fold', 'width'));
+  assert.equal(Number.parseFloat(decl('#readout-fold', 'height')), 18);
+  assert.ok(!rules.some(([s, b]) => s.includes('#readout-fold') && s !== '#readout-fold' && /(^|;)(top|left|position|margin)/.test(b)), 'no other rule moves it');
+  // the ? moves right by the button's width and a 4 px gap
+  assert.equal(Number.parseFloat(decl('#readout-helpbtn', 'left')), 10 + fw + 4);
+  // the open warning line starts after the button and is as high as the head row; the bar's line too
+  assert.equal(Number.parseFloat(decl('.readout > .readwarn', 'padding-left')), fw + 4);
+  assert.equal(Number.parseFloat(decl('.readbar', 'line-height')), 30);
+  assert.ok(Number.parseFloat(decl('.readbar', 'padding-left')) >= fw + 4, 'the word after the button');
+  assert.equal(decl('.readbar', 'flex-wrap'), 'wrap', 'a warning that does not fit goes on the next line, never cut off');
+  assert.ok(!rules.some(([s, b]) => /readbar|readwarn/.test(s) && /overflow|text-overflow|nowrap/.test(b)), 'nothing cuts the warning');
+  // collapsed: the ? and its panel are not shown; with no table at all, neither is the button
+  assert.match(css, /\.readoutwrap\.folded #readout-helpbtn,\.readoutwrap\.folded #readout-help\{display:none\}/);
+  assert.match(css, /\.readout\[hidden\] ~ #readout-fold\{display:none\}/);
+  // the wrapper and the box still let the pointer through
+  assert.match(css, /\.readoutwrap\{position:absolute;left:10px;top:10px;pointer-events:none\}/);
+  assert.match(css, /\.readout\{[^}]*pointer-events:none/);
+});
+
 test('drive round 35: room around the table\'s ? and before the travel bars', () => {
   const rules = [...css.replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{}]+)\{([^}]*)\}/g)].map(m => [m[1].trim(), m[2]]);
   const decl = (sel, prop) => {
@@ -1140,9 +1219,12 @@ test('drive round 35: room around the table\'s ? and before the travel bars', ()
   const button = Number.parseFloat(decl('.minihelp', 'height'));
   assert.equal(button, 18);
   assert.equal((head - button) / 2, 6, 'six px free above and below the button');
-  // measured: the head row starts at 7 px (box border 1 + padding 6), or 28.8 px under the warning line; the button is centred on it
+  // measured: the head row starts at 7 px (box border 1 + padding 6); round 60: under the warning line, whose line is 30 px
+  // high and has no margin, at 37 px (was measured 28.8 px); the button is centred on it
   assert.equal(Number.parseFloat(decl('#readout-helpbtn', 'top')), 7 + 6);
-  assert.equal(Number.parseFloat(decl('.readout.offsetup ~ #readout-helpbtn', 'top')), 28.8 + 6);
+  assert.equal(Number.parseFloat(decl('.readout > .readwarn', 'line-height')), 30);
+  assert.equal(decl('.readout .readwarn', 'margin'), '0');
+  assert.equal(Number.parseFloat(decl('.readout.offsetup ~ #readout-helpbtn', 'top')), 7 + 30 + 6);
   // the bars are 24 px from the Stops column (was 10)
   assert.equal(decl('.readrow', 'gap'), '24px');
   assert.match(css, /\.readrow\{display:flex;align-items:stretch;gap:24px\}/);

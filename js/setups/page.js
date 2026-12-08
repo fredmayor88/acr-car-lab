@@ -993,7 +993,34 @@ function simFrame(ts) {
  * rest, what it holds, and the tyre's load and squash; the anti-roll bars' forces. At rest, from
  * the static measurements; while pushing, live from the simulation.
  */
-let lastReadout = []; // what the readout showed last, to show again in the other unit
+let lastReadout = []; // what the readout showed last, to show again in the other unit, or open or collapsed
+const READOUT_KEY = 'acr-car-lab-readout'; // localStorage: 'closed' = the table collapsed to its bar; 'open' or nothing = open
+let readoutOpen = true; // the table, or the short bar: set by setReadoutOpen, from the kept choice when the page is laid out
+
+/**
+ * The table open, or collapsed to a short bar at the top left: the button's sign and words, the wrapper's class (the ?
+ * and its panel are not shown collapsed), the choice kept, and the box drawn again as the one or the other. Collapsing
+ * closes an open help panel. The button is outside the box renderReadout rebuilds, so it keeps its focus and hover.
+ */
+function setReadoutOpen(open, keep = true) {
+  readoutOpen = open;
+  const btn = document.getElementById('readout-fold');
+  if (btn) {
+    const label = open ? 'Hide the table' : 'Show the table';
+    btn.textContent = open ? '▴' : '▾';
+    btn.title = label;
+    btn.setAttribute('aria-label', label);
+    btn.setAttribute('aria-expanded', String(open));
+  }
+  document.getElementById('readoutwrap')?.classList.toggle('folded', !open);
+  if (!open) {
+    const help = document.getElementById('readout-help');
+    if (help) help.hidden = true;
+    document.getElementById('readout-helpbtn')?.setAttribute('aria-expanded', 'false');
+  }
+  if (keep) localStorage.setItem(READOUT_KEY, open ? 'open' : 'closed');
+  renderReadout(...lastReadout);
+}
 
 // the panel of the table of values: its first lines depend on whether a drive is loaded, the rest is the same
 const READOUT_HELP_FIRST = {
@@ -1078,6 +1105,11 @@ function renderReadout(snap, arb) {
   // a drive that does not fit the selected setup: the sentence of the bar again, and what the setup decides is greyed
   const warn = S.replay ? checkText(S.replay.check) : '';
   box.classList.toggle('offsetup', Boolean(warn));
+  // collapsed: one short line, room for the button (outside the box), the word, and the warning whenever there is one
+  if (!readoutOpen) {
+    box.replaceChildren(h('div', { class: 'readbar' }, h('span', {}, 'Suspension'), ...(warn ? [h('span', { class: 'readwarn bad' }, warn)] : [])));
+    return;
+  }
   box.replaceChildren(...(warn ? [h('p', { class: 'readwarn bad' }, warn)] : []), h('div', { class: 'readrow' },
     h('div', {}, h('table', { class: 'simtable' },
       // fixed widths, wide enough for the longest texts (the head "Suspension" over "+100 mm", "12.00 kN, 50.0 mm",
@@ -2934,9 +2966,11 @@ function layout() {
                     h('input', { type: 'checkbox', id: 'float', checked: true,
                       onchange: e => setFloat(e.target.checked) }), 'Float on top'))),
               h('div', { class: 'viewempty', id: 'viewempty' }),
-              // the table of values; its ? and panel are beside it, not in it, because renderReadout replaces its children at every drawn moment
+              // the table of values; its collapse button, ? and panel are beside it, not in it, because renderReadout replaces
+              // its children at every drawn moment (setReadoutOpen gives the button its sign and words)
               h('div', { class: 'readoutwrap', id: 'readoutwrap' },
                 h('div', { class: 'readout', id: 'readout', hidden: true }),
+                h('button', { type: 'button', class: 'readfold', id: 'readout-fold', 'aria-controls': 'readout', onclick: () => setReadoutOpen(!readoutOpen) }),
                 h('button', { type: 'button', class: 'minihelp', id: 'readout-helpbtn', 'aria-expanded': 'false',
                   'aria-controls': 'readout-help', 'aria-label': 'What the table shows', onclick: () => toggleBoxHelp('readout-helpbtn', 'readout-help') }, '?'),
                 h('div', { class: 'boxhelp', id: 'readout-help', hidden: true })),
@@ -2962,6 +2996,7 @@ function layout() {
   $('.viewstage').addEventListener('pointerdown', mapDragDown, { capture: true });
   $('.viewstage').addEventListener('dblclick', mapDoubleClick, { capture: true });
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) $('.viewstage').addEventListener(ev, endMapDrag);
+  setReadoutOpen(localStorage.getItem(READOUT_KEY) !== 'closed', false);
   setGGSize(localStorage.getItem(GG_SIZE_KEY) === 'big', false);
   setSlideSize(localStorage.getItem(SLIDE_SIZE_KEY) === 'big', false);
   setSlideList(localStorage.getItem(SLIDE_LIST_KEY) === 'open', false);

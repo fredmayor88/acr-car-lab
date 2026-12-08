@@ -44,7 +44,7 @@ running game; what differs on the other cars is listed under "What differs from 
   force through spring and stops, the tyre's load and squash, what a bump or droop stop carries, a bar per wheel showing where it is between its droop and bump
   stops (the rubber zones shaded),
   at the wheel, the anti-roll bars; in kg, or in kN with **kN** ticked) are always
-  there; the ride heights sit outboard of the tyres on the side facing the camera; the help is
+  there (the button in their top left corner collapses them to one line, and opens them again); the ride heights sit outboard of the tyres on the side facing the camera; the help is
   behind the **?** in the bottom left. **Tyres** (on at first) shows or hides the tyres, leaving
   the rims and discs. The driver, co-driver (heads at the game's first-person camera, mirrored for the co-driver) and
   the fuel tank (at its position, sized to its 80 litres) are drawn schematically. **Collision boxes** (off at first) shows the boxes the game uses for the body
