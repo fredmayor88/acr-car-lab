@@ -173,7 +173,8 @@ const MEASURED = ['skoda-fabia-rs-rally2-2022', 'fiat-131-abarth-1976', 'mini-co
   'lancia-delta-s4-evo2-italtecnica-2021', 'hyundai-i20-rally2-2021', 'peugeot-206-wrc-1999', 'volkswagen-polo-gti-r5-2018'];
 
 test('the loaded weight of every car without a measurement of its own: exactly the old formula', () => {
-  // 4 cars (the Stratos, the Alpine A110, the Alfa Romeo GTA, the Lancia Fulvia): none has a `running` entry; each takes the 230.7 kg constant
+  // 4 cars (the Stratos, the Alpine A110, the Alfa Romeo GTA, the Lancia Fulvia): none has a
+  // `running` entry; each takes the 230.7 kg constant
   let seen = 0;
   for (const slug of cars) {
     const { game } = load(slug);

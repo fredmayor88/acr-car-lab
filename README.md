@@ -47,14 +47,15 @@ checked against the running game; what differs on the other cars is listed under
   droop stop carries at the wheel, the anti-roll bars; in kg, or in kN with **kN** ticked) are always
   there (the button in their top left corner collapses them to one line, and opens them again); the ride heights sit outboard of the tyres on the side facing the camera; the help is
   behind the **?** at the right end of the row of options in the bottom right. **Tyres** (on at first) shows or hides the tyres, leaving
-  the rims and discs. The driver, co-driver (heads at the game's first-person camera, mirrored for the co-driver) and
-  the fuel tank (at its position, sized to its 80 litres) are drawn schematically. **Collision boxes** (off at first) shows the boxes the game uses for the body
+  the rims and discs. The driver, co-driver (heads at the game's first-person camera, mirrored for
+  the co-driver) and the fuel tank (at its position, sized to its 80 litres) are drawn
+  schematically. **Collision boxes** (off at first) shows the boxes the game uses for the body
   hitting things (from the car's Blueprint); their flat bottom is the floor, which stops the body
-  when it reaches the ground. **Dampers off** leaves the suspension dampers out (the
-  tyres keep their own damping), to see the springs alone. **Float on top** (on at first) pins the 3D view to
-  the top of the window (and to the visible part when zoomed) while the editor scrolls under it,
-  at the same size unless it would not fit. The bar under the view drags it taller (never shorter
-  than the default); double-click the bar for the default size.
+  when it reaches the ground. **Dampers off** leaves the suspension dampers out (the tyres keep
+  their own damping), to see the springs alone. **Float on top** (on at first) pins the 3D view to
+  the top of the window (and to the visible part when zoomed) while the editor scrolls under it, at
+  the same size unless it would not fit. The bar under the view drags it taller (never shorter than
+  the default); double-click the bar for the default size.
   Warnings sit in the bottom right: an axle resting on its bump or droop stop, and values that are
   not legal.
 - **Number fields:** a bar under each number shows where it sits in the allowed range, with a tick
@@ -233,12 +234,14 @@ shares nothing. Values applied from the other tab are not counted as events.
 
 ### What differs from car to car
 
-- **Rest position.** On 18 cars the loaded weight is within 90 kg of what the car's own spring
-  and ring (its physics data) hold at the design position, so those rest within a few
-  millimetres of it on the matching default setup. The Lancia Fulvia and the Mini carry far more
-  than that (their data springs hold about the dry car), and the page puts them lower, their
-  front ends on the bump rubbers (the Mini's rest was measured: lower too, its front just
-  touching them). Only the rests of the cars that offer the replay were measured in the running game.
+- **Rest position.** On 18 cars the loaded weight is within 90 kg of what the car's own spring and
+  ring (its physics data) hold at the design position, so those rest within a few millimetres of it
+  on the matching default setup. The Lancia Fulvia and the Mini carry far more than that (their data
+  springs hold about the dry car), and the page puts them lower, their front ends on the bump
+  rubbers (the Mini's rest was measured: lower too, its front just touching them). Every car's rest
+  was recorded in the running game (2026-12-08): the page's rest is within 2 mm of it on the 17 cars
+  that offer the replay, and not on the Alpine A110, the Alfa Romeo GTA and the Lancia Fulvia
+  ([`research/game-assumptions.md`](research/game-assumptions.md)).
 - **No ride-height points.** Ten cars' Blueprints have none (Audi Quattro, Fiat 124, Hyundai
   i20, Lancia 037, Delta Integrale, both Delta S4s, Fulvia, Mini, Subaru Impreza); the game then
   measures at the body's origin. Their collision boxes cannot stand in (their bottoms sit from
