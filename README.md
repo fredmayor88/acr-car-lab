@@ -79,9 +79,8 @@ checked against the running game; what differs on the other cars is listed under
   which the game also accepts. It adds the setup to `CarSetupsDataSaveSlot.sav` as a new entry;
   nothing already in the file changes. The page then shows the setup just saved (its values are
   no longer unsaved changes).
-- **Replay a drive** (17 of the 20 cars for now; not yet the Alpine A110, the Alfa Romeo GTA and the
-  Lancia Fulvia; every other car's page says so and asks the app nothing): a row under the 3D view,
-  part of its panel. While the game runs, the [companion app](#companion-app) keeps the last 20
+- **Replay a drive**: a row under the 3D view, part of its panel. While the game runs, the
+  [companion app](#companion-app) keeps the last 20
   minutes of the game's driving data (15 with app 0.2.0); with the app connected,
   **Replay a drive** lists the drives in it, newest first: the stage, when the drive started, how
   long it took and how far it went (a pause in the game is left out; a drive of another car is
@@ -101,7 +100,7 @@ checked against the running game; what differs on the other cars is listed under
   wheel shows. Two bars to the right of the car as drawn show the pedals: red the brake, green the throttle, and a full bar is a pedal pressed all the way (untick **Pedals** to hide them). The recording holds how far each spring is
   compressed, not the setup, so the drive is drawn with the setup and tyres selected on the page,
   and a line under it warns when that is most likely not the setup that was driven (the check sees
-  the adjuster ring, the spring rate and the anti-roll bars only); the table of values says it too and greys the values worked out from the setup. A changed setup draws the same recorded motion with
+  the adjuster ring, the spring rate and the anti-roll bars only), judged from the springs at the settled end of a standstill; the table of values says it too and greys the values worked out from the setup. A changed setup draws the same recorded motion with
   other geometry; it is not a prediction. Step one sample (3 ms) back or forward (held, it repeats),
   or click or drag on the timeline: a trace of the largest spring compression of the four wheels,
   with marks where a wheel was in the air (top) and where a bump stop was touched (bottom); scroll
@@ -147,10 +146,11 @@ How the numbers are made:
 - **Weight.** Each car carries its data mass, the fuel its data starts it with, and the crew: 230.7
   kg, measured on the Stratos in the running game (its total, less its data mass and its fuel, plus
   what its springs hold beyond that at rest) and taken to be the same on every car that was not
-  measured. Sixteen more cars were measured too, each with its own weight (193.8 to 322.8 kg) and its
+  measured. Nineteen more cars were measured too, each with its own weight (193.8 to 322.8 kg) and its
   own front share of the sprung weight; the table "Cars measured in the running game" in
-  [`research/game-assumptions.md`](research/game-assumptions.md) has each car's numbers. Less the
-  four hubs, split front to rear by the car's centre of gravity (on a measured car, its measured
+  [`research/game-assumptions.md`](research/game-assumptions.md) has each car's numbers, and the
+  corrections measured for the Alfa Romeo GTA, the Lancia Fulvia and the Alpine A110. Less the
+  four hubs (and half of a live axle's own body), split front to rear by the car's centre of gravity (on a measured car, its measured
   split), that is what the springs hold (`sprungLoads` in `js/setups/derived.js`).
 - **Ride height** follows the game's code (`research/game-files/FINDINGS.md`): the spring's free
   length is its design length, the adjuster ring is the spring seat (it moves neither the damper
@@ -237,10 +237,9 @@ shares nothing. Values applied from the other tab are not counted as events.
 - **Rest position.** On 18 cars the loaded weight is within 90 kg of what the car's own spring and
   ring (its physics data) hold at the design position, so those rest within a few millimetres of it
   on the matching default setup. The Lancia Fulvia and the Mini carry far more than that (their data
-  springs hold about the dry car), and the page puts them lower, their front ends on the bump
-  rubbers (the Mini's rest was measured: lower too, its front just touching them). Every car's rest
-  was recorded in the running game (2026-12-08): the page's rest is within 2 mm of it on the 17 cars
-  that offer the replay, and not on the Alpine A110, the Alfa Romeo GTA and the Lancia Fulvia
+  springs hold about the dry car), and the page puts them lower (the Mini's rest was measured:
+  lower too, its front just touching its bump rubbers). Every car's rest was recorded in the
+  running game (2026-12-08): the page's rest is within 2 mm of it on all 20 cars
   ([`research/game-assumptions.md`](research/game-assumptions.md)).
 - **No ride-height points.** Ten cars' Blueprints have none (Audi Quattro, Fiat 124, Hyundai
   i20, Lancia 037, Delta Integrale, both Delta S4s, Fulvia, Mini, Subaru Impreza); the game then

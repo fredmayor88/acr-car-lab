@@ -57,7 +57,7 @@ Stratos on its default gravel setup (`Gravel · Balanced`) is the reference.
 
 The recordings of 0.7 are kept by the owner outside the repositories (an 82 s gravel drive and
 the 9-minute session above). The fixtures in `test/fixtures/replay-*.bin` are cut from the first,
-except `replay-skoda-still.bin` and `replay-mini-still.bin`, cut from the 2026-12-08 recordings of the Skoda Fabia RS Rally2 and of the Mini Cooper S.
+except `replay-skoda-still.bin`, `replay-mini-still.bin`, `replay-alfa-still.bin`, `replay-fulvia-still.bin` and `replay-alpine-still.bin`, cut from the 2026-12-08 recordings of the Skoda Fabia RS Rally2, the Mini Cooper S, the Alfa Romeo GTA, the Lancia Fulvia (its second drive) and the Alpine A110: each a standstill at a start line.
 
 ## The shared memory
 
@@ -99,7 +99,7 @@ The world is in metres, Y up. Facing along +z, +x is to the left.
 
 | Assumption (ACR 0.7) | Measured | Code that leans on it | `fit.mjs` line |
 |---|---|---|---|
-| `suspensionTravel` is the **spring's compression**: free length + adjuster ring − spring length. It is not the wheel's travel. | At standstill the page's own model (`Axle.forces(...).x` under the recorded wheel load) gives the recorded value within 0.7 mm (gravel default) and 1.3 mm (tarmac default). The other surface's default setup is 43 to 46 mm off. Skoda Fabia RS Rally2 (2026-12-08), with its anti-roll bars counted: within 0.8 mm (gravel default) and 0.3 mm (tarmac default). Fiat 131 Abarth and Mini Cooper S (2026-12-08, tarmac default, the Mini with its own spring rate): `fit.mjs` says fits, 2 mm and 1.7 mm (the mean over the longest stretch under 0.5 km/h, from its first record until the car moves, the settling after the stage starts included). Peugeot 306 Maxi, Peugeot 208 Rally4, Lancia 037 and Fiat 124 Abarth (2026-12-08, tarmac default): fits, 0.3 mm (306, first start; 2.5 mm on its second start), 0.4 mm, 0.6 mm and 0.7 mm. Lancia Delta S4, Audi Quattro, Lancia Delta Integrale, Subaru Impreza and Citroën Xsara WRC (2026-12-08, tarmac default): fits, 1.1 mm, 0.2 mm, 0.5 mm, 0.2 mm and 0.8 mm. Lancia Delta S4 Evo2, Hyundai i20 Rally2, Peugeot 206 WRC and VW Polo R5 (2026-12-08, tarmac default): fits, 1.2 mm, 0.4 mm, 0.2 mm and 0.4 mm. | `js/setups/replay.js`: the travel table, `checkSetup`. | 3 |
+| `suspensionTravel` is the **spring's compression**: free length + adjuster ring − spring length. It is not the wheel's travel. | At standstill the page's own model (`Axle.forces(...).x` under the recorded wheel load) gives the recorded value within 0.7 mm (gravel default) and 1.3 mm (tarmac default). The other surface's default setup is 43 to 46 mm off. Skoda Fabia RS Rally2 (2026-12-08), with its anti-roll bars counted: within 0.8 mm (gravel default) and 0.3 mm (tarmac default). The check reads the **settled end** of the longest stretch under 0.5 km/h: the mean over its last 2 seconds (all of it when it is shorter), because a car can take many seconds to come to rest after the stage starts. A car measured to settle slowly has `settleSeconds` in its `running` numbers (Alpine A110 10, Lancia Fulvia 20): on a shorter standstill the check gives no verdict. Fiat 131 Abarth and Mini Cooper S (2026-12-08, tarmac default, the Mini with its own spring rate): `fit.mjs` says fits, 2 mm and 0.7 mm. Peugeot 306 Maxi, Peugeot 208 Rally4, Lancia 037 and Fiat 124 Abarth (2026-12-08, tarmac default): fits, 0.2 mm (306, first start; 0.1 mm on its second start), 0.2 mm, 0.6 mm and 0.7 mm. Lancia Delta S4, Audi Quattro, Lancia Delta Integrale, Subaru Impreza and Citroën Xsara WRC (2026-12-08, tarmac default): fits, 1.1 mm, 0.3 mm, 0.5 mm, 0.2 mm and 0.8 mm. Lancia Delta S4 Evo2, Hyundai i20 Rally2, Peugeot 206 WRC and VW Polo R5 (2026-12-08, tarmac default): fits, 1.2 mm, 0.4 mm, 0.2 mm and 0.4 mm. Alfa Romeo GTA, Lancia Fulvia (second drive) and Alpine A110 (2026-12-08, tarmac default, with their measured numbers, see "Known, not explained"): fits, 0.9 mm, 0.2 mm and 0.1 mm. (Before the settled end was read, the mean over the whole standstill gave 1.7 mm on the Mini, 0.3 and 2.5 mm on the 306, 0.4 mm on the 208 and 0.2 mm on the Audi.) | `js/setups/replay.js`: the travel table, `checkSetup`. | 3 |
 | `wheelLoad` is in newtons, the force between tyre and ground. It holds the hub's weight too, and at impacts the tyre's damping force. | Standing: 2133, 2208, 3114, 3080 N = 1,074 kg on the four tyres (both stages). | `replay.js`: `checkSetup` takes the hub's weight off; the tyre's squash. | 2 |
 | `wheelsPressure` is in psi and is the setup's pressure at the start (28/28 gravel default, 25/26 tarmac default). | Stratos: as set. Skoda Fabia RS Rally2: its gravel default read 29 / 29 as set. | `replay.js`: the tyre's stiffness. | 2 |
 | The tyre is a spring with damping: `k·s + c·ds/dt = load`, `k = stiffnessDeflated + stiffnessPerPsi × psi` and `c = damping`, all from the game's tyre data. | Fitting `c` freely to a bumpy gravel drive gives the least mismatch at 500 to 750 N·s/m; the data says 500. Scaling `k` gives a shallow least between 0.85 and 1.2. | `replay.js`: the squash (`loaded radius = radius − s`). | 6, 7 |
@@ -107,7 +107,7 @@ The world is in metres, Y up. Facing along +z, +x is to the left.
 | `tyreContactHeading` is a unit vector along the tyre on the ground, pointing **backwards**. | Front wheels follow `steerAngle`; rear wheels stay within 0.7° of the car's direction. | `replay.js`: the front wheels' steering. | 5 |
 | `heading = atan2(−forward.x, forward.z)`, forward being the car's direction on the level. | Against the contact points: within 0.05° at standstill, 95% within 0.4° driving. | `replay.js`: `levelFrame`. | 5 |
 | `pitch` positive is nose up; `roll` positive is left side down. The body's rotation is pitch about x after roll about z. | Standing on a slope: pitch 2.87° on ground 2.82° nose up; roll 2.84° on ground 2.78° left side down. Driving, they agree with the plane through the four wheels to about ±0.2° and ±0.3°. | `replay.js`: `rotation`. | 2, 5 |
-| `steerAngle` is positive to the **right**; between 21° and 35° at the road wheels per unit, depending on the car (about 33° on the Stratos, 26° on the Skoda, 21° on the Citroën Xsara WRC). | r = −0.999 against the wheels' own direction. Skoda Fabia RS Rally2: about −26° of road wheel per unit (−26.4° on gravel, −25.1° on tarmac). Fiat 131 Abarth −26.7° and Mini Cooper S −26.6°. Peugeot 306 Maxi −25.0° (−24.8° on its second start), Peugeot 208 Rally4 −26.3°, Lancia 037 −25.8°, Fiat 124 Abarth −31.3° (2026-12-08, tarmac default). Lancia Delta S4 −27.0°, Audi Quattro −27.0°, Lancia Delta Integrale −27.2°, Subaru Impreza −32.7°, Citroën Xsara WRC −21.2° (2026-12-08, tarmac default). Lancia Delta S4 Evo2 −25.8°, Hyundai i20 Rally2 −22.4°, Peugeot 206 WRC −21.2°, VW Polo R5 −24.3° (2026-12-08, tarmac default). Over the 18 cars of the tarmac recordings of 2026-12-08 the road wheel turns −21.2° to −34.6° per unit. | Nothing reads it for drawing (the wheels' direction is recorded); a test compares. | 5 |
+| `steerAngle` is positive to the **right**; between 21° and 35° at the road wheels per unit, depending on the car (about 33° on the Stratos, 26° on the Skoda, 21° on the Citroën Xsara WRC). | r = −0.999 against the wheels' own direction. Skoda Fabia RS Rally2: about −26° of road wheel per unit (−26.4° on gravel, −25.1° on tarmac). Fiat 131 Abarth −26.7° and Mini Cooper S −26.6°. Peugeot 306 Maxi −25.0° (−24.8° on its second start), Peugeot 208 Rally4 −26.3°, Lancia 037 −25.8°, Fiat 124 Abarth −31.3° (2026-12-08, tarmac default). Lancia Delta S4 −27.0°, Audi Quattro −27.0°, Lancia Delta Integrale −27.2°, Subaru Impreza −32.7°, Citroën Xsara WRC −21.2° (2026-12-08, tarmac default). Lancia Delta S4 Evo2 −25.8°, Hyundai i20 Rally2 −22.4°, Peugeot 206 WRC −21.2°, VW Polo R5 −24.3° (2026-12-08, tarmac default). Alfa Romeo GTA −34.6°, Lancia Fulvia −31.7°, Alpine A110 −31.4° (2026-12-08, tarmac default). Over the 19 cars of the tarmac recordings of 2026-12-08 the road wheel turns −21.2° to −34.6° per unit. | Nothing reads it for drawing (the wheels' direction is recorded); a test compares. | 5 |
 | `velocity` is in the world; its y is the body's vertical speed. | Used only while no wheel has load (a jump): the body's height follows it between the last and the next loaded moment. | `replay.js`: the stretch with no loaded wheel. | (in the tests) |
 
 ### How well the model fits (the baseline to compare an update with)
@@ -138,6 +138,10 @@ Tyre against ground, loaded wheels, above 5 km/h (`fit.mjs` line 4): half the sa
 | Hyundai i20 Rally2, an Alsace stage, tarmac default, soft tarmac tyres | 0.9 mm | 2.7 mm | 5.7 mm |
 | Peugeot 206 WRC, an Alsace stage, tarmac default, soft tarmac tyres | 0.7 mm | 2.3 mm | 4.6 mm |
 | VW Polo R5, an Alsace stage, tarmac default, soft tarmac tyres | 1.0 mm | 3.2 mm | 6.0 mm |
+| Alfa Romeo GTA, an Alsace stage, tarmac default, soft tarmac tyres | 0.5 mm | 2.1 mm | 4.0 mm |
+| Lancia Fulvia, an Alsace stage, tarmac default, soft tarmac tyres (second drive) | 0.9 mm | 3.1 mm | 4.5 mm |
+| Lancia Fulvia, the same (first drive) | 0.9 mm | 3.6 mm | 6.0 mm |
+| Alpine A110, an Alsace stage, tarmac default, soft tarmac tyres, with its measured contact track (without it: 2.0 / 6.6 / 12.0 mm) | 1.5 mm | 3.8 mm | 6.2 mm |
 
 At standstill every wheel is within 0.7 mm. The wheel's travel itself is not an estimate: it comes
 from the recorded spring compression through the car's geometry, exact to 0.1 mm for the setup that
@@ -148,18 +152,28 @@ was driven.
 - About half of the remaining mismatch goes away if pitch and roll may differ from the recorded
   values by 0.15 to 0.3°. Why the recorded angles are that far from the plane through the wheels
   is not known (tried: the order of the two rotations, a time offset of one or two packets).
-- Sideways, the contact point sits 7.5 mm (median) from where the model puts the wheel centre.
-  It does not follow the wheel's lean. Not looked into; it does not enter the heights.
+- Sideways, the contact point sits 7.5 mm (median) from where the model puts the wheel centre on
+  the Stratos. It does not follow the wheel's lean. On other cars the recorded contact points of an
+  axle are further apart or closer together than the data's track (median while driving, per
+  side): Alpine A110 44 / 59 mm wider (front / rear), Fiat 131 Abarth 31 / 46 mm wider, Fiat 124
+  Abarth 8 / 15 mm wider, Mini 5 / 12 mm narrower, Peugeot 208 Rally4 17 / 18 mm narrower, the Alfa
+  Romeo GTA, the Lancia Fulvia and the Audi Quattro within 7 mm. It does enter the heights: a wheel
+  centre placed that far in or out rises and falls by that much times the body's roll. The Alpine's
+  replay puts its wheel centres at the recorded width (`contactTrack`, below). On the other cars
+  the data's track stays; with the recorded width their tyre-against-ground fit would be better
+  too (Fiat 131 Abarth 1.5 / 4.8 / 7.4 mm to 0.6 / 2.7 / 4.4; Mini 0.6 / 2.6 / 4.4 to 0.6 / 2.3 /
+  3.7; Peugeot 208 Rally4 0.7 / 2.9 / 5.8 to 0.5 / 2.0 / 3.7). Nothing found in the game's data
+  says where the wheels run.
 - The game's data does not say which tyres or which setup are on the car. The page asks the user
-  and checks the springs, the rings and the anti-roll bars at standstill (the bars count when the
-  car stands leaning); it cannot see dampers, camber or toe.
+  and checks the springs, the rings and the anti-roll bars at the settled end of a standstill (the
+  bars count when the car stands leaning); it cannot see dampers, camber or toe.
 - The Stratos, the Skoda Fabia RS Rally2, the Fiat 131 Abarth, the Mini Cooper S, the Peugeot 306
   Maxi, the Peugeot 208 Rally4, the Lancia 037, the Fiat 124 Abarth, the Lancia Delta S4, the Audi
   Quattro, the Lancia Delta Integrale, the Subaru Impreza, the Citroën Xsara WRC, the Lancia Delta
-  S4 Evo2, the Hyundai i20 Rally2, the Peugeot 206 WRC and the VW Polo R5 were recorded and pass
-  (17 cars). The Alpine A110, the Alfa Romeo GTA and the Lancia Fulvia were recorded (2026-12-08)
-  and do not pass yet (their items below). Before the replay is offered for another car, one
-  recording of that car on a known setup must pass `fit.mjs` (lines 2 to 5 at least).
+  S4 Evo2, the Hyundai i20 Rally2, the Peugeot 206 WRC, the VW Polo R5, the Alfa Romeo GTA, the
+  Lancia Fulvia and the Alpine A110 were recorded and pass: all 20 cars. The last three pass with
+  numbers measured on their recording (their items below). Before the replay is offered for a new
+  car, one recording of that car on a known setup must pass `fit.mjs` (lines 2 to 5 at least).
 - The two Delta S4s (1986 and Evo2): the game sends `Lancia Delta S4` as `carModel` for both
   (recorded 2026-12-08), so each of the two pages accepts a drive of either car and cannot tell
   them apart. The page's reader finds the same data mass (870.1 kg) and the same `CgLocation`
@@ -169,36 +183,55 @@ was driven.
   page uses its own measured numbers.
 - A car needs time to settle after the stage starts: some are at rest within a second, the cars with
   struts front and rear and both Delta S4s within about 4 seconds, the two Peugeots with a
-  single-joint rear in about 5, the Alpine A110 in about 10, the Lancia Fulvia in about 20. The
-  standstill check takes the mean over the whole standstill. The two Peugeots' rear springs read
+  single-joint rear in about 5, the Alpine A110 in about 10, the Lancia Fulvia in about 20, while
+  the tyres let go of the sideways and lengthways forces they held at the start (the game's
+  per-tyre forces, physics page bytes 608 and 624, fall to about 0 by then). So the setup check
+  reads the last 2 seconds of the standstill, and the Alpine and the Fulvia carry `settleSeconds`
+  (10 and 20): a standstill shorter than that gets no verdict. The two Peugeots' rear springs read
   (306: 39.4 / 45.6 mm in the first second, 42.6 / 48.2 mm from the fifth on; 208: 56.3 / 60.5 mm,
   then 60.4 / 63.7 mm). On the 306's second start the car moved a few centimetres 8 seconds in: its
   rear springs read 61 / 67 mm in the second after that and were back at 43 / 48 mm a second later.
-  The mean over that whole standstill is why the check reads 2.5 mm there against 0.3 mm on the
-  first start. On the Delta S4, the Audi Quattro, the Delta Integrale, the Impreza and the Xsara WRC
-  the largest move after the first second is 0.5 mm.
+  The mean over that whole standstill was why the check read 2.5 mm there against 0.3 mm on the
+  first start; at the settled end it reads 0.1 mm and 0.2 mm. On the Delta S4, the Audi Quattro,
+  the Delta Integrale, the Impreza and the Xsara WRC the largest move after the first second is
+  0.5 mm.
 - Holding the standing car with the brake pedal or with the handbrake makes no difference to the
   check (306 Maxi, same place: 44.4 / 41.4 / 42.6 / 48.2 mm with the brake channel at 1.00,
   44.2 / 41.6 / 42.9 / 48.0 mm on the handbrake with the brake at 0).
-- Alfa Romeo GTA (measured, not solved): at the standstill its rear springs hold about 245 N less per
-  side than the wheel load less the hub. The rear axle's own body weighs 50 kg in the data
-  (`Bodies`, with `IsAxle`), which nothing on the page counts; with half of it taken off each side
-  the model's rear compression is 72.1 mm against 71.9 mm recorded. The setup check says off by
-  10.8 mm until that mass is counted.
-- Lancia Fulvia (measured, not solved): on a second drive (2026-12-08) the car stood for 35
-  seconds. It comes to rest after about 20 seconds: its rear springs read 47.0 / 56.6 mm in the
-  first second, 78.0 / 80.5 mm in the eighth and 79.8 / 80.8 mm from the twentieth on; its front springs
-  read 77.2 / 81.5 mm in the first second and 83.8 / 81.0 mm from the twentieth on. At rest it carries 220.5 kg over its data mass and fuel,
-  62.5 % of the sprung weight in front (its data says 65.4 %). With that weight the model's
-  springs are compressed 84.2 / 83.5 mm (front / rear) against 82.4 / 80.4 mm recorded: 1.8 and
-  3.1 mm more, the same direction as on the Alfa Romeo GTA. Its rear beam axle's body (30 kg in the
-  data) and its front arms (7.5 kg a side) are counted nowhere on the page. `fit.mjs`, which takes
-  the mean over the whole standstill, says off by 7.4 mm.
+- Alfa Romeo GTA (solved by a rule from the data): its rear is a live axle, a body flagged `IsAxle`
+  in the data (50 kg), counted nowhere on the page before. Half of it now rides on each rear tyre,
+  with the hub (`unsprungKg` in `derived.js`); its springs hold the rest. The two springs sit on the
+  axle inboard of the wheels (18 % of the way to the other wheel), so the replay takes each wheel's
+  travel from both springs, and the setup check holds the two springs' mean against the axle's mean
+  load. With its measured weight (246.4 kg, 50.0 % front) the model rests 0.9 mm (front) and 0.4 mm
+  (rear) from the recorded springs; `fit.mjs` says fits, 0.9 mm. Its front springs hold about 63 N
+  a side less than the weight on them (about half its front arms' weight); under 1 mm, so not
+  counted.
+- Lancia Fulvia (measured, not explained): its rear is a live axle too (30 kg, counted the same way).
+  On its second drive (2026-12-08) it stood 35 seconds and came to rest after about 20: its rear
+  springs read 47.0 / 56.6 mm in the first second, 78.0 / 80.5 mm in the eighth and 79.8 / 80.8 mm
+  from the twentieth on. Settled, it carries 220.5 kg over its data mass and fuel, 64.7 % of the
+  weight on the springs in front (its data says 65.4 %). Its springs still hold 47 N a side less
+  (front) and 90 N more (rear) than the weight on them; that is a measured number, `springExtraN`,
+  in its `running` numbers: the force at the wheel the page's model needs for the recorded mean
+  compression, less that weight, over the last 2 seconds before the car moves. With it the model
+  rests within 0.1 mm of the recording; `fit.mjs` says fits, 0.2 mm. Not explained: what in the game
+  makes that force; and why its rear wheels' loads differ by 130 N while its two springs differ by
+  about 20 N (the check uses the axle's mean for that reason). Its first drive pulled away after 8
+  seconds: the check gives it no verdict (`settleSeconds` 20).
 - Alpine A110 (measured, not explained): settled (after about 10 s), its rear springs (swing axles)
-  give about 18 % more force at the wheel than the wheel load less the hub; its front fits within 1 %.
-  The rear suspensions of the Peugeot 306 Maxi, the Peugeot 208 Rally4 and the Mini have a single
-  joint in the data like the Alpine's, and those three fit; so the single joint alone does not
-  explain the Alpine.
+  hold 367 N a side more than the weight on them (5.8 mm more compression than that weight
+  explains), measured as on the Fulvia (`springExtraN`); its front fits within 0.2 mm and has none.
+  367 N is close to its rear hub's weight (38.9 kg, 382 N), as if the springs carried the hub too;
+  not checked. The rear suspensions of the Peugeot 306 Maxi, the Peugeot 208 Rally4 and the Mini
+  have a single joint in the data like the Alpine's, and those three fit without such a number. Its
+  recorded contact points run 88 mm (front) and 118 mm (rear) wider than its data's track (1.276 and
+  1.255 m): the replay puts its wheel centres at the recorded width, 1.364 and 1.373 m
+  (`contactTrack`, the median over the drive's records with load on both wheels; 1.368 and 1.373
+  standing); the rest of the page keeps the data's track. Without it the tyre-against-ground fit is
+  2.0 / 6.6 / 12.0 mm; with it 1.5 / 3.8 / 6.2. Not explained: why the springs hold more, and why
+  the wheels run wider than the data says. Its measured weight is 243.4 kg, 40.7 % front (its data
+  says 37.5 %); at that weight its front rides at 0.999 Hz on its gravel and snow defaults.
 
 ## What comes from the game's files and code
 
@@ -281,9 +314,9 @@ too (`ksPhysicsAC/CustomSuspension.cpp`).
 |---|---|---|
 | Hardpoints are in metres, relative to the wheel centre at the design position: x inboard, y up, z forward. | `js/setups/kinematics.js`, `js/setups/view3d.js`. | Drive: `fit.mjs` lines 3 and 4 (a changed frame breaks the travel and the heights). |
 | Joint types: 0 disabled, 1 distance (a rod), 2 hinge, 3 fixed, 4 slider, 5 ball. An empty first body is the car, an empty second body the hub. | `kinematics.js` (`Corner`). | Rebuild (the enum's names are in the exe: `ECustomSuspensionJointType`), then `test/setupsAllCars.test.js`: every car's geometry must still solve. |
-| A body flagged `IsAxle` is one live axle for both wheels (Alfa GTA rear, Fulvia rear). Its joints marked `IsSymmetrical` exist on both sides, the others once. | `kinematics.js`. | `test/setupsAllCars.test.js`. Never checked in the running game. |
-| Pitman steering data (Alfa, Fiat 124, Fulvia fronts) only moves the steering rod's inner end with the steering. | Nothing (the page draws the car straight; the replay takes the wheels' direction from the recording). | Matters when the replay is offered for the Alfa GTA or the Fulvia. |
-| The hubs sit at (± track / 2, `BaseY`, the axle's z) in the body's frame, whose origin is the centre of gravity. | `js/setups/derived.js` (ride height), `view3d.js`, `js/setups/replay.js` (the body's pose). | Drive: `fit.mjs` line 4. |
+| A body flagged `IsAxle` is one live axle for both wheels (Alfa GTA rear, Fulvia rear). Its joints marked `IsSymmetrical` exist on both sides, the others once. Half its mass rides on each wheel's tyre, with the hub; its springs hold the rest. | `kinematics.js`; `derived.js` (`unsprungKg`); `replay.js` (each wheel's travel from both springs, the check against the axle's mean). | Drive: `fit.mjs` lines 3 and 4 on the Alfa GTA and the Fulvia (2026-12-08). |
+| Pitman steering data (Alfa, Fiat 124, Fulvia fronts) only moves the steering rod's inner end with the steering. | Nothing (the page draws the car straight; the replay takes the wheels' direction from the recording). | Drive: `fit.mjs` line 5 (the front wheels' steering) on the three cars, 2026-12-08. |
+| The hubs sit at (± track / 2, `BaseY`, the axle's z) in the body's frame, whose origin is the centre of gravity. | `js/setups/derived.js` (ride height), `view3d.js`, `js/setups/replay.js` (the body's pose; on the Alpine A110 the measured `contactTrack` in place of the track). | Drive: `fit.mjs` line 4. The recorded contact points do not always agree with the track ("Known, not explained"). |
 | Bump stop gaps, the rubber's data and how each stop is mounted (`OnDamper`, `OnSpring`, `Custom`; a droop stop with `BpDnRetainer` is a strap). Which cars have custom stops: Alfa GTA, Alpine A110, Fiat 124, Fulvia, Mini. | `derived.js` (the stops), `js/setups/dynamics.js`. | Rebuild for the data. How they work: next table. |
 
 ### What the game does with the setup values (read from `acr.exe`)
@@ -304,10 +337,10 @@ too (`ksPhysicsAC/CustomSuspension.cpp`).
 
 | Assumption (ACR 0.7) | Code that leans on it | Check |
 |---|---|---|
-| The running car weighs its data mass + its fuel (litres × 0.74 kg/l) + **230.7 kg** more (crew and the rest; measured on the Stratos). The springs hold that less the four hubs, split by `CgLocation`. Stratos: 822.1 + 34.0 + 230.7 − 164.8 = 922 kg on the springs, 41.2% front. The Skoda Fabia RS Rally2 (it stores no fuel) runs at its data mass + **322.8 kg**, with 55.6% of the sprung weight in front (measured; its data says 56.7%): the recorded wheel loads at six standstills on two surfaces (2026-12-08), less the hubs, over the cosine of the slope, give 3,348.7 N on each front spring and 2,677.3 N on each rear one. The Fiat 131 Abarth runs at its data mass + **268.4 kg** with 52.0% in front (its data says 53.7%), the Mini Cooper S at its data mass + **193.8 kg** with 60.3% in front (its data says 62.6%), each from one standstill on an Alsace tarmac stage (2026-12-08). The page's own simulation puts the body's centre of gravity where the measured loads balance, not at the data's `CgLocation`, on a car with a measured split. The other cars in the table "Cars measured in the running game" below were measured the same way. The 3 other cars are taken at 230.7 kg and their data's split, unmeasured. | `derived.js` (`CREW_KG`, `sprungLoads`); the measured numbers are `car.running` in each car's `setups-data/<slug>.game.json`, from the `RUNNING` table of `tools/build_setups_game.mjs`. | **Drive**: `fit.mjs` line 2. The page's model puts 1,086.8 kg on the Stratos's four tyres; the recorded wheel loads add up to 1,074 kg (1.2% less, not explained). A larger gap after an update means the mass, the fuel or the crew changed. |
-| On its default setup the Stratos rests at the design position (springs compressed by exactly the ring). On its Tarmac default the Skoda Fabia RS Rally2 rests within 0.5 mm of the design position (recorded compression 63.2 / 56.2 mm, rings 63 / 56 mm). The Fiat 131 Abarth and the Mini Cooper S do not rest at the design position on their Tarmac default (Fiat: 71.5 / 97.6 mm of spring compression with rings of 17 / 45 mm; Mini: 16.3 / 10.9 mm). The Peugeot 306 Maxi, the Peugeot 208 Rally4, the Lancia 037 and the Fiat 124 Abarth were recorded at rest on their Tarmac default (2026-12-08), spring compression against the rings: 306 42.9 / 45.4 mm, rings 42.5 / 44.5; 208 66.4 / 62.1, rings 66 / 62; 037 43.9 / 67.4, rings 43 / 67; 124 35.1 / 45.9, rings 35 / 45. These four rest within 1 mm of the design position on their Tarmac default, like the Stratos and the Skoda. The Lancia Delta S4, the Audi Quattro, the Lancia Delta Integrale, the Subaru Impreza and the Citroën Xsara WRC were recorded the same way (2026-12-08, Tarmac default), spring compression against the rings: S4 43.2 / 60.8 mm, rings 43 / 60; Audi 71.9 / 48.9, rings 71 / 49; Integrale 55.9 / 48.6, rings 55 / 48; Impreza 62.4 / 51.7, rings 62 / 51; Xsara 76.7 / 57.7, rings 76 / 57. All five rest within 1 mm of the design position on their Tarmac default. The Lancia Delta S4 Evo2, the Hyundai i20 Rally2, the Peugeot 206 WRC and the VW Polo R5 were recorded the same way (2026-12-08, Tarmac default): Evo2 46.0 / 57.7 mm, rings 45 / 57; i20 73.2 / 59.6, rings 72 / 58; 206 61.3 / 61.2, rings 61 / 61; Polo 64.2 / 50.1, rings 63 / 49. These four rest within 1.6 mm of the design position on their Tarmac default. So of the 17 measured cars, 15 rest within 1.6 mm of the design position on their Tarmac default (13 of them within 1 mm), not the Fiat 131 and the Mini. | The 230.7 kg above was worked out from this. | Drive: `fit.mjs` line 3 on the tarmac default. |
+| The running car weighs its data mass + its fuel (litres × 0.74 kg/l) + **230.7 kg** more (crew and the rest; measured on the Stratos). The springs hold that less the four hubs, split by `CgLocation`. Stratos: 822.1 + 34.0 + 230.7 − 164.8 = 922 kg on the springs, 41.2% front. The Skoda Fabia RS Rally2 (it stores no fuel) runs at its data mass + **322.8 kg**, with 55.6% of the sprung weight in front (measured; its data says 56.7%): the recorded wheel loads at six standstills on two surfaces (2026-12-08), less the hubs, over the cosine of the slope, give 3,348.7 N on each front spring and 2,677.3 N on each rear one. The Fiat 131 Abarth runs at its data mass + **268.4 kg** with 52.0% in front (its data says 53.7%), the Mini Cooper S at its data mass + **193.8 kg** with 60.3% in front (its data says 62.6%), each from one standstill on an Alsace tarmac stage (2026-12-08). The page's own simulation puts the body's centre of gravity where the measured loads balance, not at the data's `CgLocation`, on a car with a measured split. The other cars in the table "Cars measured in the running game" below were measured the same way. Only the Stratos has no measured numbers of its own: it is taken at 230.7 kg and its data's split. On the Alfa Romeo GTA and the Lancia Fulvia the front share is of the weight on the springs, the hubs and half the live rear axle taken off. Two cars' springs hold a measured force more or less than the weight on them (`springExtraN`: the Fulvia, the Alpine A110; see "Known, not explained"). | `derived.js` (`CREW_KG`, `sprungLoads`); the measured numbers are `car.running` in each car's `setups-data/<slug>.game.json`, from the `RUNNING` table of `tools/build_setups_game.mjs`. | **Drive**: `fit.mjs` line 2. The page's model puts 1,086.8 kg on the Stratos's four tyres; the recorded wheel loads add up to 1,074 kg (1.2% less, not explained). A larger gap after an update means the mass, the fuel or the crew changed. |
+| On its default setup the Stratos rests at the design position (springs compressed by exactly the ring). On its Tarmac default the Skoda Fabia RS Rally2 rests within 0.5 mm of the design position (recorded compression 63.2 / 56.2 mm, rings 63 / 56 mm). The Fiat 131 Abarth and the Mini Cooper S do not rest at the design position on their Tarmac default (Fiat: 71.5 / 97.6 mm of spring compression with rings of 17 / 45 mm; Mini: 16.3 / 10.9 mm). The Peugeot 306 Maxi, the Peugeot 208 Rally4, the Lancia 037 and the Fiat 124 Abarth were recorded at rest on their Tarmac default (2026-12-08), spring compression against the rings: 306 42.9 / 45.4 mm, rings 42.5 / 44.5; 208 66.4 / 62.1, rings 66 / 62; 037 43.9 / 67.4, rings 43 / 67; 124 35.1 / 45.9, rings 35 / 45. These four rest within 1 mm of the design position on their Tarmac default, like the Stratos and the Skoda. The Lancia Delta S4, the Audi Quattro, the Lancia Delta Integrale, the Subaru Impreza and the Citroën Xsara WRC were recorded the same way (2026-12-08, Tarmac default), spring compression against the rings: S4 43.2 / 60.8 mm, rings 43 / 60; Audi 71.9 / 48.9, rings 71 / 49; Integrale 55.9 / 48.6, rings 55 / 48; Impreza 62.4 / 51.7, rings 62 / 51; Xsara 76.7 / 57.7, rings 76 / 57. All five rest within 1 mm of the design position on their Tarmac default. The Lancia Delta S4 Evo2, the Hyundai i20 Rally2, the Peugeot 206 WRC and the VW Polo R5 were recorded the same way (2026-12-08, Tarmac default): Evo2 46.0 / 57.7 mm, rings 45 / 57; i20 73.2 / 59.6, rings 72 / 58; 206 61.3 / 61.2, rings 61 / 61; Polo 64.2 / 50.1, rings 63 / 49. These four rest within 1.6 mm of the design position on their Tarmac default. The Alfa Romeo GTA, the Lancia Fulvia and the Alpine A110 were recorded the same way (2026-12-08, Tarmac default; the Fulvia settled, on its second drive): Alfa 25.0 / 71.9 mm, rings 23.3 / 71.1; Fulvia 82.4 / 80.4, rings 61 / 52; Alpine 25.4 / 40.0, rings 19 / 25. So of the 20 measured cars, 16 rest within 1.7 mm of the design position on their Tarmac default (13 of them within 1 mm), not the Fiat 131, the Mini, the Fulvia and the Alpine. | The 230.7 kg above was worked out from this. | Drive: `fit.mjs` line 3 on the tarmac default. |
 | Each car's hub data holds its Tarmac default's spring and ring, except the Alpine A110 and the Fiat 131 (their Gravel default's). | Nothing directly (the page reads each setup's own values). It explains why those two cars' pictures sit lower. | Rebuild: `all_cars.mjs`. |
-| **For the 3 cars without the replay the page's rest position does not match the recording** (each on its Tarmac default, 2026-12-08; spring compression at rest, front / rear, the page's model against the recording): Alpine A110 23.0 / 35.3 mm against 25.4 / 39.9 mm; Alfa Romeo GTA 27.3 / 75.5 mm against 25.0 / 71.9 mm; Lancia Fulvia 87.5 / 77.6 mm against 82.4 / 80.4 mm. The page takes these three at 230.7 kg and their data's split. The model puts the Fulvia 38 / 26 mm below the design position on its Tarmac default, on the bump rubber; the recording agrees that it sits far below it (its springs are compressed 21 / 28 mm more than their rings of 61 / 52 mm). The Mini was recorded: at rest on its Tarmac default its springs are compressed 16.3 mm in front and 10.9 mm at the rear (rings 12 and 10 mm), which the model puts at about 23 mm and about 5 mm of wheel travel past the design position, the front just touching its bump rubbers. | `derived.js`; the pages of those cars. | Drive that car on its default setup and run `fit.mjs` (lines 2 and 3). Recorded on all 20 cars (2026-12-08); the 17 that offer the replay fit. |
+| **The page's rest position against the recording, on the last three cars measured** (each on its Tarmac default, 2026-12-08; spring compression at rest, front / rear, the page's model against the recording): Alpine A110 25.6 / 40.0 mm against 25.4 / 40.0 mm; Alfa Romeo GTA 25.9 / 72.3 mm against 25.0 / 71.9 mm; Lancia Fulvia 82.4 / 80.4 mm against 82.4 / 80.4 mm. Before their measured numbers went in (230.7 kg, their data's split, no live axle counted) the model gave 23.0 / 35.3, 27.3 / 75.5 and 87.5 / 77.6 mm. The model now puts the Fulvia 30 / 29 mm of wheel travel below the design position on its Tarmac default, 6 mm clear of its front bump rubbers; the recording agrees that it sits far below it (its springs are compressed 21 / 28 mm more than their rings of 61 / 52 mm). The Mini was recorded: at rest on its Tarmac default its springs are compressed 16.3 mm in front and 10.9 mm at the rear (rings 12 and 10 mm), which the model puts at about 23 mm and about 5 mm of wheel travel past the design position, the front just touching its bump rubbers. | `derived.js`; the pages of those cars. | Drive that car on its default setup and run `fit.mjs` (lines 2 and 3). Recorded on all 20 cars (2026-12-08); all 20 offer the replay and fit. |
 | The body is two masses joined by a flex spring; two more masses are added when set and are not in the total. | Nothing (the page's body is rigid). | Code. Could explain the 1.2% above. |
 
 ### Cars measured in the running game
@@ -334,6 +367,9 @@ weight, against the share its data gives.
 | Hyundai i20 Rally2 | 316.9 | 55.1 % | 55.8 % | The same. |
 | Peugeot 206 WRC | 286.8 | 57.5 % | 58.1 % | The same. |
 | VW Polo R5 | 314.1 | 56.9 % | 57.7 % | The same. |
+| Alfa Romeo GTA | 246.4 | 50.0 % | 50.2 % | The same. The share is of the weight on the springs, the hubs and half the live rear axle (50 kg) taken off. |
+| Lancia Fulvia | 220.5 | 64.7 % | 65.4 % | Its second drive: the last 2 seconds of a 35-second standstill, once settled. The share as on the Alfa (live rear axle, 30 kg). Also `springExtraN` and `settleSeconds`. |
+| Alpine A110 | 243.4 | 40.7 % | 37.5 % | The last 2 seconds of a 28-second standstill, once settled. Also `springExtraN`, `settleSeconds` and `contactTrack`. |
 
 ### Class defaults (written into the site's code by hand)
 
@@ -414,8 +450,9 @@ the game, and see the setup in the list; then, with the game running, confirm th
 | Game version | Date | Who checked what |
 |---|---|---|
 | 0.7 | 2026-11-28 to 2026-12-07 | Everything in this file. Files and code: read between 2026-11-28 and 2026-12-01; the rebuild steps run again on 2026-12-07 (schemas identical). Running game: two recordings of the Stratos on 2026-12-06 and 2026-12-07 (gravel default on Greece Loutraki; the session with pause, restart, menu, a finished tarmac stage and the game's replay). |
-| 0.7 | 2026-12-08 | One recording of five cars on their Tarmac default (an Alsace stage): the Fiat 131 Abarth and the Mini Cooper S pass `fit.mjs` lines 2 to 5 (fits by 2 mm and 1.7 mm) and get their running weight and front share; the Alpine A110, the Alfa Romeo GTA and the Lancia Fulvia do not pass yet (Known, not explained). |
+| 0.7 | 2026-12-08 | One recording of five cars on their Tarmac default (an Alsace stage): the Fiat 131 Abarth and the Mini Cooper S pass `fit.mjs` lines 2 to 5 (fits by 2 mm and 1.7 mm) and get their running weight and front share; the Alpine A110, the Alfa Romeo GTA and the Lancia Fulvia do not pass yet (they pass since the last row). |
 | 0.7 | 2026-12-08 | One more recording: four cars on their Tarmac default (an Alsace stage), the Peugeot 306 Maxi (two starts), the Peugeot 208 Rally4, the Lancia 037 and the Fiat 124 Abarth. It checked `fit.mjs` lines 2 to 5 for them (the setup check fits by 0.3 mm and 2.5 mm, 0.4 mm, 0.6 mm and 0.7 mm), each car's running weight and front share, and its rest at the design position on the Tarmac default. |
 | 0.7 | 2026-12-08 | The same recording continued: five more cars on their Tarmac default (an Alsace stage), the Lancia Delta S4, the Audi Quattro, the Lancia Delta Integrale, the Subaru Impreza and the Citroën Xsara WRC. It checked `fit.mjs` lines 2 to 5 for them (the setup check fits by 1.1 mm, 0.2 mm, 0.5 mm, 0.2 mm and 0.8 mm), each car's running weight and front share, and its rest at the design position on the Tarmac default. |
-| 0.7 | 2026-12-08 | The same recording continued: the last four cars on their Tarmac default (an Alsace stage), the Lancia Delta S4 Evo2, the Hyundai i20 Rally2, the Peugeot 206 WRC and the VW Polo R5, and the Lancia Fulvia a second time. It checked `fit.mjs` lines 2 to 5 for the four (the setup check fits by 1.2 mm, 0.4 mm, 0.2 mm and 0.4 mm), each car's running weight and front share, its rest at the design position on the Tarmac default, and that the game sends the same `carModel` for both Delta S4s. The Fulvia, standing 35 seconds, came to rest after about 20 and still does not pass (off by 7.4 mm). |
+| 0.7 | 2026-12-08 | The same recording continued: the last four cars on their Tarmac default (an Alsace stage), the Lancia Delta S4 Evo2, the Hyundai i20 Rally2, the Peugeot 206 WRC and the VW Polo R5, and the Lancia Fulvia a second time. It checked `fit.mjs` lines 2 to 5 for the four (the setup check fits by 1.2 mm, 0.4 mm, 0.2 mm and 0.4 mm), each car's running weight and front share, its rest at the design position on the Tarmac default, and that the game sends the same `carModel` for both Delta S4s. The Fulvia, standing 35 seconds, came to rest after about 20 and still does not pass (off by 7.4 mm; it passes since the last row). |
 | 0.7 | 2026-12-08 | One recording of the Skoda Fabia RS Rally2: gravel default on Greece Loutraki, tarmac default on an Alsace stage. It checked `fit.mjs` lines 2 to 5 for that car (the setup check fits by 0.8 mm on gravel and 0.3 mm on tarmac once the anti-roll bars are counted), the anti-roll bar's static force, the car's running weight and front share, and its rest at the design position on the Tarmac default. |
+| 0.7 | 2026-12-08 | No new recording: the recordings of 2026-12-08 read again for the Alfa Romeo GTA, the Lancia Fulvia (second drive) and the Alpine A110. The setup check now reads the settled end of a standstill (`fit.mjs` line 3 on the 17 other cars stays "fits" and gets worse on one car only, by 0.1 mm; line 4 does not move). A live axle's own body is counted; measured numbers for the three cars (running weight, `springExtraN`, `settleSeconds`, the Alpine's `contactTrack`). All three pass `fit.mjs` lines 2 to 5 and offer the replay: all 20 cars do. |
