@@ -1035,7 +1035,7 @@ test('drive round 33: the table of values has its own help, kept apart from the 
   assert.deepEqual(rest, ["These values are worked out from the car's data and the setup selected here, for the car at rest or as you drag its suspension."]);
   assert.deepEqual(drive, ['In a replay the game recorded two of these values: how far each spring is compressed, and the load on each tyre.',
     'The rest is worked out from them with the setup selected here: the travel from rest, the spring force, the stops and the anti-roll bars. They are right only with the setup you drove.']);
-  assert.deepEqual(common, ['Suspension: how far the wheel has moved from where it rests.',
+  assert.deepEqual(common, ['Suspension: how far the wheel has moved from where it rests. + means compressed, − means extended.',
     "Spring force: the force of the spring at the wheel. The suspension's levers are taken into account: it is the force in the spring itself × the motion ratio.",
     'Tyre: the load on the tyre, and how far that load squashes it.',
     'Stops: the force of a rubber bump stop or droop stop at the wheel. The levers are taken into account as for the spring force.',
@@ -1087,14 +1087,42 @@ test('drive round 34: the table of values is right-aligned in its four value col
   assert.equal(widths[0], 12, 'the names column as before');
   // each value column holds its longest text (heads included) and 12 px of gap before it (at 6 px per ch at least)
   const longest = [
-    ['Suspension', 'at rest', '9 mm extended', '100 mm compressed'],
+    ['Suspension', '0 mm', '−15 mm', '+100 mm'],
     ['Spring force', '344 kg', '12.00 kN'],
     ['Tyre: load, squash', '212 kg, 8.6 mm', '12.00 kN, 50.0 mm', 'in the air'],
     ['Stops', 'bump 950 kg', 'droop 11.66 kN', '—'],
   ].map(col => Math.max(...col.map(s => s.length)));
-  assert.deepEqual(longest, [17, 12, 18, 14]);
+  assert.deepEqual(longest, [10, 12, 18, 14]);
   longest.forEach((len, k) => assert.ok((widths[k + 1] - len) * 6 >= 12, `column ${k + 2}: ${widths[k + 1]}ch for ${len} characters`));
-  assert.match(src, /h\('colgroup', \{\}, \.\.\.\['12ch', '19ch', '14ch', '20ch', '16ch'\]/);
+  // round 60: the Suspension column is as narrow as its head, "Suspension", and the 2ch of gap; the others keep their widths
+  assert.equal(widths[1], longest[0] + 2, 'the Suspension column: its head and the gap, no more');
+  assert.match(src, /h\('colgroup', \{\}, \.\.\.\['12ch', '12ch', '14ch', '20ch', '16ch'\]/);
+  assert.match(css, /\.simtable\{[^}]*width:74ch/, 'the panel narrower by the 7ch the column lost (was 81ch)');
+});
+
+test('drive round 60: the Suspension cell is a signed number of whole millimetres', () => {
+  const t = body('travelText');
+  const travelText = new Function('signed', `${t}\nreturn travelText;`)(
+    new Function(`${src.slice(src.indexOf('const signed = '), src.indexOf('\n};\n', src.indexOf('const signed = ')) + 3)}\nreturn signed;`)());
+  // compressed is +, extended is − (U+2212, as in the page's −2 s), whole millimetres as before
+  assert.equal(travelText(48), '+48 mm');
+  assert.equal(travelText(-15), '−15 mm');
+  assert.equal(travelText(47.6), '+48 mm');
+  assert.equal(travelText(-15.4), '−15 mm');
+  assert.equal(travelText(100), '+100 mm');
+  // within 0.5 mm of rest: 0 mm, never +0 or −0
+  assert.equal(travelText(0), '0 mm');
+  assert.equal(travelText(0.4), '0 mm');
+  assert.equal(travelText(-0.4), '0 mm');
+  assert.equal(travelText(-0), '0 mm');
+  assert.equal(travelText(0.5), '+1 mm');
+  assert.equal(travelText(-0.5), '−1 mm');
+  for (let d = -3; d <= 3; d += 0.01) assert.doesNotMatch(travelText(d), /^[+−±]0 /, `${d}`);
+  // the cell is filled with it, from the travel in metres; the old words are gone
+  const r = body('renderReadout');
+  assert.match(r, /const travel = travelText\(c\.fromRest \* 1000\);/);
+  assert.ok(r.includes("h('th', {}, name), h('td', {}, travel),"), 'in the Suspension cell');
+  for (const gone of ["'at rest'", 'mm compressed', "'compressed' : 'extended'"]) assert.ok(!src.includes(gone), gone);
 });
 
 test('drive round 35: room around the table\'s ? and before the travel bars', () => {
@@ -1136,7 +1164,7 @@ test('drive round 36: the tyre\'s load and squash each line up, inside the one c
   const w = Number(sq[1].match(/width:(\d+)ch/)[1]);
   assert.ok(w >= '50.0 mm'.length, `${w}ch holds 50.0 mm`);
   // the longest tyre text, "12.00 kN, " plus the squash's place, fits the column (20ch)
-  const col = Number(src.match(/\['12ch', '19ch', '14ch', '(\d+)ch', '16ch'\]/)[1]);
+  const col = Number(src.match(/\['12ch', '12ch', '14ch', '(\d+)ch', '16ch'\]/)[1]);
   assert.ok('12.00 kN, '.length + w <= col, 'the longest tyre text fits its column');
   assert.ok(col - ('12.00 kN, '.length + w) >= 0);
   assert.match(css, /\.simtable \.air\{/, 'in the air keeps its colour rule');

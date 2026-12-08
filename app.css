@@ -479,7 +479,7 @@ a.act{text-decoration:none}
 
 .viewctl .pushbtn[aria-pressed="true"]{color:var(--accent-text);border-color:var(--accent);background:var(--accent-wash)}
 .simhint{margin:0 0 6px}
-.simtable{border-collapse:collapse;font:11.5px "SF Mono",Menlo,Consolas,monospace;color:var(--fg);table-layout:fixed;width:81ch}
+.simtable{border-collapse:collapse;font:11.5px "SF Mono",Menlo,Consolas,monospace;color:var(--fg);table-layout:fixed;width:74ch}
 .simtable th,.simtable td{padding:1px 8px 1px 0;text-align:left;font-weight:400;white-space:nowrap;overflow:hidden}
 /* the four value columns are right-aligned, heads and values on one line at the right; each column is its longest text
    plus 2ch (12.6 px) of gap, so no padding on that side. Specificity (0,2,1) / (0,2,2) over `.simtable th,.simtable td` (0,1,1) */
@@ -668,7 +668,7 @@ body.vresizing,body.vresizing *{cursor:ns-resize !important;user-select:none}
 .replaydash>div{display:flex;justify-content:space-between;gap:14px}
 .replaydash .v{font:12px "SF Mono",Menlo,Consolas,monospace;color:var(--fg-strong);text-align:right;min-width:9ch}
 /* the map of the line driven: top right, under the row of view buttons. On a narrow view the readout
-   (top left, 77ch wide) would reach under it, so there it sits in the bottom left corner, which is free
+   (top left, 74ch wide) would reach under it, so there it sits in the bottom left corner, which is free
    while a run is loaded (the push and pull help is off) */
 .viewstage{container-type:inline-size}
 .replaymapbox{position:relative;width:150px;height:150px}

@@ -1002,7 +1002,7 @@ const READOUT_HELP_FIRST = {
     "The rest is worked out from them with the setup selected here: the travel from rest, the spring force, the stops and the anti-roll bars. They are right only with the setup you drove."],
 };
 const READOUT_HELP_COMMON = [
-  "Suspension: how far the wheel has moved from where it rests.",
+  "Suspension: how far the wheel has moved from where it rests. + means compressed, − means extended.",
   "Spring force: the force of the spring at the wheel. The suspension's levers are taken into account: it is the force in the spring itself × the motion ratio.",
   "Tyre: the load on the tyre, and how far that load squashes it.",
   "Stops: the force of a rubber bump stop or droop stop at the wheel. The levers are taken into account as for the spring force.",
@@ -1019,6 +1019,12 @@ function syncReadoutHelp() {
   if (readoutHelpMode === mode) return;
   readoutHelpMode = mode;
   $('#readout-help').replaceChildren(...[...READOUT_HELP_FIRST[mode], ...READOUT_HELP_COMMON].map(t => h('p', {}, t)));
+}
+
+/** The Suspension cell: how far the wheel has moved from rest, d in mm (more than 0: compressed). Whole millimetres with
+ *  a sign, "+48 mm" compressed and "−15 mm" extended; "0 mm" within 0.5 mm of rest, so never "+0" or "−0". */
+function travelText(d) {
+  return Math.abs(d) < 0.5 ? '0 mm' : `${signed(d)} mm`;
 }
 
 function renderReadout(snap, arb) {
@@ -1043,10 +1049,9 @@ function renderReadout(snap, arb) {
   const force = f => (inKN ? `${(f / 1000).toFixed(2)} kN` : `${Math.round(f / 9.81)} kg`);
   const kn = f => force(Math.abs(f));
   const row = c => {
-    const d = c.fromRest * 1000;
     // +x is the car's left (z forward, y up, seen through this projection): side +1 is the left
     const name = `${c.w === 'front' ? 'Front' : 'Rear'} ${c.side > 0 ? 'left' : 'right'}`;
-    const travel = Math.abs(d) < 0.5 ? 'at rest' : `${Math.abs(d).toFixed(0)} mm ${d > 0 ? 'compressed' : 'extended'}`;
+    const travel = travelText(c.fromRest * 1000);
     // what the rubber stops carry (under 5 N: not touching, as far as anyone can tell)
     const stop = c.stops?.bump > 5 ? `bump ${kn(c.stops.bump)}` : c.stops?.droop > 5 ? `droop ${kn(c.stops.droop)}` : '';
     // the squash has its own fixed, right-aligned place, so the loads line up too; the cell's text is as ever "175 kg, 9.4 mm"
@@ -1075,9 +1080,9 @@ function renderReadout(snap, arb) {
   box.classList.toggle('offsetup', Boolean(warn));
   box.replaceChildren(...(warn ? [h('p', { class: 'readwarn bad' }, warn)] : []), h('div', { class: 'readrow' },
     h('div', {}, h('table', { class: 'simtable' },
-      // fixed widths, wide enough for the longest values ("100 mm compressed", "12.00 kN, 50.0 mm",
+      // fixed widths, wide enough for the longest texts (the head "Suspension" over "+100 mm", "12.00 kN, 50.0 mm",
       // "droop 11.66 kN"), so the panel keeps its size as the numbers change
-      h('colgroup', {}, ...['12ch', '19ch', '14ch', '20ch', '16ch'].map(w => h('col', { style: `width:${w}` }))),
+      h('colgroup', {}, ...['12ch', '12ch', '14ch', '20ch', '16ch'].map(w => h('col', { style: `width:${w}` }))),
       h('thead', {}, h('tr', {}, h('th', {}, ''), h('th', {}, 'Suspension'), h('th', {}, 'Spring force'), h('th', {}, 'Tyre: load, squash'), h('th', {}, 'Stops'))),
       h('tbody', {}, ...order.map(([w, side]) => row(snap.find(c => c.w === w && c.side === side))))),
       h('p', { class: 'arbline' }, `Anti-roll bars: front ${kn(arb.front)}, rear ${kn(arb.rear)}`)),
