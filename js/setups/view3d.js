@@ -18,6 +18,9 @@ const VIEWS = {
   rear: { yaw: Math.PI, pitch: 0.06 },
 };
 
+const DIST = 5; // the camera's distance when the view opens and after 3D, Front and Side (m)
+const DIST_TOP = 5.4; // the Top view looks from a little further
+
 function rotY(a) { const c = Math.cos(a), s = Math.sin(a); return p => [c * p[0] + s * p[2], p[1], -s * p[0] + c * p[2]]; }
 function rotZ(a) { const c = Math.cos(a), s = Math.sin(a); return p => [c * p[0] - s * p[1], s * p[0] + c * p[1], p[2]]; }
 
@@ -25,7 +28,7 @@ export class View3D {
   constructor(canvas, { onChange } = {}) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
-    this.cam = { ...VIEWS.three, dist: 4.3 };
+    this.cam = { ...VIEWS.three, dist: DIST };
     this.scene = null;
     this.exaggerate = 1;
     this.showTyres = true; // false: the tyres are left out (rims, discs and the rest stay)
@@ -51,7 +54,7 @@ export class View3D {
 
   setView(name) {
     Object.assign(this.cam, VIEWS[name]);
-    this.cam.dist = name === 'top' ? 5.4 : 4.3;
+    this.cam.dist = name === 'top' ? DIST_TOP : DIST;
     this.pan = [0, 0, 0];
     this.draw();
   }
