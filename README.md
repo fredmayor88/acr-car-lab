@@ -79,6 +79,17 @@ checked against the running game; what differs on the other cars is listed under
   which the game also accepts. It adds the setup to `CarSetupsDataSaveSlot.sav` as a new entry;
   nothing already in the file changes. The page then shows the setup just saved (its values are
   no longer unsaved changes).
+- **Share setup:** a button beside **Save setup…**, whenever a setup is shown; it needs no companion app and works
+  while a drive is loaded. It copies a link that holds the setup on screen: its name, surface, tyres and every value,
+  unsaved changes included. All of it is after the `#`, so none of it is sent to the server. Opening the link shows that
+  setup first in the list, marked "From a link", for as long as the page is open; it can be edited and saved into the
+  game like your own setups, and after a reload it is there if it was the setup on screen. A visit that opens on a link
+  does not load the drive kept from last time (it is there again on the next visit). The link is read like a drive
+  file's setup: a value the car would not take on that surface becomes the default's, tyres the car does not have
+  become the surface's own, and a link that holds no setup for this car says so. Each setting has a short key in the
+  link, from a table in `js/setups/sharelink.js` that only grows: a key is never changed or given to another setting,
+  so links already shared keep working; a setting with no key yet is written under its full id. Where the browser does
+  not allow the clipboard, the link is put into the address bar.
 - **Replay a drive**: a row under the 3D view, part of its panel. While the game runs, the
   [companion app](#companion-app) keeps the last 20
   minutes of the game's driving data (15 with app 0.2.0); with the app connected,
@@ -172,7 +183,7 @@ How the numbers are made:
 ### What the page counts
 
 Like every page it is counted once per load (GoatCounter, under its own path
-`/<slug>/setups/`). It also sends nineteen events through `js/tracking.js`, each at most once per page
+`/<slug>/setups/`). It also sends twenty-one events through `js/tracking.js`, each at most once per page
 view: `setups-open-save` (a save file opened), `setups-open-save-error` (the file picked was not
 the setups file, or could not be read), `setups-pick-default` and `setups-pick-own` (a setup
 picked from the list), `setups-edit-value` (a value changed), `setups-click-wireframe` (a click
@@ -186,8 +197,9 @@ from the companion app), `setups-replay-play` (**Play** pressed on a loaded driv
 `setups-slide-list-open` (the list of the slides opened with its arrow),
 `setups-slide-jump` (a slide clicked in that list),
 `setups-gchart-on` (the G chart opened),
-`setups-sideways-chart-on` (the sideways chart opened) and
-`setups-map-slides-on` (**Slides** ticked on the map). No value, name or
+`setups-sideways-chart-on` (the sideways chart opened),
+`setups-map-slides-on` (**Slides** ticked on the map), `setups-share` (a click on **Share setup**) and
+`setups-open-link` (a link's setup put on screen). No value, name or
 file content is sent, only the event's name.
 
 ### Companion app
@@ -616,6 +628,7 @@ carries it itself. `test/preview.test.js` runs it for both paths.
 | --- | --- |
 | `js/gearing.js` | Core maths. Pure. |
 | `js/state.js` | Page state and the URL hash. Pure. |
+| `js/setups/sharelink.js` | The Setups tab's Share setup link: writing and reading a link that holds a setup, and the table of the settings' keys in it, which only grows. Pure. |
 | `js/hover.js` | When a mouse, pen or finger draws or clears a chart readout. Pure. |
 | `js/barSummary.js` | The collapsed bar's one-line summary. Pure. |
 | `js/settingsText.js` | The Copy settings text. Pure. |

@@ -24,6 +24,7 @@ import { RECORD_BYTES, columns, driveLine, drives, noDriveText, otherCarLine, dr
   playStep, sidewaysScore, slideAt, slidePoints, slideBlock, slideRing, slideScale, slides, speedStep, travel, wheelStates, wheelTurns, zoomSpan } from './telemetry.js';
 import { DRIVE_FILE_EXT, DriveFileError, decodeDrive, driveFileName, encodeDrive, readDriveSetup } from './drivefile.js';
 import { acceptedValues, driveSetupChoice, driveSetupOwn } from './drivesetup.js';
+import { decodeShare, encodeShare } from './sharelink.js';
 import { WHEELS, buildReplay, bumpStopTravel, checkSetup, levelFrame, wheelForces, wheelState } from './replay.js';
 import { applyToSetups, compoundForSurface, isGearingParam, keptInSaveOnly, onChange as onSharedGearing,
   publish as publishGearing, read as readSharedGearing, readCurrent, recordFromSetups,
@@ -41,9 +42,12 @@ const S = {
   stages: [], // [{ id, name, location, surfaces }]: what a setup can be saved for
   axles: null, measures: null,
   saveStatus: 'idle', saveError: '', save: null, mine: [], saveFile: null,
-  // { kind: 'default'|'save'|'drive', key, name, surface, base, values }; a 'drive' setup (a drive file's, see
-  // driveEntries) also has `entry`: the list entry it came from, { key, name, surface, values, compound }
+  // { kind: 'default'|'save'|'drive'|'link', key, name, surface, base, values }; a 'drive' setup (a drive file's, see
+  // driveEntries) and a 'link' setup (a link's, see openLink) also have `entry`: the list entry it came from,
+  // { key, name, surface, values, compound }
   current: null,
+  links: [], // the setups opened from a link while the page is open, newest first: their list entries (addLink)
+  linkMsg: '', // why a link opened could not be used ('' when there is nothing to say)
   compound: null,
   notes: {}, errors: {},
   saved: '',
@@ -94,7 +98,7 @@ async function boot() {
   const [data, game] = await Promise.all([json(`setups-data/${slug}.json`), json(`setups-data/${slug}.game.json`)]);
   S.data = data;
   // read before the first pick, which would otherwise replace it
-  const kept = readCurrent(slug);
+  let kept = readCurrent(slug);
   layout();
   pick({ kind: 'default', key: data.setups[0].name }, { boot: true });
   useGame(game.car);
@@ -107,6 +111,11 @@ async function boot() {
     // back from the game (or anywhere): the file and the game's state as they are now
     if (COMPANION) window.addEventListener('focus', refreshOnFocus);
   }
+  // a link that holds a setup (#setup=…) opens on its setup, not on the one kept from last time; read from now on also
+  // when one is pasted into the open tab
+  const linked = openLink();
+  if (linked) kept = null;
+  window.addEventListener('hashchange', () => openLink());
   // the setup shown last time (its save setups exist only now), then the Gearing tab's gearing
   // on top of it, then what this page shows back to the Gearing tab: never before applying
   restoreCurrent(kept);
@@ -120,8 +129,9 @@ async function boot() {
     shareGearing();
   }
   renderAll();
-  // the drive replayed last, kept in the browser: there without the app (never asks the app)
-  if (S.game.replay) restoreReplay().catch(e => console.error(e));
+  // the drive replayed last, kept in the browser: there without the app (never asks the app); not on a visit that
+  // opened on a link's setup, which would be locked under it (the drive stays kept for the next visit)
+  if (S.game.replay && !linked) restoreReplay().catch(e => console.error(e));
   onSharedGearing(slug, takeGearing);
   // Back or Forward from the bfcache does not boot again
   window.addEventListener('pageshow', e => { if (e.persisted) takeGearing(readSharedGearing(slug)); });
@@ -136,12 +146,12 @@ async function boot() {
 // gearing record found in the browser at boot (may be null); otherwise null.
 let standIn = null;
 
-/** Keep the setup on screen per car, so a return to this tab opens on it (js/gearSync.js). A drive file's setup is
- *  kept with itself (`setup`): the drive it came from may be closed by then. */
+/** Keep the setup on screen per car, so a return to this tab opens on it (js/gearSync.js). A drive file's or a link's
+ *  setup is kept with itself (`setup`): the drive it came from may be closed by then, the link is read once. */
 function rememberCurrent() {
   if (!S.current) return;
   standIn = null; // what is on screen is now what the browser keeps
-  const e = S.current.kind === 'drive' ? S.current.entry : null;
+  const e = S.current.kind === 'drive' || S.current.kind === 'link' ? S.current.entry : null;
   writeCurrent(slug, { kind: S.current.kind, key: S.current.key, values: S.current.values, compound: S.compound,
     ...(e ? { setup: { name: e.name, surface: e.surface, values: e.values, compound: e.compound } } : {}) });
 }
@@ -153,22 +163,24 @@ function shareGearing() {
 
 /**
  * The setup kept from the last visit, if it still exists: its own values as the base, the kept
- * values on top, so the edits show as edits. A drive file's setup comes from the kept one itself
- * (rememberCurrent), so it is back before the kept drive is.
+ * values on top, so the edits show as edits. A drive file's or a link's setup comes from the kept
+ * one itself (rememberCurrent), so it is back before the kept drive is; a link's is in the list
+ * again (addLink).
  */
 function restoreCurrent(kept) {
-  if (!kept || (kept.kind !== 'default' && kept.kind !== 'save' && kept.kind !== 'drive') || typeof kept.key !== 'string') return;
+  if (!kept || (kept.kind !== 'default' && kept.kind !== 'save' && kept.kind !== 'drive' && kept.kind !== 'link') || typeof kept.key !== 'string') return;
   let src = { kind: kept.kind, key: kept.key }, own;
-  if (src.kind === 'drive') {
+  if (src.kind === 'drive' || src.kind === 'link') {
     // held to the car's ranges like a file's (drivesetup.js); whatever goes wrong here, the page boots on as if nothing was kept
     try {
       own = driveSetupAsOwn(driveSetupOwn(readDriveSetup(kept.setup), driveCar()));
     } catch (e) {
-      console.warn('The kept setup from a drive file could not be restored:', e);
+      console.warn('The kept setup from a drive file or a link could not be restored:', e);
       own = null;
     }
     if (!own) return;
-    src = { kind: 'drive', key: own.entry.key };
+    src = { kind: src.kind, key: own.entry.key };
+    if (src.kind === 'link') addLink(own.entry);
   } else {
     const exists = src.kind === 'default' ? S.data.setups.some(s => s.name === src.key)
       : S.mine.some(x => x.time.getTime() + x.name === src.key);
@@ -176,8 +188,8 @@ function restoreCurrent(kept) {
     own = setupOf(src);
   }
   const edits = kept.values && typeof kept.values === 'object' ? kept.values : {};
-  // a drive file's setup: its kept edits held to the same rule as its values (a value refused keeps the setup's own)
-  const known = src.kind === 'drive' ? acceptedValues(paramsFor(own.surface), edits)
+  // a drive file's or a link's setup: its kept edits held to the same rule as its values (a value refused keeps the setup's own)
+  const known = src.kind === 'drive' || src.kind === 'link' ? acceptedValues(paramsFor(own.surface), edits)
     : Object.fromEntries(S.data.params.filter(p => Object.prototype.hasOwnProperty.call(edits, p.id))
       .map(p => [p.id, edits[p.id]]));
   S.current = { ...src, ...own, base: { ...own.values }, values: settle(paramsFor(own.surface), { ...own.values, ...known }) };
@@ -512,10 +524,12 @@ function saveTarget() {
 }
 
 /** The save dialog's first name: an own setup's (or a drive file's, which is one too) with "(edited)", a default's
- *  with "Car Lab" before it. Never longer than SAVE_NAME_MAX: the setup's own name is cut, the rest stays whole. */
+ *  with "Car Lab" before it, a link's as it is. Never longer than SAVE_NAME_MAX: the setup's own name is cut, the rest
+ *  stays whole. */
 function defaultSaveName() {
   const own = S.current.kind === 'save' || S.current.kind === 'drive';
-  const before = own ? '' : 'Car Lab ', after = own ? ' (edited)' : '';
+  const link = S.current.kind === 'link';
+  const before = own || link ? '' : 'Car Lab ', after = own ? ' (edited)' : '';
   return before + S.current.name.slice(0, SAVE_NAME_MAX - before.length - after.length).trimEnd() + after;
 }
 
@@ -821,11 +835,12 @@ function companionLine(saveAs) {
 
 // ------------------------------------------------------------------ choosing a setup
 
-/** A list setup as it is in the game, the save file or a drive file: `{ name, values, surface, track, version, index }`
- *  (a drive file's also `entry`); null for a drive file's setup that is no longer in the list. */
+/** A list setup as it is in the game, the save file, a drive file or a link: `{ name, values, surface, track, version,
+ *  index }` (a drive file's and a link's also `entry`); null for a drive file's setup that is no longer in the list. */
 function setupOf(src) {
   let name, values, surface, track = null, version = null, index = null;
   if (src.kind === 'drive') return driveSetupAsOwn(driveEntries().find(e => e.key === src.key));
+  if (src.kind === 'link') return driveSetupAsOwn(S.links.find(e => e.key === src.key));
   if (src.kind === 'default') {
     const d = S.data.setups.find(s => s.name === src.key);
     name = `${d.surface} · ${d.preset}`; values = { ...d.values }; surface = d.surface;
@@ -873,7 +888,7 @@ function driveEntries() {
   return out;
 }
 
-/** A drive file's setup (drivesetup.js's) in setupOf's shape, or null. */
+/** A drive file's or a link's setup (drivesetup.js's) in setupOf's shape, or null. */
 function driveSetupAsOwn(entry) {
   return entry ? { name: entry.name, values: { ...entry.values }, surface: entry.surface, track: null, version: null, index: null, entry } : null;
 }
@@ -883,6 +898,81 @@ function driveSetupAsOwn(entry) {
 function selectDriveSetup() {
   const choice = loadedDriveChoice();
   if (choice) pick(choice.src, { compound: choice.compound });
+}
+
+// ------------------------------------------------------------------ a link that holds a setup
+//
+// Share setup copies a link that holds the setup on screen, with its unsaved changes (sharelink.js). Opening such a
+// link, on load or pasted into the open tab, puts its setup on screen as a setup of kind 'link': read like a drive
+// file's (drivesetup.js), first in the list for as long as the page is open, kept like a drive file's setup after that.
+// It is edited, checked and saved into the game like an own setup.
+
+const SHARE_LABEL = 'Share setup';
+// where the browser refuses the clipboard (the link is put into the address bar): not approved yet, kept here alone
+const SHARE_REFUSED = 'The link is in the address bar';
+const LINK_BAD = 'This link does not hold a setup for this car.';
+
+/** The hash of a link that holds the setup on screen: its name, its surface, the tyres selected and its values as
+ *  they are now. */
+function shareHash() {
+  return encodeShare({ name: S.current.name, surface: S.current.surface ?? '', values: S.current.values, compound: S.compound },
+    S.data.params);
+}
+
+/**
+ * Share setup: the link to the clipboard, and "Copied" on the button for a moment (as app.js copyButton); where the
+ * browser refuses the clipboard, the link into the address bar and the button says so for a moment. Not narrower
+ * meanwhile, so nothing next to it moves. Also while a drive is loaded: it changes nothing on the page.
+ */
+async function shareClicked(e) {
+  const button = e.currentTarget;
+  trackEvent('setups-share');
+  const hash = shareHash();
+  let text = 'Copied';
+  try {
+    await navigator.clipboard.writeText(`${location.origin}${location.pathname}${hash}`);
+  } catch {
+    history.replaceState(history.state, '', hash);
+    text = SHARE_REFUSED;
+  }
+  button.style.minWidth = `${button.offsetWidth}px`;
+  button.textContent = text;
+  setTimeout(() => { button.textContent = SHARE_LABEL; button.style.minWidth = ''; }, 1500);
+}
+
+/** A link's setup into the list: first, once (by its key). */
+function addLink(entry) {
+  S.links = [entry, ...S.links.filter(e => e.key !== entry.key)];
+}
+
+/**
+ * The link in the address, if it is a setup link (#setup=…): the address is cleaned (its path and query stay), and its
+ * setup is read like a drive file's (drivesetup.js) and put on screen as a click on it in the list would (asked first
+ * when the setup on screen has unsaved changes). One the page cannot use says so, and the page goes on as without it.
+ * -> whether its setup is on screen.
+ */
+function openLink() {
+  const got = decodeShare(location.hash, S.data.params);
+  if (!got) return false; // not a setup link: nothing changes
+  history.replaceState(history.state, '', location.pathname + location.search);
+  let own = null;
+  try {
+    if (!got.error) own = driveSetupOwn(readDriveSetup(got), driveCar());
+  } catch (e) {
+    console.warn('The link could not be read:', e);
+  }
+  if (!own) {
+    S.linkMsg = LINK_BAD;
+    renderStatus();
+    return false;
+  }
+  addLink(own);
+  if (!pick({ kind: 'link', key: own.key }, { compound: own.compound })) {
+    renderList(); // kept the setup on screen: the link's is in the list for later
+    return false;
+  }
+  trackEvent('setups-open-link');
+  return true;
 }
 
 /**
@@ -896,7 +986,7 @@ function pick(src, { boot = false, compound = null } = {}) {
       && !confirm('Your changes to this setup are not saved. Switch anyway?')) return false;
   S.current = { ...src, ...own, base: { ...own.values } };
   S.compound = compound ?? own.entry?.compound ?? compoundFor(own.surface);
-  S.notes = {}; S.errors = {}; S.saved = ''; S.saveName = null;
+  S.notes = {}; S.errors = {}; S.saved = ''; S.saveName = null; S.linkMsg = '';
   renderAll();
   if (!boot) {
     rememberCurrent();
@@ -3255,8 +3345,11 @@ function renderStatus() {
   }[S.saveStatus];
   // a save reads as done; why the page cannot save is a notice that stands out
   const saveAs = S.current && h('span', { class: 'saveas' },
+    h('button', { type: 'button', class: 'act', id: 'share-setup', onclick: shareClicked }, SHARE_LABEL),
     h('button', { type: 'button', class: 'act', onclick: saveClicked }, 'Save setup…'),
-    h('span', { class: 'savemsg' + (!S.saved ? '' : Object.values(NO_SAVE).includes(S.saved) ? ' need' : ' good'), id: 'save-msg', role: 'status' }, S.saved));
+    h('span', { class: 'savemsg' + (!S.saved ? '' : Object.values(NO_SAVE).includes(S.saved) ? ' need' : ' good'), id: 'save-msg', role: 'status' }, S.saved),
+    // a link that could not be used, said where the page says why it does not save
+    h('span', { class: 'savemsg bad', id: 'link-msg', role: 'status' }, S.linkMsg));
   // while connected the companion line takes the file picker's place, and Save setup… with it
   const connected = COMPANION && S.comp.state === 'connected';
   el.replaceChildren(...[COMPANION && companionLine(connected && saveAs),
@@ -3274,7 +3367,9 @@ function renderList() {
       onclick: () => { trackEvent(src.kind === 'default' ? 'setups-pick-default' : 'setups-pick-own'); pick(src); } },
       h('span', { class: 't' }, title), sub && h('span', { class: 's' }, sub), warn && h('span', { class: 'w' }, warn)));
   };
-  // a drive file's setup: first, while its drive is loaded and while it is on screen
+  // a link's setup: first, for as long as the page is open
+  const fromLink = S.links.map(e => item({ kind: 'link', key: e.key }, e.name, 'From a link'));
+  // a drive file's setup: next, while its drive is loaded and while it is on screen
   const fromDrive = driveEntries().map(e => item({ kind: 'drive', key: e.key }, e.name, 'From the drive file'));
   const defaults = S.data.setups.map(s => item({ kind: 'default', key: s.name }, s.name, `Game default · ACR ${S.data.gameVersion}`));
   const mine = S.mine.map(s => {
@@ -3287,6 +3382,7 @@ function renderList() {
   });
   el.replaceChildren(toggle,
     h('div', { class: 'listbody' },
+      fromLink.length ? h('ul', {}, ...fromLink) : null,
       fromDrive.length ? h('ul', {}, ...fromDrive) : null,
       h('h3', {}, 'Game defaults'), h('ul', {}, ...defaults),
       h('h3', {}, 'Your setups'),
@@ -3675,7 +3771,8 @@ function renderEditor() {
       h('h2', {}, S.current.name),
       h('p', { class: 'cap' }, S.current.kind === 'default' ? `The game's default setup, ACR ${S.data.gameVersion}.`
         : S.current.kind === 'drive' ? 'From the drive file.'
-          : `Your setup for ${S.current.track}, made in ACR ${S.current.version}.`,
+          : S.current.kind === 'link' ? 'From a link.'
+            : `Your setup for ${S.current.track}, made in ACR ${S.current.version}.`,
         !locked && ' Type a value or use − and + (Shift for ten steps, arrow keys in a field).'),
       ...(locked ? [h('p', { class: 'cap lockline' }, 'The setup is locked while a drive is loaded. Close the drive to change it.')] : []),
       // its own line, always there (empty while nothing changed), so the header keeps its height

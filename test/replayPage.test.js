@@ -262,7 +262,7 @@ test('drive round 2: Space and Shift+Space act through playKey with the set dire
   assert.match(k, /togglePlay\(key\.dir\)/);
   assert.match(src, /import \{[^}]*playKey[^}]*\} from '\.\/telemetry\.js'/);
   assert.equal([...src.matchAll(/trackEvent\('setups-replay-play'\)/g)].length, 1);
-  assert.equal([...src.matchAll(/trackEvent\(/g)].length, 18);
+  assert.equal([...src.matchAll(/trackEvent\(/g)].length, 20);
 });
 
 test('drive round 7: the five titles of the two play buttons, and the direction set is pressed', () => {
@@ -2029,7 +2029,7 @@ test('drive round 59, round 60: opening the G chart or the sideways chart from i
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
   assert.ok(readme.includes('`setups-gchart-on` (the G chart opened)'));
   assert.ok(readme.includes('`setups-sideways-chart-on` (the sideways chart opened)'));
-  assert.ok(readme.includes('It also sends nineteen events'));
+  assert.ok(readme.includes('It also sends twenty-one events'));
   // round 60: the strips collapse without an event; setChartOpen and showCharts send none
   for (const name of ['setChartOpen', 'showCharts', 'renderAll']) assert.ok(!body(name).includes('trackEvent'), name);
   for (const strip of ['ggstrip', 'slidestrip']) {
@@ -2187,7 +2187,8 @@ test('drive round 61: a saved drive holds the setup on screen when Save is press
 test('drive round 61: the drive file\'s setup is an entry first in the list, with its one line, picked as an own setup', () => {
   const list = body('renderList');
   assert.match(list, /const fromDrive = driveEntries\(\)\.map\(e => item\(\{ kind: 'drive', key: e\.key \}, e\.name, 'From the drive file'\)\);/);
-  assert.match(list, /h\('div', \{ class: 'listbody' \},\s*fromDrive\.length \? h\('ul', \{\}, \.\.\.fromDrive\) : null,\s*h\('h3', \{\}, 'Game defaults'\)/, 'first in the list, before the defaults');
+  // round 79: a link's setups come before it; the drive file's still before the defaults
+  assert.match(list, /h\('div', \{ class: 'listbody' \},\s*fromLink\.length \? h\('ul', \{\}, \.\.\.fromLink\) : null,\s*fromDrive\.length \? h\('ul', \{\}, \.\.\.fromDrive\) : null,\s*h\('h3', \{\}, 'Game defaults'\)/, 'first in the list, before the defaults');
   assert.equal(src.split("'From the drive file'").length, 2, 'the line under it, once');
   // marked like the others; a click counts as setups-pick-own and goes through pick (the same question)
   assert.match(list, /const on = S\.current && S\.current\.kind === src\.kind && S\.current\.key === src\.key;/);
