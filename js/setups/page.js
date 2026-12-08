@@ -2911,7 +2911,8 @@ function layout() {
               // the g-g chart: a small box, a header over the canvas
               h('div', { class: 'replayboxes', id: 'replayboxes' },
               h('button', { type: 'button', class: 'charttab', id: 'ggtab', hidden: true, 'aria-expanded': 'false', 'aria-controls': 'replayggbox',
-                title: 'Show the G chart', 'aria-label': 'Show the G chart', onclick: () => { setChartOpen('gg', true); trackEvent('setups-gchart-on'); } }, '▸ G chart'),
+                title: 'Show the G chart', 'aria-label': 'Show the G chart', onclick: () => { setChartOpen('gg', true); trackEvent('setups-gchart-on'); } },
+                h('span', { class: 'sign' }, '▸'), ' G chart'),
               h('div', { class: 'replayggbox', id: 'replayggbox', hidden: true },
                 h('button', { type: 'button', class: 'chartstrip', id: 'ggstrip', 'aria-expanded': 'true', 'aria-controls': 'replayggbox',
                   title: 'Hide the G chart', 'aria-label': 'Hide the G chart', onclick: () => setChartOpen('gg', false) }, '◂'),
@@ -2932,7 +2933,8 @@ function layout() {
                   h('p', {}, 'Double-click the G chart to clear the part you have played.'))),
               // the sideways chart: the same kind of box, under the G chart's
               h('button', { type: 'button', class: 'charttab', id: 'slidetab', hidden: true, 'aria-expanded': 'false', 'aria-controls': 'replayslidebox',
-                title: 'Show the sideways chart', 'aria-label': 'Show the sideways chart', onclick: () => { setChartOpen('slide', true); trackEvent('setups-sideways-chart-on'); } }, '▸ Sideways chart'),
+                title: 'Show the sideways chart', 'aria-label': 'Show the sideways chart', onclick: () => { setChartOpen('slide', true); trackEvent('setups-sideways-chart-on'); } },
+                h('span', { class: 'sign' }, '▸'), ' Sideways chart'),
               h('div', { class: 'replayslidebox', id: 'replayslidebox', hidden: true },
                 h('button', { type: 'button', class: 'chartstrip', id: 'slidestrip', 'aria-expanded': 'true', 'aria-controls': 'replayslidebox',
                   title: 'Hide the sideways chart', 'aria-label': 'Hide the sideways chart', onclick: () => setChartOpen('slide', false) }, '◂'),

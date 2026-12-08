@@ -513,7 +513,7 @@ test('drive round 7, round 60: the G chart opens from its tab (no checkbox now),
   const l = body('layout');
   const opts = l.slice(l.indexOf("class: 'viewctl viewopts'"), l.indexOf("id: 'viewempty'"));
   assert.ok(!opts.includes("'G chart'") && !src.includes("id: 'ggwrap'") && !src.includes("id: 'ggbox'"), 'round 60: the checkbox is gone');
-  assert.match(l, /id: 'ggtab'[^]*'▸ G chart'/);
+  assert.match(l, /id: 'ggtab'[^]*h\('span', \{ class: 'sign' \}, '▸'\), ' G chart'/);
   for (const k of ['GG_KEY = \'acr-car-lab-ggchart\'', 'GG_WHOLE_KEY = \'acr-car-lab-ggwhole\'', 'GG_SIZE_KEY = \'acr-car-lab-ggsize\'']) {
     assert.ok(src.includes(`const ${k};`), k);
   }
@@ -1056,8 +1056,8 @@ test('drive round 33: the table of values has its own help, kept apart from the 
   // css
   assert.match(css, /#readout-helpbtn\{[^}]*pointer-events:auto/);
   // centred on the head row (measured: head cell centre 15 px, or 36.8 px under the warning line; the button is 18 px high)
-  assert.match(css, /#readout-helpbtn\{[^}]*top:13px/); // round 35: the head row is 30 px high now
-  assert.match(css, /\.readout\.offsetup ~ #readout-helpbtn\{top:43px\}/); // round 60: under a warning line of 30 px
+  assert.match(css, /#readout-helpbtn\{[^}]*top:7px/); // round 60 fix 1: on the head row's text line, 7 px down
+  assert.match(css, /\.readout\.offsetup ~ #readout-helpbtn\{top:31px\}/); // round 60 fix 1: under a warning line of 24 px
   assert.match(css, /#readout-help\{[^}]*pointer-events:auto/);
   assert.match(css, /#readout-help\{[^}]*width:360px/);
   assert.match(css, /#readout-help\{[^}]*top:100%/);
@@ -1185,7 +1185,7 @@ test('drive round 60: the table collapses to a short bar with its button, which 
   };
   assert.equal(decl('#readout-fold', 'position'), 'absolute');
   assert.equal(decl('#readout-fold', 'left'), '10px');
-  assert.equal(decl('#readout-fold', 'top'), '13px');
+  assert.equal(decl('#readout-fold', 'top'), '7px'); // fix 1: centred on the first 18 px text line, 7..25 px
   assert.equal(decl('#readout-fold', 'pointer-events'), 'auto');
   const fw = Number.parseFloat(decl('#readout-fold', 'width'));
   assert.equal(Number.parseFloat(decl('#readout-fold', 'height')), 18);
@@ -1194,7 +1194,9 @@ test('drive round 60: the table collapses to a short bar with its button, which 
   assert.equal(Number.parseFloat(decl('#readout-helpbtn', 'left')), 10 + fw + 4);
   // the open warning line starts after the button and is as high as the head row; the bar's line too
   assert.equal(Number.parseFloat(decl('.readout > .readwarn', 'padding-left')), fw + 4);
-  assert.equal(Number.parseFloat(decl('.readbar', 'line-height')), 30);
+  // fix 1: the bar's line is the button's height, so the box is 1 + 6 + 18 + 6 + 1 = 32 px tall (was 44 measured)
+  assert.equal(Number.parseFloat(decl('.readbar', 'line-height')), 18);
+  assert.ok(1 + 6 + Number.parseFloat(decl('.readbar', 'line-height')) + 6 + 1 <= 32, 'the collapsed bar at most 32 px');
   assert.ok(Number.parseFloat(decl('.readbar', 'padding-left')) >= fw + 4, 'the word after the button');
   assert.equal(decl('.readbar', 'flex-wrap'), 'wrap', 'a warning that does not fit goes on the next line, never cut off');
   assert.ok(!rules.some(([s, b]) => /readbar|readwarn/.test(s) && /overflow|text-overflow|nowrap/.test(b)), 'nothing cuts the warning');
@@ -1212,21 +1214,32 @@ test('drive round 35: room around the table\'s ? and before the travel bars', ()
     const r = rules.filter(([s]) => s.split(',').map(x => x.trim()).includes(sel)).map(([, b]) => b.match(new RegExp(`(?:^|;)${prop}:([^;]+)`))).find(Boolean);
     return r && r[1].trim();
   };
-  // the head row: 30 px (the button's 18 px and 6 px free above and below), cells centred, no vertical padding
+  // round 60 fix 1: the head row is 24 px (was 30): its text on an 18 px line at the top, the button's height, and 6 px
+  // under it before the first row of values (the room under the text as before); no vertical padding
   const head = Number.parseFloat(decl('.simtable thead th', 'height'));
-  assert.equal(head, 30);
+  assert.equal(head, 24);
   assert.equal(decl('.simtable thead th', 'padding-top'), '0');
   assert.equal(decl('.simtable thead th', 'padding-bottom'), '0');
-  assert.equal(decl('.simtable thead th', 'vertical-align'), 'middle');
+  assert.equal(decl('.simtable thead th', 'vertical-align'), 'top');
+  const line = Number.parseFloat(decl('.simtable thead th', 'line-height'));
   const button = Number.parseFloat(decl('.minihelp', 'height'));
   assert.equal(button, 18);
-  assert.equal((head - button) / 2, 6, 'six px free above and below the button');
-  // measured: the head row starts at 7 px (box border 1 + padding 6); round 60: under the warning line, whose line is 30 px
-  // high and has no margin, at 37 px (was measured 28.8 px); the button is centred on it
-  assert.equal(Number.parseFloat(decl('#readout-helpbtn', 'top')), 7 + 6);
-  assert.equal(Number.parseFloat(decl('.readout > .readwarn', 'line-height')), 30);
+  assert.equal(line, button, 'the text line is as high as the button, so the button centred on it is level with the text');
+  assert.equal(Number.parseFloat(decl('#readout-fold', 'height')), button);
+  // the head row starts at 7 px (box border 1 + padding 6); with a warning, under the warning line (an 18 px line and 6 px
+  // under it, no margin), at 7 + 24 px; the ? and the collapse button sit on the first text line, 7..25 px
+  assert.equal(Number.parseFloat(decl('#readout-helpbtn', 'top')), 7);
+  assert.equal(Number.parseFloat(decl('#readout-fold', 'top')), 7);
+  assert.equal(Number.parseFloat(decl('.readout > .readwarn', 'line-height')), 18);
   assert.equal(decl('.readout .readwarn', 'margin'), '0');
-  assert.equal(Number.parseFloat(decl('.readout.offsetup ~ #readout-helpbtn', 'top')), 7 + 30 + 6);
+  const warnLine = 18 + Number.parseFloat(decl('.readout > .readwarn', 'padding-bottom'));
+  assert.equal(warnLine, 24);
+  assert.equal(Number.parseFloat(decl('.readout.offsetup ~ #readout-helpbtn', 'top')), 7 + warnLine);
+  // the heights the controller measured at round 60 (open: 129 px, 159 px with the warning; head row 30, warning line 30),
+  // and what these give: open no taller than 129, with the warning at most 151
+  const open = 129 - (30 - head), warned = open + warnLine;
+  assert.ok(open <= 129, `open: ${open} px`);
+  assert.ok(warned <= 151, `with the warning: ${warned} px`);
   // the bars are 24 px from the Stops column (was 10)
   assert.equal(decl('.readrow', 'gap'), '24px');
   assert.match(css, /\.readrow\{display:flex;align-items:stretch;gap:24px\}/);
@@ -1418,7 +1431,7 @@ test('drive round 42, round 60: the sideways chart opens from its tab (no checkb
   const l = body('layout');
   const opts = l.slice(l.indexOf("class: 'viewctl viewopts'"), l.indexOf("id: 'viewempty'"));
   assert.ok(!opts.includes("'Sideways chart'") && !src.includes("id: 'slidewrap'") && !src.includes("id: 'slidebox'"), 'round 60: the checkbox is gone');
-  assert.match(l, /id: 'slidetab'[^]*'▸ Sideways chart'/);
+  assert.match(l, /id: 'slidetab'[^]*h\('span', \{ class: 'sign' \}, '▸'\), ' Sideways chart'/);
   for (const k of ["SLIDE_KEY = 'acr-car-lab-slidechart'", "SLIDE_WHOLE_KEY = 'acr-car-lab-slidewhole'", "SLIDE_SIZE_KEY = 'acr-car-lab-slidesize'"]) assert.ok(src.includes(`const ${k};`), k);
   // open only when kept as 'shown': collapsed at first
   assert.match(src, /slide: localStorage\.getItem\(SLIDE_KEY\) === 'shown'/);
@@ -1647,12 +1660,18 @@ test('drive round 48, round 52, round 60: the options row, from the left: Pedals
   assert.match(tail, /^'Float on top'\),\s*(?:\/\/[^\n]*\s*)?h\('div', \{ class: 'simhelp', id: 'simhelp', hidden: true \}\),\s*h\('button', \{ type: 'button', class: 'helpbtn', id: 'helpbtn', hidden: true, 'aria-expanded': 'false',\s*'aria-controls': 'simhelp', 'aria-label': 'How the 3D view works', onclick: toggleHelp \}, '\?'\)\)\),\s*h\('div', \{ class: 'viewempty', $/, 'the last item of the row, and of the options');
   assert.equal(src.split("id: 'helpbtn'").length, 2, 'one ? of the view');
   // its look as before (round, 26 px, over .viewctl button), but in the row's flow; the panel above the row, right edges level
-  assert.match(css, /\.helpbtn,\.viewctl \.helpbtn\{position:absolute;left:10px;bottom:10px;width:26px;height:26px;border-radius:50%;padding:0;/);
-  assert.match(css, /#helpbtn\{position:static;margin-left:8px\}/);
+  // fix 1: the shared rules carry the look only; each place is set where it is used (no declaration that nothing uses)
+  assert.match(css, /\.helpbtn,\.viewctl \.helpbtn\{width:26px;height:26px;border-radius:50%;padding:0;/);
+  assert.match(css, /#helpbtn\{margin-left:8px\}/);
   assert.match(css, /\.viewopts \.viewrow\{position:relative\}/);
-  assert.match(css, /#simhelp\{z-index:6;left:auto;right:0;bottom:100%;margin-bottom:6px;width:max-content\}/);
-  // the timeline's ? stays where it is
-  assert.match(css, /\.replaybar \.helpbtn\{right:10px;left:auto;bottom:10px\}/);
+  assert.match(css, /#simhelp\{position:absolute;z-index:6;right:0;bottom:100%;margin-bottom:6px;width:max-content\}/);
+  assert.match(css, /\.simhelp\{max-width:360px;font-size:12px;/);
+  const shared = css.replace(/\/\*[^]*?\*\//g, '').match(/(?:^|\})\s*(\.simhelp|\.helpbtn,\.viewctl \.helpbtn)\{[^}]*\}/g);
+  assert.equal(shared.length, 2);
+  for (const r of shared) assert.doesNotMatch(r, /(position|left|right|top|bottom):/, r);
+  // the timeline's ? and help stay where they are
+  assert.match(css, /\.replaybar \.helpbtn\{position:absolute;right:10px;bottom:10px\}/);
+  assert.match(css, /\.replaybar \.simhelp\{max-width:520px;margin-top:8px\}/);
   // round 60: the chart boxes in one column, the G chart's before (over) the sideways chart's, each with its tab before it
   const col = l.slice(l.indexOf("class: 'replayboxes'"), l.indexOf("class: 'viewctl viewopts'"));
   const at = id => col.indexOf(`id: '${id}'`);
@@ -1953,8 +1972,8 @@ test('drive round 59, round 60: opening the G chart or the sideways chart from i
   const l = body('layout');
   const cases = [
     // round 60: from the tab's click only; not the strip that collapses the box, not setChartOpen, not the kept choice
-    ['setups-gchart-on', "id: 'ggtab'", /onclick: \(\) => \{ setChartOpen\('gg', true\); trackEvent\('setups-gchart-on'\); \} \}, '▸ G chart'\)/],
-    ['setups-sideways-chart-on', "id: 'slidetab'", /onclick: \(\) => \{ setChartOpen\('slide', true\); trackEvent\('setups-sideways-chart-on'\); \} \}, '▸ Sideways chart'\)/],
+    ['setups-gchart-on', "id: 'ggtab'", /onclick: \(\) => \{ setChartOpen\('gg', true\); trackEvent\('setups-gchart-on'\); \} \},\s*h\('span', \{ class: 'sign' \}, '▸'\), ' G chart'\)/],
+    ['setups-sideways-chart-on', "id: 'slidetab'", /onclick: \(\) => \{ setChartOpen\('slide', true\); trackEvent\('setups-sideways-chart-on'\); \} \},\s*h\('span', \{ class: 'sign' \}, '▸'\), ' Sideways chart'\)/],
     ['setups-map-slides-on', "id: 'mapslides'", /localStorage\.setItem\(MAPSLIDES_KEY, e\.target\.checked \? '1' : '0'\); drawMap\(\); drawTimeline\(\); if \(e\.target\.checked\) trackEvent\('setups-map-slides-on'\); \} \}\), 'Slides'\)/],
   ];
   for (const [name, id, rule] of cases) {
@@ -1964,8 +1983,8 @@ test('drive round 59, round 60: opening the G chart or the sideways chart from i
     assert.match(l.slice(at, at + 700), rule, name);
     assert.ok(l.slice(at, at + 700).indexOf(name) > 0);
   }
-  // nothing else sets one of these boxes ticked, so nothing else could send the events
-  assert.doesNotMatch(src, /#?(ggbox|slidebox|mapslides)'\)(\??)\.checked = /);
+  // nothing else ticks the map's Slides box, so nothing else could send its event (the two charts' events: the tabs, below)
+  assert.doesNotMatch(src, /#?mapslides'\)(\??)\.checked = /);
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
   assert.ok(readme.includes('`setups-gchart-on` (the G chart opened)'));
   assert.ok(readme.includes('`setups-sideways-chart-on` (the sideways chart opened)'));
@@ -1985,7 +2004,8 @@ test('drive round 60: each chart box has a strip along its left side that collap
   for (const [name, box, tab, strip, title] of [['gg', 'replayggbox', 'ggtab', 'ggstrip', 'G chart'], ['slide', 'replayslidebox', 'slidetab', 'slidestrip', 'sideways chart']]) {
     const text = name === 'gg' ? 'G chart' : 'Sideways chart';
     assert.ok(col.includes(`h('button', { type: 'button', class: 'charttab', id: '${tab}', hidden: true, 'aria-expanded': 'false', 'aria-controls': '${box}',\n                title: 'Show the ${title}', 'aria-label': 'Show the ${title}', onclick: () => { setChartOpen('${name}', true); trackEvent(`), tab);
-    assert.ok(col.includes(`}, '▸ ${text}'),`), `${tab}: the sign, then the name`);
+    // fix 1: the sign in its own element, so it can be bigger than the name; the button's text is still "▸ G chart"
+    assert.ok(col.includes(`h('span', { class: 'sign' }, '▸'), ' ${text}'),`), `${tab}: the sign, then the name`);
     // the strip: the box's first child, before its header
     const b = col.slice(col.indexOf(`h('div', { class: '${box}', id: '${box}', hidden: true },`));
     assert.match(b, new RegExp(String.raw`^h\('div', \{ class: '${box}', id: '${box}', hidden: true \},\s*h\('button', \{ type: 'button', class: 'chartstrip', id: '${strip}', 'aria-expanded': 'true', 'aria-controls': '${box}',\s*title: 'Hide the ${title}', 'aria-label': 'Hide the ${title}', onclick: \(\) => setChartOpen\('${name}', false\) \}, '◂'\),\s*h\('div', \{ class: 'ggbar' \}`), strip);
@@ -2033,6 +2053,30 @@ test('drive round 60: each chart box has a strip along its left side that collap
   assert.match(css, /\.chartstrip\{position:absolute;left:0;top:0;bottom:0;width:15px;box-sizing:border-box;[^}]*border-right:1px solid var\(--line\)/);
   assert.match(css, /\.charttab\[hidden\]\{display:none\}/);
   assert.match(css, /@container \(max-width:800px\)\{[^@]*\.replayboxes\{left:170px\}/);
+});
+
+test('drive round 60 fix 1: the arrows of the fold button, the strips and the tabs are drawn big enough to see', () => {
+  const rules = [...css.replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{}]+)\{([^}]*)\}/g)].map(m => [m[1].trim(), m[2]]);
+  const body = sel => rules.find(([s]) => s === sel)?.[1] ?? '';
+  const size = sel => Number.parseFloat((body(sel).match(/(?:^|;)\s*font(?:-size)?:(?:[^;]*?\s)?(\d+(?:\.\d+)?)px/) ?? [])[1]);
+  // the small triangles (▴ ▾ ◂ ▸) take about half their font size: at 17px they are about as big as the + of the size
+  // button at 12px; the buttons keep their sizes
+  const plus = size('.ggbar .ggsize,.slidescore .ggsize');
+  assert.equal(plus, 12);
+  for (const sel of ['#readout-fold', '.chartstrip', '.charttab .sign']) assert.equal(size(sel), 17, sel);
+  assert.match(body('#readout-fold'), /width:18px;height:18px/);
+  assert.match(body('.chartstrip'), /width:15px/);
+  // centred in their buttons; the tab's sign takes no extra height, so the tab is as tall as before
+  assert.match(body('#readout-fold'), /display:flex;align-items:center;justify-content:center/);
+  assert.match(body('.chartstrip'), /display:flex;align-items:center;justify-content:center/);
+  assert.match(body('.charttab'), /display:inline-flex;align-items:center;gap:4px/);
+  assert.match(body('.charttab .sign'), /line-height:0/);
+  // muted, the accent on hover
+  for (const sel of ['#readout-fold', '.chartstrip', '.charttab']) {
+    assert.match(body(sel), /color:var\(--muted-text\)/, sel);
+    assert.match(body(`${sel}:hover`), /color:var\(--accent-text\)/, `${sel}:hover`);
+  }
+  assert.ok(!/(^|;)color:/.test(body('.charttab .sign')), 'the sign takes the tab\'s colour, also on hover');
 });
 
 test('drive round 60: only one chart is big at a time', () => {

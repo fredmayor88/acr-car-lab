@@ -486,8 +486,9 @@ a.act{text-decoration:none}
 .simtable td:nth-child(n+2),.simtable thead th:nth-child(n+2){text-align:right;padding-right:0}
 .simtable th:first-child{text-align:left}
 .simtable thead th{color:var(--muted-text)}
-/* the head row is 30 px high: the 18 px ? button centred on it has 6 px free above and below (round 35) */
-.simtable thead th{height:30px;padding-top:0;padding-bottom:0;vertical-align:middle}
+/* the head row is 24 px high (round 60 fix 1; was 30): its text on an 18 px line at the top, as high as the ? button and
+   the collapse button beside it, so their centres are level with the text; 6 px under it before the first row */
+.simtable thead th{height:24px;padding-top:0;padding-bottom:0;vertical-align:top;line-height:18px}
 .simtable tbody th{color:var(--muted-text);font-family:-apple-system,"Segoe UI",sans-serif}
 .viewctl .weld[hidden]{display:none}
 .viewctl #pedalwrap[hidden]{display:none}
@@ -507,52 +508,57 @@ a.act{text-decoration:none}
    has three classes and a pseudo-class or more, so it wins over `.simtable td.onstop` / `td.dim` (0,2,1) and
    `.readout .arbline` (0,2,0) */
 .readout .readwarn{margin:0;font-size:11.5px}
-/* round 60: open, the warning line is as high as the head row (30 px) and starts after the collapse button, which stays
-   in the box's top left corner; the head row is under it, at 7 + 30 px */
-.readout > .readwarn{padding-left:22px;line-height:30px}
+/* round 60: open, the warning line starts after the collapse button, which stays in the box's top left corner. Fix 1: its
+   text on an 18 px line, the button's height, and 6 px under it, as under the head row's text; the head row is under it,
+   at 7 + 24 px */
+.readout > .readwarn{padding-left:22px;line-height:18px;padding-bottom:6px}
 .readout.offsetup .simtable td:nth-child(2),.readout.offsetup .simtable td:nth-child(3),.readout.offsetup .simtable td:nth-child(5),
 .readout.offsetup .arbline,.readout.offsetup .tbars{color:var(--muted-text);opacity:.55}
 .readout.offsetup .simtable td.onstop{color:var(--muted-text);font-weight:400}
 /* the ? of the table of values: over the empty first head cell (lower when the warning line is above the table), and
    its panel under the box. The wrapper lets the pointer through, so both ask for it. No older rule reaches them: they
    are not inside .readout, .simtable or .viewctl; .minihelp has the look */
-#readout-helpbtn{position:absolute;left:32px;top:13px;pointer-events:auto}
-.readout.offsetup ~ #readout-helpbtn{top:43px}
+#readout-helpbtn{position:absolute;left:32px;top:7px;pointer-events:auto}
+.readout.offsetup ~ #readout-helpbtn{top:31px}
 #readout-help{left:0;top:100%;margin-top:6px;width:360px;pointer-events:auto}
 .readout[hidden] ~ .minihelp,.readout[hidden] ~ .boxhelp{display:none}
-/* round 60: the button that collapses the table to a short bar and opens it again: in the box's top left corner, centred
-   on the first 30 px line (the head row, the warning line or the bar), at the same place in every state, so two clicks
-   without moving the pointer close and open the table. The ? is 4 px to its right. */
-#readout-fold{position:absolute;left:10px;top:13px;pointer-events:auto;width:18px;height:18px;box-sizing:border-box;padding:0;
-  font:11px/1 -apple-system,"Segoe UI",sans-serif;color:var(--muted-text);background:var(--surface);
+/* round 60: the button that collapses the table to a short bar and opens it again: in the box's top left corner, on the
+   first 18 px text line (the head row's, the warning's or the bar's, 7..25 px), at the same place in every state, so two
+   clicks without moving the pointer close and open the table. The ? is 4 px to its right. Fix 1: the small triangle is
+   drawn at 17px, about as big as the + of a chart's size button, centred */
+#readout-fold{position:absolute;left:10px;top:7px;pointer-events:auto;width:18px;height:18px;box-sizing:border-box;padding:0;
+  display:flex;align-items:center;justify-content:center;
+  font:17px/1 -apple-system,"Segoe UI",sans-serif;color:var(--muted-text);background:var(--surface);
   border:1px solid var(--line);border-radius:2px;cursor:pointer}
 #readout-fold:hover{color:var(--accent-text);border-color:var(--accent-edge)}
 #readout-fold:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .readout[hidden] ~ #readout-fold{display:none}
 .readoutwrap.folded #readout-helpbtn,.readoutwrap.folded #readout-help{display:none}
 /* collapsed: one line, the word after the button's room, then the warning; a warning that does not fit goes on the next
-   line, never cut off */
-.readbar{display:flex;flex-wrap:wrap;column-gap:10px;padding-left:22px;line-height:30px}
-/* push and pull help: behind the ? in the bottom left */
-.simhelp{position:absolute;left:44px;bottom:10px;max-width:360px;font-size:12px;color:var(--fg);
+   line, never cut off. Fix 1: an 18 px line, so the box is 1 + 6 + 18 + 6 + 1 = 32 px tall */
+.readbar{display:flex;flex-wrap:wrap;column-gap:10px;padding-left:22px;line-height:18px}
+/* the look of the two help panels with lines: the 3D view's (#simhelp) and the timeline's (.replaybar .simhelp); each
+   is placed by its own rule */
+.simhelp{max-width:360px;font-size:12px;color:var(--fg);
   background:var(--surface);border:1px solid var(--line);border-radius:2px;padding:8px 11px}
 .simhelp[hidden]{display:none}
 /* the 3D view's help, also in a replay: over the chart boxes and the other boxes of the view. Round 60: its ? ends the
    row of options (bottom right) and the panel opens above that row, its right edge at the row's right edge (the row is
    its containing block; out of the row's flow) */
-#simhelp{z-index:6;left:auto;right:0;bottom:100%;margin-bottom:6px;width:max-content}
+#simhelp{position:absolute;z-index:6;right:0;bottom:100%;margin-bottom:6px;width:max-content}
 .viewopts .viewrow{position:relative}
 .simhelp p{margin:0 0 6px}
 .simhelp p:last-child{margin:0;color:var(--muted-text)}
-/* the round ?; in the row of options the look is repeated under .viewctl, whose `button` rule is more specific */
-.helpbtn,.viewctl .helpbtn{position:absolute;left:10px;bottom:10px;width:26px;height:26px;border-radius:50%;padding:0;cursor:pointer;
+/* the look of the two round ?: the 3D view's (#helpbtn, in the row of options) and the timeline's (.replaybar .helpbtn,
+   placed in its panel's corner); repeated under .viewctl, whose `button` rule is more specific */
+.helpbtn,.viewctl .helpbtn{width:26px;height:26px;border-radius:50%;padding:0;cursor:pointer;
   font:600 13px -apple-system,"Segoe UI",sans-serif;color:var(--accent-text);background:var(--surface);
   border:1px solid var(--accent-edge)}
 .helpbtn[hidden]{display:none}
 .helpbtn[aria-expanded="true"]{background:var(--accent-wash);border-color:var(--accent)}
 .helpbtn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 /* round 60: the 3D view's ? is the last item of the row of options, in its flow, as far from Float on top as the labels are apart */
-#helpbtn{position:static;margin-left:8px}
+#helpbtn{margin-left:8px}
 
 /* the number fields: a range bar under the number, and dragging on the number scrubs */
 .numwrap{position:relative;display:inline-flex}
@@ -674,8 +680,8 @@ body.vresizing,body.vresizing *{cursor:ns-resize !important;user-select:none}
 /* the help of the timeline: the round ? in the panel's bottom right corner, the box in the flow under the lines;
    the panel keeps its right side free for the button, so it covers nothing */
 .replaybar{position:relative;padding-right:46px}
-.replaybar .helpbtn{right:10px;left:auto;bottom:10px}
-.replaybar .simhelp{position:static;max-width:520px;margin-top:8px}
+.replaybar .helpbtn{position:absolute;right:10px;bottom:10px}
+.replaybar .simhelp{max-width:520px;margin-top:8px}
 /* no line of the replay's help is muted (that rule is the 3D view's own help) */
 #replay-help p:last-child{color:var(--fg)}
 .swatch{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:7px;vertical-align:baseline}
@@ -713,15 +719,19 @@ body.vresizing,body.vresizing *{cursor:ns-resize !important;user-select:none}
   border:1px solid var(--line);border-radius:2px;padding-left:15px}
 .replayggbox[hidden]{display:none}
 .replayslidebox[hidden]{display:none}
-/* round 60: the strip along the box's whole left side that collapses it: 14 px and a line between it and the chart */
+/* round 60: the strip along the box's whole left side that collapses it: 14 px and a line between it and the chart. Fix 1:
+   the small triangle at 17px, about as big as the + of the size button */
 .chartstrip{position:absolute;left:0;top:0;bottom:0;width:15px;box-sizing:border-box;padding:0;border:0;border-right:1px solid var(--line);
-  display:flex;align-items:center;justify-content:center;font:10px/1 -apple-system,"Segoe UI",sans-serif;color:var(--muted-text);
+  display:flex;align-items:center;justify-content:center;font:17px/1 -apple-system,"Segoe UI",sans-serif;color:var(--muted-text);
   background:var(--surface);cursor:pointer}
 .chartstrip:hover{color:var(--accent-text);background:var(--accent-wash)}
 .chartstrip:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-/* a collapsed chart: a tab at the same left edge, the sign then the name */
-.charttab{pointer-events:auto;font:11.5px -apple-system,"Segoe UI",sans-serif;color:var(--muted-text);background:var(--surface);
+/* a collapsed chart: a tab at the same left edge, the sign then the name. Fix 1: the sign at 17px, centred on the name's
+   line; with no line height of its own it leaves the tab as tall as before */
+.charttab{pointer-events:auto;display:inline-flex;align-items:center;gap:4px;font:11.5px -apple-system,"Segoe UI",sans-serif;
+  color:var(--muted-text);background:var(--surface);
   border:1px solid var(--line);border-radius:2px;padding:3px 8px 3px 4px;cursor:pointer;white-space:nowrap}
+.charttab .sign{font-size:17px;line-height:0}
 .charttab:hover{color:var(--accent-text);border-color:var(--accent-edge)}
 .charttab:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .charttab[hidden]{display:none}
