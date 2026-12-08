@@ -849,6 +849,18 @@
     "thickness": 0.008999999612569809,
     "effRadius": 0.10599999874830246
    }
+  },
+  "running": {
+   "extraKg": 220.5,
+   "frontShare": 0.6467,
+   "springExtraN": {
+    "front": -47,
+    "rear": 90
+   },
+   "settleSeconds": 20
+  },
+  "replay": {
+   "carModel": "Lancia Fulvia Coupé HF 1.6"
   }
  },
  "stages": [

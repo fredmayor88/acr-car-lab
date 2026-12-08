@@ -6,7 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { columns, FIELDS, join } from '../js/setups/telemetry.js';
+import { columns, FIELDS, join, slice } from '../js/setups/telemetry.js';
 import { Axle } from '../js/setups/derived.js';
 import { buildReplay, checkSetup, levelFrame, FIT_MM, HELD_SHARE } from '../js/setups/replay.js';
 
@@ -523,4 +523,42 @@ test('the check counts a measured springExtra: 300 N more a side on the Skoda re
   assert.deepEqual(checkSetup(skodaStill, withExtra(0)), checkSetup(skodaStill, skoda));
   const c = checkSetup(skodaStill, withExtra(300));
   assert.equal(c.state, 'off'); assert.ok(c.mm > 10, `${c.mm} mm`);
+});
+
+// The Lancia Fulvia's second drive: it stood 35.6 s and came to rest after about 20 (its springs
+// sank by up to 33 mm while its tyres let go of the forces they held). Its rear is a live axle.
+const fulviaStill = fixture('replay-fulvia-still.bin');
+const fulvia = tarmacGiven('lancia-fulvia-coupe-hf-1970');
+
+test('the Fulvia fixture: its start-line standstill on its Tarmac · Balanced values, 35.6 s, every 20th record', () => {
+  assert.equal(fulviaStill.n, 594);
+  for (let i = 0; i < fulviaStill.n; i++) assert.ok(fulviaStill.speedKmh[i] < 0.5);
+  assert.ok(Math.abs(fulviaStill.t[fulviaStill.n - 1] - 35.6) < 0.05, `${fulviaStill.t[fulviaStill.n - 1]} s`);
+  assert.deepEqual(fulvia.car.running, { extraKg: 220.5, frontShare: 0.6467, springExtraN: { front: -47, rear: 90 }, settleSeconds: 20 });
+  // the rear springs at the start and at the end of the standstill (mm): the car sinks for 20 s
+  const rear = i => (fulviaStill.suspensionTravel[i * 4 + 2] + fulviaStill.suspensionTravel[i * 4 + 3]) / 2 * 1000;
+  assert.ok(rear(0) < 55 && rear(fulviaStill.n - 1) > 79, `${rear(0)} to ${rear(fulviaStill.n - 1)} mm`);
+});
+
+test('the Fulvia: with its measured springExtra the driven setup fits; without it, or with a spring 1.5 times as stiff, it does not', () => {
+  const c = checkSetup(fulviaStill, fulvia);
+  assert.equal(c.state, 'fits'); assert.ok(c.mm <= 1.5, `${c.mm} mm`); assert.equal(c.held, 0);
+  const plain = { ...fulvia.car, running: { ...fulvia.car.running, springExtraN: undefined } };
+  const without = checkSetup(fulviaStill, tarmacGiven('lancia-fulvia-coupe-hf-1970', {}, plain));
+  assert.equal(without.state, 'off'); assert.ok(without.mm > 4, `${without.mm} mm`);
+  for (const w of ['front', 'rear']) {
+    const stiff = checkSetup(fulviaStill, tarmacGiven('lancia-fulvia-coupe-hf-1970', { [w]: 1.5 }));
+    assert.equal(stiff.state, 'off', w); assert.ok(stiff.mm > 10, `${w} ${stiff.mm} mm`);
+  }
+});
+
+test('the Fulvia: a standstill shorter than its 20 seconds of settling gets no verdict (its first drive pulled away after 8)', () => {
+  const first = s => slice(fulviaStill, 0, fulviaStill.t.findIndex(t => t > s));
+  assert.deepEqual(checkSetup(first(8), fulvia), { state: 'unchecked', mm: null, held: 0 });
+  assert.deepEqual(checkSetup(first(4), fulvia), { state: 'unchecked', mm: null, held: 0 });
+  // read as it would be without the key, the first 4 seconds of a car still sinking say off: the
+  // warning the key holds back would be false
+  const plain = { ...fulvia.car, running: { ...fulvia.car.running, settleSeconds: undefined } };
+  const early = checkSetup(first(4), tarmacGiven('lancia-fulvia-coupe-hf-1970', {}, plain));
+  assert.equal(early.state, 'off'); assert.ok(early.mm > 4, `${early.mm} mm`);
 });

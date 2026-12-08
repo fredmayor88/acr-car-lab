@@ -45,6 +45,7 @@ const REPLAY = {
   'peugeot-206-wrc-1999': { carModel: 'Peugeot 206 WRC' },
   'volkswagen-polo-gti-r5-2018': { carModel: 'VW Polo GTI R5' },
   'alfa-romeo-gta-1300-junior-1972': { carModel: 'Alfa_Romeo_GTA' },
+  'lancia-fulvia-coupe-hf-1970': { carModel: 'Lancia Fulvia Coupé HF 1.6' },
 };
 
 // What a recording of the running game measured about a car, written into it as `car.running`:
@@ -66,6 +67,17 @@ const REPLAY = {
 // weight on the springs, the hubs and half that axle a side taken off (derived.js unsprungKg). With
 // these numbers the page's rest is within 0.9 mm (front) and 0.4 mm (rear) of the recorded springs,
 // so it needs no measured springExtra.
+// The Lancia Fulvia: its second drive (2026-12-08, its untouched Tarmac default, an Alsace stage),
+// standing 35 seconds. Its rear is a live axle too (30 kg), so `frontShare` means the same as on the
+// Alfa. Two more keys, both measured on that standstill:
+// - `springExtraN`: the force at the wheel (N, a side) that an axle's springs hold at rest more (+) or
+//   less (-) than the weight on them, the hubs and half the live axle taken off. Measured as the
+//   wheel force the page's own model needs for the recorded mean spring compression of the axle,
+//   less that weight, over the last two seconds before the car moves. Front -47 N (the springs are
+//   compressed 1.8 mm less than that weight explains), rear +90 N (4.9 mm more). It is a measured
+//   difference, not a part: the page does not know what in the game makes it.
+// - `settleSeconds`: how long the car takes to come to rest after the stage starts (the spring
+//   compression moves by less than 0.2 mm after it): 20 s. A shorter standstill gets no verdict.
 const RUNNING = {
   'skoda-fabia-rs-rally2-2022': { extraKg: 322.8, frontShare: 0.5557 },
   'fiat-131-abarth-1976': { extraKg: 268.4, frontShare: 0.5199 },
@@ -84,6 +96,7 @@ const RUNNING = {
   'peugeot-206-wrc-1999': { extraKg: 286.8, frontShare: 0.5745 },
   'volkswagen-polo-gti-r5-2018': { extraKg: 314.1, frontShare: 0.5686 },
   'alfa-romeo-gta-1300-junior-1972': { extraKg: 246.4, frontShare: 0.5000 },
+  'lancia-fulvia-coupe-hf-1970': { extraKg: 220.5, frontShare: 0.6467, springExtraN: { front: -47, rear: 90 }, settleSeconds: 20 },
 };
 
 const read = p => JSON.parse(readFileSync(new URL(p, ROOT), 'utf8'));
