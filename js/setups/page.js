@@ -1430,15 +1430,16 @@ function showHelp(on) {
       + '(drawn where they sit), so it rests as low as it does there: heavier and lower than the car\'s own data says.'),
     // press and lift is off in a replay, so there is no dot to grab
     ...(S.replay ? [] : [h('p', {}, 'Grab a dot over a wheel, or anywhere on the dashed centre line, and drag to move the suspension.')]),
-    h('p', {}, 'The bold white U across each axle is its anti-roll bar.'),
-    // a drive loaded: what the view draws of it (ground lines, pedals, the two arrows)
+    // a drive loaded: what the view draws of it (ground lines, pedals, the two arrows), before the anti-roll bar's
+    // line, which stays last in both modes (the panel's last line is the muted one)
     ...(S.replay ? [
       h('p', {}, 'The lines in front of the car are the tracks of the front wheels. The lines behind the car are the tracks of the rear wheels.'),
       h('p', {}, 'A track is blue where its wheel is in the air, and red where the wheel is on its bump stop. The timeline marks the same places.'),
       h('p', {}, 'The two bars next to the car are the pedals: red is the brake, green is the throttle. A full bar is a pedal pressed all the way.'),
       h('p', {}, 'Yellow arrow: the car\'s total acceleration, from braking or speeding up together with cornering. It points the way the tyres push the car. The number at its tip is its size in g.'),
       h('p', {}, 'Blue arrow: the direction the car moves in. The number at its tip is the slide angle: the angle between where the car points and where it moves.'),
-    ] : []));
+    ] : []),
+    h('p', {}, 'The bold white U across each axle is its anti-roll bar.'));
 }
 
 function toggleHelp() {
@@ -3224,6 +3225,7 @@ function layout() {
                   h('div', { class: 'boxhelp', id: 'map-help', hidden: true },
                     h('p', {}, 'Map colours: red where the car slows down, green where it speeds up.'),
                     h('p', {}, 'Orange edge on the line: the best slides of the drive, 7 at most. The stronger the colour, the higher that slide\'s score.'),
+                    h('p', {}, 'Slides: this checkbox shows or hides the orange edge.'),
                     h('p', {}, 'Click the line on the map to jump to that place.'),
                     h('p', {}, 'Scroll over the map to zoom in and out.'),
                     h('p', {}, 'Drag with the right mouse button to move the map.'),
@@ -3254,6 +3256,7 @@ function layout() {
                 h('canvas', { class: 'replaygg', id: 'replaygg', role: 'img', title: 'Sideways g across, forward g up (braking is down). Double-click to clear.',
                   'aria-label': 'G-G chart of the part of the drive played so far' }),
                 h('div', { class: 'boxhelp', id: 'gg-help', hidden: true },
+                  h('p', {}, 'The chart shows the g on the car. Left and right is sideways g, up is speeding up, down is braking.'),
                   h('p', {}, 'Double-click the G chart to clear the part you have played.'))),
               // the sideways chart: the same kind of box, under the G chart's
               h('button', { type: 'button', class: 'charttab', id: 'slidetab', hidden: true, 'aria-expanded': 'false', 'aria-controls': 'replayslidebox',

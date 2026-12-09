@@ -862,13 +862,13 @@ test('drive round 26: the map and the G chart have their own help panels', () =>
   assert.ok(bar.includes("'aria-controls': 'gg-help'") && bar.includes("'aria-label': 'What the G chart shows'") && bar.includes("'aria-expanded': 'false'"));
   const ggPanel = gg.slice(gg.indexOf("id: 'gg-help'"));
   assert.match(ggPanel, /^id: 'gg-help', hidden: true/);
-  assert.equal([...ggPanel.matchAll(/h\('p', \{\}/g)].length, 1);
+  assert.equal([...ggPanel.matchAll(/h\('p', \{\}/g)].length, 2); // round 84c follow-up 1: the axes' line first
   assert.ok(ggPanel.includes("h('p', {}, 'Double-click the G chart to clear the part you have played.')"));
   const mapSrc = layoutSrc.slice(layoutSrc.indexOf("id: 'replaymapbox'"), layoutSrc.indexOf("id: 'replayggbox'"));
   assert.ok(mapSrc.includes("id: 'map-helpbtn'") && mapSrc.includes("id: 'map-help'"));
   assert.ok(mapSrc.includes("'aria-controls': 'map-help'") && mapSrc.includes("'aria-label': 'What the map shows'") && mapSrc.includes("'aria-expanded': 'false'"));
   const mapPanel = mapSrc.slice(mapSrc.indexOf("id: 'map-help'"));
-  assert.equal([...mapPanel.matchAll(/h\('p', \{\}/g)].length, 6); // round 31: a fifth line, round 43: a sixth
+  assert.equal([...mapPanel.matchAll(/h\('p', \{\}/g)].length, 7); // round 31: a fifth line, round 43: a sixth, round 84c follow-up 1: the Slides line
   const m1 = mapPanel.indexOf("'Map colours: red where the car slows down, green where it speeds up.'");
   const m1b = mapPanel.indexOf("'Orange edge on the line: the best slides of the drive, 7 at most. The stronger the colour, the higher that slide\\'s score.'");
   assert.ok(m1b > m1 && m1b < mapPanel.indexOf("'Click the line"), 'round 43: the slides line straight after the colours line');
@@ -942,10 +942,12 @@ test('drive round 27: the help says whose tracks the ground lines are', () => {
   const help = b.slice(b.indexOf("id: 'replay-help'"));
   const tracks = "h('p', {}, 'The lines in front of the car are the tracks of the front wheels. The lines behind the car are the tracks of the rear wheels.'),";
   const scroll = "h('p', {}, 'Scroll over the timeline";
-  // round 84c: the tracks line is the 3D view's, the first of its replay lines, directly after the anti-roll bar's
+  // round 84c: the tracks line is the 3D view's, the first of its replay lines; follow-up 1: those come before the
+  // anti-roll bar's line, directly after the line of the dot to grab (left out in a replay)
   const sh = body('showHelp');
-  const u = "h('p', {}, 'The bold white U across each axle is its anti-roll bar.'),";
-  assert.ok(sh.includes(u + '\n    // a drive loaded: what the view draws of it (ground lines, pedals, the two arrows)\n    ...(S.replay ? [\n      ' + tracks), 'the first line of a replay, after the anti-roll bar');
+  const grab = "...(S.replay ? [] : [h('p', {}, 'Grab a dot over a wheel, or anywhere on the dashed centre line, and drag to move the suspension.')]),";
+  assert.ok(sh.includes(grab + '\n    // a drive loaded: what the view draws of it (ground lines, pedals, the two arrows), before the anti-roll bar\'s\n'
+    + '    // line, which stays last in both modes (the panel\'s last line is the muted one)\n    ...(S.replay ? [\n      ' + tracks), 'the first line of a replay, after the grab line');
   assert.equal(src.split(tracks).length, 2, 'once');
   assert.ok(!help.includes(tracks), 'not in the timeline\'s help');
   assert.equal([...help.matchAll(/h\('p', \{\}/g)].length, 6);
@@ -1636,10 +1638,10 @@ test('drive round 43: the best slides are an orange band under the line of the m
   assert.doesNotMatch(l, /MAPSLIDES_KEY\) !== '0'/, 'round 58: nothing stored is not ticked');
   assert.ok(src.includes("const MAPSLIDES_KEY = 'acr-car-lab-mapslides'; // localStorage: '1' = the map with the band on the best slides"));
   assert.match(l, /localStorage\.setItem\(MAPSLIDES_KEY, e\.target\.checked \? '1' : '0'\)/);
-  // the help: one more paragraph straight after the colours one
+  // the help: one more paragraph straight after the colours one (round 84c follow-up 1: then the Slides checkbox's line)
   const mapSrc = l.slice(l.indexOf("id: 'replaymapbox'"), l.indexOf("id: 'replayggbox'"));
   const panel = mapSrc.slice(mapSrc.indexOf("id: 'map-help'"));
-  assert.match(panel, /'Map colours: red where the car slows down, green where it speeds up\.'\),\s*h\('p', \{\}, 'Orange edge on the line: the best slides of the drive, 7 at most\. The stronger the colour, the higher that slide\\'s score\.'\),\s*h\('p', \{\}, 'Click the line/);
+  assert.match(panel, /'Map colours: red where the car slows down, green where it speeds up\.'\),\s*h\('p', \{\}, 'Orange edge on the line: the best slides of the drive, 7 at most\. The stronger the colour, the higher that slide\\'s score\.'\),\s*h\('p', \{\}, 'Slides: this checkbox shows or hides the orange edge\.'\),\s*h\('p', \{\}, 'Click the line/);
   assert.ok(!src.includes('the more the car moved sideways'), 'round 50: the old texts are gone');
   // the drawing: before the line; --slide, 9.5 px, round joins and caps; alpha 0.4 + 0.55 v on both parts
   const m = body('drawMap');
@@ -2955,13 +2957,15 @@ const VIEW_HELP_REST = [
   'Grab a dot over a wheel, or anywhere on the dashed centre line, and drag to move the suspension.',
   'The bold white U across each axle is its anti-roll bar.',
 ];
+// follow-up 1: the anti-roll bar's line is the last in both modes (app.css mutes a help panel's last line)
 const VIEW_HELP_DRIVE = [
-  VIEW_HELP_REST[0], VIEW_HELP_REST[1], VIEW_HELP_REST[3],
+  VIEW_HELP_REST[0], VIEW_HELP_REST[1],
   'The lines in front of the car are the tracks of the front wheels. The lines behind the car are the tracks of the rear wheels.',
   'A track is blue where its wheel is in the air, and red where the wheel is on its bump stop. The timeline marks the same places.',
   'The two bars next to the car are the pedals: red is the brake, green is the throttle. A full bar is a pedal pressed all the way.',
   'Yellow arrow: the car\'s total acceleration, from braking or speeding up together with cornering. It points the way the tyres push the car. The number at its tip is its size in g.',
   'Blue arrow: the direction the car moves in. The number at its tip is the slide angle: the angle between where the car points and where it moves.',
+  VIEW_HELP_REST[3],
 ];
 
 /** showHelp, toggleHelp, startSim and startReplay run on stand-ins of the page: the panel, its button, the storage,
@@ -3061,4 +3065,60 @@ test('drive round 84c: what the new lines say is what the view draws', () => {
   // the travel arrow's label: the slide angle in whole degrees
   assert.match(v3, /return \{ text: `\$\{Math\.round\(scene\.travel\.angle\)\}°`/);
   assert.match(body('drawMoment'), /travel: motion, accel: g,/);
+});
+
+// ------------------------------------------------------------------ round 84c follow-up 1
+
+test('drive round 84c follow-up 1: the anti-roll bar\'s line is the 3D view\'s last line in both modes, the one app.css mutes', () => {
+  assert.match(css, /\.simhelp p:last-child\{margin:0;color:var\(--muted-text\)\}/);
+  const p = viewHelpPage();
+  p.showHelp(true);
+  assert.equal(p.lines().at(-1), 'The bold white U across each axle is its anti-roll bar.');
+  p.S.replay = {};
+  p.showHelp(true);
+  assert.equal(p.lines().at(-1), 'The bold white U across each axle is its anti-roll bar.');
+  assert.ok(!p.lines().slice(0, -1).includes('The bold white U across each axle is its anti-roll bar.'), 'once');
+});
+
+/** A box help panel's lines, from the layout's source: from `id: '<id>'` to the next `id: '` of another element. */
+function boxHelpLines(id, until) {
+  const l = body('layout');
+  const panel = l.slice(l.indexOf(`id: '${id}', hidden: true`), l.indexOf(until, l.indexOf(`id: '${id}', hidden: true`)));
+  assert.ok(panel.length > 0, id);
+  const lines = [...panel.matchAll(/h\('p', \{\}, '((?:[^'\\]|\\.)*)'\)/g)].map(m => m[1].replace(/\\'/g, "'"));
+  assert.equal([...panel.matchAll(/h\('p'/g)].length, lines.length, `${id}: every line is plain text`);
+  return lines;
+}
+
+test('drive round 84c follow-up 1: the map\'s help is its seven lines, the Slides checkbox\'s straight after the orange edge\'s', () => {
+  assert.deepEqual(boxHelpLines('map-help', "class: 'replayboxes'"), [
+    'Map colours: red where the car slows down, green where it speeds up.',
+    'Orange edge on the line: the best slides of the drive, 7 at most. The stronger the colour, the higher that slide\'s score.',
+    'Slides: this checkbox shows or hides the orange edge.',
+    'Click the line on the map to jump to that place.',
+    'Scroll over the map to zoom in and out.',
+    'Drag with the right mouse button to move the map.',
+    'Double-click an empty place on the map to put the car back in the middle.',
+  ]);
+  // the checkbox it names: Slides, on the map, drawing the orange edge
+  assert.match(body('layout'), /id: 'mapslides'[^]*?'Slides'\)/);
+  assert.match(body('drawMap'), /getElementById\('mapslides'\)\?\.checked/);
+});
+
+test('drive round 84c follow-up 1: the G chart\'s help is its two lines, the axes first; up is speeding up, left a left turn', () => {
+  assert.deepEqual(boxHelpLines('gg-help', "id: 'slidetab'"), [
+    'The chart shows the g on the car. Left and right is sideways g, up is speeding up, down is braking.',
+    'Double-click the G chart to clear the part you have played.',
+  ]);
+  // the canvas's own title stays as it was
+  assert.ok(body('layout').includes("title: 'Sideways g across, forward g up (braking is down). Double-click to clear.'"));
+  // what the chart draws: ggXY puts positive long (accelerating, gAt) up and positive lat (a left turn) left
+  const ggXY = new Function('ggClamp', `${src.slice(src.indexOf('const ggXY = '), src.indexOf('\n};\n', src.indexOf('const ggXY = ')) + 3)}\nreturn ggXY;`)((lat, long) => [lat, long]);
+  const [cx, cy] = ggXY(0, 0, 200, 200, 1);
+  assert.ok(ggXY(0, 0.5, 200, 200, 1)[1] < cy, 'speeding up: up');
+  assert.ok(ggXY(0, -0.5, 200, 200, 1)[1] > cy, 'braking: down');
+  assert.ok(ggXY(0.5, 0, 200, 200, 1)[0] < cx, 'a left turn: left');
+  assert.ok(ggXY(-0.5, 0, 200, 200, 1)[0] > cx, 'a right turn: right');
+  assert.match(body('drawGG'), /ggXY\(pts\.lat\[p\], pts\.long\[p\], W, H, edge\)/);
+  assert.match(body('drawGG'), /const now = gAt\(R\.cols, gg\.index\), \[x, y\] = ggXY\(now\.lat, now\.long, W, H, edge\)/);
 });
