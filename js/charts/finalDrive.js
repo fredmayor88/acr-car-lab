@@ -92,10 +92,19 @@ function rowsSentence(car, state) {
     : tr('Rows are {0} ratios.', what);
 }
 
+/**
+ * A gear set's name inside a sentence. 'Gear set' is the game's label and stays English in every
+ * language; English writes it in lower case inside a sentence, so the name the exporter makes
+ * from the set's place is a key of its own ('gear set {0}'). A label the data spells any other
+ * way is shown as the data has it.
+ */
+export const setInSentence = (sets, i) =>
+  sets[i].label === `Gear set ${i + 1}` ? tr('gear set {0}', i + 1) : sets[i].label;
+
 /** The section caption: which gear set and rpm the km/h column is read at. */
 export function caption(car, state) {
   const ceil = ceilingOf(car, state);
-  const set = car.gear_sets[state.set].label.toLowerCase();
+  const set = setInSentence(car.gear_sets, state.set);
   return sentences(
     hasRatioSettings(car) && state.ratios ? rowsSentence(car, state) : tr('Every selectable combination.'),
     tr('100% is the shortest.'),

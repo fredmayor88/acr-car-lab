@@ -854,6 +854,7 @@ const GEARING = {
   'front diff': 'Fデフ', 'rear diff': 'Rデフ', 'centre diff': 'Cデフ', 'Front diff': 'FRONT', '{0} and {1}': '{0}と{1}',
   'Rows are {0} on the same ratio, with {1} as selected.': '行は{0}が同じ比、{1}はそのまま。',
   '100% is the shortest.': '100%が最短。', 'Speed is top gear of {0} at the rev limit.': '{0}のトップ。',
+  'Speed is top gear of {0} at the {1} rpm rev ceiling.': '{0}のトップ、{1} rpm。', 'gear set {0}': 'Gear set {0}',
   'Click a row to use that final drive.': 'クリックで選択。',
   '<a>{0} changelog</a>: what changed in this car’s data with each game release.': '<a>{0}の履歴</a>：変更点。',
 };
@@ -954,8 +955,46 @@ test('the Final drive caption: each sentence a key, the settings named in the la
   const car = loadCar('peugeot-206-wrc-1999');
   const step = car.final_drive.settings.find(s => s.key === 'cdr').stock;
   assert.equal(caption(car, defaultState(car)),
-    `行はFデフとRデフが同じ比、Cデフ ${step}はそのまま。100%が最短。gear set 1のトップ。クリックで選択。`);
+    `行はFデフとRデフが同じ比、Cデフ ${step}はそのまま。100%が最短。Gear set 1のトップ。クリックで選択。`);
 }));
+
+test('a gear set named inside the Final drive caption: lower case in English, as the label in another language, an odd label as the data has it', async () => {
+  const { caption } = await import('../js/charts/finalDrive.js');
+  const { defaultState } = await import('../js/state.js');
+  const car = loadCar('hyundai-i20-rally2-2021');
+  const named = (labels, set, ceil) => {
+    const c = { ...car, gear_sets: car.gear_sets.map((s, i) => ({ ...s, label: labels[i] ?? s.label })) };
+    return caption(c, { ...defaultState(c), set, ...(ceil ? { ceil } : {}) });
+  };
+  const sets = car.gear_sets.map((s, i) => `Gear set ${i + 1}`);
+  assert.ok(sets.length >= 2 && car.gear_sets.every((s, i) => s.label === sets[i]), 'the data names its sets by place');
+  const ceil = car.engine.redline - 500;
+  // English: the sentence as before, the name in lower case
+  assert.ok(named(sets, 1).includes('Speed is top gear of gear set 2 at the rev limit.'));
+  assert.ok(named(sets, 1, ceil).includes(`Speed is top gear of gear set 2 at the ${ceil} rpm rev ceiling.`));
+  // a label other than "Gear set" and its place: as the data has it, in both languages
+  assert.ok(named(['Rally', 'Gear set 7'], 0).includes('top gear of Rally at'));
+  assert.ok(named(['Rally', 'Gear set 7'], 1).includes('top gear of Gear set 7 at'));
+  _useTable('xx', GEARING);
+  try {
+    assert.ok(named(sets, 1).includes('Gear set 2のトップ。'));
+    assert.ok(named(sets, 1, ceil).includes(`Gear set 2のトップ、${ceil} rpm。`));
+    assert.ok(named(['Rally', 'Gear set 7'], 0).includes('Rallyのトップ。'));
+    assert.ok(named(['Rally', 'Gear set 7'], 1).includes('Gear set 7のトップ。'));
+  } finally {
+    _useTable(null);
+  }
+});
+
+test('lang/ja.json writes Gear set as the game does, in every value that names it', () => {
+  const ja = JSON.parse(read('lang/ja.json'));
+  const naming = Object.keys(ja).filter(k => /gear set/i.test(k));
+  assert.ok(naming.length >= 8, naming.join(' | '));
+  for (const key of naming) assert.match(ja[key], /Gear set/, key);
+  assert.deepEqual(Object.keys(ja).filter(k => ja[k].includes('ギアセット')), []);
+  assert.equal(ja['Gear set'], 'Gear set');
+  assert.equal(ja['gear set {0}'], 'Gear set {0}');
+});
 
 test('the changelog line and the names of the surfaces are read in the language in force', withGearing(async () => {
   const { CHANGELOG } = await import('../js/footer.js');
@@ -986,6 +1025,7 @@ const NOT_VISITOR_TEXT = new Map([
   ['Center Differential Ratio', "game's setting name"],
   ['Center Ratio to Front', "game's setting name"],
   ['Center Ratio to Rear', "game's setting name"],
+  ['Gear set {0}', "game's setting name"],
   ['{0}: a final-drive combo is required for this car ', 'thrown programming error'],
   ['(fixed_final_drive is null, so there is no ratio below the gearbox without one)', 'thrown programming error'],
   ['no answer in {0} ms', 'console warning text'],
@@ -1015,7 +1055,7 @@ function gearingModules() {
 const ENGLISH = /(?<![\w/-])[A-Za-z][a-z]* +[A-Za-z][a-z]*(?![\w/-])/;
 const notMarkup = text => text.replace(/<[^>]*(?:>|$)/g, ' ');
 
-test('the Gearing tab: no string or template of English words outside tr, but the listed ones', () => {
+test('the Gearing tab: no string or template with two English words in a row outside tr, but the listed ones', () => {
   const files = gearingModules();
   // the walk reaches the page's modules and stops at the Setups tab
   for (const f of ['js/app.js', 'js/footer.js', 'js/gearing.js', 'js/gearSync.js', 'js/settingsText.js',
@@ -1037,6 +1077,45 @@ test('the Gearing tab: no string or template of English words outside tr, but th
   // every entry on the list is still in the code, and has a three-word reason
   assert.deepEqual([...NOT_VISITOR_TEXT.keys()].filter(k => !listed.has(k)), []);
   for (const reason of NOT_VISITOR_TEXT.values()) assert.equal(reason.split(' ').length, 3, reason);
+});
+
+// The keys with no words in them, and every place each is used: such a key reads the same
+// wherever it goes, so its translation cannot be fitted to one place (lang/README.md shows each to
+// the translator). `{0}, {1}` already has two meanings: the engine's line and the caption's list.
+const WORDLESS_KEYS = {
+  '{0}, {1}': { 'js/charts/finalDrive.js': 1, 'js/charts/powerTorque.js': 3 },
+  '{0} {1}': { 'js/charts/powerTorque.js': 1 },
+  '{0} {1}, {2}': { 'js/charts/powerTorque.js': 1 },
+  '{0}, {1}, {2}': { 'js/charts/powerTorque.js': 1 },
+};
+const wordless = key => !/\p{L}/u.test(key.replace(/\{\d+\}/g, ''));
+
+test('a key with no words in it is used only where listed', () => {
+  const sites = {};
+  for (const f of jsFiles(ROOT)) {
+    const file = relative(ROOT, f).split(sep).join('/');
+    for (const { key } of scanSource(readFileSync(f, 'utf8'), file).keys) {
+      if (!wordless(key)) continue;
+      sites[key] ??= {};
+      sites[key][file] = (sites[key][file] ?? 0) + 1;
+    }
+  }
+  assert.deepEqual(sites, WORDLESS_KEYS, 'a key with no words in it reads the same wherever it is used: '
+    + 'make a key with words for the new place instead (README.md, Languages)');
+  // and every language file has these and no other
+  for (const file of langFiles(ROOT)) {
+    const keys = Object.keys(JSON.parse(readFileSync(file, 'utf8'))).filter(wordless);
+    assert.deepEqual(keys.sort(), Object.keys(WORDLESS_KEYS).sort(), file);
+  }
+  assert.ok(wordless('{0} · {1}') && !wordless('{0} and {1}') && !wordless('{0}段'));
+});
+
+test('lang/README.md shows the translator each key with no words or only a word or two', () => {
+  const readme = read('lang/README.md');
+  for (const key of [...Object.keys(WORDLESS_KEYS), '{0} and {1}', '`one`', '`front diff`',
+    '{0}  ({1}-speed)', '{0}   ({1}-speed)', 'Gear set']) {
+    assert.ok(readme.includes(key), key);
+  }
 });
 
 test('the net: a forgotten text is found, a wrapped one and markup are not', () => {

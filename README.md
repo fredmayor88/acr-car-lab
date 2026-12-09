@@ -702,6 +702,14 @@ Rules for wrapping texts:
   `js/charts/powerTorque.js`) and the Final drive caption's rows sentence (`rowsSentence` in
   `js/charts/finalDrive.js`), and says so where it is used. Never lower-case a translation: a
   word English writes in lower case inside a sentence is a key of its own (`front diff`).
+- A value may itself be a translated name or a whole translated fact, never a piece of a sentence:
+  the surface's name in Copy settings' `Top speed per gear ({0}, {1} rpm): …`, and the figure of the
+  subtitle's `peak power {0}`, which is the translated `{0} hp at {1} rpm`. The subtitle keeps that
+  figure apart from its fact because the page repaints it alone when the power unit changes.
+- A key with no words in it (`{0}, {1}`, `{0} {1}`, `{0} {1}, {2}`, `{0}, {1}, {2}`) reads the same
+  wherever it is used, so a translator cannot fit it to one place. `test/i18n.test.js` lists each
+  place one is used, and fails on a new one: make a key with words instead. `lang/README.md`
+  shows the translator each such key, and the keys of one or two words, where it is on the page.
 - A text translated at the top of a module is translated once, when the page loads, which is
   right on the page. A text that a test checks with a table put in force (`_useTable`) is built
   when it is asked for: in a function, or a getter (`SURFACES[i].label`).
@@ -710,13 +718,21 @@ Rules for wrapping texts:
   about twice as wide as Latin ones. A font stack written in JavaScript gets the same Japanese
   fonts as `app.css` (`"Hiragino Sans","Yu Gothic UI","Meiryo"` before `sans-serif`).
 - `test/i18n.test.js` walks `js/app.js` and every module it imports (not `js/setups/`) and fails
-  on any string or template of two or more English words outside `tr`, unless it is on the test's
+  on any string or template with two English words in a row outside `tr` (a text of one word, such
+  as a button's label, it does not see), unless it is on the test's
   short list of literals that are not visitor text (CSS classes, the game's setting names, errors
   and console messages), each with its reason.
-- Stay English, never wrapped: names of cars, stages, tyre compounds, the game's setting names and
-  the names of its default setups (they come from the data, and players see them in English in
-  the game), units (`km/h`, `rpm`, `Nm`, `hp`, `kg`, `mm`, `°`), `ACR Car Lab`,
-  `Assetto Corsa Rally`, `YouTube`, file names and formats.
+- Stay English, never wrapped: names of cars, stages, tyre compounds, the game's setting names
+  (`Gear set` among them, see below) and the names of its default setups (they come from the
+  data, and players see them in English in the game), units (`km/h`, `rpm`, `Nm`, `hp`, `kg`,
+  `mm`, `°`), `ACR Car Lab`, `Assetto Corsa Rally`, `YouTube`, file names and formats.
+- `Gear set` is one of the game's labels, so it is English in every language: in the gear sets'
+  names (`Gear set 1`, from the data), and in the site's own label and sentences. Those are keys,
+  as every text of the site is, and every language's value writes `Gear set` as the label is. A
+  set's name inside an English sentence is lower case (`gear set 1`): that is the key
+  `gear set {0}`, which other languages write `Gear set {0}`, so a translation is never
+  lower-cased; a name the data spells any other way is shown as it is (`setInSentence` in
+  `js/charts/finalDrive.js`).
 - Not wrapped: anything a program reads (drive files, share links, storage keys, tracking event
   names, CSS classes, `console` messages).
 - A name that must stay as it is, written in a page's HTML, carries `translate="no"` (on the
