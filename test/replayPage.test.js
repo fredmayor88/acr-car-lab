@@ -948,17 +948,17 @@ test('drive round 23: a click on the map\'s line jumps there, with a snap point'
   assert.ok(readme.includes('A click on the line jumps there'));
 });
 
-test('drive round 24: buttons that jump 2 seconds back and forward, without touching the playing', () => {
-  assert.match(src, /const REPLAY_SKIP_S = 2;/);
+test('drive round 24: buttons that jump 1 second back and forward, without touching the playing', () => {
+  assert.match(src, /const REPLAY_SKIP_S = 1;/);
   const bar = shown(body('renderReplayBar'));
   const row = bar.slice(bar.indexOf("h('div', { class: 'replayctl' }"));
   const at = id => row.indexOf(`'${id}'`);
   assert.ok(at('replay-skipback') > 0 && at('replay-skipback') < at('replay-back'), 'first in the row');
   assert.ok(at('replay-skipfwd') > at('replay-fwd') && at('replay-skipfwd') < row.indexOf('speed,'), 'after the forward step, before the speed');
-  assert.ok(row.includes("'−2 s'") && row.includes("'+2 s'"));
-  assert.ok(row.includes("'Back 2 seconds (Ctrl+Left arrow)'") && row.includes("'Forward 2 seconds (Ctrl+Right arrow)'"));
-  assert.match(row, /skipButton\(-REPLAY_SKIP_S, '−2 s', 'replay-skipback', 'Back 2 seconds \(Ctrl\+Left arrow\)'\)/);
-  assert.match(row, /skipButton\(REPLAY_SKIP_S, '\+2 s', 'replay-skipfwd', 'Forward 2 seconds \(Ctrl\+Right arrow\)'\)/);
+  assert.ok(row.includes('`−${REPLAY_SKIP_S} s`') && row.includes('`+${REPLAY_SKIP_S} s`'));
+  assert.ok(row.includes("'Back 1 second (Ctrl+Left arrow)'") && row.includes("'Forward 1 second (Ctrl+Right arrow)'"));
+  assert.match(row, /skipButton\(-REPLAY_SKIP_S, `−\$\{REPLAY_SKIP_S\} s`, 'replay-skipback', 'Back 1 second \(Ctrl\+Left arrow\)'\)/);
+  assert.match(row, /skipButton\(REPLAY_SKIP_S, `\+\$\{REPLAY_SKIP_S\} s`, 'replay-skipfwd', 'Forward 1 second \(Ctrl\+Right arrow\)'\)/);
   const skip = body('skipBy');
   assert.doesNotMatch(skip, /playing/);
   assert.match(skip, /R\.time = Math\.max\(R\.cols\.t\[0\], Math\.min\(R\.cols\.t\[R\.cols\.n - 1\], R\.time \+ dt\)\);/);
@@ -967,10 +967,10 @@ test('drive round 24: buttons that jump 2 seconds back and forward, without touc
   assert.match(body('skipButton'), /skipBy\(dt\)/);
   assert.match(body('jumpBy'), /R\.playing = false/, 'the arrow keys still pause');
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
-  assert.ok(readme.includes('-2 s and +2 s buttons jump 2 seconds'));
+  assert.ok(readme.includes('-1 s and +1 s buttons jump 1 second'));
 });
 
-test('drive round 63: Ctrl+Left and Ctrl+Right skip 2 seconds, through the same skipBy as the buttons', () => {
+test('drive round 63: Ctrl+Left and Ctrl+Right skip 1 second, through the same skipBy as the buttons', () => {
   const k = body('replayKeys');
   assert.match(k, /const skip = arrow && e\.ctrlKey && !e\.shiftKey;/, 'Shift excluded');
   assert.match(k, /keyForReplay\(\{[^}]*\bskip\b[^}]*\}\)/, 'the fact is handed to the rule');
@@ -981,11 +981,27 @@ test('drive round 63: Ctrl+Left and Ctrl+Right skip 2 seconds, through the same 
   assert.doesNotMatch(k, /e\.repeat[^;]*skip|skip[^;]*e\.repeat/, 'held, the key repeats');
   const doc = src.slice(src.indexOf('The replay\'s keys, from anywhere'), src.indexOf('function replayKeys('));
   assert.ok(doc.includes('Ctrl+Left and Ctrl+Right'), 'the comment names the pair');
-  assert.ok(src.includes("'Back 2 seconds (Ctrl+Left arrow)'") && src.includes("'Forward 2 seconds (Ctrl+Right arrow)'"));
-  assert.match(srcShown, /skipButton\(-REPLAY_SKIP_S, '−2 s', 'replay-skipback', 'Back 2 seconds \(Ctrl\+Left arrow\)'\)/);
-  assert.match(srcShown, /skipButton\(REPLAY_SKIP_S, '\+2 s', 'replay-skipfwd', 'Forward 2 seconds \(Ctrl\+Right arrow\)'\)/);
+  assert.ok(src.includes("'Back 1 second (Ctrl+Left arrow)'") && src.includes("'Forward 1 second (Ctrl+Right arrow)'"));
+  assert.match(srcShown, /skipButton\(-REPLAY_SKIP_S, `−\$\{REPLAY_SKIP_S\} s`, 'replay-skipback', 'Back 1 second \(Ctrl\+Left arrow\)'\)/);
+  assert.match(srcShown, /skipButton\(REPLAY_SKIP_S, `\+\$\{REPLAY_SKIP_S\} s`, 'replay-skipfwd', 'Forward 1 second \(Ctrl\+Right arrow\)'\)/);
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
-  assert.ok(readme.includes('The -2 s and +2 s buttons jump 2 seconds back and forward, and so do Ctrl+Left and Ctrl+Right.'));
+  assert.ok(readme.includes('The -1 s and +1 s buttons jump 1 second back and forward, and so do Ctrl+Left and Ctrl+Right.'));
+});
+
+test('drive round 95: the skip buttons\' labels, titles, Japanese and README all name REPLAY_SKIP_S', () => {
+  // the labels are made from the constant; the titles are whole keys (a sentence is never built from parts), so this
+  // holds them to it: a change of the constant alone fails here until every text that names it follows
+  const n = Number(src.match(/^const REPLAY_SKIP_S = (\d+(?:\.\d+)?);/m)[1]);
+  const seconds = `${n} second${n === 1 ? '' : 's'}`;
+  const row = shown(body('renderReplayBar'));
+  const back = `Back ${seconds} (Ctrl+Left arrow)`, fwd = `Forward ${seconds} (Ctrl+Right arrow)`;
+  assert.ok(row.includes(`skipButton(-REPLAY_SKIP_S, \`−\${REPLAY_SKIP_S} s\`, 'replay-skipback', '${back}')`), back);
+  assert.ok(row.includes(`skipButton(REPLAY_SKIP_S, \`+\${REPLAY_SKIP_S} s\`, 'replay-skipfwd', '${fwd}')`), fwd);
+  const ja = JSON.parse(readFileSync(new URL('../lang/ja.json', import.meta.url), 'utf8'));
+  assert.deepEqual([ja[back], ja[fwd]], [`${n}秒戻る（Ctrl+←）`, `${n}秒進む（Ctrl+→）`]);
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
+  assert.ok(readme.includes(`The -${n} s and +${n} s buttons jump ${seconds} back and forward, and so do Ctrl+Left and Ctrl+Right.`));
+  assert.match(body('replayKeys'), /if \(skip\) skipBy\(dir \* REPLAY_SKIP_S\);/, 'the keys follow the constant');
 });
 
 test('drive round 25: a drag with the right button moves the zoomed timeline', () => {

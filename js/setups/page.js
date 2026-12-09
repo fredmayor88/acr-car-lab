@@ -1553,7 +1553,9 @@ function stopSim() {
 // page, the app is not asked, and the page keeps no list, handle or folder of those files. The file holds the setup
 // on screen when it was saved; opening it selects that setup (see "a drive file's setup" above).
 
-const REPLAY_SKIP_S = 2; // the skip buttons: seconds of the drive's own time
+// the skip buttons and Ctrl+Left / Ctrl+Right: seconds of the drive's own time. The buttons' labels are made from it;
+// their titles are whole keys that name it, and test/replayPage.test.js holds the titles to it
+const REPLAY_SKIP_S = 1;
 const REPLAY_SPEEDS = [0.02, 0.05, 0.1, 0.25, 0.5, 1];
 const REPLAY_FIRST_SPEED = 0.25;
 const SPEED_KEY = 'acr-car-lab-replayspeed'; // localStorage: the speed chosen last
@@ -2223,12 +2225,12 @@ function renderReplayBar() {
     bar.replaceChildren(
       h('div', { class: 'replayctl' },
         h('div', { class: 'replayrow' },
-          skipButton(-REPLAY_SKIP_S, '−2 s', 'replay-skipback', tr('Back 2 seconds (Ctrl+Left arrow)')),
+          skipButton(-REPLAY_SKIP_S, `−${REPLAY_SKIP_S} s`, 'replay-skipback', tr('Back 1 second (Ctrl+Left arrow)')),
           stepButton(-1, '|◀', 'replay-back', tr('Back one sample (Left arrow; Shift: 0.1 s)')),
           h('button', { type: 'button', class: 'pushbtn', id: 'replay-rev', onclick: () => togglePlay(-1) }),
           h('button', { type: 'button', class: 'pushbtn', id: 'replay-play', onclick: () => togglePlay(1) }),
           stepButton(1, '▶|', 'replay-fwd', tr('Forward one sample (Right arrow; Shift: 0.1 s)')),
-          skipButton(REPLAY_SKIP_S, '+2 s', 'replay-skipfwd', tr('Forward 2 seconds (Ctrl+Right arrow)')),
+          skipButton(REPLAY_SKIP_S, `+${REPLAY_SKIP_S} s`, 'replay-skipfwd', tr('Forward 1 second (Ctrl+Right arrow)')),
           speed,
           h('span', { class: 'replaytime', id: 'replaytime' }),
           connected
@@ -2458,7 +2460,7 @@ function setReplaySpeed(speed) {
 /**
  * The replay's keys, from anywhere on the page while a drive is loaded: Space pauses while playing,
  * else plays in the direction set; Shift+Space turns the direction around and plays; Left/Right one
- * sample, with Shift 0.1 s, with Ctrl (Ctrl+Left and Ctrl+Right) 2 s, as the skip buttons; - and + one step slower and faster.
+ * sample, with Shift 0.1 s, with Ctrl (Ctrl+Left and Ctrl+Right) REPLAY_SKIP_S (1 s), as the skip buttons; - and + one step slower and faster.
  * Not where the key belongs to something else (keyForReplay): a field, a dialog, a control reached with Tab, a browser shortcut.
  */
 function replayKeys(e) {

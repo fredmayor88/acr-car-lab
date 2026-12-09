@@ -1097,7 +1097,7 @@ export function typingIn({ tag, type, editable }) {
 /** Whether the replay takes a key (Space, Left, Right) pressed with this target. Facts: tag (upper
  *  case), type (of an INPUT), editable (content-editable), inPlayer (inside the player's controls),
  *  inDialog (inside an open dialog), byKeyboard (the focus was last moved with Tab, not with a pointer),
- *  ctrl, alt, meta, skip (the key is an arrow with Ctrl and without Shift: the 2 s skip). Yes, unless a
+ *  ctrl, alt, meta, skip (the key is an arrow with Ctrl and without Shift: the 1 s skip). Yes, unless a
  *  browser shortcut (Ctrl is one, except for the skip), a dialog, a field one types or picks in, or a
  *  control outside the player that the keyboard focused (a reader who tabbed there keeps Space). */
 export function keyForReplay({ tag, type, editable, inPlayer, inDialog, byKeyboard, ctrl, alt, meta, skip }) {
