@@ -2299,7 +2299,7 @@ function renderReplayBar() {
   } else {
     const speed = h('select', { id: 'replay-speed', 'aria-label': tr('Speed'), title: tr('Speed (- slower, + faster)'),
       onchange: e => setReplaySpeed(Number(e.target.value)) },
-      ...REPLAY_SPEEDS.map(s => h('option', { value: s, selected: s === R.speed }, `${s}×`)));
+      ...REPLAY_SPEEDS.map(s => h('option', { value: s, selected: s === R.speed }, `${Math.round(s * 100)}%`)));
     const timeline = h('canvas', { id: 'replaytl', tabindex: 0,
       'aria-label': sentences(tr('Timeline.'), tr('Click or drag to set the time.'), tr('Scroll to zoom.')),
       title: sentences(tr('Click or drag to set the time.'), tr('Scroll to zoom.')) });
