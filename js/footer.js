@@ -1,7 +1,8 @@
-// Footer copy. Pure: the page wiring in app.js puts it on the page. The notes are built when they
-// are asked for, so a test can put a language in force first (see test/i18n.test.js).
+// Footer copy. No DOM of its own: the page wiring in app.js puts it on the page, and the changelog
+// line is built with the element maker app.js hands it. The notes are built when they are asked
+// for, so a test can put a language in force first (see test/i18n.test.js).
 
-import { sentences, tr } from './i18n.js';
+import { parts, sentences, tr } from './i18n.js';
 
 /** The source of the numbers, from data/index.json. Missing parts are left out. */
 export function dataLine(index) {
@@ -66,6 +67,16 @@ export const CHANGELOG = Object.freeze({
   text: name => tr('<a>{0} changelog</a>: what changed in this car’s data with each game release.', name),
   href: '../changelog/',
 });
+
+/**
+ * The car's changelog line above the site's footer, made with the page's element maker `h`
+ * (app.js's; a stand-in in the tests): one sentence, its marked words (parts splits it around
+ * them) the link to the changelog, with `onclick` on the link.
+ */
+export function changelogLine(name, h, onclick) {
+  const [before, link = '', after = ''] = parts(CHANGELOG.text(name));
+  return h('p', { class: 'carlog' }, before, h('a', { href: CHANGELOG.href, onclick }, link), after);
+}
 
 /** Ends the promo line, which is about the whole site: the site's own changelog, at /changelog/
  *  (sitefooter.js finds it from its own URL). Each car's own changes are CHANGELOG above. */

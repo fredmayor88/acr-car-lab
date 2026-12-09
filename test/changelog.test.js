@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
-import { CHANGELOG, SITE_CHANGELOG } from '../js/footer.js';
-import { parts } from '../js/i18n.js';
+import { CHANGELOG, SITE_CHANGELOG, changelogLine } from '../js/footer.js';
+import { _useTable, parts } from '../js/i18n.js';
 
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const index = JSON.parse(read('data/index.json'));
@@ -44,10 +44,34 @@ test("the gears page links the car's own changelog above the footer, by the car'
   assert.equal(link, 'Lancia Delta S4 1986 changelog');
   assert.match(after, /this car/);
   const src = read('js/app.js');
-  assert.match(src, /const log = parts\(CHANGELOG\.text\(car\.name\)\);\s*root\.appendChild\(h\('p', \{ class: 'carlog' \}, log\[0\],\s*h\('a', \{ href: CHANGELOG\.href, onclick: \(\) => track\('click-changelog'\) \}, log\[1\] \?\? ''\),\s*log\[2\] \?\? ''\)\);/);
+  assert.match(src, /root\.appendChild\(changelogLine\(car\.name, h, \(\) => track\('click-changelog'\)\)\);/);
   // not on the footer's promo line, which is about the whole site
-  assert.ok(src.indexOf("class: 'carlog'") < src.indexOf('buildFooter();'));
+  assert.ok(src.indexOf('changelogLine(car.name') < src.indexOf('buildFooter();'));
   assert.doesNotMatch(src.slice(src.indexOf('function buildFooter')), /[^_]CHANGELOG\./);
+});
+
+// A stand-in for app.js's element maker h: an element is a plain object, a text is { text }.
+const standInH = (tag, attrs = {}, ...kids) =>
+  ({ tag, attrs, kids: kids.map(k => (typeof k === 'string' ? { text: k } : k)) });
+
+test("the car's changelog line: the sentence's marked words are the link, the rest around it, wherever a language puts it", () => {
+  const onclick = () => {};
+  const line = changelogLine('Lancia Delta S4 1986', standInH, onclick);
+  assert.deepEqual([line.tag, line.attrs.class, line.kids.length], ['p', 'carlog', 3]);
+  const [before, link, after] = line.kids;
+  assert.equal(before.text, '');
+  assert.deepEqual([link.tag, link.attrs.href, link.attrs.onclick, link.kids],
+    ['a', '../changelog/', onclick, [{ text: 'Lancia Delta S4 1986 changelog' }]]);
+  assert.equal(after.text, ': what changed in this car’s data with each game release.');
+  // a language that puts the link in the middle of its sentence
+  _useTable('xx', { '<a>{0} changelog</a>: what changed in this car’s data with each game release.':
+    'Voir <a>le journal de {0}</a> pour les changements.' });
+  try {
+    const [b, a, c] = changelogLine('Audi', standInH, onclick).kids;
+    assert.deepEqual([b.text, a.kids[0].text, c.text], ['Voir ', 'le journal de Audi', ' pour les changements.']);
+  } finally {
+    _useTable(null);
+  }
 });
 
 test('the sitemap leaves the changelog pages out', () => {

@@ -368,10 +368,85 @@ test('the Gearing page: with engine.layout the engine item comes first on the se
     const [, without] = subtitleFacts({ ...full, engine: { ...full.engine, layout } }, 'hp');
     assert.equal(subtitleText(without), `peak power ${peaks.power} · peak torque ${peaks.torque} · steering lock 900°`);
   }
+  // the page draws these facts, in the unit in force, with its own element maker
   const src = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
-  const sub = src.slice(src.indexOf('function subtitle()'), src.indexOf('\n}\n', src.indexOf('function subtitle()')));
-  assert.match(sub, /const \[first, second\] = subtitleFacts\(car, powerUnitOf\(state\)\);/);
-  // no per-car test in the page or in the facts
-  assert.doesNotMatch(sub, /slug|lancia|alpine|audi/i);
+  assert.match(src, /\nconst subtitle = \(\) => subtitleLines\(subtitleFacts\(car, powerUnitOf\(state\)\), h\);\n/);
+  // no per-car test in the facts or the lines
   assert.doesNotMatch(readFileSync(new URL('../js/subtitle.js', import.meta.url), 'utf8'), /slug|lancia|alpine|audi/i);
+});
+
+// A stand-in for app.js's element maker h: an element is a plain object, a text is { text }, and
+// textContent reads and replaces the kids as the DOM's does.
+function standInH(tag, attrs = {}, ...kids) {
+  const node = { tag, attrs, kids: kids.map(k => (typeof k === 'string' ? { text: k } : k)) };
+  Object.defineProperty(node, 'textContent', {
+    get: () => node.kids.map(k => k.text ?? k.textContent).join(''),
+    set: v => { node.kids = [{ text: String(v) }]; },
+  });
+  return node;
+}
+
+const subtitleCar = layout => ({ ...car, gear_sets: [{ gears: [1, 2, 3, 4, 5] }, { gears: [1, 2, 3, 4] }],
+  steering_lock: 900, engine: { ...car.engine, layout } });
+const V6 = { type: 'V6', displacementCc: 2418, induction: 'Natural', position: 'mid' };
+
+test('the lines under the name: the rev limit and peak power spans handed back are the ones in the lines, at their figure, and repaint them', async () => {
+  // the spans were once read before the lines that make them were built, and the page stopped on load
+  const { subtitleFacts, subtitleLines, subtitleText } = await import('../js/subtitle.js');
+  for (const engineLayout of [V6, undefined]) {
+    const c = subtitleCar(engineLayout);
+    const facts = subtitleFacts(c, 'kW');
+    const { node, limit, power } = subtitleLines(facts, standInH);
+    assert.equal(node.attrs.class, 'subs');
+    const [first, second] = node.kids;
+    assert.deepEqual([first.tag, first.attrs.class, second.tag, second.attrs.class], ['p', 'sub', 'p', 'sub']);
+    assert.equal(first.textContent, subtitleText(facts[0]));
+    assert.equal(second.textContent, subtitleText(facts[1]));
+    // the rev limit's span is the very one in the first line, between its fact's words
+    const at = first.kids.indexOf(limit);
+    assert.ok(at > 0, 'the limit span sits in the first line');
+    assert.deepEqual([first.kids[at - 1].text, limit.attrs.class, limit.textContent, first.kids[at + 1].text],
+      ['rev limit ', 'sublimit', '8750', ' rpm']);
+    // peak power's is the very one in its fact on the second line
+    const item = second.kids.find(k => k.kids?.includes(power));
+    assert.ok(item, 'the power span sits in the second line');
+    assert.deepEqual(item.kids.map(k => k.text ?? k), ['peak power ', power]);
+    // repainting through them changes the lines, and nothing else in them
+    limit.textContent = '6500';
+    power.textContent = '999 kW at 7000 rpm';
+    assert.equal(first.textContent, subtitleText(facts[0]).replace('rev limit 8750 rpm', 'rev limit 6500 rpm'));
+    assert.equal(second.textContent,
+      subtitleText(facts[1]).replace(`peak power ${facts[1].find(f => f.key === 'power').value}`, 'peak power 999 kW at 7000 rpm'));
+  }
+});
+
+test('the lines under the name: a language that puts the figure first gets the span first', async () => {
+  const { _useTable } = await import('../js/i18n.js');
+  const { subtitleFacts, subtitleLines } = await import('../js/subtitle.js');
+  _useTable('xx', { 'rev limit {0} rpm': '{0} rpm まで', 'peak power {0}': '{0} が最高出力' });
+  try {
+    const { node, limit, power } = subtitleLines(subtitleFacts(subtitleCar(V6), 'kW'), standInH);
+    const [first, second] = node.kids;
+    const at = first.kids.indexOf(limit);
+    assert.deepEqual([first.kids[at - 1].text, first.kids[at + 1].text], [' · ', ' rpm まで']);
+    assert.equal(second.kids.find(k => k.kids?.includes(power)).kids[0], power);
+  } finally {
+    _useTable(null);
+  }
+});
+
+test('the lines under the name: on the second line each fact is kept whole (.nw), on the first none is', async () => {
+  const { subtitleFacts, subtitleLines } = await import('../js/subtitle.js');
+  for (const engineLayout of [V6, undefined]) {
+    const facts = subtitleFacts(subtitleCar(engineLayout), 'hp');
+    const [first, second] = subtitleLines(facts, standInH).node.kids;
+    // the second line: a .nw span per fact, ' · ' between them, nothing else
+    const items = second.kids.filter((k, i) => i % 2 === 0);
+    assert.equal(items.length, facts[1].length);
+    assert.ok(items.every(k => k.tag === 'span' && k.attrs.class === 'nw'));
+    assert.ok(second.kids.filter((k, i) => i % 2 === 1).every(k => k.text === ' · '));
+    assert.equal(second.kids.length, 2 * facts[1].length - 1);
+    // the first line: no .nw anywhere, as before
+    assert.ok(first.kids.every(k => k.attrs?.class !== 'nw'));
+  }
 });

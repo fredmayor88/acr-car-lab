@@ -3,7 +3,7 @@
 // this file only moves state around.
 
 // first: the language is in force before any module that imports it runs
-import { parts, tr } from './i18n.js';
+import { tr } from './i18n.js';
 import { REV_FLOOR, SET_COLOURS, SET_COLOURS_DARK, SURFACES, finalDriveCombos, hasRatioSettings,
   primaryIndex, withRevLimit } from './gearing.js';
 import { REV_LIMIT_MAX, REV_LIMIT_MIN, applyRevLimit, floorFocusAfterStep, parseCeil, parseFloor,
@@ -12,8 +12,8 @@ import { REV_LIMIT_MAX, REV_LIMIT_MIN, applyRevLimit, floorFocusAfterStep, parse
   setPrimary, setRatio, stepCeil, stepFloor, toHash } from './state.js';
 import { settingsText } from './settingsText.js';
 import { barSummaryParts, setLabel } from './barSummary.js';
-import { aroundFigure, subtitleFacts } from './subtitle.js';
-import { CHANGELOG, dataLine, factorNote, revLimitNote } from './footer.js';
+import { subtitleFacts, subtitleLines } from './subtitle.js';
+import { changelogLine, dataLine, factorNote, revLimitNote } from './footer.js';
 import './sitefooter.js';
 import './news.js';
 import { currentTheme, onThemeChange } from './theme.js';
@@ -89,25 +89,10 @@ const svgOf = id => document.getElementById('svg-' + id);
 
 /**
  * The two lines under the name (js/subtitle.js): the gearing and rev limit, then the engine (when
- * the data has its layout), the peaks and the steering lock. Each figure is a span, put where its
- * fact's {0} is; the rev limit and peak power spans are kept, so an edited limit or a unit switch
- * repaints them.
+ * the data has its layout), the peaks and the steering lock. The rev limit and peak power spans
+ * are kept, so an edited limit or a unit switch repaints them.
  */
-function subtitle() {
-  const [first, second] = subtitleFacts(car, powerUnitOf(state));
-  const spans = {};
-  const fact = f => {
-    const [before, after] = aroundFigure(f.text);
-    spans[f.key] = h('span', f.key === 'limit' ? { class: 'sublimit' } : {}, f.value);
-    return [before, spans[f.key], after].filter(kid => kid !== '');
-  };
-  // on the second line each figure with its label stays on one line when the line wraps on a phone
-  const line = (facts, keepTogether) => facts.flatMap((f, i) => [...(i ? [' · '] : []),
-    ...(keepTogether ? [h('span', { class: 'nw' }, ...fact(f))] : fact(f))]);
-  return { limit: spans.limit, power: spans.power, node: h('div', { class: 'subs' },
-    h('p', { class: 'sub' }, ...line(first, false)),
-    h('p', { class: 'sub' }, ...line(second, true))) };
-}
+const subtitle = () => subtitleLines(subtitleFacts(car, powerUnitOf(state)), h);
 
 /** A state change that is not a control's own: the rev limit and the ceiling under it. */
 function setRevLimit(rl) {
@@ -243,11 +228,7 @@ function buildShell() {
       ...(warn ? [h('p', { class: 'cap axlewarn', role: 'status' })] : []), panel));
   }
   // this car's changelog sits with the car, above the site-wide footer, and names the car
-  // one sentence, the car's changelog linked inside it (parts splits it around the link)
-  const log = parts(CHANGELOG.text(car.name));
-  root.appendChild(h('p', { class: 'carlog' }, log[0],
-    h('a', { href: CHANGELOG.href, onclick: () => track('click-changelog') }, log[1] ?? ''),
-    log[2] ?? ''));
+  root.appendChild(changelogLine(car.name, h, () => track('click-changelog')));
   const { foot, factor, revLimit } = buildFooter();
   root.appendChild(foot);
 

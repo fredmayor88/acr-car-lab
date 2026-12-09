@@ -1,4 +1,5 @@
-// The two lines under the car's name on the Gearing page. Pure: no DOM; app.js draws them.
+// The two lines under the car's name on the Gearing page. No DOM of its own: subtitleLines takes
+// the page's element maker (app.js's h), so the tests run it with a stand-in.
 //
 // Each line is facts joined by ' · ', and a line of facts is not a sentence: each fact is a key of
 // its own ('{0} speed', 'rev limit {0} rpm'), with {0} where its figure goes, so a language can put
@@ -44,3 +45,26 @@ export const aroundFigure = text => {
 /** One line of facts as plain text, as the page shows it. */
 export const subtitleText = facts =>
   facts.map(f => aroundFigure(f.text).join(f.value)).join(' · ');
+
+/**
+ * The two lines as elements, made with `h(tag, attrs, ...kids)`: each figure a span where its
+ * fact's {0} is, the rev limit's with class sublimit. On the second line each fact is kept whole
+ * (.nw), so a figure stays with its label when the line wraps on a phone; the first line is not.
+ * -> { node, limit, power }: the rev limit's and peak power's spans, which app.js repaints when the
+ * limit is edited or the unit switched.
+ */
+export function subtitleLines([first, second], h) {
+  const spans = {};
+  const fact = f => {
+    const [before, after] = aroundFigure(f.text);
+    spans[f.key] = h('span', f.key === 'limit' ? { class: 'sublimit' } : {}, f.value);
+    return [before, spans[f.key], after].filter(kid => kid !== '');
+  };
+  const line = (facts, keepTogether) => facts.flatMap((f, i) => [...(i ? [' · '] : []),
+    ...(keepTogether ? [h('span', { class: 'nw' }, ...fact(f))] : fact(f))]);
+  // the lines first: fact() makes the spans as it goes, so they exist only once both are built
+  const node = h('div', { class: 'subs' },
+    h('p', { class: 'sub' }, ...line(first, false)),
+    h('p', { class: 'sub' }, ...line(second, true)));
+  return { node, limit: spans.limit, power: spans.power };
+}

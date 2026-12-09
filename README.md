@@ -751,9 +751,9 @@ Adding a language:
 | `js/setups/sharelink.js` | The Setups tab's Share setup link: writing and reading a link that holds a setup, and the table of the settings' keys in it, which only grows. Pure. |
 | `js/hover.js` | When a mouse, pen or finger draws or clears a chart readout. Pure. |
 | `js/barSummary.js` | The collapsed bar's one-line summary. Pure. |
-| `js/subtitle.js` | The two lines of facts under a car's name on its gearing page, each fact a key with its figure. Pure. |
+| `js/subtitle.js` | The two lines of facts under a car's name on its gearing page, each fact a key with its figure, and the lines built with the element maker it is handed (a stand-in in the tests). No DOM of its own. |
 | `js/settingsText.js` | The Copy settings text. Pure. |
-| `js/footer.js` | The footer's notes and links. Pure. |
+| `js/footer.js` | The footer's notes and links, and the car's changelog line built with the element maker it is handed. No DOM of its own. |
 | `js/sitefooter.js` | `<site-footer>`: the line that closes every page, from `footer.js`, and the language switcher at its right end. Every page holds only the tag. |
 | `js/i18n.js` | Languages: the list, the choice, the translation file's loading, `tr()` and `translatePage()`. Every entry module imports it first. See *Languages*. |
 | `lang/` | One translation file per language (`ja.json`), English text to translation, and a README for translators. |
