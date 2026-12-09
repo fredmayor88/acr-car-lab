@@ -339,6 +339,15 @@ test('checkEntries names what is missing, unused, empty, and a {n} or link marke
   assert.deepEqual(checkEntries({}, ['A']).missing, ['A']);
 });
 
+test('checkEntries compares how many times each {n} and link marker occurs, not only which occur', () => {
+  const used = ['A {0}', 'B {0} and {0}', 'C <a>x</a>', 'D {0} {1}'];
+  const entries = { 'A {0}': 'a {0} {0}', 'B {0} and {0}': 'b {0}', 'C <a>x</a>': 'c <a>x</a> <a>y</a>', 'D {0} {1}': 'd {1} {0}' };
+  const r = checkEntries(entries, used);
+  assert.deepEqual(r.placeholders, ['A {0}', 'B {0} and {0}'], 'a {n} once more or once less');
+  assert.deepEqual(r.markers, ['C <a>x</a>'], 'a link more');
+  assert.deepEqual(checkEntries({ 'B {0} and {0}': '{0} b {0}' }, ['B {0} and {0}']).placeholders, [], 'the same count in another order');
+});
+
 test('duplicateKeys finds a key written twice, with every value it has, which JSON.parse hides', () => {
   const text = '{\n  "A": "one",\n  "B \\"q\\"": "b",\n  "A": "two",\n  "C": "c",\n  "B \\"q\\"": "b2"\n}\n';
   assert.deepEqual(duplicateKeys(text), [{ key: 'A', values: ['one', 'two'] }, { key: 'B "q"', values: ['b', 'b2'] }]);
@@ -1312,11 +1321,55 @@ const SETUPS_NOT_VISITOR_TEXT = new Map([
   ['{0} (other side)', 'internal joint name'],
   ['Length {0} is not a whole number of {1}-byte records', 'thrown programming error'],
   ['12px "SF Mono",Menlo,Consolas,"Hiragino Sans","Yu Gothic UI","Meiryo",monospace', 'canvas font names'],
+  // page.js (round 88)
+  ['10px -apple-system, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif', 'canvas font names'],
+  ['The kept setup from a drive file or a link could not be restored:', 'console warning text'],
+  ['The save file could not be kept in the browser:', 'console warning text'],
+  ['The link could not be read:', 'console warning text'],
+  ['The saved setup could not be shown:', 'console warning text'],
+  ['The drive could not be kept in the browser:', 'console warning text'],
+  ['The kept drive could not be shown:', 'console warning text'],
+  ['The drives could not be listed:', 'console warning text'],
+  ['The drive could not be loaded:', 'console warning text'],
+  ['The drive file could not be read:', 'console warning text'],
+  ['The drive could not be saved:', 'console warning text'],
+  ['The drive could not be drawn with this setup:', 'console warning text'],
+  ['Car Lab ', "site's own name"],
+  ['Tarmac', 'game surface id'],
+  ['Snow', 'game surface id'],
+  ['Front', 'game axle name'],
+  ['Rear', 'game axle name'],
+  ['Camber', 'game setting suffix'],
+  ['Toe', 'game setting suffix'],
+  ['Disc', 'game setting suffix'],
+  ['Tab', 'keyboard key name'],
+  ['Enter', 'keyboard key name'],
+  ['Escape', 'keyboard key name'],
+  ['tzone droopzone', 'CSS class names'],
+  ['tzone bumpzone', 'CSS class names'],
+  ['wtext wrear', 'CSS class names'],
+  ['wtext wfront', 'CSS class names'],
+  ['readwarn bad', 'CSS class names'],
+  ['replayline need', 'CSS class names'],
+  ['replayline bad', 'CSS class names'],
+  ['replayline hint', 'CSS class names'],
+  ['swatch air', 'CSS class names'],
+  ['swatch bump', 'CSS class names'],
+  ['swatch slide', 'CSS class names'],
+  ['panel viewpanel', 'CSS class names'],
+  ['viewctl viewopts', 'CSS class names'],
+  ['exag weld', 'CSS class names'],
+  ['exag pinbox', 'CSS class names'],
+  ['savemsg bad', 'CSS class names'],
+  ['cap axlewarn', 'CSS class names'],
+  ['cap lockline', 'CSS class names'],
+  ['cap changedline', 'CSS class names'],
+  ['ctl tyrectl', 'CSS class names'],
 ]);
 
-/** The Setups tab's modules this net covers: every module under js/setups/ but the page itself, which is next. */
+/** The Setups tab's modules this net covers: every module under js/setups/, the page itself included (round 88). */
 const setupsModules = () => readdirSync(new URL('../js/setups/', import.meta.url))
-  .filter(f => f.endsWith('.js') && f !== 'page.js').map(f => `js/setups/${f}`).sort();
+  .filter(f => f.endsWith('.js')).map(f => `js/setups/${f}`).sort();
 
 // a single word with a capital and at least three letters: one of this tab's many one-word labels
 const LABEL = /^[A-Z][a-z]{2,}$/;
@@ -1324,10 +1377,9 @@ const LABEL = /^[A-Z][a-z]{2,}$/;
 test('the Setups tab: no string or template with two English words in a row, or one capitalised word, outside tr, but the listed ones', () => {
   const files = setupsModules();
   for (const f of ['js/setups/companion.js', 'js/setups/model.js', 'js/setups/savefile.js', 'js/setups/telemetry.js',
-    'js/setups/view3d.js', 'js/setups/drivefile.js', 'js/setups/kinematics.js']) {
+    'js/setups/view3d.js', 'js/setups/drivefile.js', 'js/setups/kinematics.js', 'js/setups/page.js']) {
     assert.ok(files.includes(f), f);
   }
-  assert.ok(!files.includes('js/setups/page.js'));
   const found = [];
   const listed = new Set();
   for (const f of files) {

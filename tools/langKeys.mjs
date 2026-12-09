@@ -385,7 +385,9 @@ export function langFiles(root = ROOT) {
   return existsSync(dir) ? readdirSync(dir).filter(f => f.endsWith('.json')).sort().map(f => join(dir, f)) : [];
 }
 
-const placeholders = s => [...new Set(s.match(/\{\d+\}/g) ?? [])].sort().join(' ');
+// each {n} as many times as it occurs, in any order (a language may put the values in another order); the link markers
+// in their order, so each as many times too
+const placeholders = s => (s.match(/\{\d+\}/g) ?? []).sort().join(' ');
 const markers = s => (s.match(/<\/?a>/g) ?? []).join('');
 
 /**

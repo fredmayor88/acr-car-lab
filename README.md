@@ -733,7 +733,7 @@ Rules for wrapping texts:
   as a button's label, it does not see), unless it is on the test's
   short list of literals that are not visitor text (CSS classes, the game's setting names, errors
   and console messages), each with its reason. A second net does the same for the modules of
-  `js/setups/` (all but `page.js` so far), and also fails on a literal that is one word with a capital
+  `js/setups/` (`page.js` among them), and also fails on a literal that is one word with a capital
   and three letters or more (`Connect`): that tab has many one-word labels.
 - Stay English, never wrapped: names of cars, stages, tyre compounds, the game's setting names
   (`Gear set` among them, see below) and the names of its default setups (they come from the
