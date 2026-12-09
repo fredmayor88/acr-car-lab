@@ -596,7 +596,7 @@ a.act{text-decoration:none}
 .helpbtn[hidden]{display:none}
 .helpbtn[aria-expanded="true"]{background:var(--accent-wash);border-color:var(--accent)}
 .helpbtn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-/* round 60: the 3D view's ? is the last item of the row of options, in its flow, as far from Float on top as the labels are apart */
+/* round 60: the 3D view's ? is the last item of the row of options, in its flow, as far from the last checkbox as the labels are apart */
 #helpbtn{margin-left:8px}
 
 /* the number fields: a range bar under the number, and dragging on the number scrubs */
@@ -611,7 +611,7 @@ a.act{text-decoration:none}
 .editor.locked .rangebar{cursor:default} /* still shows where the value sits; a click or drag sets nothing (scrubbable) */
 body.scrubbing,body.scrubbing *{cursor:ew-resize !important;user-select:none}
 
-/* "Float on top": the 3D view pinned to the top of the window, the editor scrolling under it */
+/* "Float": the 3D view pinned to the top of the window, the editor scrolling under it */
 .viewer.floating{position:sticky;top:0;z-index:5;background:var(--bg);padding-top:6px;
   box-shadow:0 8px 14px -10px rgba(0,0,0,.45)}
 

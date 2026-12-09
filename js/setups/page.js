@@ -3207,9 +3207,15 @@ function layout() {
                   ...['three', 'front', 'side', 'top'].map(v => h('button', { type: 'button', onclick: () => view.setView(v) },
                     { three: '3D', front: 'Front', side: 'Side', top: 'Top' }[v])),
                   h('label', { class: 'exag' }, h('input', { type: 'checkbox', id: 'exag', onchange: e => { view.exaggerate = e.target.checked ? 10 : 1; view.draw(); } }), 'Angles ×10'),
-                  h('label', { class: 'exag' },
+                  h('label', { class: 'exag', title: 'Keep the 3D view at the top of the window while the page scrolls' },
                     h('input', { type: 'checkbox', id: 'float', checked: true,
-                      onchange: e => setFloat(e.target.checked) }), 'Float on top')),
+                      onchange: e => setFloat(e.target.checked) }), 'Float'),
+                  h('label', { class: 'exag' },
+                    h('input', { type: 'checkbox', id: 'units', onchange: () => renderReadout(...lastReadout) }), 'kN'),
+                  h('label', { class: 'exag', id: 'dampbox', hidden: true },
+                    h('input', { type: 'checkbox', id: 'nodamp', onchange: e => {
+                      if (SIM.sim) { SIM.sim.dampers = !e.target.checked; SIM.dirty = true; }
+                    } }), 'Dampers off')),
                 // the map of the line driven around the car, while a run is loaded
                 h('div', { class: 'replaymapbox', id: 'replaymapbox', hidden: true },
                   h('canvas', { class: 'replaymap', id: 'replaymap', role: 'img', 'aria-label': 'Map of the driven line around the car' }),
@@ -3307,8 +3313,6 @@ function layout() {
                   h('label', { class: 'exag' },
                     h('input', { type: 'checkbox', id: 'boxes', onchange: e => { view.showBoxes = e.target.checked; view.draw(); } }), 'Collision boxes'),
                   h('label', { class: 'exag' },
-                    h('input', { type: 'checkbox', id: 'units', onchange: () => renderReadout(...lastReadout) }), 'kN'),
-                  h('label', { class: 'exag' },
                     h('input', { type: 'checkbox', id: 'tyres', checked: true, onchange: e => { view.showTyres = e.target.checked; view.draw(); } }), 'Tyres'),
                   // the tank, engine and gearbox boxes and their pictograms; kept; view.draw() redraws the scene it holds,
                   // so the picture is right at once in press and lift and in a replay, playing or paused
@@ -3319,10 +3323,6 @@ function layout() {
                         view.showParts = e.target.checked;
                         view.draw();
                       } }), 'Heavy parts'),
-                  h('label', { class: 'exag', id: 'dampbox', hidden: true },
-                    h('input', { type: 'checkbox', id: 'nodamp', onchange: e => {
-                      if (SIM.sim) { SIM.sim.dampers = !e.target.checked; SIM.dirty = true; }
-                    } }), 'Dampers off'),
                   // round 60: the 3D view's help at the end of the row; its panel above the row, right edges level
                   h('div', { class: 'simhelp', id: 'simhelp', hidden: true }),
                   h('button', { type: 'button', class: 'helpbtn', id: 'helpbtn', hidden: true, 'aria-expanded': 'false',

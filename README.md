@@ -58,7 +58,7 @@ checked against the running game; what differs on the other cars is listed under
   shows or hides the three parts, boxes and pictograms, the driver and co-driver staying. **Collision boxes** (off at first) shows the boxes the game uses for the body
   hitting things (from the car's Blueprint); their flat bottom is the floor, which stops the body
   when it reaches the ground. **Dampers off** leaves the suspension dampers out (the tyres keep
-  their own damping), to see the springs alone. **Float on top** (on at first) pins the 3D view to
+  their own damping), to see the springs alone. **Float** (on at first) pins the 3D view to
   the top of the window (and to the visible part when zoomed) while the editor scrolls under it, at
   the same size unless it would not fit. The bar under the view drags it taller (never shorter than
   the default); double-click the bar for the default size.

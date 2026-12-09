@@ -2,7 +2,7 @@
 // companionPage.test.js does: the page needs a browser to run, these rules do not.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 
 const src = readFileSync(new URL('../js/setups/page.js', import.meta.url), 'utf8');
 const tele = readFileSync(new URL('../js/setups/telemetry.js', import.meta.url), 'utf8');
@@ -1695,23 +1695,24 @@ test('drive round 48: the map zooms out to the drive\'s own size: the wheel and 
   assert.equal([...src.matchAll(/mapZoom\(/g)].length, 3, 'storedMapRadius, mapWheel, useReplay');
 });
 
-test('drive round 48, round 52, round 60, round 84b: the options row, from the left: Pedals, Wheels welded, Collision boxes, kN, Tyres, Heavy parts, Dampers off, then the view\'s ?', () => {
+test('drive round 48, round 52, round 60, round 84b: the options row, from the left: Pedals, Wheels welded, Collision boxes, Tyres, Heavy parts, then the view\'s ?', () => {
   const l = body('layout');
   const opts = l.slice(l.indexOf("class: 'viewctl viewopts'"), l.indexOf("id: 'viewempty'"));
   const row = opts.slice(opts.indexOf("h('div', { class: 'viewrow' }"));
-  // round 84b: Float on top moved to the top row (after Angles ×10), Heavy parts added after Tyres
-  const names = ['Pedals', 'Wheels welded', 'Collision boxes', 'kN', 'Tyres', 'Heavy parts', 'Dampers off'];
+  // round 84b: Float moved to the top row (after Angles ×10), Heavy parts added after Tyres;
+  // its follow-up 1: kN and Dampers off moved to the top row too
+  const names = ['Pedals', 'Wheels welded', 'Collision boxes', 'Tyres', 'Heavy parts'];
   const seen = [...row.matchAll(/\}\), '([^']+)'\)/g)].map(m => m[1]);
   assert.deepEqual(seen, names, 'round 60: the two chart checkboxes are gone, nothing else in between');
   const labels = [...row.matchAll(/h\('label', \{ class: 'exag[^']*'[^}]*\}/g)].map(m => m[0]);
-  assert.equal(labels.length, 7);
+  assert.equal(labels.length, 5);
   assert.match(labels[0], /id: 'pedalwrap'/, 'round 60: the first label of the row');
   assert.match(labels[1], /id: 'weldbox'/);
   assert.ok(!src.includes("'Sideways chart'),") && !src.includes("'G chart'),"), 'no label G chart or Sideways chart anywhere');
   for (const id of ['slidewrap', 'ggwrap', 'slidebox', 'ggbox']) assert.ok(!src.includes(`'${id}'`) && !src.includes(`#${id}`) && !css.includes(`#${id}`), id);
-  // round 60: after the last checkbox (round 84b: Dampers off), in the same row, the panel of the view's help (out of the row's flow) and its ? last
-  const tail = row.slice(row.indexOf("'Dampers off')"));
-  assert.match(tail, /^'Dampers off'\),\s*(?:\/\/[^\n]*\s*)?h\('div', \{ class: 'simhelp', id: 'simhelp', hidden: true \}\),\s*h\('button', \{ type: 'button', class: 'helpbtn', id: 'helpbtn', hidden: true, 'aria-expanded': 'false',\s*'aria-controls': 'simhelp', 'aria-label': 'How the 3D view works', onclick: toggleHelp \}, '\?'\)\)\),\s*h\('div', \{ class: 'viewempty', $/, 'the last item of the row, and of the options');
+  // round 60: after the last checkbox (round 84b follow-up 1: Heavy parts), in the same row, the panel of the view's help (out of the row's flow) and its ? last
+  const tail = row.slice(row.indexOf("'Heavy parts')"));
+  assert.match(tail, /^'Heavy parts'\),\s*(?:\/\/[^\n]*\s*)?h\('div', \{ class: 'simhelp', id: 'simhelp', hidden: true \}\),\s*h\('button', \{ type: 'button', class: 'helpbtn', id: 'helpbtn', hidden: true, 'aria-expanded': 'false',\s*'aria-controls': 'simhelp', 'aria-label': 'How the 3D view works', onclick: toggleHelp \}, '\?'\)\)\),\s*h\('div', \{ class: 'viewempty', $/, 'the last item of the row, and of the options');
   assert.equal(src.split("id: 'helpbtn'").length, 2, 'one ? of the view');
   // its look as before (round, 26 px, over .viewctl button), but in the row's flow; the panel above the row, right edges level
   // fix 1: the shared rules carry the look only; each place is set where it is used (no declaration that nothing uses)
@@ -1880,26 +1881,43 @@ test('drive round 51: the help of the timeline has a line for the orange blocks,
   assert.match(css, /\.swatch\.slide\{[^}]*background:var\(--slide\)/);
 });
 
-// ------------------------------------------------------------------ round 84b: Float on top beside Angles ×10; Heavy parts
+// ------------------------------------------------------------------ round 84b: the top row's checkboxes; Heavy parts
 
-test('drive round 84b: Float on top directly after Angles ×10 in the first view row, unchanged, and no longer in the options row', () => {
+test('drive round 84b and its follow-up 1: the top row, from the left: 3D, Front, Side, Top, Angles ×10, Float, kN, Dampers off; each unchanged but Float\'s name and title; none left in the options row', () => {
   const l = body('layout');
   const top = l.slice(l.indexOf("h('div', { class: 'viewctl' }"), l.indexOf("class: 'replaymapbox'"));
   const row = top.slice(top.indexOf("h('div', { class: 'viewrow' }"));
-  assert.deepEqual([...row.matchAll(/\}\), '([^']+)'\)/g)].map(m => m[1]), ['Angles ×10', 'Float on top'], 'the two checkboxes of the row');
-  // the look of Angles ×10 (label.exag), its input as before, and the last item of the row
-  assert.match(row, /\}\), 'Angles ×10'\),\s*h\('label', \{ class: 'exag' \},\s*h\('input', \{ type: 'checkbox', id: 'float', checked: true,\s*onchange: e => setFloat\(e\.target\.checked\) \}\), 'Float on top'\)\),\s*\/\/ the map of the line/);
+  assert.deepEqual([...row.matchAll(/\}\), '([^']+)'\)/g)].map(m => m[1]), ['Angles ×10', 'Float', 'kN', 'Dampers off'], 'the checkboxes of the row');
+  // the four view buttons first, then Angles ×10
+  assert.match(row, /^h\('div', \{ class: 'viewrow' \},\s*\.\.\.\['three', 'front', 'side', 'top'\]\.map\(v => h\('button', [^\n]*\n\s*\{ three: '3D', front: 'Front', side: 'Side', top: 'Top' \}\[v\]\)\),\s*h\('label', \{ class: 'exag' \}, h\('input', \{ type: 'checkbox', id: 'exag', /);
+  // each in a label.exag, its input, handler and ids as before (Float: its new name and title; Dampers off
+  // still hidden at first), and Dampers off the last item of the row
+  assert.match(row, /\}\), 'Angles ×10'\),\s*h\('label', \{ class: 'exag', title: 'Keep the 3D view at the top of the window while the page scrolls' \},\s*h\('input', \{ type: 'checkbox', id: 'float', checked: true,\s*onchange: e => setFloat\(e\.target\.checked\) \}\), 'Float'\),\s*h\('label', \{ class: 'exag' \},\s*h\('input', \{ type: 'checkbox', id: 'units', onchange: \(\) => renderReadout\(\.\.\.lastReadout\) \}\), 'kN'\),\s*h\('label', \{ class: 'exag', id: 'dampbox', hidden: true \},\s*h\('input', \{ type: 'checkbox', id: 'nodamp', onchange: e => \{\s*if \(SIM\.sim\) \{ SIM\.sim\.dampers = !e\.target\.checked; SIM\.dirty = true; \}\s*\} \}\), 'Dampers off'\)\),\s*\/\/ the map of the line/);
   const opts = l.slice(l.indexOf("class: 'viewctl viewopts'"), l.indexOf("id: 'viewempty'"));
-  assert.ok(!opts.includes('Float on top') && !opts.includes("id: 'float'"), 'not in the options row');
-  assert.equal(src.split("id: 'float'").length, 2, 'one Float on top');
+  for (const t of ["id: 'float'", "id: 'units'", "id: 'dampbox'", "id: 'nodamp'", "'Float'", "'kN'", "'Dampers off'"]) assert.ok(!opts.includes(t), `${t}: not in the options row`);
+  for (const id of ['float', 'units', 'dampbox', 'nodamp']) assert.equal(src.split(`id: '${id}'`).length, 2, `one ${id}`);
+  // what reads, shows and hides them finds them by their ids, as before
+  assert.match(src, /SIM\.sim\.dampers = !\$\('#nodamp'\)\.checked;/);
+  assert.match(src, /const inKN = \$\('#units'\)\?\.checked;/);
+  assert.match(body('renderAll'), /for \(const id of \['#weldbox', '#dampbox'\]\) \$\(id\)\.hidden = !!S\.replay;/);
   assert.match(l, /\n {2}setFloat\(true\);\n/, 'floating at start, as before');
+  // the old name nowhere: not in js/, the README, the stylesheet or the tests
+  const old = 'Float' + ' on top';
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  assert.ok(!readme.includes(old) && !css.includes(old), 'README.md, app.css');
+  for (const dir of ['../js/', './']) {
+    for (const f of readdirSync(new URL(dir, import.meta.url), { recursive: true }).filter(f => f.endsWith('.js'))) {
+      assert.ok(!readFileSync(new URL(dir + f.replaceAll('\\', '/'), import.meta.url), 'utf8').includes(old), `${dir}${f}`);
+    }
+  }
 });
 
 test('drive round 84b: Heavy parts directly after Tyres, its title, ticked unless kept hidden, the view redrawn at once, no tracking', () => {
   const l = body('layout');
   const opts = l.slice(l.indexOf("class: 'viewctl viewopts'"), l.indexOf("id: 'viewempty'"));
-  const label = opts.slice(opts.indexOf("'Tyres'),"), opts.indexOf("id: 'dampbox'"));
-  assert.match(label, /^'Tyres'\),\s*(?:\/\/[^\n]*\s*)*h\('label', \{ class: 'exag', title: 'The engine, the gearbox and the fuel tank' \},\s*h\('input', \{ type: 'checkbox', id: 'parts', checked: localStorage\.getItem\(PARTS_KEY\) !== 'hidden',\s*onchange: e => \{\s*localStorage\.setItem\(PARTS_KEY, e\.target\.checked \? 'shown' : 'hidden'\);\s*view\.showParts = e\.target\.checked;\s*view\.draw\(\);\s*\} \}\), 'Heavy parts'\),\s*h\('label', \{ class: 'exag', $/, 'directly after Tyres, directly before Dampers off (the slice ends at its id)');
+  // follow-up 1: Dampers off moved to the top row, so the label is followed by the view's help (the slice ends at its id)
+  const label = opts.slice(opts.indexOf("'Tyres'),"), opts.indexOf("id: 'simhelp'"));
+  assert.match(label, /^'Tyres'\),\s*(?:\/\/[^\n]*\s*)*h\('label', \{ class: 'exag', title: 'The engine, the gearbox and the fuel tank' \},\s*h\('input', \{ type: 'checkbox', id: 'parts', checked: localStorage\.getItem\(PARTS_KEY\) !== 'hidden',\s*onchange: e => \{\s*localStorage\.setItem\(PARTS_KEY, e\.target\.checked \? 'shown' : 'hidden'\);\s*view\.showParts = e\.target\.checked;\s*view\.draw\(\);\s*\} \}\), 'Heavy parts'\),\s*(?:\/\/[^\n]*\s*)*h\('div', \{ class: 'simhelp', $/, 'directly after Tyres, the last checkbox of the row');
   assert.doesNotMatch(label, /trackEvent/, 'no tracking event');
   assert.ok(src.includes("const PARTS_KEY = 'acr-car-lab-parts';"));
   assert.equal([...src.matchAll(/localStorage\.setItem\(PARTS_KEY/g)].length, 1);
