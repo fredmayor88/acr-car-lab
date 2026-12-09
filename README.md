@@ -103,7 +103,7 @@ checked against the running game; what differs on the other cars is listed under
   **Replay a drive** lists the drives in it, newest first: the stage, when the drive started, how
   long it took and how far it went (a pause in the game is left out; a drive of another car is
   listed with a link to that car's page). A loaded drive plays, forward or backwards, in the 3D view in
-  slow motion (2% to 100%, 25% at first): each wheel's travel, the front wheels' steering, the
+  slow motion (1% to 100%, 5% at first): each wheel's travel, the front wheels' steering, the
   body's pitch and roll, the ground each wheel ran on (coloured where a wheel was in the air or on
   its bump stop) with a line along the middle between the two tracks, and the ground beside the
   tracks, 0.75 m to each side, continued with the slope the game recorded under each wheel and
