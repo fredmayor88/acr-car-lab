@@ -1271,6 +1271,7 @@ function syncReadoutHelp() {
   if (readoutHelpMode === mode) return;
   readoutHelpMode = mode;
   $('#readout-help').replaceChildren(...readoutHelpLines(mode).map(t => h('p', {}, t)));
+  fitHelps(); // other lines: open, it may need another size
 }
 
 /** The Suspension cell: how far the wheel has moved from rest, d in mm (more than 0: compressed). Whole millimetres with
@@ -1419,6 +1420,8 @@ function renderReadout(snap, arb, share) {
  * over the open table wraps to as many lines as it needs (app.css), and the table's ? stands under it, on the head row's
  * empty first cell: the warning's height goes to app.css as --readwarn-h on the wrapper (none without a warning). The
  * replay row, which shows the warning too, can grow with it, and floating the view has to fit with the row: sized again.
+ * Round 96 fix 1: also when the view stage or a chart box changes size; whatever moved, every open help panel over the
+ * view is fitted to its room again (fitHelps).
  */
 function readoutResized(entries) {
   const wrap = document.getElementById('readoutwrap');
@@ -1428,6 +1431,44 @@ function readoutResized(entries) {
     else wrap.style.removeProperty('--readwarn-h');
   }
   if (entries?.some(e => e.target?.id === 'replaybar')) sizeView();
+  fitHelps();
+}
+
+/**
+ * The help panels that open over the 3D view, each with the way it opens from what holds it: 'down' (its top under its
+ * holder) or 'up' (its bottom above it), and the side it is fixed by, 'left' or 'right' (app.css places each so).
+ */
+const VIEW_HELPS = [['readout-help', 'down', 'left'], ['map-help', 'down', 'right'], ['gg-help', 'up', 'left'],
+  ['slide-help', 'up', 'left'], ['simhelp', 'up', 'right']];
+const HELP_MARGIN = 8; // room kept between a help panel and the edge of the view stage (px)
+
+/**
+ * Round 96 fix 1: every open help panel over the 3D view held inside the view stage, HELP_MARGIN from its edges: no wider
+ * than the room from the side it is fixed by to the stage's other side, and no taller than the room from where it starts
+ * to the stage's edge it opens towards; app.css lets its text scroll then. Measured afresh each time, its own limits taken
+ * off first; a panel whose text fits gets no limit, so it looks as before. The limits count its padding and border.
+ */
+function fitHelps() {
+  const stage = document.querySelector('.viewstage');
+  if (!stage) return;
+  const s = stage.getBoundingClientRect();
+  for (const [id, way, side] of VIEW_HELPS) {
+    const p = document.getElementById(id);
+    if (!p || p.hidden) continue;
+    p.style.maxWidth = '';
+    p.style.maxHeight = '';
+    const cs = getComputedStyle(p);
+    const inner = cs.boxSizing === 'border-box';
+    let r = p.getBoundingClientRect();
+    if (!r.width && !r.height) continue; // not shown (a folded table hides its panel)
+    const wide = side === 'left' ? s.right - HELP_MARGIN - r.left : r.right - (s.left + HELP_MARGIN);
+    if (r.width > wide) {
+      p.style.maxWidth = `${Math.max(0, Math.floor(wide - (inner ? 0 : r.width - Number.parseFloat(cs.width))))}px`;
+      r = p.getBoundingClientRect(); // narrower, so its text takes more lines
+    }
+    const tall = way === 'down' ? s.bottom - HELP_MARGIN - r.top : r.bottom - (s.top + HELP_MARGIN);
+    if (r.height > tall) p.style.maxHeight = `${Math.max(0, Math.floor(tall - (inner ? 0 : r.height - Number.parseFloat(cs.height))))}px`;
+  }
 }
 
 /** Pin the 3D view to the top of the window while the page scrolls under it. */
@@ -1536,6 +1577,7 @@ function showHelp(on) {
         tr('The number at its tip is the slide angle: the angle between where the car points and where it moves.'))),
     ] : []),
     h('p', {}, tr('The bold white U across each axle is its anti-roll bar.')));
+  fitHelps(); // shown, or other lines: held inside the view
 }
 
 function toggleHelp() {
@@ -1633,6 +1675,8 @@ function storedMapRadius() {
 /** The wheel over the map zooms it (not the 3D view under it, not the page): caught on the stage before
  *  the view sees it, only with a run loaded and the pointer inside the map's box. */
 function mapWheel(e) {
+  // round 96 fix 1: over a help panel the wheel scrolls the panel's text, never the map under it
+  if (e.target?.closest?.('.boxhelp, .simhelp')) return;
   const box = document.getElementById('replaymapbox');
   if (!S.replay || !box || box.hidden) return;
   const r = box.getBoundingClientRect();
@@ -1787,6 +1831,7 @@ function toggleBoxHelp(buttonId, panelId) {
   const panel = document.getElementById(panelId);
   panel.hidden = !panel.hidden;
   document.getElementById(buttonId).setAttribute('aria-expanded', String(!panel.hidden));
+  fitHelps(); // opened: held inside the view
 }
 /** All of those panels shut (a drive closed or loaded). */
 function closeBoxHelps() {
@@ -3518,10 +3563,12 @@ function layout() {
   $('#grid').classList.toggle('collapsed', !listOpen);
   view = new View3D($('#view'));
   view.showParts = $('#parts').checked; // the heavy parts as the checkbox starts (PARTS_KEY)
-  // the table's ? under the warning however many lines it wraps to, and the view sized again with the replay row
+  // the table's ? under the warning however many lines it wraps to, and the view sized again with the replay row; the
+  // help panels over the view fitted again when the stage, the table or a chart box changes size
   const resized = new ResizeObserver(readoutResized);
   resized.observe($('#readout'));
   resized.observe($('#replaybar'));
+  for (const box of ['.viewstage', '#replayggbox', '#replayslidebox']) resized.observe($(box));
   // before the 3D view's own wheel handling (the stage is above its canvas, and this is the capture phase)
   $('.viewstage').addEventListener('wheel', mapWheel, { passive: false, capture: true });
   // the click on the map's line: seen before the view's own pointer handlers, which it stops when it takes the press

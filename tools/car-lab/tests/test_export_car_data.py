@@ -536,8 +536,9 @@ class Sitemap(unittest.TestCase):
     def test_it_leaves_out_the_forward_and_the_drivetrain_pages(self):
         # <slug>/ canonicals to gears/, and a drivetrain page is noindex
         for xml in (render_sitemap(self.CARS, lang_files=()), render_sitemap(self.CARS)):
-            self.assertNotIn('acr-car-lab/lancia-stratos/</loc>', xml)
-            self.assertNotIn('acr-car-lab/lancia-stratos/?lang=ja</loc>', xml)
+            # against the site's own base, so a listed forward page is found (the substring has to occur)
+            self.assertNotIn(f'<loc>{E.SITE}lancia-stratos/</loc>', xml)
+            self.assertNotIn(f'<loc>{E.SITE}lancia-stratos/?lang=ja</loc>', xml)
             self.assertNotIn('drivetrain', xml)
 
     def test_it_lists_a_setups_page_after_its_car_gearing_page(self):

@@ -540,6 +540,10 @@ a.act{text-decoration:none}
 /* the readout of the 3D view: top left, always there once the game files are read. The wrapper is the positioned
    element; the ? and its panel sit beside the table box in it (renderReadout replaces the box's children) */
 .readoutwrap{position:absolute;left:10px;top:10px;pointer-events:none}
+/* round 96 fix 1: while the setup warning shows, and only then, the table of values (open or folded, with its fold
+   button, its ? and its help panel) lies over the chart column (.replayboxes, z-index 1), so no part of the warning is
+   ever under a chart. The wrapper and the box still let the pointer through to what is under them */
+.readoutwrap:has(> .readout.offsetup){z-index:2}
 .readout{position:static;font-size:11.5px;color:var(--muted-text);
   background:var(--surface);border:1px solid var(--line);border-radius:2px;padding:6px 9px;pointer-events:none}
 .readout[hidden]{display:none}
@@ -798,7 +802,8 @@ body.vresizing,body.vresizing *{cursor:ns-resize !important;user-select:none}
    big, it is held to the view's width less the gear, speed and revs box's room */
 /* round 60: the G chart's box (or its tab) stands directly on the sideways chart's box (or its tab), in one column at the
    view's left edge, 8 px apart, left edges level; the column's bottom is where the 3D view's ? was, 10 px up. It lies
-   on top of the table of values (z-index), so a big chart covers the table, not the other way round */
+   on top of the table of values (z-index), so a big chart covers the table, not the other way round (round 96 fix 1: but
+   not while the setup warning shows: then the table lies over the column, see .readoutwrap) */
 /* the column is no hit area: the room beside and between the boxes lets the pointer through to the view */
 .replayboxes{position:absolute;left:10px;bottom:10px;z-index:1;display:flex;flex-direction:column;align-items:flex-start;gap:8px;pointer-events:none}
 .replayggbox,.replayslidebox{position:relative;pointer-events:auto;box-sizing:border-box;background:var(--surface);
@@ -843,6 +848,12 @@ body.vresizing,body.vresizing *{cursor:ns-resize !important;user-select:none}
 .boxhelp[hidden]{display:none}
 .boxhelp p{margin:0 0 6px}
 .boxhelp p:last-child{margin:0}
+/* round 96 fix 1: a help panel never runs out of the view: page.js (fitHelps) gives one over the 3D view a max-height
+   and a max-width when its text needs more room than it has there, and its text scrolls in it; the wheel over it scrolls
+   it and nothing under it, and stops at its ends (contain). The timeline's, in the flow under it, at most half the
+   window's height. A panel whose text fits has no limit and no scrollbar, as before */
+.boxhelp,.simhelp{overflow-y:auto;overscroll-behavior:contain;pointer-events:auto}
+#replay-help{max-height:50vh}
 #gg-help,#slide-help{left:-1px;bottom:100%;margin-bottom:6px}
 #map-help{right:0;top:100%;margin-top:6px;pointer-events:auto}
 .replaygg{display:block;width:150px;aspect-ratio:1;touch-action:manipulation}

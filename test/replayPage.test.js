@@ -1548,10 +1548,10 @@ test('drive round 96: the warning never makes the table wider; it wraps, and eac
 test('drive round 96: the ? stands under the warning however many lines it takes; the replay row sizes the view again', () => {
   const props = {};
   const wrap = { style: { setProperty: (k, v) => { props[k] = v; }, removeProperty: k => { delete props[k]; } } };
-  let warnEl = null, sized = 0;
-  const f = pageFunction('document', 'sizeView', `${body('readoutResized')}\nreturn readoutResized;`)(
+  let warnEl = null, sized = 0, fitted = 0;
+  const f = pageFunction('document', 'sizeView', 'fitHelps', `${body('readoutResized')}\nreturn readoutResized;`)(
     { getElementById: id => (id === 'readoutwrap' ? wrap : null), querySelector: sel => (sel === '#readout > .readwarn' ? warnEl : null) },
-    () => { sized++; });
+    () => { sized++; }, () => { fitted++; });
   for (const n of [1, 2, 3, 4]) {
     warnEl = { getBoundingClientRect: () => ({ height: 18 * n + 6 }) };
     f([{ target: { id: 'readout' } }]);
@@ -1563,8 +1563,132 @@ test('drive round 96: the ? stands under the warning however many lines it takes
   assert.equal(sized, 0, 'the table alone does not size the view');
   f([{ target: { id: 'replaybar' } }]);
   assert.equal(sized, 1, 'the replay row does');
-  // the one observer, made when the page is laid out, watches both
-  assert.match(body('layout'), /const resized = new ResizeObserver\(readoutResized\);\s*resized\.observe\(\$\('#readout'\)\);\s*resized\.observe\(\$\('#replaybar'\)\);/);
+  // round 96 fix 1: whatever changed size, the open help panels are fitted again
+  assert.equal(fitted, 6, 'at every call');
+  // the one observer, made when the page is laid out, watches both, and (fix 1) the stage and the two chart boxes
+  assert.match(body('layout'), /const resized = new ResizeObserver\(readoutResized\);\s*resized\.observe\(\$\('#readout'\)\);\s*resized\.observe\(\$\('#replaybar'\)\);\s*for \(const box of \['\.viewstage', '#replayggbox', '#replayslidebox'\]\) resized\.observe\(\$\(box\)\);/);
+});
+
+// ---- round 96 fix 1: the table over the charts while the warning shows; the help panels never cut, scrolled when long
+
+const cssRules = () => [...css.replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{}]+)\{([^}]*)\}/g)].map(m => [m[1].trim(), m[2]]);
+const cssDecl = (sel, prop) => {
+  const m = cssRules().filter(([s]) => s.split(',').map(x => x.trim()).includes(sel)).map(([, b]) => b.match(new RegExp(`(?:^|;)${prop}:([^;]+)`))).find(Boolean);
+  return m && m[1].trim();
+};
+
+test('drive round 96 fix 1: while the warning shows, and only then, the table of values lies over the chart column', () => {
+  // the chart column over the view at z-index 1 (round 60); the table's wrapper over it only with the box marked offsetup,
+  // which renderReadout sets exactly when there is a warning (round 32), open or folded (before the folded branch)
+  const charts = Number(cssDecl('.replayboxes', 'z-index'));
+  assert.equal(charts, 1);
+  const over = cssRules().filter(([s, b]) => /\.readoutwrap/.test(s) && /(^|;)z-index:/.test(b));
+  assert.deepEqual(over.map(([s]) => s), ['.readoutwrap:has(> .readout.offsetup)'], 'one rule, and it needs the warning');
+  assert.ok(Number(cssDecl('.readoutwrap:has(> .readout.offsetup)', 'z-index')) > charts);
+  assert.equal(cssDecl('.readoutwrap', 'z-index'), undefined, 'no z-index without the warning');
+  const r = body('renderReadout');
+  assert.ok(r.indexOf("box.classList.toggle('offsetup', Boolean(warn));") < r.indexOf('if (!readoutOpen)'), 'folded too');
+  // the wrapper and the box still let the pointer through to the charts under them; the buttons and the panel take it
+  assert.equal(cssDecl('.readoutwrap', 'pointer-events'), 'none');
+  assert.equal(cssDecl('.readout', 'pointer-events'), 'none');
+  for (const sel of ['#readout-fold', '#readout-helpbtn', '#readout-help']) assert.equal(cssDecl(sel, 'pointer-events'), 'auto', sel);
+});
+
+test('drive round 96 fix 1: every help panel over the view is listed, and each scrolls its text rather than run out', () => {
+  // the panels the page lays out over the 3D view: each .boxhelp, and the view's own .simhelp; the timeline's is under it
+  const lay = body('layout');
+  const panels = [...lay.matchAll(/h\('div', \{ class: '(?:boxhelp|simhelp)', id: '([\w-]+)'/g)].map(m => m[1]);
+  assert.deepEqual(panels.sort(), ['gg-help', 'map-help', 'readout-help', 'simhelp', 'slide-help']);
+  const list = pageFunction(`${src.match(/\nconst VIEW_HELPS = [^;]*;/)[0]}\nreturn VIEW_HELPS;`)();
+  assert.deepEqual(list.map(([id]) => id).sort(), panels.sort());
+  // the way each opens and the side it is fixed by are the ones app.css places it by
+  for (const [id, way, side] of list) {
+    assert.equal(cssDecl(`#${id}`, way === 'down' ? 'top' : 'bottom'), '100%', `${id} opens ${way}`);
+    assert.ok(cssDecl(`#${id}`, side) !== undefined && cssDecl(`#${id}`, side === 'left' ? 'right' : 'left') === undefined, `${id} fixed by its ${side}`);
+  }
+  assert.match(body('renderReplayBar'), /h\('div', \{ class: 'simhelp', id: 'replay-help'/);
+  // every one: its text scrolls in it, the wheel stays in it, and it takes the pointer (so the wheel reaches it)
+  for (const sel of ['.boxhelp', '.simhelp']) {
+    assert.equal(cssDecl(sel, 'overflow-y'), 'auto', sel);
+    assert.equal(cssDecl(sel, 'overscroll-behavior'), 'contain', sel);
+    assert.equal(cssDecl(sel, 'pointer-events'), 'auto', sel);
+  }
+  // the timeline's, in the flow: at most half the window's height
+  assert.equal(cssDecl('#replay-help', 'max-height'), '50vh');
+  // nothing cuts them or fixes their height
+  assert.ok(!cssRules().some(([s, b]) => /boxhelp|simhelp|-help\b/.test(s) && /(^|;)(overflow:hidden|overflow-y:hidden|height:|max-height:(?!50vh))/.test(b)), 'no fixed height, nothing hidden');
+  // fitted when one opens, when its lines change, and when what holds it moves (readoutResized)
+  assert.match(body('toggleBoxHelp'), /fitHelps\(\);/);
+  assert.match(body('showHelp'), /fitHelps\(\);/);
+  assert.match(body('syncReadoutHelp'), /fitHelps\(\);/);
+  assert.match(body('readoutResized'), /fitHelps\(\);/);
+});
+
+/** fitHelps run on stand-ins: a stage 600 x 380 at (100, 50); each panel a box whose height is its text's lines (24 chars
+ *  of 6 px a line, 18 px each) at its width, plus 2 x (8 + 1) px; border-box unless said. -> { panel, run } */
+function fitPage(panels) {
+  const stage = { getBoundingClientRect: () => ({ left: 100, top: 50, right: 700, bottom: 430 }) };
+  const els = {};
+  for (const [id, p] of Object.entries(panels)) {
+    const el = els[id] = { hidden: false, style: { maxWidth: '', maxHeight: '' }, ...p };
+    el.box = () => {
+      const pad = 2 * 9;
+      const width = Math.min(p.width, el.style.maxWidth ? Number.parseFloat(el.style.maxWidth) + (p.content ? pad : 0) : Infinity);
+      const textH = Math.ceil(p.chars * 6 / (width - pad)) * 18;
+      const height = Math.min(textH + pad, el.style.maxHeight ? Number.parseFloat(el.style.maxHeight) + (p.content ? pad : 0) : Infinity);
+      const left = p.side === 'left' ? p.at : p.at - width, top = p.way === 'down' ? p.from : p.from - height;
+      return { left, top, right: left + width, bottom: top + height, width, height };
+    };
+    el.getBoundingClientRect = () => el.box();
+  }
+  const getComputedStyle = el => ({ boxSizing: el.content ? 'content-box' : 'border-box',
+    get width() { return `${el.box().width - 18}px`; }, get height() { return `${el.box().height - 18}px`; } });
+  const run = pageFunction('document', 'getComputedStyle',
+    `${src.match(/\nconst VIEW_HELPS = [^;]*;/)[0]}\n${src.match(/\nconst HELP_MARGIN = [^;]*;/)[0]}\n${body('fitHelps')}\nreturn fitHelps;`)(
+    { querySelector: sel => (sel === '.viewstage' ? stage : null), getElementById: id => els[id] ?? null }, getComputedStyle);
+  return { els, run };
+}
+
+test('drive round 96 fix 1: fitHelps holds each open panel inside the view stage, and leaves one that fits as it is', () => {
+  // the table's help: opens down from y 300 at x 110, 360 wide; 60 chars fit (3 lines), 600 do not (the stage ends at 430)
+  const short = fitPage({ 'readout-help': { width: 360, chars: 60, at: 110, from: 300, way: 'down', side: 'left' } });
+  short.run();
+  assert.deepEqual(short.els['readout-help'].style, { maxWidth: '', maxHeight: '' }, 'it fits: no limit, as before');
+  const long = fitPage({ 'readout-help': { width: 360, chars: 600, at: 110, from: 300, way: 'down', side: 'left' } });
+  long.run();
+  assert.deepEqual(long.els['readout-help'].style, { maxWidth: '', maxHeight: `${430 - 8 - 300}px` });
+  // the view's help: opens up from y 380 at the right; its padding left out of the limits (content-box)
+  const up = fitPage({ simhelp: { width: 360, chars: 1200, at: 690, from: 380, way: 'up', side: 'right', content: true } });
+  up.run();
+  assert.equal(up.els.simhelp.style.maxHeight, `${380 - (50 + 8) - 18}px`);
+  // a chart's help at x 600, 240 wide on a stage that ends at 700: narrowed to 92 px, then as tall as its room
+  const narrow = fitPage({ 'gg-help': { width: 240, chars: 300, at: 600, from: 400, way: 'up', side: 'left' } });
+  narrow.run();
+  assert.equal(narrow.els['gg-help'].style.maxWidth, `${700 - 8 - 600}px`);
+  assert.equal(narrow.els['gg-help'].style.maxHeight, `${400 - 58}px`, 'its many lines at that width do not fit either');
+  // hidden, or not shown: untouched; and a panel fitted before is measured afresh
+  const hidden = fitPage({ 'map-help': { width: 240, chars: 9000, at: 690, from: 100, way: 'down', side: 'right', hidden: true } });
+  hidden.run();
+  assert.deepEqual(hidden.els['map-help'].style, { maxWidth: '', maxHeight: '' });
+  const again = fitPage({ 'map-help': { width: 240, chars: 30, at: 690, from: 100, way: 'down', side: 'right' } });
+  again.els['map-help'].style.maxHeight = '20px';
+  again.run();
+  assert.equal(again.els['map-help'].style.maxHeight, '', 'the old limit taken off: it fits now');
+});
+
+test('drive round 96 fix 1: the wheel over a help panel scrolls the panel, never the map under it', () => {
+  let looked = 0;
+  const mapWheel = pageFunction('document', 'S', `${body('mapWheel')}\nreturn mapWheel;`)(
+    { getElementById: () => { looked++; return null; } }, { replay: {} });
+  const inHelp = { closest: sel => (sel === '.boxhelp, .simhelp' ? {} : null) };
+  let stopped = 0;
+  mapWheel({ target: inHelp, clientX: 1, clientY: 1, preventDefault: () => { stopped++; }, stopPropagation: () => { stopped++; } });
+  assert.deepEqual([looked, stopped], [0, 0], 'left alone: the panel scrolls');
+  mapWheel({ target: { closest: () => null }, clientX: 1, clientY: 1, preventDefault() {}, stopPropagation() {} });
+  assert.equal(looked, 1, 'anywhere else the map is asked as before');
+  // the 3D view and the timeline listen on their own canvases, which no panel is inside
+  assert.match(readFileSync(new URL('../js/setups/view3d.js', import.meta.url), 'utf8'), /canvas\.addEventListener\('wheel'/);
+  assert.match(body('renderReplayBar'), /timeline\.addEventListener\('wheel', timelineWheel/);
 });
 
 test('drive round 36: the tyre\'s load and squash each line up, inside the one cell', () => {
@@ -3339,7 +3463,7 @@ function viewHelpPage() {
   const S = { replay: null, measures: {} }, SIM = { on: false }, RP = { on: false }, view = {};
   const fns = ['showHelp', 'toggleHelp', 'startSim', 'startReplay'].map(body).join('\n');
   const page = pageFunction('h', '$', 'localStorage', 'S', 'SIM', 'RP', 'view',
-    `const stopSim = () => { SIM.on = false; };\nconst requestAnimationFrame = () => 1;\nconst simFrame = null, replayFrame = null;\n${fns}\nreturn { showHelp, toggleHelp, startSim, startReplay };`)(h, $, localStorage, S, SIM, RP, view);
+    `const stopSim = () => { SIM.on = false; };\nconst fitHelps = () => {};\nconst requestAnimationFrame = () => 1;\nconst simFrame = null, replayFrame = null;\n${fns}\nreturn { showHelp, toggleHelp, startSim, startReplay };`)(h, $, localStorage, S, SIM, RP, view);
   const lines = () => panel.kids.map(p => { assert.equal(p.tag, 'p'); return p.kids.join(''); });
   return { ...page, panel, btnAttrs, kept, S, SIM, RP, lines };
 }
