@@ -61,8 +61,13 @@
 }
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);
-  font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+  font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,"Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif}
 .wrap{max-width:1180px;margin:0 auto;padding:0 28px 80px}
+/* A page in another language than English (the head script set <html data-lang>) stays hidden
+   until js/i18n.js has translated it and set data-lang-ready, so no English shows first. If the
+   script never runs, the page shows anyway after 1.5 s. English pages have no data-lang. */
+html[data-lang]:not([data-lang-ready]) body{visibility:hidden;animation:lang-wait 0s 1.5s forwards}
+@keyframes lang-wait{to{visibility:visible}}
 
 header{border-bottom:1px solid var(--line);margin-bottom:26px}
 .brandrow{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;padding:22px 0 4px}
@@ -152,8 +157,8 @@ h2{font-size:17px;margin:0 0 2px;color:var(--fg-strong);letter-spacing:-.01em}
   border-radius:3px;padding:16px 18px}
 svg{display:block;width:100%;height:auto}
 .axis{font:10.5px "SF Mono",Menlo,Consolas,monospace;fill:var(--muted-text)}
-.lbl{font:11px -apple-system,"Segoe UI",sans-serif;fill:var(--muted-text)}
-.rowlbl{font:11px -apple-system,"Segoe UI",sans-serif;fill:var(--fg)}
+.lbl{font:11px -apple-system,"Segoe UI","Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif;fill:var(--muted-text)}
+.rowlbl{font:11px -apple-system,"Segoe UI","Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif;fill:var(--fg)}
 .val{font:10.5px "SF Mono",Menlo,Consolas,monospace;fill:var(--fg)}
 .pip{font:9px "SF Mono",Menlo,Consolas,monospace;fill:var(--on-data);font-weight:700}
 .hit{cursor:pointer}
@@ -237,8 +242,18 @@ svg{display:block;width:100%;height:auto}
 .limits{font-size:12px;color:var(--muted-text);margin:0;max-width:390px}
 .limits ul{margin:0;padding-left:16px}
 .limits li{margin-bottom:3px}
-site-footer{display:block;flex-basis:100%}
-.promo{flex-basis:100%;font-size:12px;color:var(--muted-text);margin:0}
+/* the footer's row: the line at the left, the language switcher at the right end (under the line,
+   still at the right, when the window is too narrow for both) */
+site-footer{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;flex-basis:100%}
+.promo{flex:0 1 auto;font-size:12px;color:var(--muted-text);margin:0}
+.langs{display:flex;gap:6px;margin-left:auto}
+.langs button{display:block;padding:2px;line-height:0;background:none;border:0;border-radius:2px;
+  cursor:pointer;opacity:.6}
+.langs button:hover,.langs button:focus-visible{opacity:1}
+.langs button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.langs button[aria-pressed="true"]{opacity:1;box-shadow:0 0 0 2px var(--accent);cursor:default}
+/* 20 x 14 px inside a 1 px border, so a white field shows on the light theme */
+.langs .flag{display:block;box-sizing:content-box;width:20px;height:14px;border:1px solid var(--line)}
 .promo a{color:var(--link-text);text-decoration:underline;text-decoration-color:var(--link-line);
   text-underline-offset:2px}
 .promo a:hover{text-decoration-color:currentColor}
@@ -298,7 +313,7 @@ div.formula code{display:block;font:inherit;padding-left:2ch;text-indent:-2ch}
   white-space:nowrap}
 .speeds tr:last-child th,.speeds tr:last-child td{border-bottom:0}
 .speeds th{font-weight:600;color:var(--muted-text)}
-.speeds th[scope="row"]{text-align:left;font-family:-apple-system,"Segoe UI",sans-serif;
+.speeds th[scope="row"]{text-align:left;font-family:-apple-system,"Segoe UI","Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif;
   font-size:10.5px;letter-spacing:.13em;text-transform:uppercase}
 .runnote{margin:4px 0 0}
 
@@ -412,7 +427,7 @@ a.act{text-decoration:none}
 .viewrow{display:flex;gap:4px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
 /* the column itself lets the pointer through to the 3D view beside its boxes; the rows of buttons take it */
 .viewctl .viewrow{pointer-events:auto}
-.viewctl button{font:11.5px -apple-system,"Segoe UI",sans-serif;color:var(--muted-text);background:var(--surface);
+.viewctl button{font:11.5px -apple-system,"Segoe UI","Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif;color:var(--muted-text);background:var(--surface);
   border:1px solid var(--line);border-radius:2px;padding:4px 8px;cursor:pointer}
 .viewctl button:hover{color:var(--accent-text)}
 .viewctl .exag{font-size:11.5px;color:var(--muted-text);margin-left:8px;display:flex;align-items:center;gap:4px}
@@ -469,7 +484,7 @@ a.act{text-decoration:none}
 
 .savebox{border-top:1px solid var(--line);padding-top:20px}
 .saverow{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-end;margin:8px 0 14px}
-.saverow input[type=text]{font:13.5px -apple-system,"Segoe UI",sans-serif;padding:7px 10px;width:260px;
+.saverow input[type=text]{font:13.5px -apple-system,"Segoe UI","Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif;padding:7px 10px;width:260px;
   border:1px solid var(--line);border-radius:2px;background:var(--field);color:var(--fg)}
 .closed{display:flex;align-items:center;gap:6px;font-size:13px;margin:0 0 12px}
 .savemsg{font-size:12.5px;margin:10px 0 0;min-height:1.2em}
@@ -507,7 +522,7 @@ a.act{text-decoration:none}
 /* the head row is 24 px high (round 60 fix 1; was 30): its text on an 18 px line at the top, as high as the ? button and
    the collapse button beside it, so their centres are level with the text; 6 px under it before the first row */
 .simtable thead th{height:24px;padding-top:0;padding-bottom:0;vertical-align:top;line-height:18px}
-.simtable tbody th{color:var(--muted-text);font-family:-apple-system,"Segoe UI",sans-serif}
+.simtable tbody th{color:var(--muted-text);font-family:-apple-system,"Segoe UI","Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif}
 .viewctl .weld[hidden]{display:none}
 .viewctl #pedalwrap[hidden]{display:none}
 .simtable .air{color:var(--accent-text)}
@@ -550,7 +565,7 @@ a.act{text-decoration:none}
    drawn at 17px, about as big as the + of a chart's size button, centred */
 #readout-fold{position:absolute;left:10px;top:7px;pointer-events:auto;width:18px;height:18px;box-sizing:border-box;padding:0;
   display:flex;align-items:center;justify-content:center;
-  font:17px/1 -apple-system,"Segoe UI",sans-serif;color:var(--muted-text);background:var(--surface);
+  font:17px/1 -apple-system,"Segoe UI","Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif;color:var(--muted-text);background:var(--surface);
   border:1px solid var(--line);border-radius:2px;cursor:pointer}
 #readout-fold:hover{color:var(--accent-text);border-color:var(--accent-edge)}
 #readout-fold:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -574,7 +589,7 @@ a.act{text-decoration:none}
 /* the look of the two round ?: the 3D view's (#helpbtn, in the row of options) and the timeline's (.replaybar .helpbtn,
    placed in its panel's corner); repeated under .viewctl, whose `button` rule is more specific */
 .helpbtn,.viewctl .helpbtn{width:26px;height:26px;border-radius:50%;padding:0;cursor:pointer;
-  font:600 13px -apple-system,"Segoe UI",sans-serif;color:var(--accent-text);background:var(--surface);
+  font:600 13px -apple-system,"Segoe UI","Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif;color:var(--accent-text);background:var(--surface);
   border:1px solid var(--accent-edge)}
 .helpbtn[hidden]{display:none}
 .helpbtn[aria-expanded="true"]{background:var(--accent-wash);border-color:var(--accent)}
@@ -720,7 +735,7 @@ body.vresizing,body.vresizing *{cursor:ns-resize !important;user-select:none}
 .viewstage{position:relative}
 .replaybar{border-top:1px solid var(--line);padding:7px 12px 13px;font-size:12.5px}
 .replayrow{display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap}
-.replaybar .pushbtn{font:12px -apple-system,"Segoe UI",sans-serif;color:var(--muted-text);background:var(--surface);
+.replaybar .pushbtn{font:12px -apple-system,"Segoe UI","Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif;color:var(--muted-text);background:var(--surface);
   border:1px solid var(--line);border-radius:2px;padding:4px 9px;cursor:pointer;touch-action:manipulation}
 .replaybar .pushbtn:hover{color:var(--accent-text);border-color:var(--accent-edge)}
 .replaybar .pushbtn[aria-pressed="true"],.replaybar .pushbtn[aria-expanded="true"]{color:var(--accent-text);border-color:var(--accent);background:var(--accent-wash)}
@@ -776,13 +791,13 @@ body.vresizing,body.vresizing *{cursor:ns-resize !important;user-select:none}
 /* round 60: the strip along the box's whole left side that collapses it: 14 px and a line between it and the chart. Fix 1:
    the small triangle at 17px, about as big as the + of the size button */
 .chartstrip{position:absolute;left:0;top:0;bottom:0;width:15px;box-sizing:border-box;padding:0;border:0;border-right:1px solid var(--line);
-  display:flex;align-items:center;justify-content:center;font:17px/1 -apple-system,"Segoe UI",sans-serif;color:var(--muted-text);
+  display:flex;align-items:center;justify-content:center;font:17px/1 -apple-system,"Segoe UI","Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif;color:var(--muted-text);
   background:var(--surface);cursor:pointer}
 .chartstrip:hover{color:var(--accent-text);background:var(--accent-wash)}
 .chartstrip:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 /* a collapsed chart: a tab at the same left edge, the sign then the name. Fix 1: the sign at 17px, centred on the name's
    line; with no line height of its own it leaves the tab as tall as before */
-.charttab{pointer-events:auto;display:inline-flex;align-items:center;gap:4px;font:11.5px -apple-system,"Segoe UI",sans-serif;
+.charttab{pointer-events:auto;display:inline-flex;align-items:center;gap:4px;font:11.5px -apple-system,"Segoe UI","Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif;
   color:var(--muted-text);background:var(--surface);
   border:1px solid var(--line);border-radius:2px;padding:3px 8px 3px 4px;cursor:pointer;white-space:nowrap}
 .charttab .sign{font-size:17px;line-height:0}
@@ -792,7 +807,7 @@ body.vresizing,body.vresizing *{cursor:ns-resize !important;user-select:none}
 .ggbar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 6px;font-size:11.5px;
   color:var(--muted-text);border-bottom:1px solid var(--line)}
 .ggbar label{display:flex;align-items:center;gap:4px;cursor:pointer}
-.ggbar .ggsize,.slidescore .ggsize{font:12px -apple-system,"Segoe UI",sans-serif;color:var(--muted-text);background:var(--surface);
+.ggbar .ggsize,.slidescore .ggsize{font:12px -apple-system,"Segoe UI","Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif;color:var(--muted-text);background:var(--surface);
   border:1px solid var(--line);border-radius:2px;min-width:22px;padding:0 5px;cursor:pointer}
 .ggbar .ggsize:hover,.slidescore .ggsize:hover{color:var(--accent-text);border-color:var(--accent-edge)}
 .ggbar .ggsize:focus-visible,.slidescore .ggsize:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
@@ -801,7 +816,7 @@ body.vresizing,body.vresizing *{cursor:ns-resize !important;user-select:none}
    more specific than .minihelp alone, so the look is repeated under it); and their panels, which lie over the view and
    its other boxes (not .simhelp: its last line is muted) */
 .minihelp,.viewctl .minihelp{width:18px;height:18px;border-radius:50%;padding:0;cursor:pointer;
-  font:600 11px -apple-system,"Segoe UI",sans-serif;color:var(--accent-text);background:var(--surface);
+  font:600 11px -apple-system,"Segoe UI","Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif;color:var(--accent-text);background:var(--surface);
   border:1px solid var(--accent-edge)}
 .minihelp[aria-expanded="true"],.viewctl .minihelp[aria-expanded="true"]{background:var(--accent-wash);border-color:var(--accent)}
 .minihelp:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -833,7 +848,7 @@ body.vresizing,body.vresizing *{cursor:ns-resize !important;user-select:none}
 .slidelisthead{padding:2px 6px;font-size:11.5px;color:var(--muted-text);border-bottom:1px solid var(--line);
   position:sticky;top:0;z-index:1;background:linear-gradient(var(--surface),var(--surface)),var(--bg)}
 .sliderow{display:flex;gap:8px;width:100%;box-sizing:border-box;padding:2px 6px;border:0;background:none;text-align:left;
-  font:12px -apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;color:var(--fg);cursor:pointer}
+  font:12px -apple-system,"Segoe UI","Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif;font-variant-numeric:tabular-nums;color:var(--fg);cursor:pointer}
 /* the place: a right-aligned column wide enough for three digits, so the starts and the scores line up */
 .sliderow .place{flex:0 0 3ch;text-align:right;color:var(--muted-text)}
 .sliderow .score{margin-left:auto}

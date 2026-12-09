@@ -1801,7 +1801,7 @@ test('drive round 50: a click on a row sets the replay time to the slide\'s star
 
 test('drive round 50: the css: the button at the right end of the 22 px score line, the panel right of the box, bottom-aligned, no taller, scrolling', () => {
   // the button looks like the size button and sits at the right end of the score line, out of its flow
-  assert.match(css, /\.ggbar \.ggsize,\.slidescore \.ggsize\{font:12px -apple-system,"Segoe UI",sans-serif;color:var\(--muted-text\)/);
+  assert.match(css, /\.ggbar \.ggsize,\.slidescore \.ggsize\{font:12px -apple-system,"Segoe UI","Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif;color:var\(--muted-text\)/);
   assert.match(css, /\.ggbar \.ggsize:hover,\.slidescore \.ggsize:hover\{color:var\(--accent-text\);border-color:var\(--accent-edge\)\}/);
   assert.match(css, /\.ggbar \.ggsize:focus-visible,\.slidescore \.ggsize:focus-visible\{outline:2px solid var\(--accent\)/);
   assert.match(css, /\.slidescore\{box-sizing:border-box;height:22px;[^}]*position:relative\}/);

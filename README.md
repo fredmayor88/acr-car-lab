@@ -653,6 +653,15 @@ at a module's top level. Texts built by JavaScript go through `t()` where they a
 texts already in the generated HTML are translated once by `translatePage()`. A text with no
 translation, or a file that does not load, stays in English.
 
+The switcher is a row of small flags at the right end of the footer (`<site-footer>`). A click
+stores the choice and reloads the page, so nothing has to redraw itself. So that a visitor in
+another language never sees the English page first, every page carries a second inline script in its
+head, after the theme script (`LANG_HEAD` in `tools/car-lab/layout.py`; the hand-written
+`changelog/index.html` carries it itself). It makes the same choice as `js/i18n.js` and, for a
+language other than English, sets `<html lang data-lang>`; `app.css` keeps the body hidden
+until `js/i18n.js` has translated the page and set `data-lang-ready`, or for 1.5 s at most. An
+English page gets no attribute and is never hidden.
+
 Rules for wrapping texts:
 
 - Every text a visitor can read (visible text, `title`, `aria-label`, placeholders, error
@@ -684,7 +693,11 @@ Adding a language:
 1. Copy `lang/ja.json` to `lang/<code>.json` (the language's two-letter code).
 2. Translate the right side of every line.
 3. Add the language, with its own name and its flag, to `LANGS` in `js/i18n.js`.
-4. Run the tests: `npm test` and `npm run test:build`.
+4. Add its code to `LANG_FILES` in `tools/car-lab/layout.py`.
+5. Run `python tools/car-lab/export_car_data.py --pages`. Then copy the new language script line
+   from any generated page into the head of the hand-written `changelog/index.html`, in place of
+   the old one.
+6. Run the tests: `npm test` and `npm run test:build`.
 
 ## Layout
 
@@ -697,7 +710,7 @@ Adding a language:
 | `js/barSummary.js` | The collapsed bar's one-line summary. Pure. |
 | `js/settingsText.js` | The Copy settings text. Pure. |
 | `js/footer.js` | The footer's notes and links. Pure. |
-| `js/sitefooter.js` | `<site-footer>`: the line that closes every page, from `footer.js`. Every page holds only the tag. |
+| `js/sitefooter.js` | `<site-footer>`: the line that closes every page, from `footer.js`, and the language switcher at its right end. Every page holds only the tag. |
 | `js/i18n.js` | Languages: the list, the choice, the translation file's loading, `t()` and `translatePage()`. Every entry module imports it first. See *Languages*. |
 | `lang/` | One translation file per language (`ja.json`), English text to translation, and a README for translators. |
 | `tools/langKeys.mjs` | Lists every key the site uses and checks the language files against it; `--write` brings them in line. |
@@ -712,7 +725,7 @@ Adding a language:
 | `favicon.svg`, `favicon-32.png`, `apple-touch-icon.png` | The site icon: a rev dial in the site's colours. The PNGs are rendered from the SVG (32 and 180 px) for browsers and home screens that don't take SVG. |
 | `test/` | Unit tests, one file per module, plus the generated pages and the copy rules. |
 | `package.json` | `npm test` runs `node --test`; `npm run test:build` runs the build's Python tests. |
-| `tools/car-lab/` | The site build: `export_car_data.py` (data and every generated page), `drivetrain_page.py`, `changelog.py`, `layout.py` (the head pieces every generated page shares), `drivetrain_notes.json`, and its tests. |
+| `tools/car-lab/` | The site build: `export_car_data.py` (data and every generated page), `drivetrain_page.py`, `changelog.py`, `layout.py` (the head pieces every generated page shares: the theme and language scripts, the analytics guard), `drivetrain_notes.json`, and its tests. |
 | `tools/build_setups_data.py` | The Setups tab's data, `setups-data/<slug>.json`. |
 | `data/` | Generated. Never edit by hand. |
 | `index.html` | The car picker. Generated. Never edit by hand. |

@@ -442,6 +442,8 @@ class GameVersion(unittest.TestCase):
 from export_car_data import (THEME_KEY, build_index_json, prune,  # noqa: E402
                              render_car_page, render_index_page, render_redirect_page,
                              render_sitemap, write_car_pages)
+import export_car_data as E  # noqa: E402
+import layout as L  # noqa: E402
 
 
 class RenderPages(unittest.TestCase):
@@ -728,6 +730,43 @@ class ThemeInPages(unittest.TestCase):
         # car pages get it through js/app.js; the picker has no other script
         self.assertIn('<script type="module" src="js/theme.js"></script>',
                       self.pages()['index'])
+
+
+class LanguageInPages(unittest.TestCase):
+    """The language script: on the line after the theme script, before the stylesheet."""
+
+    def pages(self):
+        return {'car': render_car_page('lancia-stratos', 'Lancia Stratos HF'),
+                'setups': E.render_setups_page('lancia-stratos', 'Lancia Stratos HF'),
+                'index': render_index_page([{'slug': 'lancia-stratos',
+                                             'name': 'Lancia Stratos HF'}])}
+
+    def test_the_key_and_the_files_match_the_site(self):
+        # js/i18n.js holds the same key; LANG_FILES are the files in lang/ (English has none)
+        self.assertEqual(L.LANG_KEY, 'acr-car-lab-lang')
+        lang_dir = os.path.join(skill_path.SITE_ROOT, 'lang')
+        files = sorted(f[:-5] for f in os.listdir(lang_dir) if f.endswith('.json'))
+        self.assertEqual(sorted(L.LANG_FILES), files)
+        self.assertNotIn('en', L.LANG_FILES)
+
+    def test_the_script_follows_the_theme_script_before_the_stylesheet(self):
+        for kind, html in self.pages().items():
+            head = html[:html.index('</head>')]
+            lines = head.split('\n')
+            theme = next(i for i, line in enumerate(lines) if f"getItem('{THEME_KEY}')" in line)
+            self.assertEqual(lines[theme + 1], L.LANG_HEAD, kind)
+            self.assertLess(head.index(L.LANG_HEAD), head.index('rel="stylesheet"'), kind)
+            self.assertEqual(head.count(L.LANG_HEAD), 1, kind)
+
+    def test_the_script_knows_english_and_every_file_and_leaks_no_global(self):
+        codes = "['" + "','".join(('en',) + L.LANG_FILES) + "']"
+        self.assertIn(f'var k={codes},', L.LANG_HEAD)
+        self.assertIn(f"localStorage.getItem('{L.LANG_KEY}')", L.LANG_HEAD)
+        self.assertTrue(L.LANG_HEAD.startswith('<script>(function(){try{'))
+        self.assertTrue(L.LANG_HEAD.endswith('}catch(e){}})()</script>'))
+        self.assertEqual(L.LANG_HEAD.count('var '), 1)
+        # English leaves <html> alone: only another language is marked
+        self.assertIn("if(l!=='en'){d.lang=l;d.setAttribute('data-lang',l)}", L.LANG_HEAD)
 
 
 class Prune(unittest.TestCase):

@@ -58,6 +58,26 @@ class PagesInRepo(unittest.TestCase):
                 with self.subTest(page='/'.join(parts)):
                     self.same(*parts)
 
+    def test_every_page_with_the_theme_script_has_the_language_script_after_it(self):
+        # the generated pages through the build, the hand-kept ones (the site changelog) by hand:
+        # each holds LANG_HEAD exactly, on the line after the theme script
+        import layout
+        found = 0
+        for folder, dirs, files in os.walk(ROOT):
+            dirs[:] = [d for d in dirs if not d.startswith('.') and d not in ('node_modules', 'test')]
+            for name in files:
+                if not name.endswith('.html'):
+                    continue
+                with open(os.path.join(folder, name), encoding='utf-8') as fh:
+                    lines = fh.read().split('\n')
+                at = [i for i, line in enumerate(lines) if f"getItem('{layout.THEME_KEY}')" in line]
+                if not at:
+                    continue
+                found += 1
+                with self.subTest(page=os.path.relpath(os.path.join(folder, name), ROOT)):
+                    self.assertEqual(lines[at[0] + 1], layout.LANG_HEAD)
+        self.assertGreater(found, 80)
+
 
 class SetupsTabs(unittest.TestCase):
     def test_a_car_with_setups_data_gets_the_tabs_and_only_then(self):

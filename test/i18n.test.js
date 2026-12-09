@@ -1,9 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { LANGS, STORAGE_KEY, _useTable, lang, parts, pickLang, t, translatePage, withoutLang }
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { LANGS, STORAGE_KEY, _useTable, lang, parts, pickLang, setLang, t, translatePage, withoutLang }
   from '../js/i18n.js';
-import { KEEP, checkEntries, formatEntries, langFiles, pageTexts, scanSource, sourceProblems,
+import { buildLangSwitcher } from '../js/sitefooter.js';
+import { KEEP, ROOT, checkEntries, formatEntries, langFiles, pageTexts, scanSource, sourceProblems,
   usedKeys } from '../tools/langKeys.mjs';
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -274,4 +276,197 @@ test('the language files hold every used key and nothing else, all translated, {
 test('the language file README tells a translator the rules', () => {
   const readme = read('lang/README.md');
   for (const s of ['{0}', '<a>', '</a>', 'left', 'English']) assert.ok(readme.includes(s), s);
+});
+
+// --- switching -----------------------------------------------------------------------------------
+
+/** Runs fn with globalThis[name] replaced by value, then puts the old one back. */
+function withGlobal(name, value, fn) {
+  const old = Object.getOwnPropertyDescriptor(globalThis, name);
+  Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+  try { fn(); } finally {
+    if (old) Object.defineProperty(globalThis, name, old);
+    else delete globalThis[name];
+  }
+}
+
+test('setLang stores the choice and reloads; with storage blocked it puts ?lang= in the address', () => {
+  const done = [];
+  const loc = { href: 'https://x.test/a/setups/?dev#setup=1', reload: () => done.push('reload'),
+    assign: url => done.push(url) };
+  const stored = {};
+  withGlobal('location', loc, () => {
+    withGlobal('localStorage', { setItem: (k, v) => { stored[k] = v; } }, () => setLang('ja'));
+    assert.deepEqual(stored, { [STORAGE_KEY]: 'ja' });
+    assert.deepEqual(done, ['reload']);
+    withGlobal('localStorage', { setItem: () => { throw new Error('blocked'); } }, () => setLang('ja'));
+    assert.deepEqual(done, ['reload', 'https://x.test/a/setups/?dev=&lang=ja#setup=1']);
+  });
+});
+
+// --- the head script that runs before first paint --------------------------------------------------
+
+const SKIP_DIRS = new Set(['.git', 'node_modules', 'test', 'js', 'data', 'tools', 'lang', 'vendor', 'research']);
+function htmlFiles(dir = ROOT) {
+  return readdirSync(dir).flatMap(name => {
+    if (SKIP_DIRS.has(name) || name.startsWith('.')) return [];
+    const p = join(dir, name);
+    return statSync(p).isDirectory() ? htmlFiles(p) : name.endsWith('.html') ? [p] : [];
+  });
+}
+const themed = htmlFiles().filter(p => readFileSync(p, 'utf8').includes("getItem('acr-car-lab-theme')"));
+const headScript = html => html.match(/<script>(\(function\(\)\{try\{var k=[\s\S]*?)<\/script>/)?.[1];
+
+test('every page with the theme script has the language script on the next line, the same everywhere', () => {
+  assert.ok(themed.length > 80, `${themed.length} pages`);
+  assert.ok(themed.includes(join(ROOT, 'changelog', 'index.html')), 'the site changelog');
+  const scripts = new Set();
+  for (const p of themed) {
+    const html = readFileSync(p, 'utf8');
+    const lines = html.split('\n');
+    const at = lines.findIndex(l => l.includes("getItem('acr-car-lab-theme')"));
+    assert.equal(lines[at + 1], `<script>${headScript(html)}</script>`, p);
+    assert.ok(html.indexOf(lines[at + 1]) < html.indexOf('rel="stylesheet"'), p);
+    scripts.add(headScript(html));
+  }
+  assert.equal(scripts.size, 1);
+});
+
+test('the head script knows LANGS, and layout.py lists LANGS but English as having a file', () => {
+  const script = headScript(read('index.html'));
+  assert.equal(script.match(/var k=(\[[^\]]*\])/)[1], JSON.stringify(LANGS.map(l => l.code)).replace(/"/g, "'"));
+  assert.ok(script.includes(`localStorage.getItem('${STORAGE_KEY}')`));
+  const layout = read('tools/car-lab/layout.py');
+  const files = layout.match(/^LANG_FILES = \(([^)]*)\)/m)[1].split(',').map(s => s.trim().replace(/'/g, '')).filter(Boolean);
+  assert.deepEqual(files, LANGS.filter(l => l.code !== 'en').map(l => l.code));
+  assert.match(layout, new RegExp(`^LANG_KEY = '${STORAGE_KEY}'$`, 'm'));
+});
+
+/** Runs the head script in a small fake page; returns what it set on <html>. */
+function runHead({ search = '', stored = null, browser = [], storage = 'ok' } = {}) {
+  const html = { lang: 'en', attrs: {} };
+  html.setAttribute = (k, v) => { html.attrs[k] = v; };
+  const localStorage = storage === 'missing' ? undefined : {
+    getItem: k => {
+      if (storage === 'throws') throw new Error('SecurityError');
+      return k === STORAGE_KEY ? stored : null;
+    },
+  };
+  new Function('document', 'location', 'navigator', 'localStorage', headScript(read('index.html')))(
+    { documentElement: html }, { search }, { languages: browser, language: browser[0] }, localStorage);
+  return { lang: html.lang, data: html.attrs['data-lang'] ?? null };
+}
+const JA = { lang: 'ja', data: 'ja' };
+const UNTOUCHED = { lang: 'en', data: null };
+
+test('the head script: stored ja, ?lang=ja, browser ja-JP mark the page Japanese; fr-FR leaves it alone', () => {
+  assert.deepEqual(runHead({ stored: 'ja', browser: ['en-GB'] }), JA);
+  assert.deepEqual(runHead({ search: '?dev&lang=ja', stored: 'en' }), JA);
+  assert.deepEqual(runHead({ browser: ['ja-JP'] }), JA);
+  assert.deepEqual(runHead({ browser: ['fr-FR'] }), UNTOUCHED);
+  assert.deepEqual(runHead({ search: '?lang=en', stored: 'ja', browser: ['ja'] }), UNTOUCHED);
+});
+
+test('the head script: storage that throws, or none at all, breaks nothing', () => {
+  assert.doesNotThrow(() => runHead({ storage: 'throws' }));
+  assert.deepEqual(runHead({ storage: 'throws' }), UNTOUCHED);
+  assert.deepEqual(runHead({ storage: 'throws', browser: ['ja-JP'] }), JA);
+  assert.deepEqual(runHead({ storage: 'missing', search: '?lang=ja' }), JA);
+});
+
+test('the head script picks what pickLang picks, for every mix of address, storage and browser', () => {
+  for (const query of [null, 'ja', 'en', 'fr']) {
+    for (const stored of [null, 'ja', 'en', 'de']) {
+      for (const browser of [[], ['ja-JP'], ['fr-FR', 'ja'], ['en-US', 'ja-JP'], ['de']]) {
+        const want = pickLang({ query, stored, browser });
+        const got = runHead({ search: query === null ? '' : `?lang=${query}`, stored, browser });
+        assert.deepEqual(got, want === 'en' ? UNTOUCHED : { lang: want, data: want },
+          JSON.stringify({ query, stored, browser }));
+      }
+    }
+  }
+});
+
+// --- the switcher in the footer ----------------------------------------------------------------------
+
+function fakeDoc() {
+  const make = tag => {
+    const e = { tag, attrs: {}, children: [], handlers: {}, innerHTML: '' };
+    e.setAttribute = (k, v) => { e.attrs[k] = v; };
+    e.append = (...c) => { e.children.push(...c); };
+    e.addEventListener = (type, fn) => { e.handlers[type] = fn; };
+    return e;
+  };
+  return { createElement: make };
+}
+
+test('the switcher: one named button per language, the one in force pressed', () => {
+  const group = buildLangSwitcher(fakeDoc(), 'en', () => {});
+  assert.equal(group.tag, 'div');
+  assert.equal(group.className, 'langs');
+  assert.deepEqual([group.attrs.role, group.attrs['aria-label']], ['group', 'Language']);
+  assert.deepEqual(group.children.map(b => [b.tag, b.type, b.attrs['aria-label'], b.attrs.title, b.attrs['aria-pressed']]),
+    [['button', 'button', 'English', 'English', 'true'], ['button', 'button', '日本語', '日本語', 'false']]);
+  const ja = buildLangSwitcher(fakeDoc(), 'ja', () => {});
+  assert.deepEqual(ja.children.map(b => b.attrs['aria-pressed']), ['false', 'true']);
+});
+
+test('the switcher: a click on another language calls the reload path, on the one in force nothing', () => {
+  const chosen = [];
+  const [en, ja] = buildLangSwitcher(fakeDoc(), 'en', code => chosen.push(code)).children;
+  en.handlers.click();
+  assert.deepEqual(chosen, []);
+  ja.handlers.click();
+  assert.deepEqual(chosen, ['ja']);
+});
+
+test('the switcher draws each flag at 20 x 14: the Union Jack and Japan\'s red disc', () => {
+  const [en, ja] = buildLangSwitcher(fakeDoc(), 'en', () => {}).children;
+  for (const b of [en, ja]) {
+    assert.match(b.innerHTML, /^<svg class="flag" viewBox="[^"]+" width="20" height="14" preserveAspectRatio="none" aria-hidden="true" focusable="false">.*<\/svg>$/);
+  }
+  // blue field, white and red diagonals (the red counterchanged), white and red cross
+  assert.match(en.innerHTML, /<rect width="60" height="30" fill="#012169"\/>/);
+  assert.match(en.innerHTML, /stroke="#fff" stroke-width="6"\/>.*stroke="#C8102E" stroke-width="4" clip-path=.*stroke="#fff" stroke-width="10"\/>.*stroke="#C8102E" stroke-width="6"\/>/);
+  // white, a red disc centred, three fifths of the height across
+  assert.match(ja.innerHTML, /viewBox="0 0 20 14"/);
+  assert.match(ja.innerHTML, /<rect width="20" height="14" fill="#fff"\/><circle cx="10" cy="7" r="4.2" fill="#BC002D"\/>/);
+  assert.equal(4.2 * 2, 14 * 3 / 5);
+});
+
+test('the footer element puts the switcher after its line, and the switcher counts nothing', () => {
+  const src = read('js/sitefooter.js');
+  assert.match(src, /this\.append\(p, buildLangSwitcher\(document\)\);/);
+  const fn = src.slice(src.indexOf('export function buildLangSwitcher'), src.indexOf('if (globalThis.customElements'));
+  assert.doesNotMatch(fn, /track/);
+});
+
+// --- css -----------------------------------------------------------------------------------------------
+
+const css = read('app.css').replace(/\/\*[\s\S]*?\*\//g, '');
+
+test('css: the footer is a row, the switcher at its right end; flags bordered; the pressed one ringed', () => {
+  assert.match(css, /site-footer\{display:flex;flex-wrap:wrap;align-items:center;[^}]*flex-basis:100%\}/);
+  assert.match(css, /\.promo\{flex:0 1 auto;/);
+  assert.match(css, /\.langs\{display:flex;[^}]*margin-left:auto\}/);
+  assert.match(css, /\.langs \.flag\{[^}]*box-sizing:content-box;width:20px;height:14px;border:1px solid var\(--line\)\}/);
+  assert.match(css, /\.langs button\{[^}]*opacity:\.6\}/);
+  assert.match(css, /\.langs button:hover,\.langs button:focus-visible\{opacity:1\}/);
+  assert.match(css, /\.langs button\[aria-pressed="true"\]\{opacity:1;box-shadow:0 0 0 2px var\(--accent\)/);
+});
+
+test('css: a page marked data-lang stays hidden until data-lang-ready, at most 1.5 s', () => {
+  assert.match(css, /html\[data-lang\]:not\(\[data-lang-ready\]\) body\{visibility:hidden;animation:lang-wait 0s 1\.5s forwards\}/);
+  assert.match(css, /@keyframes lang-wait\{to\{visibility:visible\}\}/);
+  // nothing else looks at the language: English pages are untouched
+  assert.equal(css.match(/data-lang/g).length, 2);
+});
+
+test('css: every proportional font stack has the Japanese fonts before sans-serif; monospace ends in monospace', () => {
+  const stacks = [...css.matchAll(/font(?:-family)?:([^;}]*)/g)].map(m => m[1]).filter(s => /,/.test(s));
+  assert.ok(stacks.length > 30);
+  for (const s of stacks) {
+    if (/monospace/.test(s)) assert.match(s, /,monospace$/, s);
+    else assert.match(s, /,"Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif$/, s);
+  }
 });
