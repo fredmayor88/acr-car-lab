@@ -555,7 +555,7 @@ test('drive round 3: the timeline\'s title, label and the help\'s fifth line exa
   const b = shown(body('renderReplayBar'));
   const help = b.slice(b.indexOf("id: 'replay-help'"));
   assert.ok(help.includes("h('p', {}, 'Scroll over the timeline to zoom in and out. Shift and scroll moves it, and so does a drag with the right mouse button.')"));
-  assert.ok(help.indexOf('Scroll over the timeline') > help.indexOf('Along the bottom'), 'the fifth line');
+  assert.ok(help.indexOf('Along the bottom') >= 0 && help.indexOf('Scroll over the timeline') > help.indexOf('Along the bottom'), 'the fifth line');
 });
 
 test('drive round 3: the trace of a span, per pixel column, is the largest compression of its records', () => {
@@ -1495,7 +1495,12 @@ test('drive round 37: the 3D view\'s help is there in a replay too, without the 
   const line1 = "'Drag to turn the view, right-drag to move it, scroll to zoom, double-click to reset. Keys: W A S D turn the view, Q zooms out, E zooms in.'";
   const grab = "'Grab a dot over a wheel, or anywhere on the dashed centre line, and drag to move the suspension.'";
   const u = "'The bold white U across each axle is its anti-roll bar.'";
-  assert.ok(sh.indexOf(line1) > 0 && sh.indexOf(grab) > sh.indexOf("'(drawn where they sit), so it rests as low as it does there") && sh.indexOf(u) > sh.indexOf(grab), 'today\'s order');
+  // round 88 fix 1: the weight sentence is one literal now; its words are looked for without a quote at a literal's edge,
+  // and every place is found before the places are compared
+  const weight = 'aboard (drawn where they sit), so it rests as low as it does there';
+  const at = [line1, weight, grab, u].map(t => sh.indexOf(t));
+  assert.ok(at.every(i => i >= 0), 'each line is there');
+  assert.ok(at[0] > 0 && at[2] > at[1] && at[3] > at[2], 'today\'s order');
   assert.match(sh, /\.\.\.\(S\.replay \? \[\] : \[h\('p', \{\}, 'Grab a dot over a wheel, or anywhere on the dashed centre line, and drag to move the suspension\.'\)\]\)/);
   // round 88: the weight sentence is one key now, no longer split over two literals
   for (const s of [line1, grab, u, "'The car weighs what it does in the game, with 46 litres of fuel and the driver and co-driver aboard "]) assert.equal(srcShown.split(s).length, 2, s);
@@ -1807,7 +1812,7 @@ test('drive round 43: the best slides are an orange band under the line of the m
   const l = shown(body('layout'));
   // the checkbox: directly after Colours, the same look, its key and its title
   assert.match(l, /h\('label', \{ class: 'mapcolwrap', id: 'mapslidewrap',\s*title: 'Orange edge: the best slides of the drive\. The stronger the colour, the higher the slide\\'s score\.' \},\s*h\('input', \{ type: 'checkbox', id: 'mapslides'[^]*'Slides'\)/);
-  assert.ok(l.indexOf("id: 'mapslidewrap'") > l.indexOf("'Colours'") && l.indexOf("id: 'mapslidewrap'") < l.indexOf("id: 'map-helpbtn'"), 'between Colours and the ?');
+  assert.ok(l.indexOf("'Colours'") >= 0 && l.indexOf("id: 'mapslidewrap'") > l.indexOf("'Colours'") &&l.indexOf("id: 'mapslidewrap'") < l.indexOf("id: 'map-helpbtn'"), 'between Colours and the ?');
   assert.ok(src.includes("const MAPSLIDES_KEY = 'acr-car-lab-mapslides';"));
   assert.match(l, /checked: localStorage\.getItem\(MAPSLIDES_KEY\) === '1'/);
   assert.doesNotMatch(l, /MAPSLIDES_KEY\) !== '0'/, 'round 58: nothing stored is not ticked');
@@ -1883,7 +1888,8 @@ test('drive round 48, round 52, round 60, round 84b: the options row, from the l
   assert.equal(labels.length, 5);
   assert.match(labels[0], /id: 'pedalwrap'/, 'round 60: the first label of the row');
   assert.match(labels[1], /id: 'weldbox'/);
-  assert.ok(!src.includes("'Sideways chart'),") && !src.includes("'G chart'),"), 'no label G chart or Sideways chart anywhere');
+  // round 88 fix 1: read as it shows in English, so a label wrapped in tr is seen too
+  assert.ok(!srcShown.includes("'Sideways chart'),") && !srcShown.includes("'G chart'),"), 'no label G chart or Sideways chart anywhere');
   for (const id of ['slidewrap', 'ggwrap', 'slidebox', 'ggbox']) assert.ok(!src.includes(`'${id}'`) && !src.includes(`#${id}`) && !css.includes(`#${id}`), id);
   // round 60: after the last checkbox (round 84b follow-up 1: Heavy parts), in the same row, the panel of the view's help (out of the row's flow) and its ? last
   const tail = row.slice(row.indexOf("'Heavy parts')"));
@@ -2219,7 +2225,7 @@ test('drive round 52: the list holds every ranked slide, the map and the timelin
   assert.match(tel, /export function slides\(cols, most = 7\)/);
   // the help says so; the old line is gone
   assert.ok(srcShown.includes("h('p', {}, 'The arrow next to the score opens the list of all the slides of the drive, the best first. Click a slide to jump to its start.')"));
-  assert.ok(!src.includes('7 at most. Click a slide'));
+  assert.ok(!srcShown.includes('7 at most. Click a slide'), 'round 88 fix 1: read as it shows, its sentences joined');
   // the row's title and the empty line stay
   assert.ok(srcShown.includes("title: 'Jump to the start of this slide'") && srcShown.includes("'No slides in this drive.'"));
 });

@@ -954,6 +954,52 @@ test('in another language: the table\'s and the 3D view\'s help panels, their se
   assert.equal(view.find(l => l.startsWith('青')), "青の矢印：進む方向。The number at its tip is the slide angle: the angle between where the car points and where it moves.");
 }));
 
+/** h for the functions that also listen on what they build (the timeline's canvas, layout's boxes). */
+const hListening = (...args) => Object.assign(h(...args), { addEventListener() {} });
+
+test('in another language: the map\'s help panel, built by layout, its sentences joined as Japanese writes them', () => withTable({
+  'Map colours: red where the car slows down, green where it speeds up.': '色：減速は赤、加速は緑。',
+  'Orange edge on the line: the best slides of the drive, 7 at most.': 'オレンジの縁：ベストスライド。',
+  "The stronger the colour, the higher that slide's score.": '濃いほど高得点。',
+  'Slides: this checkbox shows or hides the orange edge.': 'スライド：縁の表示。',
+  'Click the line on the map to jump to that place.': 'クリックで移動。',
+  'Scroll over the map to zoom in and out.': 'スクロールでズーム。',
+  'Drag with the right mouse button to move the map.': '右ドラッグで移動。',
+  'Double-click an empty place on the map to put the car back in the middle.': 'ダブルクリックで中央へ。',
+}, () => {
+  const root = keeper();
+  scoped(body('layout'), { root, h: hListening, localStorage: { getItem: () => null, setItem() {} } }, 'layout()');
+  const [panel] = find({ kids: root.kids }, n => n.attrs?.id === 'map-help');
+  assert.ok(panel, 'the map\'s panel is built');
+  assert.deepEqual(panel.kids.map(text), ['色：減速は赤、加速は緑。', 'オレンジの縁：ベストスライド。濃いほど高得点。', 'スライド：縁の表示。',
+    'クリックで移動。', 'スクロールでズーム。', '右ドラッグで移動。', 'ダブルクリックで中央へ。']);
+}));
+
+test('in another language: the timeline\'s help panel, its sentences joined as Japanese writes them, the swatches kept', () => withTable({
+  'The timeline is the whole drive, from start to end.': 'タイムラインは走行全体。',
+  'The vertical line is the time shown now.': '縦線は現在。',
+  'Grey shape: how far the suspension is pressed in, for the wheel that is pressed in the most.': '灰色：縮み量。',
+  'Higher means further in.': '高いほど縮む。',
+  'Along the top: a wheel is in the air.': '上端：浮いている。',
+  'Along the bottom: a wheel is on its bump stop, with the setup selected here.': '下端：バンプストップ。',
+  'Orange: the best slides of the drive, the same as on the map.': 'オレンジ：ベストスライド。',
+  'The Slides checkbox on the map turns them on.': 'マップで表示。',
+  'Scroll over the timeline to zoom in and out.': 'スクロールでズーム。',
+  'Shift and scroll moves it, and so does a drag with the right mouse button.': 'Shift+スクロールで移動。',
+}, () => {
+  const bar = Object.assign(keeper(), { contains: () => false });
+  const R = { dir: 1, playing: false, time: 0, speed: 1, cols: { t: [0] }, replay: { duration: 1 }, drive: { track: 'Stage' } };
+  scoped(body('renderReplayBar'), {
+    $: sel => (sel === '#replaybar' ? bar : null), h: hListening, COMPANION: false, REPLAY_SPEEDS: [1], RP: { help: true }, RL: {},
+    S: { data: {}, game: { replay: {} }, comp: {}, replay: R }, replayLines: () => [], distanceText: () => '', document: { activeElement: null },
+  }, 'renderReplayBar()');
+  const [panel] = find({ kids: bar.kids }, n => n.attrs?.id === 'replay-help');
+  assert.ok(panel, 'the timeline\'s panel is built');
+  assert.deepEqual(panel.kids.map(ser), ['<p>タイムラインは走行全体。縦線は現在。</p>', '<p>灰色：縮み量。高いほど縮む。</p>',
+    '<p><span.swatch.air></span>上端：浮いている。</p>', '<p><span.swatch.bump></span>下端：バンプストップ。</p>',
+    '<p><span.swatch.slide></span>オレンジ：ベストスライド。マップで表示。</p>', '<p>スクロールでズーム。Shift+スクロールで移動。</p>']);
+}));
+
 test('in another language: the replay\'s line with the check\'s span after it, no space after a Japanese sentence', () => {
   const lines = check => scoped(`${body('checkText')}\n${body('replayLines')}`, {
     S: { replay: { check: { state: check } }, data: { compounds: [{ id: 'G', label: 'Gravel Hard' }] }, compound: 'G', current: { name: 'N', values: {}, base: {} } },
@@ -977,6 +1023,41 @@ test('in another language: the dash\'s lateral g as {0} L and {0} R, looked up a
   const latText = scoped(`${constant('latLast')}${body('latText')}`, {}, 'latText');
   assert.deepEqual([0.64, 0.64, -0.64, 0.004, 1.2345, -0.004].map(latText), ['左 0.64', '左 0.64', '右 0.64', '0.00', '左 1.23', '0.00']);
 }));
+
+/** tr as the page has it, counting its lookups: -> { tr, keys } (the keys looked up, in order). */
+const countingTr = () => {
+  const keys = [];
+  return { keys, tr: (key, ...values) => { keys.push(key); return i18n.tr(key, ...values); } };
+};
+
+test('the dash\'s lateral g looks its words up once per value shown: the same value again, none; a changed value or the other side, one', () => {
+  const t = countingTr();
+  const latText = scoped(`${constant('latLast')}${body('latText')}`, { tr: t.tr }, 'latText');
+  const lookups = v => { const before = t.keys.length; const text = latText(v); return [text, t.keys.length - before]; };
+  assert.deepEqual(lookups(0.64), ['0.64 L', 1], 'the first value');
+  assert.deepEqual(lookups(0.64), ['0.64 L', 0], 'the same value: the text kept');
+  assert.deepEqual(lookups(0.6401), ['0.64 L', 0], 'the same hundredths');
+  assert.deepEqual(lookups(-0.64), ['0.64 R', 1], 'the other side, the same figure');
+  assert.deepEqual(lookups(0.64), ['0.64 L', 1], 'back to the first side');
+  assert.deepEqual(lookups(0.65), ['0.65 L', 1], 'a changed value');
+  assert.deepEqual(lookups(0.001), ['0.00', 0], 'nothing either way: no word');
+  assert.deepEqual(t.keys, ['{0} L', '{0} R', '{0} L', '{0} L']);
+});
+
+test('the play buttons\' five labels are looked up once, however often the controls are updated', () => {
+  const t = countingTr();
+  const p = keepers();
+  const R = { dir: 1, playing: false, time: 0, cols: { t: [0] }, replay: { duration: 1 } };
+  const update = scoped(`let playWords = null;\n${body('playLabels')}\n${body('updateReplayControls')}`,
+    { tr: t.tr, document: { getElementById: p.get }, S: { replay: R }, RP: {} }, 'updateReplayControls');
+  update();
+  assert.deepEqual(t.keys, ['Pause (Space)', 'Play backwards (Space)', 'Play backwards (Shift+Space)', 'Play (Space)', 'Play (Shift+Space)']);
+  for (const [dir, playing] of [[1, true], [-1, true], [-1, false], [1, false], [1, true]]) {
+    for (let i = 0; i < 20; i++) { R.dir = dir; R.playing = playing; R.time = i / 20; update(); }
+  }
+  assert.equal(t.keys.length, 5, 'no lookup after the first');
+  assert.equal(p.els['replay-play'].title, 'Pause (Space)', 'the labels still follow the state');
+});
 
 test('in another language: the play buttons\' and the size buttons\' labels picked by the state, the table\'s fold', () => withTable({
   'Pause (Space)': '一時停止（Space）', 'Play (Space)': '再生（Space）', 'Play (Shift+Space)': '再生（Shift+Space）',
