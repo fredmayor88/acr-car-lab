@@ -243,6 +243,21 @@ export class View3D {
       ctx.stroke();
     }
     ctx.setLineDash([]);
+    // the parts' pictograms (partIcons, PART_ICONS), flat on the screen at their boxes' centres: the
+    // unit is half the part's size at the view's scale there (pixels per metre: scaleRef / depth)
+    ctx.save();
+    ctx.strokeStyle = colours.crew; ctx.lineWidth = 1.2; ctx.lineJoin = 'round'; ctx.setLineDash([]);
+    for (const icon of partIcons(this.scene)) {
+      const p = this.project(icon.at, W, H);
+      if (!p) continue;
+      const u = Math.min(16, Math.max(6, icon.size * scaleRef(W, H) / p[2] / 2));
+      for (const line of PART_ICONS[icon.kind]) {
+        ctx.beginPath();
+        line.forEach(([x, y], i) => (i ? ctx.lineTo(p[0] + x * u, p[1] - y * u) : ctx.moveTo(p[0] + x * u, p[1] - y * u)));
+        ctx.closePath(); ctx.stroke();
+      }
+    }
+    ctx.restore();
     // ride heights: for each axle, the label on the side nearer the camera, on a solid pill (none
     // with a pose, which has no ride-height markers)
     ctx.font = '600 12px "SF Mono",Menlo,Consolas,monospace';
@@ -538,12 +553,43 @@ export function crewSegs(scene) {
     for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) c.push([cx + sx * h[0], cy + sy * h[1], cz + sz * h[2]]);
     for (let i = 0; i < 8; i++) for (const bit of [1, 2, 4]) if (!(i & bit)) segs.push({ a: P(...c[i]), b: P(...c[i | bit]), width: 1.2, ...(dash ? { dash } : {}) });
   };
-  if (crew.fuelTank) box(crew.fuelTank, [0.3, 0.15, 0.225], [2, 3]); // 0.6 x 0.3 x 0.45 m: about its 80 litres
-  // the engine and the gearbox, solid, at the places the game plays their sounds from; the game has
-  // no size for either: 0.5 m and 0.3 m on each side
-  if (crew.engine) box(crew.engine, [0.25, 0.25, 0.25]);
-  if (crew.gearbox) box(crew.gearbox, [0.15, 0.15, 0.15]);
+  if (crew.fuelTank) box(crew.fuelTank, PART_HALF.fuel, [2, 3]);
+  // the engine and the gearbox, solid, at the places the game plays their sounds from
+  if (crew.engine) box(crew.engine, PART_HALF.engine);
+  if (crew.gearbox) box(crew.gearbox, PART_HALF.gearbox);
   return segs;
+}
+
+// The three parts' boxes, half sizes in metres (x, y, z), for crewSegs and partIcons: the tank
+// 0.6 x 0.3 x 0.45 m, about its 80 litres; the game has no size for the engine or the gearbox:
+// 0.5 m and 0.3 m on each side. PART_KEY: where crew holds each part's point.
+const PART_HALF = { fuel: [0.3, 0.15, 0.225], engine: [0.25, 0.25, 0.25], gearbox: [0.15, 0.15, 0.15] };
+const PART_KEY = { fuel: 'fuelTank', engine: 'engine', gearbox: 'gearbox' };
+
+// The parts' pictograms: closed polylines in unit coordinates (x to the right, y up, within -1..1),
+// drawn flat on the screen at each box's centre.
+// 19 x 14 grid, centred and divided by 9.5: the dashboard's engine symbol
+const ENGINE_GRID = [[3,2],[13,2],[15,4],[17,4],[17,3],[19,3],[19,10],[17,10],[17,9],[15,9],[15,11],[11,11],[11,12.5],[13,12.5],[13,14],[6,14],[6,12.5],[8,12.5],[8,11],[5,11],[3,9],[3,8],[1.5,8],[1.5,10],[0,10],[0,4],[1.5,4],[1.5,6],[3,6]];
+const engineIcon = ENGINE_GRID.map(([x, y]) => [(x - 9.5) / 9.5, (y - 7) / 9.5]);
+const drop = [[0,1],[0.35,0.45],[0.6,0],[0.62,-0.35],[0.45,-0.7],[0.15,-0.92],[-0.15,-0.92],[-0.45,-0.7],[-0.62,-0.35],[-0.6,0],[-0.35,0.45]];
+// a cog of 8 teeth: per tooth four points, at -13° and +13° on the root circle (0.72) and at -8° and +8° on the tip circle (1)
+const cog = [];
+for (let k = 0; k < 8; k++) for (const [d, r] of [[-13, 0.72], [-8, 1], [8, 1], [13, 0.72]]) { const a = (k * 45 + d) * Math.PI / 180; cog.push([r * Math.cos(a), r * Math.sin(a)]); }
+const hole = Array.from({ length: 12 }, (_, i) => [0.3 * Math.cos(i * Math.PI / 6), 0.3 * Math.sin(i * Math.PI / 6)]);
+const frozen = lines => Object.freeze(lines.map(l => Object.freeze(l.map(p => Object.freeze(p)))));
+export const PART_ICONS = Object.freeze({ fuel: frozen([drop]), engine: frozen([engineIcon]), gearbox: frozen([cog, hole]) });
+
+/**
+ * Where the view draws the parts' pictograms: [{ kind: 'fuel' | 'engine' | 'gearbox', at, size }], in
+ * that order, only the parts the car has (crew.fuelTank, crew.engine, crew.gearbox). `at` is the box's
+ * centre placed as crewSegs places its points (the pose included); `size` the box's smallest half size, m.
+ */
+export function partIcons(scene) {
+  const crew = scene?.car?.crew;
+  if (!crew) return [];
+  const P = bodyPoint(scene);
+  return Object.entries(PART_KEY).filter(([, key]) => crew[key])
+    .map(([kind, key]) => ({ kind, at: P(...crew[key]), size: Math.min(...PART_HALF[kind]) }));
 }
 
 /**

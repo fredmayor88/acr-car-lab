@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { Axle } from '../js/setups/derived.js';
 import { Corner, rotation } from '../js/setups/kinematics.js';
 import { View3D, boxSegs, buildScene, crewSegs, layout, travelLabel, accelLabel, pedalCorners, pedalBars,
-  ORBIT_KEYS, KEY_TURN, KEY_ZOOM, KEY_TAP_TURN, KEY_TAP_ZOOM, orbitKeys } from '../js/setups/view3d.js';
+  ORBIT_KEYS, KEY_TURN, KEY_ZOOM, KEY_TAP_TURN, KEY_TAP_ZOOM, orbitKeys, PART_ICONS, partIcons } from '../js/setups/view3d.js';
 
 const json = p => JSON.parse(readFileSync(new URL(`../${p}`, import.meta.url), 'utf8'));
 
@@ -789,4 +789,75 @@ test('drive round 82: the page hands the engine and the gearbox of the car\'s da
   const src = readFileSync(new URL('../js/setups/page.js', import.meta.url), 'utf8');
   const crew = src.slice(src.indexOf('game.crew = {'), src.indexOf('};', src.indexOf('game.crew = {')));
   assert.match(crew, /engine: body\.engine, gearbox: body\.gearbox/);
+});
+
+// Drive round 82, follow-up 1: a pictogram on each part, flat on the screen at its box's centre:
+// a drop on the fuel tank, the dashboard's engine symbol on the engine, a cog on the gearbox.
+test('drive round 82 follow-up 1: PART_ICONS, a drop, the engine symbol and a cog with its hole, closed polylines within -1..1', () => {
+  assert.deepEqual(Object.keys(PART_ICONS), ['fuel', 'engine', 'gearbox']);
+  assert.ok(Object.isFrozen(PART_ICONS));
+  for (const lines of Object.values(PART_ICONS)) for (const line of lines) for (const [x, y] of line) {
+    assert.ok(Math.abs(x) <= 1 + 1e-12 && Math.abs(y) <= 1 + 1e-12, `${x}, ${y}`);
+  }
+  assert.deepEqual(PART_ICONS.fuel.map(l => l.length), [11]);
+  assert.deepEqual(PART_ICONS.engine.map(l => l.length), [29]);
+  assert.deepEqual(PART_ICONS.gearbox.map(l => l.length), [32, 12]);
+  assert.deepEqual(PART_ICONS.fuel[0][0], [0, 1], 'the drop\'s tip at the top');
+  // the engine symbol: the 19 x 14 grid centred and divided by 9.5; its first point (3, 2)
+  near([...PART_ICONS.engine[0][0], 0], [(3 - 9.5) / 9.5, (2 - 7) / 9.5, 0], 1e-12, 'engine first point');
+  const [cog, hole] = PART_ICONS.gearbox;
+  cog.forEach(([x, y], i) => assert.ok(Math.abs(Math.hypot(x, y) - [0.72, 1, 1, 0.72][i % 4]) < 1e-12, `cog ${i}`));
+  hole.forEach(([x, y], i) => assert.ok(Math.abs(Math.hypot(x, y) - 0.3) < 1e-12, `hole ${i}`));
+});
+
+test('drive round 82 follow-up 1: partIcons, the parts the car has, at their boxes\' centres, sized by their boxes\' smallest half size, moved by the pose', () => {
+  const centres = sc => {
+    const segs = crewSegs(sc);
+    return [segs.slice(-36, -24), segs.slice(-24, -12), segs.slice(-12)].map(box => {
+      const pts = box.flatMap(s => [s.a, s.b]);
+      return [0, 1, 2].map(k => pts.reduce((t, q) => t + q[k], 0) / pts.length);
+    });
+  };
+  const rolled = { R: [[Math.cos(0.2), -Math.sin(0.2), 0], [Math.sin(0.2), Math.cos(0.2), 0], [0, 0, 1]], t: [0.1, 0.2, -0.3] };
+  for (const sc of [scene, { ...scene, pose: IDENTITY }, { ...scene, pose: { R: IDENTITY.R, t: [0, 0.1, 0] } }, { ...scene, pose: rolled }]) {
+    const icons = partIcons(sc);
+    assert.deepEqual(icons.map(i => i.kind), ['fuel', 'engine', 'gearbox']);
+    assert.deepEqual(icons.map(i => i.size), [0.15, 0.25, 0.15]);
+    const want = centres(sc);
+    icons.forEach((icon, i) => near(icon.at, want[i], 1e-12, icon.kind));
+  }
+  // lifted by the pose: the same points 0.1 higher
+  partIcons({ ...scene, pose: { R: IDENTITY.R, t: [0, 0.1, 0] } }).forEach((icon, i) => {
+    const at = partIcons({ ...scene, pose: IDENTITY })[i].at;
+    near(icon.at, [at[0], at[1] + 0.1, at[2]], 1e-12, `${icon.kind} lifted`);
+  });
+  const { engine, gearbox, ...rest } = scene.car.crew;
+  const withCrew = c => partIcons({ ...scene, car: { ...scene.car, crew: c } });
+  assert.deepEqual(withCrew(rest).map(i => i.kind), ['fuel']);
+  assert.deepEqual(withCrew({ ...rest, gearbox }).map(i => i.kind), ['fuel', 'gearbox']);
+  assert.deepEqual(partIcons({ ...scene, car: { ...scene.car, crew: undefined } }), []);
+  assert.deepEqual(partIcons(null), []);
+});
+
+test('drive round 82 follow-up 1: the view strokes each pictogram after the crew\'s lines, in the crew\'s colour at 1.2, its unit 6 to 16 px, no fill, no words', () => {
+  const src = readFileSync(new URL('../js/setups/view3d.js', import.meta.url), 'utf8');
+  const draw = src.slice(src.indexOf('  draw() {'), src.indexOf('\n  }\n', src.indexOf('  draw() {')));
+  const at = draw.indexOf('partIcons(this.scene)');
+  assert.ok(at > draw.indexOf('for (const l of lines)'), 'after the lines');
+  const block = draw.slice(draw.lastIndexOf('ctx.save();', at), draw.indexOf('ctx.restore();', at) + 'ctx.restore();'.length);
+  assert.ok(block.startsWith('ctx.save();'), 'the canvas state saved and restored');
+  assert.match(block, /ctx\.strokeStyle = colours\.crew;/);
+  assert.match(block, /ctx\.lineWidth = 1\.2;/);
+  assert.match(block, /ctx\.lineJoin = 'round';/);
+  assert.match(block, /ctx\.setLineDash\(\[\]\);/);
+  // half the part's size at the view's scale there (pixels per metre: scaleRef / depth), clamped
+  assert.match(block, /const u = Math\.min\(16, Math\.max\(6, icon\.size \* scaleRef\(W, H\) \/ p\[2\] \/ 2\)\);/);
+  // a unit point (x, y) at (px + x * u, py - y * u), for the first point and the others alike
+  assert.equal(block.split('(p[0] + x * u, p[1] - y * u)').length, 3);
+  assert.doesNotMatch(block, /[+-] x \* u, p\[1\] \+ y/);
+  assert.match(block, /PART_ICONS\[icon\.kind\]/);
+  assert.match(block, /ctx\.closePath\(\); ctx\.stroke\(\);/);
+  assert.doesNotMatch(block, /fill|Text/);
+  // the pixels per metre the projection uses at a depth
+  assert.match(src, /const f = scaleRef\(W, H\) \/ depth;/);
 });
