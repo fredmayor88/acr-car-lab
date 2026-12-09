@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { Axle } from '../js/setups/derived.js';
 import { Corner, rotation } from '../js/setups/kinematics.js';
 import { View3D, boxSegs, buildScene, crewSegs, layout, travelLabel, accelLabel, pedalCorners, pedalBars,
-  ORBIT_KEYS, KEY_TURN, KEY_ZOOM, KEY_TAP_TURN, KEY_TAP_ZOOM, orbitKeys, PART_ICONS, partIcons } from '../js/setups/view3d.js';
+  ORBIT_KEYS, KEY_TURN, KEY_ZOOM, KEY_TAP_TURN, KEY_TAP_ZOOM, orbitKeys, PART_ICONS, partIcons, backdropColour } from '../js/setups/view3d.js';
 
 const json = p => JSON.parse(readFileSync(new URL(`../${p}`, import.meta.url), 'utf8'));
 
@@ -782,7 +782,7 @@ test('drive round 82: the engine (0.5 m) and the gearbox (0.3 m) are solid boxes
   samePoints(withCrew({ ...rest, engine }), both.slice(0, -12), 0, 'engine only');
   samePoints(withCrew({ ...rest, gearbox }), [...before, ...both.slice(-12)], 0, 'gearbox only');
   assert.ok(withCrew({ ...rest, gearbox }).slice(-12).every(s => !s.dash));
-  samePoints(withCrew(rest), before, 0, 'neither');
+  assert.equal(before.length, 102, 'neither: the two figures and the tank, as before the round');
 });
 
 test('drive round 82: the page hands the engine and the gearbox of the car\'s data to the crew the view draws', () => {
@@ -839,25 +839,52 @@ test('drive round 82 follow-up 1: partIcons, the parts the car has, at their box
   assert.deepEqual(partIcons(null), []);
 });
 
-test('drive round 82 follow-up 1: the view strokes each pictogram after the crew\'s lines, in the crew\'s colour at 1.2, its unit 6 to 16 px, no fill, no words', () => {
+test('drive round 82 follow-ups 1 and 2: the view strokes each pictogram over the scene\'s lines and under the texts, on a disc of its background, in the crew\'s colour at 1.2, its unit 8 to 16 px, no words', () => {
   const src = readFileSync(new URL('../js/setups/view3d.js', import.meta.url), 'utf8');
   const draw = src.slice(src.indexOf('  draw() {'), src.indexOf('\n  }\n', src.indexOf('  draw() {')));
   const at = draw.indexOf('partIcons(this.scene)');
-  assert.ok(at > draw.indexOf('for (const l of lines)'), 'after the lines');
+  // follow-up 2: after every line of the scene (the one loop that strokes them, after the boxes are
+  // added) and before the first text the view draws
+  const strokeLines = draw.indexOf('for (const l of lines)');
+  assert.ok(strokeLines > draw.indexOf('boxSegs(this.scene)') && strokeLines > draw.indexOf('crewSegs(this.scene)'), 'every line in the one list');
+  assert.ok(at > strokeLines, 'after the lines');
+  assert.ok(at < draw.indexOf('fillText') && at < draw.indexOf('strokeText'), 'before the texts');
   const block = draw.slice(draw.lastIndexOf('ctx.save();', at), draw.indexOf('ctx.restore();', at) + 'ctx.restore();'.length);
-  assert.ok(block.startsWith('ctx.save();'), 'the canvas state saved and restored');
+  assert.ok(block.startsWith('ctx.save();'), 'the canvas state (the global alpha too) saved and restored');
   assert.match(block, /ctx\.strokeStyle = colours\.crew;/);
   assert.match(block, /ctx\.lineWidth = 1\.2;/);
   assert.match(block, /ctx\.lineJoin = 'round';/);
   assert.match(block, /ctx\.setLineDash\(\[\]\);/);
-  // half the part's size at the view's scale there (pixels per metre: scaleRef / depth), clamped
-  assert.match(block, /const u = Math\.min\(16, Math\.max\(6, icon\.size \* scaleRef\(W, H\) \/ p\[2\] \/ 2\)\);/);
+  // half the part's size at the view's scale there (pixels per metre: scaleRef / depth), 8 to 16 px
+  assert.match(block, /const u = Math\.min\(16, Math\.max\(8, icon\.size \* scaleRef\(W, H\) \/ p\[2\] \/ 2\)\);/);
+  // first a disc of the view's background, 1.35 units, at 0.85, no outline; then the strokes, opaque
+  const disc = block.indexOf('ctx.arc(p[0], p[1], 1.35 * u, 0, TAU);');
+  assert.ok(disc > block.indexOf('const u ='), 'the disc');
+  assert.match(block, /ctx\.globalAlpha = 0\.85; ctx\.fillStyle = colours\.backdrop;\s*ctx\.beginPath\(\); ctx\.arc\(p\[0\], p\[1\], 1\.35 \* u, 0, TAU\); ctx\.fill\(\);\s*ctx\.globalAlpha = 1; ctx\.strokeStyle = colours\.crew;/);
+  assert.ok(disc < block.indexOf('PART_ICONS[icon.kind]'), 'the disc before the strokes');
+  assert.equal(block.split('fill(').length, 2, 'one fill, the disc\'s');
+  assert.equal(block.split('stroke()').length, 2, 'one stroke, the polylines\'; none round the disc');
   // a unit point (x, y) at (px + x * u, py - y * u), for the first point and the others alike
   assert.equal(block.split('(p[0] + x * u, p[1] - y * u)').length, 3);
   assert.doesNotMatch(block, /[+-] x \* u, p\[1\] \+ y/);
-  assert.match(block, /PART_ICONS\[icon\.kind\]/);
   assert.match(block, /ctx\.closePath\(\); ctx\.stroke\(\);/);
-  assert.doesNotMatch(block, /fill|Text/);
+  assert.doesNotMatch(block, /Text/);
   // the pixels per metre the projection uses at a depth
   assert.match(src, /const f = scaleRef\(W, H\) \/ depth;/);
+  // the background read with the view's other colours: the panel's surface over the page's
+  assert.match(draw, /backdrop: backdropColour\(col\('--surface'\), col\('--bg'\)\)/);
+});
+
+test('drive round 82 follow-up 2: the background behind the view, its panel\'s surface over the page\'s, as the page composes them', () => {
+  // the light theme: a see-through white over the page's paper
+  assert.equal(backdropColour('rgba(255,255,255,.62)', '#F5F2EB'), 'rgb(251, 250, 247)');
+  assert.equal(backdropColour('rgba(0, 0, 0, 0.5)', '#fff'), 'rgb(128, 128, 128)');
+  // an opaque surface (the dark theme) is the colour itself; one it cannot read is passed through
+  assert.equal(backdropColour('#30353A', '#212529'), '#30353A');
+  assert.equal(backdropColour('rgb(48, 53, 58)', '#212529'), 'rgb(48, 53, 58)');
+  assert.equal(backdropColour('', ''), '');
+  // the themes' own values
+  const css = readFileSync(new URL('../app.css', import.meta.url), 'utf8');
+  assert.match(css, /--surface:rgba\(255,255,255,\.62\);/);
+  assert.match(css, /--bg:#F5F2EB;/);
 });

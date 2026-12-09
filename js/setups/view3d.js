@@ -212,7 +212,7 @@ export class View3D {
     const colours = { grid: col('--line'), chassis: col('--muted'), link: col('--data'), stop: col('--fg-strong'), arb: col('--fg-strong'),
       tyre: col('--fg'), box: col('--warn'), crew: col('--muted-text'), disc: col('--warn'), spring: col('--accent'), text: col('--muted-text'), pill: col('--bg'),
       mark: col('--accent-text'), ground: col('--fg'), travel: col('--accent'), accel: col('--gforce'), brake: col('--brake'),
-      throttle: col('--throttle'), air: col('--accent'), bump: col('--warn') };
+      throttle: col('--throttle'), air: col('--accent'), bump: col('--warn'), backdrop: backdropColour(col('--surface'), col('--bg')) };
     colours.spoke = colours.chassis; // the spokes are drawn like the rim circle
     if (!this.scene) return;
     const segs = buildScene(this.scene, this.exaggerate);
@@ -243,14 +243,19 @@ export class View3D {
       ctx.stroke();
     }
     ctx.setLineDash([]);
-    // the parts' pictograms (partIcons, PART_ICONS), flat on the screen at their boxes' centres: the
-    // unit is half the part's size at the view's scale there (pixels per metre: scaleRef / depth)
+    // the parts' pictograms (partIcons, PART_ICONS), over every line of the scene and under the
+    // texts, flat on the screen at their boxes' centres: the unit is half the part's size at the
+    // view's scale there (pixels per metre: scaleRef / depth); each on a disc of the view's
+    // background, so the lines behind it do not cut through it
     ctx.save();
-    ctx.strokeStyle = colours.crew; ctx.lineWidth = 1.2; ctx.lineJoin = 'round'; ctx.setLineDash([]);
+    ctx.lineWidth = 1.2; ctx.lineJoin = 'round'; ctx.setLineDash([]);
     for (const icon of partIcons(this.scene)) {
       const p = this.project(icon.at, W, H);
       if (!p) continue;
-      const u = Math.min(16, Math.max(6, icon.size * scaleRef(W, H) / p[2] / 2));
+      const u = Math.min(16, Math.max(8, icon.size * scaleRef(W, H) / p[2] / 2));
+      ctx.globalAlpha = 0.85; ctx.fillStyle = colours.backdrop;
+      ctx.beginPath(); ctx.arc(p[0], p[1], 1.35 * u, 0, TAU); ctx.fill();
+      ctx.globalAlpha = 1; ctx.strokeStyle = colours.crew;
       for (const line of PART_ICONS[icon.kind]) {
         ctx.beginPath();
         line.forEach(([x, y], i) => (i ? ctx.lineTo(p[0] + x * u, p[1] - y * u) : ctx.moveTo(p[0] + x * u, p[1] - y * u)));
@@ -478,6 +483,31 @@ export class View3D {
 const ZOOM_REF_H = 460;
 const scaleRef = (W, H) => Math.min(W, Math.min(H, ZOOM_REF_H) * 1.6) * 1.15;
 const centreY = H => H - 0.48 * Math.min(H, ZOOM_REF_H) - 0.35 * Math.max(0, H - ZOOM_REF_H); // a third of the extra below, for the options row
+
+/** A CSS colour (#rgb, #rrggbb, rgb(), rgba()) as [r, g, b, a] (0 to 255, alpha 0 to 1), or null. */
+function rgba(colour) {
+  const s = String(colour).trim();
+  let m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(s);
+  if (m) {
+    const hex = m[1].length === 3 ? [...m[1]].map(x => x + x).join('') : m[1];
+    return [0, 2, 4].map(i => parseInt(hex.slice(i, i + 2), 16)).concat(1);
+  }
+  m = /^rgba?\(([^)]*)\)$/i.exec(s);
+  const v = m ? m[1].split(/[\s,/]+/).filter(Boolean).map(Number) : [];
+  return v.length >= 3 && v.every(Number.isFinite) ? [v[0], v[1], v[2], v[3] ?? 1] : null;
+}
+
+/**
+ * The colour the page gives the view's area: the canvas is transparent over its panel, whose
+ * background (--surface) is see-through in the light theme, over the page's (--bg). An opaque
+ * surface, or one it cannot read, is returned as given.
+ */
+export function backdropColour(surface, bg) {
+  const s = rgba(surface), b = rgba(bg);
+  if (!s || !b || s[3] >= 1) return surface;
+  const mix = k => Math.round(s[k] * s[3] + b[k] * (1 - s[3]));
+  return `rgb(${mix(0)}, ${mix(1)}, ${mix(2)})`;
+}
 
 const LIFT_HEIGHT = 0.36; // above the body's reference: about the tops of the wheels
 const CG_SNAP = 9; // pixels: how close a grab or a slide comes to a centre-of-mass point to take it
