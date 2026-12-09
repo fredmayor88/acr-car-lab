@@ -313,6 +313,10 @@ const TRAVEL_KMH = 5, TRAVEL_M = 0.01; // slower, or moved less: no direction to
 // ------------------------------------------------------------------ the ground
 
 const POINT_M = 0.05; // a ground line has one point per this much path (m)
+// the ground beside the tracks: a wheel's normal is smoothed over this much of its path each way (m), over at
+// most this many records each way (a standing car's path does not grow); its slope is kept within ± this
+const BESIDE_SMOOTH_M = 0.25, BESIDE_SMOOTH_RECORDS = 16, BESIDE_SLOPE = 0.6;
+const BESIDE_ACROSS_M = 0.1; // the fallback across the car needs its two points at least this far apart sideways (m)
 const PATHS = new WeakMap(); // cols -> { wheel: [4 running path lengths], front, rear: each pair's mean }
 
 /** Path distance: the running horizontal length of each wheel's contact points, per record. */
@@ -363,10 +367,33 @@ function lastAtMost(A, v, lo, hi) {
  * the wheel whose track it comes from, at the point's record (behind the trailing wheel, ahead the
  * leading one, between the axles the trailing wheel's at A(u) for u < 0.5, else the leading
  * wheel's at B(u)). Without: `kinds` null.
+ * With `beside` > 0 (metres) and a `tyreContactNormal` column, the ground beside the tracks as well:
+ *  - `outer: [left, right]`, one polyline per side, point for point with `lines` (same length and order): each
+ *    point its line's point moved `beside` metres outwards, level and square to the car's long axis (x + on the
+ *    left, − on the right), and raised by `beside` × the ground's slope in that direction there. The slope a
+ *    normal n gives along a level unit direction d is -(n·d) / n.y. The normal is that of the wheel whose track
+ *    the point comes from, at the point's record; between the axles the two wheels' normals are blended as the
+ *    two points are, (1 - u) at A(u) and u at B(u). A wheel's normal at a record (with a fraction) is the
+ *    weighted mean of the normals of its records within 0.25 m of its path each way (16 records each way at
+ *    most; where two records are further apart than that, as far as the next record), each made unit first,
+ *    the weight falling from 1 at the point's own path to 0 at that distance: this interpolates between
+ *    records and keeps one noisy record from making the edge jagged. A record's normal
+ *    with a length under 0.5, a y under 0.2 once unit, or no finite length is left out of the mean; with none
+ *    left (or, between the axles, for either wheel) the slope is that of the ground across the car at that
+ *    place instead: the point against the same place on the other side (the other wheel of its axle at the
+ *    same record or records, blended alike), so the strip continues flat across. The slope is kept within
+ *    ±0.6 (about 31 degrees);
+ *  - `crossOuter`: per entry of `cross`, its two outer ends [left, right], worked out the same way from the
+ *    cross line's own two points (the fallback: one end against the other).
+ * Without the column, or with `beside` 0 (the default): no `outer` and no `crossOuter` in the result, which
+ * is then exactly what it was before the option.
  */
-export function ground(cols, i, { behind = 4, ahead = 4, crossEvery = 0.5, states = null } = {}) {
-  const n = cols.n;
-  if (!n) return { lines: [[], []], cross: [], kinds: states ? [new Uint8Array(0), new Uint8Array(0)] : null };
+export function ground(cols, i, { behind = 4, ahead = 4, crossEvery = 0.5, states = null, beside = 0 } = {}) {
+  const n = cols.n, N = beside > 0 ? cols.tyreContactNormal : null;
+  if (!n) {
+    const none = { lines: [[], []], cross: [], kinds: states ? [new Uint8Array(0), new Uint8Array(0)] : null };
+    return N ? { ...none, outer: [[], []], crossOuter: [] } : none;
+  }
   i = Math.max(0, Math.min(n - 1, i));
   const f = levelFrame(cols, i), P = cols.tyreContactPoint;
   const { wheel, front, rear } = paths(cols);
@@ -387,6 +414,45 @@ export function ground(cols, i, { behind = 4, ahead = 4, crossEvery = 0.5, state
   const state = (x, w) => (states ? states[w][Math.floor(x)] : 0);
   const meanAt = (M, x) => { const r = Math.floor(x), u = x - r; return u ? M[r] + (M[r + 1] - M[r]) * u : M[r]; };
 
+  // the ground beside the tracks (with `beside` and the normals only)
+  const nA = new Float64Array(3), nB = new Float64Array(3);
+  // wheel w's normal at record x (with a fraction), smoothed over its path, into out: false when none is usable
+  const normalAt = (x, w, out) => {
+    const S = wheel[w], s = meanAt(S, x), r0 = Math.floor(x);
+    // records further apart than that: as far as the next record (then the two around x are blended linearly)
+    const reach = r0 + 1 < n ? Math.max(BESIDE_SMOOTH_M, S[r0 + 1] - S[r0]) : BESIDE_SMOOTH_M;
+    let sx = 0, sy = 0, sz = 0;
+    for (let dir = -1; dir <= 1; dir += 2) {
+      for (let k = 0, r = dir < 0 ? r0 : r0 + 1; k < BESIDE_SMOOTH_RECORDS && r >= 0 && r < n; k++, r += dir) {
+        const wt = 1 - Math.abs(S[r] - s) / reach;
+        if (wt <= 0) break;
+        const q = r * 12 + w * 3, l = Math.hypot(N[q], N[q + 1], N[q + 2]);
+        if (!(Number.isFinite(l) && l >= 0.5 && N[q + 1] / l >= 0.2)) continue;
+        sx += wt * N[q] / l; sy += wt * N[q + 1] / l; sz += wt * N[q + 2] / l;
+      }
+    }
+    if (!(sy > 0)) return false;
+    out[0] = sx; out[1] = sy; out[2] = sz; // its length does not matter to the slope
+    return true;
+  };
+  const limit = v => Math.max(-BESIDE_SLOPE, Math.min(BESIDE_SLOPE, v));
+  // the slope outwards (sign 1: to the left, -1: to the right) from wheel wa's normal at xa, weight 1 - u, and
+  // wheel wb's at xb, weight u (u 0: wa's alone); null when they cannot be used
+  const normalSlope = (sign, xa, wa, xb, wb, u) => {
+    if (!normalAt(xa, wa, nA)) return null;
+    if (u > 0 && !normalAt(xb, wb, nB)) return null;
+    const la = Math.hypot(nA[0], nA[1], nA[2]), lb = u > 0 ? Math.hypot(nB[0], nB[1], nB[2]) : 1;
+    const nx = (1 - u) * nA[0] / la + (u > 0 ? u * nB[0] / lb : 0), ny = (1 - u) * nA[1] / la + (u > 0 ? u * nB[1] / lb : 0);
+    const nz = (1 - u) * nA[2] / la + (u > 0 ? u * nB[2] / lb : 0);
+    return limit(-sign * (nx * f.left[0] + nz * f.left[2]) / ny);
+  };
+  // the fallback: the slope outwards from p (level frame) of the ground across the car, p against q on the other side
+  const acrossSlope = (sign, p, q) => {
+    const dx = p[0] - q[0];
+    return Math.abs(dx) < BESIDE_ACROSS_M ? 0 : limit(sign * (p[1] - q[1]) / dx);
+  };
+  const outerPoint = (sign, p, slope) => [p[0] + sign * beside, p[1] + beside * slope, p[2]];
+
   // backwards: the level displacement of the frame's origin from record i - 5 to i + 5 (within the run)
   // points against forward by more than 1 cm; a standing car's noise never counts
   const a = Math.max(0, i - TRAVEL_SPAN) * 12, b = Math.min(n - 1, i + TRAVEL_SPAN) * 12;
@@ -395,20 +461,44 @@ export function ground(cols, i, { behind = 4, ahead = 4, crossEvery = 0.5, state
   const back = along < -TRAVEL_M;
 
   const steps = m => Math.floor(m / POINT_M + 1e-9); // whole 5 cm steps in m metres
-  const sides = [[0, 2], [1, 3]].map(([fw, rw]) => {
-    const lead = back ? rw : fw, trail = back ? fw : rw, SA = wheel[trail], SB = wheel[lead];
+  const sides = [[0, 2], [1, 3]].map(([fw, rw], side) => {
+    const lead = back ? rw : fw, trail = back ? fw : rw, SA = wheel[trail], SB = wheel[lead], sign = side ? -1 : 1;
     const q = i * 12, L = Math.hypot(P[q + lead * 3] - P[q + trail * 3], P[q + lead * 3 + 2] - P[q + trail * 3 + 2]);
-    // P(u), and the state of the point: the trailing wheel's at A(u) for u < 0.5, else the leading one's at B(u)
+    // P(u), the state of the point (the trailing wheel's at A(u) for u < 0.5, else the leading one's at B(u)),
+    // and the two records it is blended from
     const blendAt = u => {
       const xa = recordAt(SA, SA[i] + u * L), xb = recordAt(SB, SB[i] - (1 - u) * L);
       const A = point(xa, trail), B = point(xb, lead);
-      return [[0, 1, 2].map(k => (1 - u) * A[k] + u * B[k]), u < 0.5 ? state(xa, trail) : state(xb, lead)];
+      return [[0, 1, 2].map(k => (1 - u) * A[k] + u * B[k]), u < 0.5 ? state(xa, trail) : state(xb, lead), xa, xb];
     };
-    const blend = u => blendAt(u)[0];
+    // the ground beside P(u), outwards: the two wheels' normals blended, else across to the other side's blend
+    const besideBlend = (p, u, xa, xb) => {
+      let slope = normalSlope(sign, xa, trail, xb, lead, u);
+      if (slope === null) {
+        const A = point(xa, trail ^ 1), B = point(xb, lead ^ 1);
+        slope = acrossSlope(sign, p, [(1 - u) * A[0] + u * B[0], (1 - u) * A[1] + u * B[1]]);
+      }
+      return outerPoint(sign, p, slope);
+    };
+    // the ground beside wheel w's own track at record x, outwards: its normal, else across to the other wheel of its axle
+    const besideOwn = (p, x, w) => {
+      let slope = normalSlope(sign, x, w, x, w, 0);
+      if (slope === null) slope = acrossSlope(sign, p, point(x, w ^ 1));
+      return outerPoint(sign, p, slope);
+    };
     const far = Math.min(behind, SA[i] - SA[0]), end = Math.min(ahead, SB[n - 1] - SB[i]); // what the run has
-    const line = [], kind = [];
+    const line = [], kind = [], outer = N ? [] : null;
     const add = (p, k) => { line.push(p); kind.push(k); };
-    const on = (w, x) => add(point(x, w), state(x, w)); // wheel w's own track, at record x
+    const on = (w, x) => { // wheel w's own track, at record x
+      const p = point(x, w);
+      add(p, state(x, w));
+      if (outer) outer.push(besideOwn(p, x, w));
+    };
+    const between = u => {
+      const [p, k, xa, xb] = blendAt(u);
+      add(p, k);
+      if (outer) outer.push(besideBlend(p, u, xa, xb));
+    };
     if (n === 1) {
       on(trail, 0);
       on(lead, 0);
@@ -416,16 +506,16 @@ export function ground(cols, i, { behind = 4, ahead = 4, crossEvery = 0.5, state
       if (far > steps(far) * POINT_M + 1e-6) on(trail, recordAt(SA, SA[i] - far));
       for (let k = steps(far); k > 0; k--) on(trail, recordAt(SA, SA[i] - k * POINT_M));
       on(trail, i);
-      for (let k = 1; k * POINT_M < L - 1e-6; k++) add(...blendAt(k * POINT_M / L));
+      for (let k = 1; k * POINT_M < L - 1e-6; k++) between(k * POINT_M / L);
       on(lead, i);
       for (let k = 1; k <= steps(end); k++) on(lead, recordAt(SB, SB[i] + k * POINT_M));
       if (end > steps(end) * POINT_M + 1e-6) on(lead, recordAt(SB, SB[i] + end));
     }
-    return { lead, trail, L, far, end, blend, line, kind };
+    return { lead, trail, sign, L, far, end, blendAt, line, kind, outer };
   });
 
   // cross lines only where both lines are
-  const cross = [];
+  const cross = [], crossOuter = N ? [] : null;
   if (crossEvery > 0) {
     const leadMean = back ? rear : front, trailMean = back ? front : rear;
     const Lm = (sides[0].L + sides[1].L) / 2;
@@ -434,18 +524,32 @@ export function ground(cols, i, { behind = 4, ahead = 4, crossEvery = 0.5, state
     const hi = meanAt(leadMean, ends), lo = leadMean[i] - Lm - (trailMean[i] - meanAt(trailMean, starts));
     for (let k = Math.ceil(lo / crossEvery - 1e-9), last = Math.floor(hi / crossEvery + 1e-9); k <= last; k++) {
       const d = k * crossEvery, delta = leadMean[i] - d; // how far behind the leading pair now
+      // per side: the end, and the wheels and records its normal comes from [point, xa, wa, xb, wb, u]
+      let at;
       if (delta <= 0) {
         const x = recordAt(leadMean, d);
-        cross.push(sides.map(s => point(x, s.lead)));
+        at = sides.map(s => [point(x, s.lead), x, s.lead, x, s.lead, 0]);
       } else if (delta < Lm) {
-        cross.push(sides.map(s => s.blend(1 - delta / Lm)));
+        const u = 1 - delta / Lm;
+        at = sides.map(s => { const [p, , xa, xb] = s.blendAt(u); return [p, xa, s.trail, xb, s.lead, u]; });
       } else {
         const x = recordAt(trailMean, trailMean[i] - (delta - Lm));
-        cross.push(sides.map(s => point(x, s.trail)));
+        at = sides.map(s => [point(x, s.trail), x, s.trail, x, s.trail, 0]);
+      }
+      cross.push([at[0][0], at[1][0]]);
+      if (crossOuter) {
+        crossOuter.push(sides.map((s, side) => {
+          const [p, xa, wa, xb, wb, u] = at[side];
+          let slope = normalSlope(s.sign, xa, wa, xb, wb, u);
+          if (slope === null) slope = acrossSlope(s.sign, p, at[1 - side][0]);
+          return outerPoint(s.sign, p, slope);
+        }));
       }
     }
   }
-  return { lines: sides.map(s => s.line), cross, kinds: states ? sides.map(s => Uint8Array.from(s.kind)) : null };
+  const out = { lines: sides.map(s => s.line), cross, kinds: states ? sides.map(s => Uint8Array.from(s.kind)) : null };
+  if (N) { out.outer = sides.map(s => s.outer); out.crossOuter = crossOuter; }
+  return out;
 }
 
 /** Per record and wheel, what the timeline's marks say: -> [4 Uint8Array(n)], 0 nothing, 1 in the air,

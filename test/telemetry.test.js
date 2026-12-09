@@ -510,6 +510,182 @@ test('ground: the first and last records, one record, no records', () => {
   assert.deepEqual(ground(slice(air, 0, 0), 0), { lines: [[], []], cross: [], kinds: null });
 });
 
+// ------------------------------------------------------------------ the ground beside the tracks (drive round 94)
+
+const BESIDE = 0.75, RAD = Math.PI / 180, H20 = 20 * RAD;
+const fwdOf = h => [-Math.sin(h), 0, Math.cos(h)], leftOf = h => [Math.cos(h), 0, Math.sin(h)];
+/**
+ * driven(), going straight along its heading h at ds metres per record (backwards with `back`), with heights and
+ * normals: height(x, z) the ground's world height at a contact point, normal(r, w) wheel w's recorded normal at record r.
+ */
+const drivenOn = ({ n = 400, h = H20, back = false, ds = 0.05, height = () => 0, normal = () => [0, 1, 0] }) => {
+  const c = driven({ n, h, ds, travel: fwdOf(h).map(v => (back ? -v : v)) }), P = c.tyreContactPoint;
+  c.tyreContactNormal = new Float32Array(n * 12);
+  for (let r = 0; r < n; r++) {
+    for (let w = 0; w < 4; w++) {
+      const q = r * 12 + w * 3;
+      P[q + 1] = height(P[q], P[q + 2]);
+      c.tyreContactNormal.set(normal(r, w), q);
+    }
+  }
+  return c;
+};
+/** A level-frame point of record i as a world point. */
+const toWorld = (c, i, p) => {
+  const f = levelFrame(c, i);
+  return [0, 1, 2].map(q => f.origin[q] + p[0] * f.left[q] + p[2] * f.forward[q] + (q === 1 ? p[1] : 0));
+};
+// a plane banked `deg` degrees down to the car's left (heading H20): its height, and its normal
+const bank = deg => {
+  const t = Math.tan(deg * Math.PI / 180), L = leftOf(H20), l = Math.hypot(t, 1);
+  return { height: (x, z) => -t * (x * L[0] + z * L[2]), normal: () => [t * L[0] / l, 1 / l, t * L[2] / l] };
+};
+/** Every outer point and every crossOuter end against its own point: [outer point, its line's point, sign] */
+const besidePairs = g => [
+  ...g.outer.flatMap((o, side) => o.map((p, k) => [p, g.lines[side][k], side ? -1 : 1])),
+  ...g.crossOuter.flatMap((ends, k) => ends.map((p, side) => [p, g.cross[k][side], side ? -1 : 1])),
+];
+
+test('drive round 94: ground beside the tracks on a level road: each outer point 0.75 m outside its own point, at its height', () => {
+  const c = drivenOn({}), i = 200, g = ground(c, i, { beside: BESIDE });
+  assert.equal(g.outer.length, 2);
+  assert.ok(g.crossOuter.length > 10);
+  for (const [p, own, sign] of besidePairs(g)) {
+    near(p[0], own[0] + sign * BESIDE, 1e-12, 'x');
+    near(p[1], own[1], 1e-12, 'y');
+    near(p[2], own[2], 1e-12, 'z');
+  }
+});
+
+test('drive round 94: ground beside the tracks on a plane banked 10 degrees: every outer point and every crossOuter end lies on the plane', () => {
+  const plane = bank(10), c = drivenOn(plane);
+  for (const i of [0, 150, 399]) {
+    const g = ground(c, i, { beside: BESIDE });
+    for (const [p] of besidePairs(g)) {
+      const w = toWorld(c, i, p);
+      assert.ok(Math.abs(w[1] - plane.height(w[0], w[2])) < 0.001, `record ${i}: ${w[1]} is not on the plane (${plane.height(w[0], w[2])})`);
+    }
+    // the left side is lower, the right higher: by 0.75 tan 10° each
+    near(g.outer[0][0][1] - g.lines[0][0][1], -BESIDE * Math.tan(10 * RAD), 1e-6, 'left');
+    near(g.outer[1][0][1] - g.lines[1][0][1], BESIDE * Math.tan(10 * RAD), 1e-6, 'right');
+  }
+});
+
+test('drive round 94: ground beside the tracks on a crowned road: both outer lines 0.75 tan 5° under their tracks', () => {
+  const s = Math.sin(5 * RAD), co = Math.cos(5 * RAD), L = leftOf(H20);
+  // also with the records 0.6 m apart, more than the 0.25 m the normals are smoothed over: the records around a point still count
+  for (const ds of [0.05, 0.6]) {
+    const c = drivenOn({ ds, normal: (r, w) => { const side = w % 2 ? -1 : 1; return [side * s * L[0], co, side * s * L[2]]; } });
+    const g = ground(c, 200, { beside: BESIDE });
+    for (const [p, own] of besidePairs(g)) near(p[1] - own[1], -BESIDE * Math.tan(5 * RAD), 1e-6, `${ds} m apart: lower by 0.75 tan 5°`);
+  }
+});
+
+test('drive round 94: between the axles the two wheels\' normals are blended the way the two points are', () => {
+  // a level road; the front wheels' normals lean 4 degrees outwards, the rear wheels' are straight up
+  // (a second time with every other record of the rear wheels unusable: each wheel's mean is unit before the blend)
+  const s = Math.sin(4 * RAD), co = Math.cos(4 * RAD), L = leftOf(H20), i = 200;
+  for (const gaps of [false, true]) {
+    const c = drivenOn({ normal: (r, w) => { const side = w % 2 ? -1 : 1; return w < 2 ? [side * s * L[0], co, side * s * L[2]] : gaps && r % 2 ? [0, 0, 0] : [0, 1, 0]; } });
+    const g = ground(c, i, { beside: BESIDE });
+    SIDES.forEach(([fw, rw], side) => {
+      const front = contactIn(c, i, i, fw)[2], rear = contactIn(c, i, i, rw)[2];
+      let between = 0;
+      g.lines[side].forEach((own, k) => {
+        const drop = own[1] - g.outer[side][k][1];
+        if (own[2] <= rear + 1e-6) near(drop, 0, 1e-9, `side ${side}: behind, the rear wheel's`);
+        else if (own[2] >= front - 1e-6) near(drop, BESIDE * Math.tan(4 * RAD), 1e-6, `side ${side}: ahead, the front wheel's`);
+        else {
+          // P(u) = (1 - u) A + u B with u the share of the way from the rear wheel to the front one
+          const u = (own[2] - rear) / (front - rear);
+          near(drop, BESIDE * u * s / ((1 - u) + u * co), 1e-6, `gaps ${gaps}, side ${side}: u ${u}`);
+          between++;
+        }
+      });
+      assert.ok(between > 30, `side ${side}: ${between} points between the axles`);
+    });
+  }
+});
+
+test('drive round 94: one wild normal among good ones moves the outer line by a fifth of what it would alone; a slope past the limit is the limit', () => {
+  // one record's left wheels' normals lean 30 degrees to the left on a level road; unsmoothed the outer point there
+  // would be 0.75 tan 30° = 0.43 m low
+  const L = leftOf(H20), wild = 300;
+  const c = drivenOn({ normal: (r, w) => (r === wild && w % 2 === 0 ? [0.5 * L[0], Math.cos(30 * RAD), 0.5 * L[2]] : [0, 1, 0]) });
+  const g = ground(c, 280, { beside: BESIDE });
+  const drop = Math.max(...g.outer[0].map((p, k) => g.lines[0][k][1] - p[1]));
+  assert.ok(drop > 0.01, `the wild record shows: ${drop} m`);
+  assert.ok(drop < 0.2 * BESIDE * Math.tan(30 * RAD), `smoothed: ${drop} m`);
+  for (const [p, own] of besidePairs(g).filter(([, , sign]) => sign < 0)) near(p[1], own[1], 1e-12, 'the right side untouched');
+  // a plane banked 40 degrees, steeper than 0.6: the slope is held at 0.6 both ways
+  const steep = ground(drivenOn(bank(40)), 200, { beside: BESIDE });
+  for (const [p, own, sign] of besidePairs(steep)) near(p[1] - own[1], -sign * BESIDE * 0.6, 1e-6, 'the limit');
+  // and so is the fallback across the car (no usable normal)
+  const flatOut = ground(drivenOn({ ...bank(40), normal: () => [0, 0, 0] }), 200, { beside: BESIDE });
+  for (const [p, own, sign] of besidePairs(flatOut)) near(p[1] - own[1], -sign * BESIDE * 0.6, 1e-6, 'the limit, across');
+});
+
+test('drive round 94: unusable normals (zero, short, near level, not finite): the outer points continue the slope between the two sides', () => {
+  const plane = bank(10);
+  for (const [what, bad] of [['zero', [0, 0, 0]], ['shorter than 0.5', [0, 0.45, 0]], ['y under 0.2', [0.99, 0.1, 0]], ['NaN', [NaN, 1, 0]], ['infinite', [0, Infinity, 0]]]) {
+    const c = drivenOn({ height: plane.height, normal: () => bad });
+    for (const i of [0, 200, 399]) {
+      const g = ground(c, i, { beside: BESIDE });
+      for (const [p] of besidePairs(g)) {
+        const w = toWorld(c, i, p);
+        assert.ok(Math.abs(w[1] - plane.height(w[0], w[2])) < 0.001, `${what}, record ${i}: off the plane by ${w[1] - plane.height(w[0], w[2])}`);
+      }
+    }
+  }
+  // a short but usable normal (0.66 long) is made unit first: the same as a unit one
+  const unit = ground(drivenOn(plane), 200, { beside: BESIDE });
+  const short = ground(drivenOn({ height: plane.height, normal: () => plane.normal().map(v => 0.66 * v) }), 200, { beside: BESIDE });
+  for (const side of [0, 1]) short.outer[side].forEach((p, k) => near(p[1], unit.outer[side][k][1], 1e-6, 'short normal'));
+});
+
+test('drive round 94: without the normals, or with beside 0, the result is what ground gave before: no outer part', () => {
+  const c = drivenOn(bank(10)), plain = ground(c, 200);
+  assert.ok(!('outer' in plain) && !('crossOuter' in plain));
+  for (const opts of [{}, { beside: 0 }]) assert.deepEqual(ground(c, 200, opts), plain);
+  const withOuter = ground(c, 200, { beside: BESIDE });
+  assert.deepEqual({ lines: withOuter.lines, cross: withOuter.cross, kinds: withOuter.kinds }, plain, 'lines, cross and kinds unchanged by the option');
+  const old = { ...c };
+  delete old.tyreContactNormal;
+  const noCol = ground(old, 200, { beside: BESIDE });
+  assert.deepEqual(noCol, plain, 'an older file');
+  // on the recorded fixture, with the states too
+  const s = wheelStates(air, marks(air, new Float32Array(air.n * 4), null));
+  for (const i of [0, 400, air.n - 1]) {
+    const before = ground(air, i, { states: s }), after = ground(air, i, { states: s, beside: BESIDE });
+    assert.deepEqual({ lines: after.lines, cross: after.cross, kinds: after.kinds }, before);
+  }
+  assert.deepEqual(ground(slice(air, 0, 0), 0, { beside: BESIDE }), { lines: [[], []], cross: [], kinds: null, outer: [[], []], crossOuter: [] });
+});
+
+test('drive round 94: outer point for point with lines and crossOuter entry for entry with cross: one record, first and last records, backwards', () => {
+  const runs = [
+    ['the air fixture', air, [0, 1, 400, air.n - 2, air.n - 1]],
+    ['one record', slice(air, 10, 11), [0]],
+    ['forwards', drivenOn({}), [0, 200, 399]],
+    ['backwards', drivenOn({ back: true }), [0, 200, 399]],
+  ];
+  for (const [name, c, records] of runs) {
+    for (const i of records) {
+      const g = ground(c, i, { beside: BESIDE });
+      for (const side of [0, 1]) {
+        assert.equal(g.outer[side].length, g.lines[side].length, `${name}, record ${i}, side ${side}`);
+        for (const p of g.outer[side]) assert.ok(p.every(Number.isFinite), `${name}, record ${i}: finite`);
+      }
+      assert.equal(g.crossOuter.length, g.cross.length, `${name}, record ${i}: crossOuter`);
+      // outwards: the left one 0.75 m further left, the right one further right
+      g.outer.forEach((o, side) => o.forEach((p, k) => near(p[0], g.lines[side][k][0] + (side ? -BESIDE : BESIDE), 1e-12, `${name}: x`)));
+    }
+  }
+  // backwards, on the banked plane: still on it
+  const plane = bank(10), c = drivenOn({ ...plane, back: true }), g = ground(c, 200, { beside: BESIDE });
+  for (const [p] of besidePairs(g)) { const w = toWorld(c, 200, p); assert.ok(Math.abs(w[1] - plane.height(w[0], w[2])) < 0.001, 'backwards on the plane'); }
+});
+
 test('gearText: the game counts 0 reverse, 1 neutral, 2 first gear', () => {
   assert.equal(gearText(0), 'R');
   assert.equal(gearText(1), 'N');
