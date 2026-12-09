@@ -23,6 +23,32 @@ function body(name) {
   return src.slice(m.index, src.indexOf('\n}\n', m.index) + 2);
 }
 
+/**
+ * Round 88: page.js's code as it reads in English, for the rules below that look for an approved text in the code. A
+ * `tr` of one literal (no value) is that literal, and `sentences` of such `tr`s the one text they make, written as a
+ * literal in single quotes. Each replacement is checked against what the real tr and sentences give in English, so it
+ * is the text the page shows. Every other piece of code is left as it is.
+ */
+const TR_LITERAL = String.raw`tr\((?:'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")\)`;
+function shown(code) {
+  const literal = text => `'${text.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
+  const english = call => {
+    const text = new Function('tr', 'sentences', `return ${call};`)(i18n.tr, i18n.sentences);
+    assert.equal(typeof text, 'string', call);
+    return literal(text);
+  };
+  return code.replace(new RegExp(String.raw`\bsentences\(\s*${TR_LITERAL}(?:,\s*${TR_LITERAL})*\s*\)`, 'g'), english)
+    .replace(new RegExp(String.raw`\b${TR_LITERAL}`, 'g'), english)
+    // a space and a label joined (' ' + tr('G chart') after a span): the one literal they make
+    .replace(/' ' \+ ('(?:[^'\\]|\\.)*')/g, (_, text) => literal(` ${new Function(`return ${text};`)()}`));
+}
+/** The whole page as it reads in English (shown). */
+const srcShown = shown(src);
+/** Round 88: the lines of the table's help panel, a drive loaded ('drive') or not ('rest'), as the page makes them. */
+const readoutHelp = mode => pageFunction(`${body('readoutHelpLines')}\nreturn readoutHelpLines;`)()(mode);
+/** The same, as round 87's constants held them: the first lines of each mode, and the lines both modes share. */
+const READOUT_HELP = () => ({ rest: readoutHelp('rest').slice(0, 1), drive: readoutHelp('drive').slice(0, 2), common: readoutHelp('rest').slice(1) });
+
 // round 88: the table of values takes its words and its columns' widths from readoutWords; these are its declarations,
 // for a harness of renderReadout, and what it gives, run as the page runs it
 const READOUT_WORDS = () => `${src.match(/\nconst SQUASH_CH = [^\n]*\n/)[0]}let readoutLook = null;\n${body('readoutWords')}\n`;
@@ -39,11 +65,12 @@ test('every text of the replay is the approved wording, exactly', () => {
     'Close this drive',
     'Replay a drive',
     'Close',
-  ]) assert.ok(src.includes(`'${text}'`), text);
+  ]) assert.ok(shown(src).includes(`'${text}'`), text);
   // the ones with a value in them
   // the line of another car's drive: its fallback sentence lives with the function that builds the line
   assert.ok(tele.includes("tr('{0}: replay is not available for this car yet.', carModel)"));
-  assert.match(src, /`Drawn with the setup and tyres selected here: "\$\{[^`]+\}", \$\{[^`]+\}\. Select what you drove in this run\.`/);
+  // round 88: two keys, the first with the setup's name and the tyres
+  assert.match(src, /sentences\(tr\('Drawn with the setup and tyres selected here: "\{0\}", \{1\}\.', [^)]+\), tr\('Select what you drove in this run\.'\)\)/);
   // the wording the owner replaced does not come back
   for (const gone of ['It fits this recording', 'the springs sit', 'no standstill to check', 'It does not fit this recording']) {
     assert.ok(!src.includes(gone), gone);
@@ -60,8 +87,8 @@ test('the README says the check line warns, not whether the setup fits', () => {
 
 test('a list or a load that fails shows one fixed line; the detail goes to the console', () => {
   assert.doesNotMatch(src, /RL\.error/);
-  const list = body('replayList');
-  assert.match(list, /RL\.state === 'failed'\) return h\('p', \{ class: 'replayline bad' \}, 'The companion app could not hand over the drives\. Try again, or restart the app\.'\)/);
+  const list = shown(body('replayList'));
+  assert.match(list, /RL\.state === 'failed'\) \{\s*return h\('p', \{ class: 'replayline bad' \},\s*'The companion app could not hand over the drives\. Try again, or restart the app\.'\)/);
   for (const name of ['openReplayList', 'loadDrive']) {
     const b = body(name);
     const failed = b.indexOf("'failed'");
@@ -73,7 +100,8 @@ test('a list or a load that fails shows one fixed line; the detail goes to the c
 test('the check line: shown only when the setup is most likely not the one driven, as a whole element', () => {
   const r = body('replayLines');
   assert.match(r, /const check = checkText\(R\.check\);/);
-  assert.match(r, /\.\.\.\(check \? \[' ', h\('span', \{ class: 'bad' \}, check\)\] : \[\]\)/);
+  // round 88: the space before it as sentences puts one (none after a wide character)
+  assert.match(r, /\.\.\.\(check \? \[\.\.\.\(isWide\(drawn\.slice\(-1\)\) \? \[\] : \[' '\]\), h\('span', \{ class: 'bad' \}, check\)\] : \[\]\)/);
 });
 
 test('a setup that failed is tried again once another one was drawn', () => {
@@ -128,7 +156,7 @@ test('nothing asks the app for recordings but opening the list and loading a dri
 });
 
 test('the car\'s replay switch is checked before any replay control, and the not-available line is built', () => {
-  const b = body('renderReplayBar');
+  const b = shown(body('renderReplayBar'));
   const sw = b.indexOf('S.game?.replay');
   const line = b.indexOf("'Replay is not available for this car yet.'");
   const button = b.indexOf("'Replay a drive'");
@@ -204,7 +232,7 @@ test('a moment that cannot be built or drawn pauses the replay once, until the s
 });
 
 test('the setup check line: one plain sentence when it does not fit, nothing otherwise', () => {
-  const checkText = new Function(`${body('checkText')}; return checkText;`)();
+  const checkText = pageFunction(`${body('checkText')}; return checkText;`)();
   const off = 'This is most likely not the setup you drove.';
   for (const mm of [null, 0.5, 3, 3.4, 20.2]) assert.equal(checkText({ state: 'off', mm }), off, `off, mm ${mm}`);
   assert.equal(checkText({ state: 'fits', mm: 0.5 }), '');
@@ -213,7 +241,7 @@ test('the setup check line: one plain sentence when it does not fit, nothing oth
 });
 
 test('a drive with no records is not loaded: the list is made again', () => {
-  assert.match(body('loadDrive'), /const cols = join\(parts\);\s*if \(!cols\.n\) \{[^}]*openReplayList\(\);[^}]*return;\s*\}\s*useReplay\(\{ cols,/);
+  assert.match(body('loadDrive'), /const cols = join\(pieces\);\s*if \(!cols\.n\) \{[^}]*openReplayList\(\);[^}]*return;\s*\}\s*useReplay\(\{ cols,/);
 });
 
 test('an app whose records are of another size is treated as too old', () => {
@@ -250,7 +278,7 @@ test('drive round 68: the setup check gets each axle\'s anti-roll bar rate, from
 });
 
 test('drive round 2: the controls row is back, reverse, play, forward; the three titles exactly', () => {
-  const b = body('renderReplayBar');
+  const b = shown(body('renderReplayBar'));
   const at = id => b.indexOf(`'${id}'`);
   assert.ok(at('replay-back') > 0 && at('replay-rev') > at('replay-back') && at('replay-play') > at('replay-rev') && at('replay-fwd') > at('replay-play'),
     'back, reverse, play, forward');
@@ -283,9 +311,11 @@ test('drive round 7: the five titles of the two play buttons, and the direction 
     assert.ok(src.includes(`'${t}'`), t);
   }
   const u = body('updateReplayControls');
-  // the button of the set direction: Space; the other: Shift+Space
-  assert.match(u, /\['replay-rev', -1, '◀', 'Play backwards \(Space\)', 'Play backwards \(Shift\+Space\)'\]/);
-  assert.match(u, /\['replay-play', 1, '▶', 'Play \(Space\)', 'Play \(Shift\+Space\)'\]/);
+  // the button of the set direction: Space; the other: Shift+Space (round 88: the labels are looked up once, in playLabels)
+  const labels = shown(body('playLabels'));
+  assert.match(labels, /\['replay-rev', -1, '◀', 'Play backwards \(Space\)', 'Play backwards \(Shift\+Space\)'\]/);
+  assert.match(labels, /\['replay-play', 1, '▶', 'Play \(Space\)', 'Play \(Shift\+Space\)'\]/);
+  assert.match(u, /for \(const \[id, dir, arrow, play, other\] of words\.buttons\)/);
   // aria-pressed follows R.dir, set only when it changed
   assert.match(u, /const set = R\.dir === dir;/);
   assert.match(u, /String\(set\)/);
@@ -302,8 +332,8 @@ test('drive round 2: the help of the timeline, its four lines and its label exac
     'Along the top: a wheel is in the air.',
     'Along the bottom: a wheel is on its bump stop, with the setup selected here.',
     'What the timeline shows',
-  ]) assert.ok(src.includes(`'${text}'`), text);
-  const b = body('renderReplayBar');
+  ]) assert.ok(shown(src).includes(`'${text}'`), text);
+  const b = shown(body('renderReplayBar'));
   assert.match(b, /id: 'replay-helpbtn'/);
   assert.match(b, /'aria-controls': 'replay-help'/);
   assert.match(b, /id: 'replay-help'/);
@@ -321,7 +351,7 @@ test('drive round 2: the help of the timeline, its four lines and its label exac
 });
 
 test('drive round 2: gear, speed and revs in the view', () => {
-  const l = body('layout');
+  const l = shown(body('layout'));
   assert.match(l, /id: 'replaydash'/);
   assert.match(l, /id: 'replaydash'[^)]*hidden: true|hidden: true[^)]*id: 'replaydash'/);
   const f = body('renderAll');
@@ -338,8 +368,8 @@ test('drive round 2: gear, speed and revs in the view', () => {
 // ------------------------------------------------------------------ drive round 3
 
 test('drive round 3: the map of the driven line, top right under the view buttons, drawn with the moment', () => {
-  const l = body('layout');
-  assert.ok(src.includes("'aria-label': 'Map of the driven line around the car'"));
+  const l = shown(body('layout'));
+  assert.ok(shown(src).includes("'aria-label': 'Map of the driven line around the car'"));
   assert.match(l, /h\('canvas', \{ class: 'replaymap', id: 'replaymap', role: 'img', 'aria-label': 'Map of the driven line around the car' \}\)/);
   // in the first .viewctl, after its row of buttons
   const top = l.slice(l.indexOf("h('div', { class: 'viewctl' }"), l.indexOf("class: 'viewctl viewopts'"));
@@ -367,7 +397,7 @@ test('drive round 3: the map of the driven line, top right under the view button
 });
 
 test('drive round 3: gear, speed and revs bottom right above the options, the warnings above them', () => {
-  const l = body('layout');
+  const l = shown(body('layout'));
   const opts = l.slice(l.indexOf("class: 'viewctl viewopts'"), l.indexOf("id: 'viewempty'"));
   const warn = opts.indexOf("id: 'warnbox'"), dash = opts.indexOf("id: 'replaydash'"), row = opts.indexOf("class: 'viewrow'");
   assert.ok(warn > 0 && dash > warn && row > dash, 'warnings, then the dash, then the row of options, in one column');
@@ -379,7 +409,7 @@ test('drive round 3: gear, speed and revs bottom right above the options, the wa
 });
 
 test('drive round 3: the wheel zooms the timeline; the page does not scroll', () => {
-  const b = body('renderReplayBar');
+  const b = shown(body('renderReplayBar'));
   assert.match(b, /timeline\.addEventListener\('wheel', timelineWheel, \{ passive: false \}\);/);
   const w = body('timelineWheel');
   const prevent = w.indexOf('e.preventDefault();');
@@ -408,9 +438,10 @@ test('drive round 3: the wheel zooms the timeline; the page does not scroll', ()
 });
 
 test('drive round 3: the timeline\'s title, label and the help\'s fifth line exactly', () => {
-  assert.ok(src.includes("title: 'Click or drag to set the time. Scroll to zoom.'"));
-  assert.ok(src.includes("'aria-label': 'Timeline. Click or drag to set the time. Scroll to zoom.'"));
-  const b = body('renderReplayBar');
+  // round 88: each sentence its own key; the label's line break is the code's only
+  assert.ok(shown(src).includes("title: 'Click or drag to set the time. Scroll to zoom.'"));
+  assert.ok(shown(src).replace(/tabindex: 0,\s*/, 'tabindex: 0, ').includes("'aria-label': 'Timeline. Click or drag to set the time. Scroll to zoom.'"));
+  const b = shown(body('renderReplayBar'));
   const help = b.slice(b.indexOf("id: 'replay-help'"));
   assert.ok(help.includes("h('p', {}, 'Scroll over the timeline to zoom in and out. Shift and scroll moves it, and so does a drag with the right mouse button.')"));
   assert.ok(help.indexOf('Scroll over the timeline') > help.indexOf('Along the bottom'), 'the fifth line');
@@ -451,7 +482,7 @@ test('drive round 5: the direction of travel to the view; the slide angle is at 
   const tel = readFileSync(new URL('../js/setups/telemetry.js', import.meta.url), 'utf8');
   assert.match(tel, /return \{ dir: \[x \/ l, 0, z \/ l\], angle: /);
   // no Slide row in the box any more
-  const l = body('layout');
+  const l = shown(body('layout'));
   const dash = l.slice(l.indexOf("id: 'replaydash'"), l.indexOf("class: 'viewrow'", l.indexOf("id: 'replaydash'")));
   assert.doesNotMatch(dash, /Slide|slide/);
   assert.doesNotMatch(d, /'slide'/);
@@ -468,13 +499,13 @@ test('drive round 6: the ground lines take the marks\' states, built and set wit
   assert.match(body('drawMoment'), /ground: ground\(R\.cols, mo\.index, \{ states: R\.states \}\)/);
   // the help line: round 84c moved it from the timeline's help to the 3D view's, as its own sentence, directly after the
   // tracks line it colours
-  const r = body('renderReplayBar');
+  const r = shown(body('renderReplayBar'));
   assert.ok(!src.includes('The ground lines under the car have the same colours at those places.'), 'the old line is gone');
-  const sh = body('showHelp');
+  const sh = shown(body('showHelp'));
   const tracks = "h('p', {}, 'The lines in front of the car are the tracks of the front wheels. The lines behind the car are the tracks of the rear wheels.'),";
   const line = "h('p', {}, 'A track is blue where its wheel is in the air, and red where the wheel is on its bump stop. The timeline marks the same places.'),";
   assert.ok(sh.includes(tracks + '\n      ' + line), 'directly after the tracks line');
-  assert.equal(src.split(line).length, 2, 'once');
+  assert.equal(srcShown.split(line).length, 2, 'once');
   assert.ok(!r.includes('A track is blue'), 'not in the timeline\'s help');
   // its two colours are the timeline's marks' and the view's: --accent in the air, --warn on the bump stop
   assert.match(body('drawTimeline'), /col\(m\.kind === 'air' \? '--accent' : '--warn'\)/);
@@ -485,14 +516,15 @@ test('drive round 6: the ground lines take the marks\' states, built and set wit
 // ------------------------------------------------------------------ drive round 7: g values and the g-g chart
 
 test('drive round 7: Long g and Lat g rows after Revs, from gAt at the moment\'s record', () => {
-  const l = body('layout');
+  const l = shown(body('layout'));
   assert.match(l, /\['revs', 'Revs'\], \['long', 'Long g'\], \['lat', 'Lat g'\]\]/);
   const d = body('drawMoment');
   assert.match(d, /gAt\(R\.cols, mo\.index\)/);
   assert.match(d, /\['long', longText\(g\.long\)\], \['lat', latText\(g\.lat\)\]/);
   // lateral: two decimals and the side, a plain 0.00 under 0.005; longitudinal: signed, no sign for zero
-  const text = new Function('signed', `${body('longText')}
-${body('latText')}
+  // round 88: latText looks its words up only when its value changed, in latLast (pageFunction)
+  const text = pageFunction('signed', `${body('longText')}
+${src.match(/\nconst latLast = [^\n]*\n/)[0]}${body('latText')}
 return { longText, latText };`)(
     (x, d = 0) => { const r = Number(x.toFixed(d)); return `${r > 0 ? '+' : r < 0 ? '−' : '±'}${Math.abs(r).toFixed(d)}`; });
   assert.equal(text.longText(0.35), '+0.35');
@@ -508,22 +540,23 @@ return { longText, latText };`)(
 });
 
 test('drive round 7: the chart box is built in layout with its exact titles and labels, hidden at first', () => {
-  const l = body('layout');
-  assert.ok(src.includes("'Sideways g across, forward g up (braking is down). Double-click to clear.'"));
-  assert.ok(src.includes("'G-G chart of the part of the drive played so far'"));
-  assert.ok(src.includes("'Make the chart bigger'"));
-  assert.ok(src.includes("'Make the chart smaller'"));
+  const l = shown(body('layout'));
+  assert.ok(srcShown.includes("'Sideways g across, forward g up (braking is down). Double-click to clear.'"));
+  assert.ok(srcShown.includes("'G-G chart of the part of the drive played so far'"));
+  assert.ok(srcShown.includes("'Make the chart bigger'"));
+  assert.ok(srcShown.includes("'Make the chart smaller'"));
   assert.match(l, /h\('div', \{ class: 'replayggbox', id: 'replayggbox', hidden: true \}/);
   assert.match(l, /id: 'ggwhole'[^]*'Whole drive'/);
   assert.match(l, /id: 'ggsize'/);
-  assert.match(l, /h\('canvas', \{ class: 'replaygg', id: 'replaygg', role: 'img', title: 'Sideways g across, forward g up \(braking is down\)\. Double-click to clear\.',\s*'aria-label': 'G-G chart of the part of the drive played so far' \}\)/);
+  assert.match(l, /h\('canvas', \{ class: 'replaygg', id: 'replaygg', role: 'img',\s*title: 'Sideways g across, forward g up \(braking is down\)\. Double-click to clear\.',\s*'aria-label': 'G-G chart of the part of the drive played so far' \}\)/);
   // header first (checkbox left, button right), the canvas under it; the box is in the stage, not in the column that lets the pointer through
   assert.ok(l.indexOf("id: 'ggwhole'") < l.indexOf("id: 'ggsize'") && l.indexOf("id: 'ggsize'") < l.indexOf("id: 'replaygg'"));
   assert.ok(l.indexOf("id: 'replayggbox'") < l.indexOf("class: 'viewctl viewopts'"));
   assert.match(l, /\$\('#replaygg'\)\.addEventListener\('dblclick', clearGG\);/);
   assert.match(l, /onThemeChange\(\(\) => \{[^}]*drawGG\(\);[^}]*\}\)/);
-  const size = body('setGGSize');
+  const size = shown(body('setGGSize'));
   assert.match(size, /'Make the chart bigger'/);
+
   assert.match(size, /'Make the chart smaller'/);
   assert.match(size, /'−'/);
   assert.match(size, /GG_SIZE_KEY/);
@@ -537,7 +570,7 @@ test('drive round 7: the chart box is built in layout with its exact titles and 
 });
 
 test('drive round 7, round 60: the G chart opens from its tab (no checkbox now), shown with a run, remembered', () => {
-  const l = body('layout');
+  const l = shown(body('layout'));
   const opts = l.slice(l.indexOf("class: 'viewctl viewopts'"), l.indexOf("id: 'viewempty'"));
   assert.ok(!opts.includes("'G chart'") && !src.includes("id: 'ggwrap'") && !src.includes("id: 'ggbox'"), 'round 60: the checkbox is gone');
   assert.match(l, /id: 'ggtab'[^]*h\('span', \{ class: 'sign' \}, '▸'\), ' G chart'/);
@@ -587,7 +620,7 @@ test('review: no line of the replay\'s own help is muted, and the README words a
 test('drive round 8: ggXY goes through ggClamp; the help ends with the line about clearing the chart', () => {
   assert.match(src, /const ggXY = [^]*?ggClamp\(lat, long, edge\)/);
   assert.match(src, /import \{[^}]*\bggClamp\b[^}]*\} from '\.\/telemetry\.js'/);
-  const b = body('renderReplayBar');
+  const b = shown(body('renderReplayBar'));
   const help = b.slice(b.indexOf("id: 'replay-help'"));
   const scroll = help.indexOf("'Scroll over the timeline to zoom in and out. Shift and scroll moves it, and so does a drag with the right mouse button.'");
   // round 26: the G chart and map lines moved to their own panels; the scrolling line is the last again, seven lines in all
@@ -659,7 +692,7 @@ test('drive round 10: the recorded brake goes to the view, and --brake is in eve
 });
 
 test('drive round 10: the map is in a box with a Colours checkbox; red where the car slows down, green where it speeds up', () => {
-  const l = body('layout');
+  const l = shown(body('layout'));
   assert.match(l, /h\('div', \{ class: 'replaymapbox', id: 'replaymapbox', hidden: true \},\s*h\('canvas', \{ class: 'replaymap', id: 'replaymap'/);
   assert.match(l, /h\('label', \{ class: 'mapcolwrap', id: 'mapcolwrap', title: 'Red: the car slows down\. Green: it speeds up\.' \},\s*h\('input', \{ type: 'checkbox', id: 'mapcol'[^]*'Colours'\)/);
   assert.ok(src.includes("const MAPCOL_KEY = 'acr-car-lab-mapcolours';"));
@@ -750,8 +783,8 @@ test('drive round 22: the - and + keys step the speed through one function the s
   assert.match(set, /getElementById\('replay-speed'\)/);
   assert.match(body('renderReplayBar'), /onchange: e => setReplaySpeed\(Number\(e\.target\.value\)\)/);
   assert.match(k, /setReplaySpeed\(/);
-  assert.ok(src.includes("title: 'Speed (- slower, + faster)'"));
-  assert.ok(src.includes("'aria-label': 'Speed'"));
+  assert.ok(srcShown.includes("title: 'Speed (- slower, + faster)'"));
+  assert.ok(srcShown.includes("'aria-label': 'Speed'"));
   assert.match(src, /import \{[^}]*\bspeedStep\b[^}]*\} from '\.\/telemetry\.js'/);
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
   assert.ok(readme.includes('Left and Right step, with Shift 0.1 s, - and + make it slower and faster.'));
@@ -801,7 +834,7 @@ test('drive round 23: a click on the map\'s line jumps there, with a snap point'
 
 test('drive round 24: buttons that jump 2 seconds back and forward, without touching the playing', () => {
   assert.match(src, /const REPLAY_SKIP_S = 2;/);
-  const bar = body('renderReplayBar');
+  const bar = shown(body('renderReplayBar'));
   const row = bar.slice(bar.indexOf("h('div', { class: 'replayctl' }"));
   const at = id => row.indexOf(`'${id}'`);
   assert.ok(at('replay-skipback') > 0 && at('replay-skipback') < at('replay-back'), 'first in the row');
@@ -833,15 +866,15 @@ test('drive round 63: Ctrl+Left and Ctrl+Right skip 2 seconds, through the same 
   const doc = src.slice(src.indexOf('The replay\'s keys, from anywhere'), src.indexOf('function replayKeys('));
   assert.ok(doc.includes('Ctrl+Left and Ctrl+Right'), 'the comment names the pair');
   assert.ok(src.includes("'Back 2 seconds (Ctrl+Left arrow)'") && src.includes("'Forward 2 seconds (Ctrl+Right arrow)'"));
-  assert.match(src, /skipButton\(-REPLAY_SKIP_S, '−2 s', 'replay-skipback', 'Back 2 seconds \(Ctrl\+Left arrow\)'\)/);
-  assert.match(src, /skipButton\(REPLAY_SKIP_S, '\+2 s', 'replay-skipfwd', 'Forward 2 seconds \(Ctrl\+Right arrow\)'\)/);
+  assert.match(srcShown, /skipButton\(-REPLAY_SKIP_S, '−2 s', 'replay-skipback', 'Back 2 seconds \(Ctrl\+Left arrow\)'\)/);
+  assert.match(srcShown, /skipButton\(REPLAY_SKIP_S, '\+2 s', 'replay-skipfwd', 'Forward 2 seconds \(Ctrl\+Right arrow\)'\)/);
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
   assert.ok(readme.includes('The -2 s and +2 s buttons jump 2 seconds back and forward, and so do Ctrl+Left and Ctrl+Right.'));
 });
 
 test('drive round 25: a drag with the right button moves the zoomed timeline', () => {
   assert.match(src, /import \{[^}]*\bdragSpan\b[^}]*\} from '\.\/telemetry\.js'/);
-  const bar = body('renderReplayBar');
+  const bar = shown(body('renderReplayBar'));
   const from = bar.indexOf("const timeline = h('canvas'");
   const tl = bar.slice(from, bar.indexOf('bar.replaceChildren(', from));
   const down = tl.slice(tl.indexOf("addEventListener('pointerdown'"), tl.indexOf("addEventListener('pointermove'"));
@@ -869,7 +902,7 @@ test('drive round 25: a drag with the right button moves the zoomed timeline', (
 });
 
 test('drive round 26: the map and the G chart have their own help panels', () => {
-  const layoutSrc = body('layout');
+  const layoutSrc = shown(body('layout'));
   // the timeline's help lost the three lines (see the round-8 rule, adapted)
   const gg = layoutSrc.slice(layoutSrc.indexOf("id: 'replayggbox'"), layoutSrc.indexOf("id: 'replayslidebox'"));
   const bar = gg.slice(gg.indexOf("class: 'ggbar'"), gg.indexOf("h('canvas', { class: 'replaygg'"));
@@ -917,7 +950,7 @@ test('drive round 26: the map and the G chart have their own help panels', () =>
 });
 
 test('drive round 25 fix: the drag guard, the cursor reset, the clean-ups and the seek branch are pinned', () => {
-  const bar = body('renderReplayBar');
+  const bar = shown(body('renderReplayBar'));
   const from = bar.indexOf("const timeline = h('canvas'");
   const tl = bar.slice(from, bar.indexOf('bar.replaceChildren(', from));
   const down = tl.slice(tl.indexOf("addEventListener('pointerdown'"), tl.indexOf("addEventListener('pointermove'"));
@@ -953,17 +986,17 @@ test('drive round 26 fix: the map\'s help button gets the .minihelp look past `.
 });
 
 test('drive round 27: the help says whose tracks the ground lines are', () => {
-  const b = body('renderReplayBar');
+  const b = shown(body('renderReplayBar'));
   const help = b.slice(b.indexOf("id: 'replay-help'"));
   const tracks = "h('p', {}, 'The lines in front of the car are the tracks of the front wheels. The lines behind the car are the tracks of the rear wheels.'),";
   const scroll = "h('p', {}, 'Scroll over the timeline";
   // round 84c: the tracks line is the 3D view's, the first of its replay lines; follow-up 1: those come before the
   // anti-roll bar's line, directly after the line of the dot to grab (left out in a replay)
-  const sh = body('showHelp');
+  const sh = shown(body('showHelp'));
   const grab = "...(S.replay ? [] : [h('p', {}, 'Grab a dot over a wheel, or anywhere on the dashed centre line, and drag to move the suspension.')]),";
   assert.ok(sh.includes(grab + '\n    // a drive loaded: what the view draws of it (ground lines, pedals, the two arrows), before the anti-roll bar\'s\n'
     + '    // line, which stays last in both modes (the panel\'s last line is the muted one)\n    ...(S.replay ? [\n      ' + tracks), 'the first line of a replay, after the grab line');
-  assert.equal(src.split(tracks).length, 2, 'once');
+  assert.equal(srcShown.split(tracks).length, 2, 'once');
   assert.ok(!help.includes(tracks), 'not in the timeline\'s help');
   assert.equal([...help.matchAll(/h\('p', \{\}/g)].length, 6);
   assert.ok(!help.slice(help.indexOf(scroll) + 10).includes("h('p'"), 'the scrolling line is still the last');
@@ -1071,7 +1104,7 @@ test('drive round 32: the table of values says when the setup is not the one dri
 });
 
 test('drive round 33: the table of values has its own help, kept apart from the redrawn numbers', () => {
-  const lay = body('layout');
+  const lay = shown(body('layout'));
   // the wrapper holds the table box and, beside it (not in it), the button and the panel
   const wrap = lay.slice(lay.indexOf("class: 'readoutwrap', id: 'readoutwrap'"));
   const box = wrap.indexOf("class: 'readout', id: 'readout', hidden: true }),");
@@ -1088,10 +1121,8 @@ test('drive round 33: the table of values has its own help, kept apart from the 
   assert.match(r, /syncReadoutHelp\(\);/);
   assert.ok(r.indexOf('syncReadoutHelp();') < r.indexOf('box.replaceChildren('));
   // the panel's lines
-  const first = src.match(/const READOUT_HELP_FIRST = \{([^]*?)\n\};/)[1];
-  const rest = first.match(/rest: \[([^]*?)\],\n/)[1].match(/"([^"]+)"/g).map(s => s.slice(1, -1));
-  const drive = first.match(/drive: \[([^]*?)\],?\n?\s*$/)[1].match(/"([^"]+)"/g).map(s => s.slice(1, -1));
-  const common = src.match(/const READOUT_HELP_COMMON = \[([^]*?)\n\];/)[1].match(/"([^"]+)"/g).map(s => s.slice(1, -1));
+  // round 88: the lines as readoutHelpLines makes them, each sentence its own key
+  const { rest, drive, common } = READOUT_HELP();
   assert.deepEqual(rest, ["These values are worked out from the car's data and the setup selected here, for the car at rest or as you drag its suspension."]);
   assert.deepEqual(drive, ['In a replay the game recorded two of these values: how far each spring is compressed, and the load on each tyre.',
     'The rest is worked out from them with the setup selected here: the travel from rest, the spring force, the stops and the anti-roll bars. They are right only with the setup you drove.']);
@@ -1104,10 +1135,11 @@ test('drive round 33: the table of values has its own help, kept apart from the 
     "Weight: the share of the car's weight that is on the front tyres. The thin mark on the bar is the share at rest. Braking moves it to the front, accelerating to the rear. In a replay it is the share over the half second around the moment shown, so that bumps do not make it jump.", // round 84, follow-up 1
     'kg is the weight of that many kilograms. Tick kN for kilonewtons.',
     "The dampers' forces are not shown."]);
-  for (const s of [...rest, ...drive, ...common]) assert.equal(src.split(s).length, 2, `once: ${s}`);
+  // (shown writes a ' in a text as \'; the page's own literals of these lines had none escaped)
+  for (const s of [...rest, ...drive, ...common]) assert.equal(srcShown.replace(/\\'/g, "'").split(s).length, 2, `once: ${s}`);
   const sync = body('syncReadoutHelp');
   assert.match(sync, /const mode = S\.replay \? 'drive' : 'rest';/);
-  assert.match(sync, /\.\.\.READOUT_HELP_FIRST\[mode\], \.\.\.READOUT_HELP_COMMON/);
+  assert.match(sync, /readoutHelpLines\(mode\)\.map\(t => h\('p', \{\}, t\)\)/);
   assert.match(sync, /readoutHelpMode === mode/);
   assert.match(sync, /\$\('#readout-help'\)\.replaceChildren\(/);
   assert.ok(!body('closeBoxHelps').includes('readout-help'), 'a drive loaded or closed leaves it as it is');
@@ -1200,7 +1232,7 @@ test('drive round 60: the Suspension cell is a signed number of whole millimetre
 });
 
 test('drive round 60: the table collapses to a short bar with its button, which the redraw never builds', () => {
-  const lay = body('layout');
+  const lay = shown(body('layout'));
   const wrap = lay.slice(lay.indexOf("class: 'readoutwrap', id: 'readoutwrap'"));
   // the button is beside the table box, before the ?, like the ? outside the part renderReadout rebuilds
   const box = wrap.indexOf("class: 'readout', id: 'readout', hidden: true }),");
@@ -1214,7 +1246,7 @@ test('drive round 60: the table collapses to a short bar with its button, which 
   assert.match(lay, /setReadoutOpen\(localStorage\.getItem\(READOUT_KEY\) !== 'closed', false\);/);
   assert.equal([...src.matchAll(/localStorage\.setItem\(READOUT_KEY/g)].length, 1, 'stored in setReadoutOpen only');
   // setReadoutOpen run on stand-ins: the two states of the button, the wrapper's class, the help closed, the choice, a redraw
-  const fn = new Function('document', 'localStorage', 'READOUT_KEY', 'renderReadout', 'lastReadout',
+  const fn = pageFunction('document', 'localStorage', 'READOUT_KEY', 'renderReadout', 'lastReadout',
     `let readoutOpen = true;\n${body('setReadoutOpen')}\nreturn { set: setReadoutOpen, open: () => readoutOpen };`);
   const attrs = {}, btn = { textContent: '', title: '', setAttribute: (k, v) => { attrs[k] = v; } };
   const helpAttrs = {}, help = { hidden: false }, helpBtn = { setAttribute: (k, v) => { helpAttrs[k] = v; } };
@@ -1347,14 +1379,15 @@ test('drive round 37: the 3D view\'s help is there in a replay too, without the 
   assert.match(r, /\$\('#helpbtn'\)\.hidden = false;/);
   assert.ok(!/'#helpbtn'\]\)/.test(r), 'a loaded drive does not hide the button');
   // the lines: today's four, or the three without the grab line, each sentence once
-  const sh = body('showHelp');
+  const sh = shown(body('showHelp'));
   // round 62 added the keys' sentence to this line
   const line1 = "'Drag to turn the view, right-drag to move it, scroll to zoom, double-click to reset. Keys: W A S D turn the view, Q zooms out, E zooms in.'";
   const grab = "'Grab a dot over a wheel, or anywhere on the dashed centre line, and drag to move the suspension.'";
   const u = "'The bold white U across each axle is its anti-roll bar.'";
   assert.ok(sh.indexOf(line1) > 0 && sh.indexOf(grab) > sh.indexOf("'(drawn where they sit), so it rests as low as it does there") && sh.indexOf(u) > sh.indexOf(grab), 'today\'s order');
   assert.match(sh, /\.\.\.\(S\.replay \? \[\] : \[h\('p', \{\}, 'Grab a dot over a wheel, or anywhere on the dashed centre line, and drag to move the suspension\.'\)\]\)/);
-  for (const s of [line1, grab, u, "'The car weighs what it does in the game, with 46 litres of fuel and the driver and co-driver aboard '"]) assert.equal(src.split(s).length, 2, s);
+  // round 88: the weight sentence is one key now, no longer split over two literals
+  for (const s of [line1, grab, u, "'The car weighs what it does in the game, with 46 litres of fuel and the driver and co-driver aboard "]) assert.equal(srcShown.split(s).length, 2, s);
   assert.ok(!sh.includes('localStorage'), 'showHelp stores nothing');
   assert.match(sh, /setAttribute\('aria-expanded', String\(on\)\)/);
   // loading a drive closes the panel (and says so), keeping the stored choice
@@ -1371,7 +1404,7 @@ test('drive round 37: the 3D view\'s help is there in a replay too, without the 
 });
 
 test('drive round 38: a drive is saved to a file and opened again, all in the page', () => {
-  const bar = body('renderReplayBar');
+  const bar = shown(body('renderReplayBar'));
   // the open button in both no-drive rows (one row, the connected one adds Replay a drive before it)
   const noDrive = bar.slice(bar.indexOf('if (!R) {'), bar.indexOf('} else {'));
   assert.match(noDrive, /h\('button', \{ type: 'button', class: 'pushbtn', id: 'replay-openfile', onclick: openDriveFile \}, 'Open a drive file…'\)/);
@@ -1386,9 +1419,10 @@ test('drive round 38: a drive is saved to a file and opened again, all in the pa
   assert.match(ctl, /h\('button', \{ type: 'button', class: 'linkbtn', id: 'replay-save', title: 'Save this drive to a file', onclick: saveDrive \}, 'Save to a file…'\),\s*h\('button', \{ type: 'button', class: 'linkbtn', id: 'replay-close'/);
   assert.ok(!ctl.includes('replay-openfile'), 'not shown with a drive');
   // the four sentences, the labels and the dialog's type name, each once
+  // round 88: read in English (shown); the one with the car is a key with its value
   for (const s of ["'This file is not a saved drive.'", "'This file was saved by a newer version of this page. Reload the page, then open the file again.'",
-    '`This drive was recorded with another car: ${drive.carModel}.`', "'The drive could not be saved to that file.'", "'Open a drive file…'", "'Save to a file…'",
-    "'Save this drive to a file'", "'ACR Car Lab drive'"]) assert.equal(src.split(s).length, 2, s);
+    "tr('This drive was recorded with another car: {0}.', drive.carModel)", "'The drive could not be saved to that file.'", "'Open a drive file…'", "'Save to a file…'",
+    "'Save this drive to a file'", "'ACR Car Lab drive'"]) assert.equal(srcShown.split(s).length, 2, s);
   // opening: the picker takes the extension from the module, one file; the car before useReplay; keepReplay; run guard; no app
   const open = body('openDriveFile');
   assert.match(open, /await pickFiles\(DRIVE_FILE_EXT, false\)/);
@@ -1401,7 +1435,7 @@ test('drive round 38: a drive is saved to a file and opened again, all in the pa
   assert.deepEqual([...open.matchAll(/trackEvent\(('[^']*')\)/g)].map(m => m[1]), ["'setups-replay-open-file'"], 'the one event of round 58, no other');
   assert.match(src, /import \{ DRIVE_FILE_EXT, DriveFileError, decodeDrive, driveFileName, encodeDrive, readDriveSetup \} from '\.\/drivefile\.js';/);
   // saving: the dialog before the bytes, the name from the module, the download otherwise, an abort shows nothing
-  const save = body('saveDrive');
+  const save = shown(body('saveDrive'));
   const dialog = save.indexOf('window.showSaveFilePicker({ suggestedName: driveFileName(drive),');
   assert.ok(dialog > 0 && dialog < save.indexOf('encodeDrive('), 'the dialog is opened before the bytes are built');
   assert.match(save, /typeof window\.showSaveFilePicker === 'function'/);
@@ -1465,7 +1499,7 @@ test('drive round 38 fix 1: a chosen file takes over cleanly, a drive that canno
 // ------------------------------------------------------------------ round 42: the sideways chart
 
 test('drive round 42: the sideways box is built in layout beside the G chart box, with its exact texts', () => {
-  const l = body('layout');
+  const l = shown(body('layout'));
   const row = l.slice(l.indexOf("class: 'replayboxes'"), l.indexOf("class: 'viewctl viewopts'"));
   assert.match(l, /h\('div', \{ class: 'replayboxes', id: 'replayboxes' \}/);
   assert.ok(row.indexOf("id: 'replayggbox'") > 0 && row.indexOf("id: 'replayggbox'") < row.indexOf("id: 'replayslidebox'"), 'the G chart first, the sideways chart under it (round 60: a column)');
@@ -1483,7 +1517,10 @@ test('drive round 42: the sideways box is built in layout beside the G chart box
   assert.match(bar, /onclick: \(\) => setSlideSize\(!\$\('#replayslidebox'\)\.classList\.contains\('big'\)\)/);
   assert.match(box, /h\('canvas', \{ class: 'replayslide', id: 'replayslide', role: 'img',\s*title: 'Slides in left turns are on the left, in right turns on the right\. Double-click to clear\.',\s*'aria-label': 'Sideways chart of the part of the drive played so far' \}\)/);
   assert.ok(box.indexOf("id: 'replayslide'") < box.indexOf("id: 'slidescore'"), 'the score line under the canvas');
-  assert.match(box, /h\('div', \{ class: 'slidescore', id: 'slidescore' \}, 'Sideways score: ', h\('span', \{ id: 'slidescoreval' \}, '–'\),/);
+  // round 88: the words and the value's span are one key, put together by withNodes
+  assert.match(box, /h\('div', \{ class: 'slidescore', id: 'slidescore' \}, \.\.\.withNodes\('Sideways score: \{0\}', h\('span', \{ id: 'slidescoreval' \}, '–'\)\),/);
+  assert.deepEqual(i18n.withNodes('Sideways score: {0}', 'SPAN'), ['Sideways score: SPAN'], 'the words, then the span');
+  assert.deepEqual(i18n.withNodes('Sideways score: {0}', { span: 1 }), ['Sideways score: ', { span: 1 }]);
   const panel = box.slice(box.indexOf("id: 'slide-help'"));
   assert.match(panel, /^id: 'slide-help', hidden: true/);
   assert.equal([...panel.matchAll(/h\('p', \{\}/g)].length, 4); // round 50: a paragraph on the list of the best slides
@@ -1503,7 +1540,7 @@ test('drive round 42: the sideways box is built in layout beside the G chart box
 });
 
 test('drive round 42, round 60: the sideways chart opens from its tab (no checkbox now), shown with a run, remembered, collapsed at first', () => {
-  const l = body('layout');
+  const l = shown(body('layout'));
   const opts = l.slice(l.indexOf("class: 'viewctl viewopts'"), l.indexOf("id: 'viewempty'"));
   assert.ok(!opts.includes("'Sideways chart'") && !src.includes("id: 'slidewrap'") && !src.includes("id: 'slidebox'"), 'round 60: the checkbox is gone');
   assert.match(l, /id: 'slidetab'[^]*h\('span', \{ class: 'sign' \}, '▸'\), ' Sideways chart'/);
@@ -1582,7 +1619,9 @@ test('drive round 42: drawSlide places every layer with one helper, the car at t
   assert.match(g, /ctx\.measureText\(text\)\.width/);
   assert.match(g, /`\$\{m\}°`/);
   assert.match(g, /Math\.min\(R0 - 10, \(cx - half\) \/ Math\.abs\(sin\)\)/);
-  assert.match(g, /ctx\.font = '10px -apple-system, "Segoe UI", sans-serif'/);
+  // round 88: the charts' font, with Japanese's fonts before the generic family
+  assert.match(g, /ctx\.font = CANVAS_FONT;/);
+  assert.match(src, /\nconst CANVAS_FONT = '10px -apple-system, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif';\n/);
   // the car: a small triangle
   assert.match(g, /ctx\.moveTo\(cx, cy - 6\); ctx\.lineTo\(cx \+ 4, cy \+ 5\); ctx\.lineTo\(cx - 4, cy \+ 5\); ctx\.closePath\(\); ctx\.fill\(\)/);
   assert.match(g, /ctx\.arc\(x, y, 3, 0, 2 \* Math\.PI\)/);
@@ -1633,8 +1672,11 @@ test('drive round 42 fix 1: the sideways box is as tall as the G chart box: its 
   const g = body('drawSlide');
   assert.match(g, /cy = H - 14, k = \(cy - 8\) \/ edge/);
   // round 45: two labels under the base line, the shorter words when the long ones would come near the car
-  assert.match(g, /const wide = Math\.max\(ctx\.measureText\('Left turn'\)\.width, ctx\.measureText\('Right turn'\)\.width\) > cx - 14;/);
-  assert.match(g, /const names = wide \? \['Left', 'Right'\] : \['Left turn', 'Right turn'\];/);
+  // round 88: the words in the language in force, looked up once (turnWords) and measured as they are drawn
+  assert.match(g, /const \[leftTurn, rightTurn, left, right\] = turnWords\(\);/);
+  assert.match(g, /const wide = Math\.max\(ctx\.measureText\(leftTurn\)\.width, ctx\.measureText\(rightTurn\)\.width\) > cx - 14;/);
+  assert.match(g, /const names = wide \? \[left, right\] : \[leftTurn, rightTurn\];/);
+  assert.match(shown(body('turnWords')), /turnWordsSeen = \['Left turn', 'Right turn', 'Left', 'Right'\];/);
   assert.match(g, /ctx\.textAlign = 'left';\s*ctx\.fillText\(names\[0\], 4, H - 3\);\s*ctx\.textAlign = 'right';\s*ctx\.fillText\(names\[1\], W - 4, H - 3\);/);
   assert.ok(g.indexOf("names[0]") > g.indexOf("ctx.fillStyle = col('--muted-text')"), 'in the muted colour');
   assert.match(g, /\(cx - half\) \/ Math\.abs\(sin\)/);
@@ -1645,15 +1687,15 @@ test('drive round 42 fix 1: the column of boxes lets the pointer through; the tw
   assert.match(css, /\.replayggbox,\.replayslidebox\{[^}]*pointer-events:auto/);
   assert.match(css, /\.charttab\{[^}]*pointer-events:auto/);
   // the help panels and every control are inside the column
-  const l = body('layout');
+  const l = shown(body('layout'));
   const row = l.slice(l.indexOf("class: 'replayboxes'"), l.indexOf("class: 'viewctl viewopts'"));
   for (const id of ['ggtab', 'ggstrip', 'ggwhole', 'gg-helpbtn', 'ggsize', 'replaygg', 'gg-help', 'slidetab', 'slidestrip', 'slidewhole', 'slide-helpbtn', 'slidesize', 'replayslide', 'slide-help']) assert.ok(row.includes(`id: '${id}'`), id);
 });
 
 test('drive round 43: the best slides are an orange band under the line of the map, with a Slides checkbox beside Colours and a line in the help', () => {
-  const l = body('layout');
+  const l = shown(body('layout'));
   // the checkbox: directly after Colours, the same look, its key and its title
-  assert.match(l, /h\('label', \{ class: 'mapcolwrap', id: 'mapslidewrap', title: 'Orange edge: the best slides of the drive\. The stronger the colour, the higher the slide\\'s score\.' \},\s*h\('input', \{ type: 'checkbox', id: 'mapslides'[^]*'Slides'\)/);
+  assert.match(l, /h\('label', \{ class: 'mapcolwrap', id: 'mapslidewrap',\s*title: 'Orange edge: the best slides of the drive\. The stronger the colour, the higher the slide\\'s score\.' \},\s*h\('input', \{ type: 'checkbox', id: 'mapslides'[^]*'Slides'\)/);
   assert.ok(l.indexOf("id: 'mapslidewrap'") > l.indexOf("'Colours'") && l.indexOf("id: 'mapslidewrap'") < l.indexOf("id: 'map-helpbtn'"), 'between Colours and the ?');
   assert.ok(src.includes("const MAPSLIDES_KEY = 'acr-car-lab-mapslides';"));
   assert.match(l, /checked: localStorage\.getItem\(MAPSLIDES_KEY\) === '1'/);
@@ -1718,7 +1760,7 @@ test('drive round 48: the map zooms out to the drive\'s own size: the wheel and 
 });
 
 test('drive round 48, round 52, round 60, round 84b: the options row, from the left: Pedals, Wheels welded, Collision boxes, Tyres, Heavy parts, then the view\'s ?', () => {
-  const l = body('layout');
+  const l = shown(body('layout'));
   const opts = l.slice(l.indexOf("class: 'viewctl viewopts'"), l.indexOf("id: 'viewempty'"));
   const row = opts.slice(opts.indexOf("h('div', { class: 'viewrow' }"));
   // round 84b: Float moved to the top row (after Angles ×10), Heavy parts added after Tyres;
@@ -1758,11 +1800,11 @@ test('drive round 48, round 52, round 60, round 84b: the options row, from the l
 // ------------------------------------------------------------------ round 50: the list of the best slides
 
 test('drive round 50: the score line ends with a button that opens and closes the list of the best slides', () => {
-  const l = body('layout');
+  const l = shown(body('layout'));
   const row = l.slice(l.indexOf("class: 'replayboxes'"), l.indexOf("class: 'viewctl viewopts'"));
   const box = row.slice(row.indexOf("id: 'replayslidebox'"));
   // the button after the number, inside the score line
-  assert.match(box, /h\('div', \{ class: 'slidescore', id: 'slidescore' \}, 'Sideways score: ', h\('span', \{ id: 'slidescoreval' \}, '–'\),\s*h\('button', \{ type: 'button', class: 'ggsize', id: 'slidelistbtn', 'aria-controls': 'slidelist', 'aria-expanded': 'false',\s*'aria-label': 'List of the slides', title: 'List of the slides', onclick: \(\) => \{ const open = \$\('#slidelist'\)\.hidden; setSlideList\(open\); if \(open\) trackEvent\('setups-slide-list-open'\); \} \}, '▸'\)\),/);
+  assert.match(box, /h\('div', \{ class: 'slidescore', id: 'slidescore' \}, \.\.\.withNodes\('Sideways score: \{0\}', h\('span', \{ id: 'slidescoreval' \}, '–'\)\),\s*h\('button', \{ type: 'button', class: 'ggsize', id: 'slidelistbtn', 'aria-controls': 'slidelist', 'aria-expanded': 'false',\s*'aria-label': 'List of the slides', title: 'List of the slides', onclick: \(\) => \{ const open = \$\('#slidelist'\)\.hidden; setSlideList\(open\); if \(open\) trackEvent\('setups-slide-list-open'\); \} \}, '▸'\)\),/);
   // the panel: in the box, after the score line, hidden at first
   assert.match(box, /h\('div', \{ class: 'slidelist', id: 'slidelist', hidden: true \}\)/);
   assert.ok(box.indexOf("id: 'slidescore'") < box.indexOf("id: 'slidelist'") && box.indexOf("id: 'slidelist'") < box.indexOf("id: 'slide-help'"));
@@ -1791,7 +1833,7 @@ test('drive round 50: the score line ends with a button that opens and closes th
 
 test('drive round 50: the rows are built from slides() once per drive, not when a frame is drawn; the empty line', () => {
   assert.match(src, /import \{[^}]*\bslides\b[^}]*\} from '\.\/telemetry\.js'/);
-  const f = body('fillSlideList');
+  const f = shown(body('fillSlideList'));
   // round 52: every slide the drive has (slides(..., Infinity)), headed Slides
   assert.match(f, /const best = slides\(cols, Infinity\);/);
   assert.match(f, /h\('div', \{ class: 'slidelisthead' \}, 'Slides'\)/);
@@ -1888,14 +1930,14 @@ test('drive round 51: the timeline marks the best slides in the colour of the ma
 });
 
 test('drive round 51: ticking or unticking Slides draws the timeline again at once', () => {
-  const l = body('layout');
+  const l = shown(body('layout'));
   assert.match(l, /localStorage\.setItem\(MAPSLIDES_KEY, e\.target\.checked \? '1' : '0'\); drawMap\(\); drawTimeline\(\);/);
   // the Colours checkbox does not touch the timeline
   assert.match(l, /localStorage\.setItem\(MAPCOL_KEY, e\.target\.checked \? '1' : '0'\); drawMap\(\); \}/);
 });
 
 test('drive round 51: the help of the timeline has a line for the orange blocks, with an orange swatch, right after the bump stop line', () => {
-  const b = body('renderReplayBar');
+  const b = shown(body('renderReplayBar'));
   const help = b.slice(b.indexOf("id: 'replay-help'"));
   const bump = "h('p', {}, h('span', { class: 'swatch bump' }), 'Along the bottom: a wheel is on its bump stop, with the setup selected here.'),";
   const slide = "h('p', {}, h('span', { class: 'swatch slide' }), 'Orange: the best slides of the drive, the same as on the map. The Slides checkbox on the map turns them on.'),";
@@ -1906,7 +1948,7 @@ test('drive round 51: the help of the timeline has a line for the orange blocks,
 // ------------------------------------------------------------------ round 84b: the top row's checkboxes; Heavy parts
 
 test('drive round 84b and its follow-up 1: the top row, from the left: 3D, Front, Side, Top, Angles ×10, Float, kN, Dampers off; each unchanged but Float\'s name and title; none left in the options row', () => {
-  const l = body('layout');
+  const l = shown(body('layout'));
   const top = l.slice(l.indexOf("h('div', { class: 'viewctl' }"), l.indexOf("class: 'replaymapbox'"));
   const row = top.slice(top.indexOf("h('div', { class: 'viewrow' }"));
   assert.deepEqual([...row.matchAll(/\}\), '([^']+)'\)/g)].map(m => m[1]), ['Angles ×10', 'Float', 'kN', 'Dampers off'], 'the checkboxes of the row');
@@ -1935,7 +1977,7 @@ test('drive round 84b and its follow-up 1: the top row, from the left: 3D, Front
 });
 
 test('drive round 84b: Heavy parts directly after Tyres, its title, ticked unless kept hidden, the view redrawn at once, no tracking', () => {
-  const l = body('layout');
+  const l = shown(body('layout'));
   const opts = l.slice(l.indexOf("class: 'viewctl viewopts'"), l.indexOf("id: 'viewempty'"));
   // follow-up 1: Dampers off moved to the top row, so the label is followed by the view's help (the slice ends at its id)
   const label = opts.slice(opts.indexOf("'Tyres'),"), opts.indexOf("id: 'simhelp'"));
@@ -1952,7 +1994,7 @@ test('drive round 84b: Heavy parts directly after Tyres, its title, ticked unles
 // Follow-up 2: `.viewctl .exag{display:flex}` is an author rule, so it beats the browser's own
 // [hidden]{display:none}; a label of the view's rows that the page hides through `hidden` needs its own rule.
 test('drive round 84b follow-up 2: every label of the 3D view\'s rows hidden through `hidden` has a [hidden]{display:none} rule that beats .viewctl .exag{display:flex}', () => {
-  const l = body('layout');
+  const l = shown(body('layout'));
   const ctl = l.slice(l.indexOf("h('div', { class: 'viewctl' }"), l.indexOf("id: 'viewempty'"));
   // the labels of both rows that start hidden, with their classes (taken from the page, not listed by hand)
   const hidden = [...ctl.matchAll(/h\('label', \{ class: '([^']*)', id: '([^']+)', hidden: true/g)].map(m => ({ id: m[2], classes: m[1].split(' ') }));
@@ -1976,7 +2018,7 @@ test('drive round 84b follow-up 2: every label of the 3D view\'s rows hidden thr
 // ------------------------------------------------------------------ round 52: the pedals next to the car
 
 test('drive round 52: a Pedals checkbox right after G chart (round 60: first in the row), ticked at first, kept, shown with a drive', () => {
-  const l = body('layout');
+  const l = shown(body('layout'));
   const opts = l.slice(l.indexOf("class: 'viewctl viewopts'"), l.indexOf("id: 'viewempty'"));
   assert.match(opts, /h\('div', \{ class: 'viewrow' \},\s*h\('label', \{ class: 'exag', id: 'pedalwrap', hidden: true,\s*title: 'The brake and throttle pedals as two bars next to the car, while a drive is played' \},\s*h\('input', \{ type: 'checkbox', id: 'pedalbox', checked: localStorage\.getItem\(PEDAL_KEY\) !== 'hidden',/);
   assert.ok(src.includes("const PEDAL_KEY = 'acr-car-lab-pedals';"));
@@ -2001,13 +2043,13 @@ test('drive round 52: the scene of the moment drawn gets the pedals of the recor
 });
 
 test('drive round 52: the help says what the two bars are, right after the ground lines paragraph (the 3D view\'s since round 84c); --throttle beside every --brake', () => {
-  const b = body('renderReplayBar');
+  const b = shown(body('renderReplayBar'));
   const help = b.slice(b.indexOf("id: 'replay-help'"));
-  const sh = body('showHelp');
+  const sh = shown(body('showHelp'));
   const ground = "h('p', {}, 'A track is blue where its wheel is in the air, and red where the wheel is on its bump stop. The timeline marks the same places.'),";
   const pedals = "h('p', {}, 'The two bars next to the car are the pedals: red is the brake, green is the throttle. A full bar is a pedal pressed all the way.'),";
   assert.ok(sh.includes(ground + '\n      ' + pedals), 'directly after the ground lines paragraph');
-  assert.equal(src.split(pedals).length, 2, 'once');
+  assert.equal(srcShown.split(pedals).length, 2, 'once');
   assert.ok(!help.includes(pedals), 'not in the timeline\'s help');
   // the colour: in every block that sets --brake, green, light and dark
   const brake = [...css.matchAll(/--brake:#[0-9A-Fa-f]{6};/g)].length;
@@ -2065,10 +2107,10 @@ test('drive round 52: the list holds every ranked slide, the map and the timelin
   assert.match(map, /list = slides\(cols\);/);
   assert.match(tel, /export function slides\(cols, most = 7\)/);
   // the help says so; the old line is gone
-  assert.ok(src.includes("h('p', {}, 'The arrow next to the score opens the list of all the slides of the drive, the best first. Click a slide to jump to its start.')"));
+  assert.ok(srcShown.includes("h('p', {}, 'The arrow next to the score opens the list of all the slides of the drive, the best first. Click a slide to jump to its start.')"));
   assert.ok(!src.includes('7 at most. Click a slide'));
   // the row's title and the empty line stay
-  assert.ok(src.includes("title: 'Jump to the start of this slide'") && src.includes("'No slides in this drive.'"));
+  assert.ok(srcShown.includes("title: 'Jump to the start of this slide'") && srcShown.includes("'No slides in this drive.'"));
 });
 
 test('drive round 52: the list scrolls under a sticky, opaque heading; the place is a right-aligned column three digits wide', () => {
@@ -2103,7 +2145,7 @@ test('drive round 58: a drive put on the page from a file sends setups-replay-op
 
 test('drive round 58: the click that opens the slide list sends setups-slide-list-open, a click that closes it does not, the page itself does not', () => {
   assert.equal([...src.matchAll(/'setups-slide-list-open'/g)].length, 1);
-  const l = body('layout');
+  const l = shown(body('layout'));
   assert.match(l, /id: 'slidelistbtn'[^]*?onclick: \(\) => \{ const open = \$\('#slidelist'\)\.hidden; setSlideList\(open\); if \(open\) trackEvent\('setups-slide-list-open'\); \} \}, '▸'\)\),/);
   // setSlideList is also what the page calls from the kept choice: it sends nothing
   assert.doesNotMatch(body('setSlideList'), /trackEvent/);
@@ -2112,14 +2154,14 @@ test('drive round 58: the click that opens the slide list sends setups-slide-lis
 
 test('drive round 58: a click on a row of the slide list sends setups-slide-jump, jumpToSlide itself does not', () => {
   assert.equal([...src.matchAll(/'setups-slide-jump'/g)].length, 1);
-  assert.match(body('fillSlideList'), /class: 'sliderow', title: 'Jump to the start of this slide', onclick: \(\) => \{ trackEvent\('setups-slide-jump'\); jumpToSlide\(cols\.t\[s\.from\]\); \} \}/);
+  assert.match(shown(body('fillSlideList')), /class: 'sliderow', title: 'Jump to the start of this slide', onclick: \(\) => \{ trackEvent\('setups-slide-jump'\); jumpToSlide\(cols\.t\[s\.from\]\); \} \}/);
   assert.doesNotMatch(body('jumpToSlide'), /trackEvent/);
 });
 
 // ------------------------------------------------------------------ round 59: three more counted events (a box ticked)
 
 test('drive round 59, round 60: opening the G chart or the sideways chart from its tab, or ticking the map\'s Slides, sends one event each, only from that control', () => {
-  const l = body('layout');
+  const l = shown(body('layout'));
   const cases = [
     // round 60: from the tab's click only; not the strip that collapses the box, not setChartOpen, not the kept choice
     ['setups-gchart-on', "id: 'ggtab'", /onclick: \(\) => \{ setChartOpen\('gg', true\); trackEvent\('setups-gchart-on'\); \} \},\s*h\('span', \{ class: 'sign' \}, '▸'\), ' G chart'\)/],
@@ -2149,7 +2191,7 @@ test('drive round 59, round 60: opening the G chart or the sideways chart from i
 });
 
 test('drive round 60: each chart box has a strip along its left side that collapses it to a tab; the tab opens it', () => {
-  const l = body('layout');
+  const l = shown(body('layout'));
   const col = l.slice(l.indexOf("class: 'replayboxes'"), l.indexOf("class: 'viewctl viewopts'"));
   for (const [name, box, tab, strip, title] of [['gg', 'replayggbox', 'ggtab', 'ggstrip', 'G chart'], ['slide', 'replayslidebox', 'slidetab', 'slidestrip', 'sideways chart']]) {
     const text = name === 'gg' ? 'G chart' : 'Sideways chart';
@@ -2238,7 +2280,7 @@ test('drive round 60: only one chart is big at a time', () => {
   const box = () => { const c = new Set(); return { classList: { toggle: (k, on) => (on ? c.add(k) : c.delete(k)), contains: k => c.has(k) } }; };
   const btn = () => ({ setAttribute() {} });
   const els = { replayggbox: box(), ggsize: btn(), replayslidebox: box(), slidesize: btn() };
-  const { setGGSize, setSlideSize } = new Function('document', 'localStorage', 'GG_SIZE_KEY', 'SLIDE_SIZE_KEY', 'drawGG', 'drawSlide',
+  const { setGGSize, setSlideSize } = pageFunction('document', 'localStorage', 'GG_SIZE_KEY', 'SLIDE_SIZE_KEY', 'drawGG', 'drawSlide',
     `${body('setGGSize')}\n${body('setSlideSize')}\nreturn { setGGSize, setSlideSize };`)(
     { getElementById: id => els[id] }, { setItem: (k, v) => { kept[k] = v; } }, 'gg', 'slide', () => {}, () => {});
   setGGSize(true);
@@ -2249,7 +2291,7 @@ test('drive round 60: only one chart is big at a time', () => {
   setGGSize(false);
   assert.deepEqual([els.replayggbox.classList.contains('big'), els.replayslidebox.classList.contains('big')], [false, false]);
   // both kept big from before: the sideways chart opens small
-  const l = body('layout');
+  const l = shown(body('layout'));
   assert.match(l, /const ggBig = localStorage\.getItem\(GG_SIZE_KEY\) === 'big';\s*setGGSize\(ggBig, false\);[^\n]*\n[^\n]*\n?\s*setSlideSize\(localStorage\.getItem\(SLIDE_SIZE_KEY\) === 'big' && !ggBig, false\);/);
 });
 
@@ -2273,7 +2315,7 @@ test('drive round 61: a saved drive holds the setup on screen when Save is press
       during(S);
       return { createWritable: async () => ({ write: async b => { got.bytes = b; }, close: async () => {} }) };
     } };
-    const saveDrive = new Function('S', 'DF', 'showSaveError', 'driveFileName', 'encodeDrive', 'DRIVE_FILE_EXT', 'window', 'h', 'console',
+    const saveDrive = pageFunction('S', 'DF', 'showSaveError', 'driveFileName', 'encodeDrive', 'DRIVE_FILE_EXT', 'window', 'h', 'console',
       `${save}\nreturn saveDrive;`)(S, { saveError: '' }, () => {}, driveFileName, encodeDrive, DRIVE_FILE_EXT, window, () => ({}), console);
     await saveDrive();
     return { name: got.name, setup: decodeDrive(got.bytes).setup };
@@ -2530,7 +2572,7 @@ test('drive round 62: the camera keys\' frame moves by the time passed, and draw
 });
 
 test('drive round 62: the view\'s help and the README name the keys', () => {
-  const sh = body('showHelp');
+  const sh = shown(body('showHelp'));
   assert.ok(sh.includes("h('p', {}, 'Drag to turn the view, right-drag to move it, scroll to zoom, double-click to reset. Keys: W A S D turn the view, Q zooms out, E zooms in.'),"));
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
   assert.ok(readme.includes('The keys W, A, S and D turn the view, Q zooms out and E zooms in (not while typing in a field).'));
@@ -2625,7 +2667,7 @@ test('drive round 64: the table\'s spring column is headed Spring, and the box i
   assert.deepEqual(readoutLook().heads.slice(0, 3), ['Suspension', 'Spring', 'Tyre: load, squash'], 'the head is exactly Spring');
   assert.ok(!src.includes("'Spring force'"), 'the old head is gone');
   // the help line begins "Spring:" and is otherwise as it was; Stops still says "as for the spring force"
-  const common = src.match(/const READOUT_HELP_COMMON = \[([^]*?)\n\];/)[1].match(/"([^"]+)"/g).map(s => s.slice(1, -1));
+  const { common } = READOUT_HELP(); // round 88: as readoutHelpLines makes them
   assert.ok(common.includes("Spring: the force of the spring at the wheel. The suspension's levers are taken into account: it is the force in the spring itself × the motion ratio."));
   assert.ok(!common.some(s => s.startsWith('Spring force:')));
   assert.ok(common.includes('Stops: the force of a rubber bump stop or droop stop at the wheel. The levers are taken into account as for the spring force.'));
@@ -2834,8 +2876,9 @@ test('drive round 77: a drive of another car links to that cars page, from an in
   // a link in that line looks like the page's other links
   assert.match(css, /\.replaylist li\.other a\{color:var\(--link-text\);text-decoration:underline;text-decoration-color:var\(--link-line\)\}/);
   // the two lines that stay
-  assert.ok(src.includes('This drive was recorded with another car: ${drive.carModel}.'));
-  assert.ok(src.includes("'Replay is not available for this car yet.'"));
+  // round 88: the first a key with its value
+  assert.ok(src.includes("tr('This drive was recorded with another car: {0}.', drive.carModel)"));
+  assert.ok(srcShown.includes("'Replay is not available for this car yet.'"));
 });
 
 test('drive round 77: the README says a drive of another car is listed with a link to that car\'s page', () => {
@@ -2846,7 +2889,7 @@ test('drive round 77: the README says a drive of another car is listed with a li
 });
 
 test('round 81: the player shows the length of the drive after the stage name, worked out once per drive', () => {
-  const bar = body('renderReplayBar');
+  const bar = shown(body('renderReplayBar'));
   assert.match(bar, /h\('span', \{ class: 'replaylen', id: 'replay-length', title: 'Length of this drive' \}, distanceText\(R\.lengthM\)\)/);
   assert.match(bar, /distanceText\(R\.lengthM\) \? \[h\('span', \{ class: 'replaylen'/); // no element when there is no length
   assert.ok(bar.indexOf("class: 'replaystage'") < bar.indexOf("class: 'replaylen'") && bar.indexOf("class: 'replaylen'") < bar.indexOf("id: 'replay-save'"));
@@ -2885,7 +2928,9 @@ test('drive round 84: the texts beside the weight bar, whole percents in fields 
 
 test('drive round 84: the weight bar is built on the anti-roll bars\' line, after its text, never in the collapsed bar', () => {
   const r = body('renderReadout');
-  assert.ok(r.includes("h('p', { class: 'arbline' }, h('span', {}, `Anti-roll bars: front ${kn(arb.front)}, rear ${kn(arb.rear)}`), weight()));"),
+  // round 88: the text a key with its two values
+  assert.ok(r.includes("h('p', { class: 'arbline' }, h('span', {}, tr('Anti-roll bars: front {0}, rear {1}', kn(arb.front), kn(arb.rear))), weight()));"),
+
     'the anti-roll text first, then the weight');
   // the share now from the corners the table shows, the share at rest from the rest rows' tyre loads
   assert.match(r, /const restTyre = w => S\.axles\[w\]\.load \+ S\.axles\[w\]\.unsprungMass \* 9\.81;/);
@@ -2904,8 +2949,9 @@ test('drive round 84: the weight bar is built on the anti-roll bars\' line, afte
   const front = w.indexOf("h('span', { class: 'wtext wfront' }, ...words(look.front, frontNum))");
   assert.ok(rear > 0 && bar > rear && front > bar, 'rear, bar, front');
   // its title and label, word for word
-  assert.ok(w.includes(`const tip = "Share of the car's weight on the front tyres. The thin mark is the share at rest.";`));
-  assert.ok(w.includes("h('span', { class: 'wbar', role: 'img', title: tip, 'aria-label': tip },"));
+  // round 88: the tip is one of the table's words, looked up once (readoutWords), each sentence its own key
+  assert.equal(readoutLook().tip, "Share of the car's weight on the front tyres. The thin mark is the share at rest.");
+  assert.ok(w.includes("h('span', { class: 'wbar', role: 'img', title: look.tip, 'aria-label': look.tip },"));
   // the rest mark and the line now, in the travel bars' look and places; the line only with a share; no zones
   assert.ok(w.includes("h('span', { class: 'trest', style: `left:${at(rest)}` })"));
   assert.ok(w.includes("...(now === null ? [] : [h('span', { class: 'tnow', style: `left:clamp(1px, ${at(now)}, calc(100% - 1px))` })])"));
@@ -2916,7 +2962,7 @@ test('drive round 84: the weight bar is built on the anti-roll bars\' line, afte
   assert.ok(folded.length > 0 && !folded.includes('weight') && !folded.includes('wbar') && !folded.includes('arbline'));
   assert.ok(r.indexOf('if (!readoutOpen)') < r.indexOf('weight()'), 'built after the collapsed branch returned');
   // the help: right after the anti-roll bars' paragraph (the whole list is in the round 33 test)
-  const common = src.match(/const READOUT_HELP_COMMON = \[([^]*?)\n\];/)[1].match(/"([^"]+)"/g).map(s => s.slice(1, -1));
+  const { common } = READOUT_HELP(); // round 88: as readoutHelpLines makes them
   const weightHelp = "Weight: the share of the car's weight that is on the front tyres. The thin mark on the bar is the share at rest. Braking moves it to the front, accelerating to the rear. In a replay it is the share over the half second around the moment shown, so that bumps do not make it jump."; // follow-up 1
   assert.equal(common.indexOf(weightHelp), common.findIndex(s => s.startsWith('Anti-roll bars:')) + 1);
   // the README
@@ -3063,7 +3109,7 @@ function viewHelpPage() {
   const kept = {}, localStorage = { getItem: k => kept[k] ?? null, setItem: (k, v) => { kept[k] = v; } };
   const S = { replay: null, measures: {} }, SIM = { on: false }, RP = { on: false }, view = {};
   const fns = ['showHelp', 'toggleHelp', 'startSim', 'startReplay'].map(body).join('\n');
-  const page = new Function('h', '$', 'localStorage', 'S', 'SIM', 'RP', 'view',
+  const page = pageFunction('h', '$', 'localStorage', 'S', 'SIM', 'RP', 'view',
     `const stopSim = () => { SIM.on = false; };\nconst requestAnimationFrame = () => 1;\nconst simFrame = null, replayFrame = null;\n${fns}\nreturn { showHelp, toggleHelp, startSim, startReplay };`)(h, $, localStorage, S, SIM, RP, view);
   const lines = () => panel.kids.map(p => { assert.equal(p.tag, 'p'); return p.kids.join(''); });
   return { ...page, panel, btnAttrs, kept, S, SIM, RP, lines };
@@ -3084,8 +3130,8 @@ test('drive round 84c: the 3D view\'s help, rendered: four lines without a drive
   p.S.replay = null;
   p.showHelp(false);
   assert.deepEqual(p.lines(), VIEW_HELP_REST);
-  // the litres are written in the source as before, not worked out
-  assert.ok(body('showHelp').includes("'The car weighs what it does in the game, with 46 litres of fuel and the driver and co-driver aboard '"));
+  // the litres are written in the source as before, not worked out (round 88: in the one key of the sentence)
+  assert.ok(body('showHelp').includes("tr(\"The car weighs what it does in the game, with 46 litres of fuel and the driver and co-driver aboard (drawn"));
 });
 
 test('drive round 84c: loading and closing a drive with the 3D view\'s help open switches its lines', () => {
@@ -3122,7 +3168,7 @@ test('drive round 84c: loading and closing a drive with the 3D view\'s help open
 });
 
 test('drive round 84c: the timeline\'s help is its six lines, in order, without the three that moved to the 3D view\'s', () => {
-  const b = body('renderReplayBar');
+  const b = shown(body('renderReplayBar'));
   const help = b.slice(b.indexOf("id: 'replay-help'"), b.indexOf('updateReplayControls();'));
   const lines = [...help.matchAll(/h\('p', \{\}, (?:h\('span', \{ class: 'swatch (\w+)' \}\), )?'((?:[^'\\]|\\.)*)'\)/g)].map(m => [m[1] ?? '', m[2]]);
   assert.deepEqual(lines, [
@@ -3167,7 +3213,7 @@ test('drive round 84c follow-up 1: the anti-roll bar\'s line is the 3D view\'s l
 
 /** A box help panel's lines, from the layout's source: from `id: '<id>'` to the next `id: '` of another element. */
 function boxHelpLines(id, until) {
-  const l = body('layout');
+  const l = shown(body('layout'));
   const panel = l.slice(l.indexOf(`id: '${id}', hidden: true`), l.indexOf(until, l.indexOf(`id: '${id}', hidden: true`)));
   assert.ok(panel.length > 0, id);
   const lines = [...panel.matchAll(/h\('p', \{\}, '((?:[^'\\]|\\.)*)'\)/g)].map(m => m[1].replace(/\\'/g, "'"));
@@ -3196,7 +3242,8 @@ test('drive round 84c follow-up 1: the G chart\'s help is its two lines, the axe
     'Double-click the G chart to clear the part you have played.',
   ]);
   // the canvas's own title stays as it was
-  assert.ok(body('layout').includes("title: 'Sideways g across, forward g up (braking is down). Double-click to clear.'"));
+  assert.ok(shown(body('layout')).includes("title: 'Sideways g across, forward g up (braking is down). Double-click to clear.'"));
+
   // what the chart draws: ggXY puts positive long (accelerating, gAt) up and positive lat (a left turn) left
   const ggXY = new Function('ggClamp', `${src.slice(src.indexOf('const ggXY = '), src.indexOf('\n};\n', src.indexOf('const ggXY = ')) + 3)}\nreturn ggXY;`)((lat, long) => [lat, long]);
   const [cx, cy] = ggXY(0, 0, 200, 200, 1);

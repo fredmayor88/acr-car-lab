@@ -1223,7 +1223,7 @@ function setReadoutOpen(open, keep = true) {
   readoutOpen = open;
   const btn = document.getElementById('readout-fold');
   if (btn) {
-    const label = open ? 'Hide the table' : 'Show the table';
+    const label = open ? tr('Hide the table') : tr('Show the table');
     btn.textContent = open ? '▴' : '▾';
     btn.title = label;
     btn.setAttribute('aria-label', label);
@@ -1239,23 +1239,30 @@ function setReadoutOpen(open, keep = true) {
   renderReadout(...lastReadout);
 }
 
-// the panel of the table of values: its first lines depend on whether a drive is loaded, the rest is the same
-const READOUT_HELP_FIRST = {
-  rest: ["These values are worked out from the car's data and the setup selected here, for the car at rest or as you drag its suspension."],
-  drive: ["In a replay the game recorded two of these values: how far each spring is compressed, and the load on each tyre.",
-    "The rest is worked out from them with the setup selected here: the travel from rest, the spring force, the stops and the anti-roll bars. They are right only with the setup you drove."],
-};
-const READOUT_HELP_COMMON = [
-  "Suspension: how far the wheel has moved from where it rests. + means compressed, − means extended.",
-  "The bar next to the number: where the wheel is in its whole travel, droop stop on the left, bump stop on the right. The bright line is the wheel now, the thin mark is where it rests.",
-  "Spring: the force of the spring at the wheel. The suspension's levers are taken into account: it is the force in the spring itself × the motion ratio.",
-  "Tyre: the load on the tyre, and how far that load squashes it.",
-  "Stops: the force of a rubber bump stop or droop stop at the wheel. The levers are taken into account as for the spring force.",
-  "Anti-roll bars: what each bar pushes with. It comes from the difference between the left and the right wheel.",
-  "Weight: the share of the car's weight that is on the front tyres. The thin mark on the bar is the share at rest. Braking moves it to the front, accelerating to the rear. In a replay it is the share over the half second around the moment shown, so that bumps do not make it jump.",
-  "kg is the weight of that many kilograms. Tick kN for kilonewtons.",
-  "The dampers' forces are not shown.",
-];
+/** The lines of the panel of the table of values, a drive loaded (mode 'drive') or not ('rest'): the first lines depend
+ *  on the mode, the rest is the same. Each sentence is its own key (sentences). */
+function readoutHelpLines(mode) {
+  const first = mode === 'drive'
+    ? [tr('In a replay the game recorded two of these values: how far each spring is compressed, and the load on each tyre.'),
+      sentences(tr('The rest is worked out from them with the setup selected here: the travel from rest, the spring force, the stops and the anti-roll bars.'),
+        tr('They are right only with the setup you drove.'))]
+    : [tr("These values are worked out from the car's data and the setup selected here, for the car at rest or as you drag its suspension.")];
+  return [...first,
+    sentences(tr('Suspension: how far the wheel has moved from where it rests.'), tr('+ means compressed, − means extended.')),
+    sentences(tr('The bar next to the number: where the wheel is in its whole travel, droop stop on the left, bump stop on the right.'),
+      tr('The bright line is the wheel now, the thin mark is where it rests.')),
+    sentences(tr('Spring: the force of the spring at the wheel.'),
+      tr("The suspension's levers are taken into account: it is the force in the spring itself × the motion ratio.")),
+    tr('Tyre: the load on the tyre, and how far that load squashes it.'),
+    sentences(tr('Stops: the force of a rubber bump stop or droop stop at the wheel.'), tr('The levers are taken into account as for the spring force.')),
+    sentences(tr('Anti-roll bars: what each bar pushes with.'), tr('It comes from the difference between the left and the right wheel.')),
+    sentences(tr("Weight: the share of the car's weight that is on the front tyres."), tr('The thin mark on the bar is the share at rest.'),
+      tr('Braking moves it to the front, accelerating to the rear.'),
+      tr('In a replay it is the share over the half second around the moment shown, so that bumps do not make it jump.')),
+    sentences(tr('kg is the weight of that many kilograms.'), tr('Tick kN for kilonewtons.')),
+    tr("The dampers' forces are not shown."),
+  ];
+}
 let readoutHelpMode = null;
 /** The panel's lines for the mode now (a drive loaded or not). Only the panel's lines are replaced, and only when
  *  the mode changed; the ? button and the panel are never rebuilt by the redraw of the numbers. */
@@ -1263,7 +1270,7 @@ function syncReadoutHelp() {
   const mode = S.replay ? 'drive' : 'rest';
   if (readoutHelpMode === mode) return;
   readoutHelpMode = mode;
-  $('#readout-help').replaceChildren(...[...READOUT_HELP_FIRST[mode], ...READOUT_HELP_COMMON].map(t => h('p', {}, t)));
+  $('#readout-help').replaceChildren(...readoutHelpLines(mode).map(t => h('p', {}, t)));
 }
 
 /** The Suspension cell: how far the wheel has moved from rest, d in mm (more than 0: compressed). Whole millimetres with
@@ -1296,24 +1303,26 @@ let readoutLook = null;
  * (app.css .simtable): these widths are its columns' least, and a text that needs more, a long row name or head, gets it,
  * never cut. The names column starts at 10ch ("Front right" and room before the numbers); the Suspension column holds
  * 2ch of gap, the number's field (7ch, app.css .tnum), 1ch and the bar (90px, app.css .tbar). The words beside the
- * weight bar are pieces with null where the number's field goes.
+ * weight bar are pieces with null where the number's field goes. Every word is looked up here, once; the texts that hold
+ * a value (the stops, the anti-roll bars) are looked up as they are drawn, as their value changes with every moment.
  */
 function readoutWords() {
   if (readoutLook) return readoutLook;
   // the longest force in each unit: 12.00 kN (no corner holds 100 kN), 1223 kg
   const forces = ['00.00 kN', '0000 kg'];
-  const heads = ['Suspension', 'Spring', 'Tyre: load, squash', 'Stops'];
-  const air = 'in the air';
+  const heads = [tr('Suspension'), tr('Spring'), tr('Tyre: load, squash'), tr('Stops')];
+  const air = tr('in the air');
   const widest = texts => Math.max(...texts.map(charUnits));
   const column = units => `${units + 2}ch`;
   return readoutLook = {
     heads, air,
-    names: { front: ['Front left', 'Front right'], rear: ['Rear left', 'Rear right'] },
-    rear: ['rear ', null], front: [null, ' front'],
+    names: { front: [tr('Front left'), tr('Front right')], rear: [tr('Rear left'), tr('Rear right')] },
+    rear: withNodes(tr('rear {0}'), null), front: withNodes(tr('{0} front'), null),
+    tip: sentences(tr("Share of the car's weight on the front tyres."), tr('The thin mark is the share at rest.')),
     widths: ['10ch', 'calc(10ch + 90px)', column(widest([heads[1], ...forces])),
       // the load, its comma and the squash's place; or the words of a wheel in the air
       column(Math.max(widest([heads[2], air]), ...forces.map(f => charUnits(`${f}, `) + SQUASH_CH))),
-      column(widest([heads[3], ...forces.flatMap(f => [`bump ${f}`, `droop ${f}`])]))],
+      column(widest([heads[3], ...forces.flatMap(f => [tr('bump {0}', f), tr('droop {0}', f)])]))],
   };
 }
 
@@ -1365,9 +1374,8 @@ function renderReadout(snap, arb, share) {
     const [rearNum, frontNum] = shareTexts(now);
     // a word and the number's field: the field where the word's pieces have null
     const words = (pieces, num) => pieces.map(p => p ?? h('span', { class: 'wnum' }, num));
-    const tip = "Share of the car's weight on the front tyres. The thin mark is the share at rest.";
     return h('span', { class: 'wshare' }, h('span', { class: 'wtext wrear' }, ...words(look.rear, rearNum)),
-      h('span', { class: 'wbar', role: 'img', title: tip, 'aria-label': tip },
+      h('span', { class: 'wbar', role: 'img', title: look.tip, 'aria-label': look.tip },
         ...(rest === null ? [] : [h('span', { class: 'trest', style: `left:${at(rest)}` })]),
         ...(now === null ? [] : [h('span', { class: 'tnow', style: `left:clamp(1px, ${at(now)}, calc(100% - 1px))` })])),
       h('span', { class: 'wtext wfront' }, ...words(look.front, frontNum)));
@@ -1377,7 +1385,7 @@ function renderReadout(snap, arb, share) {
     const name = look.names[c.w][c.side > 0 ? 0 : 1];
     const travel = travelText(c.fromRest * 1000);
     // what the rubber stops carry (under 5 N: not touching, as far as anyone can tell)
-    const stop = c.stops?.bump > 5 ? `bump ${kn(c.stops.bump)}` : c.stops?.droop > 5 ? `droop ${kn(c.stops.droop)}` : '';
+    const stop = c.stops?.bump > 5 ? tr('bump {0}', kn(c.stops.bump)) : c.stops?.droop > 5 ? tr('droop {0}', kn(c.stops.droop)) : '';
     // the squash has its own fixed, right-aligned place, so the loads line up too; the cell's text is as ever "175 kg, 9.4 mm"
     const tyre = c.airborne ? [h('span', { class: 'air' }, look.air)]
       : [`${force(c.tyre)}, `, h('span', { class: 'sq' }, `${(c.squash * 1000).toFixed(1)} mm`)];
@@ -1403,7 +1411,7 @@ function renderReadout(snap, arb, share) {
       h('thead', {}, h('tr', {}, h('th', {}, ''), ...look.heads.map(t => h('th', {}, t)))),
       h('tbody', {}, ...order.map(([w, side]) => row(snap.find(c => c.w === w && c.side === side))))),
     // the anti-roll bars at the left, the weight at the right end of the same line (under it when both do not fit)
-    h('p', { class: 'arbline' }, h('span', {}, `Anti-roll bars: front ${kn(arb.front)}, rear ${kn(arb.rear)}`), weight()));
+    h('p', { class: 'arbline' }, h('span', {}, tr('Anti-roll bars: front {0}, rear {1}', kn(arb.front), kn(arb.rear))), weight()));
 }
 
 /** Pin the 3D view to the top of the window while the page scrolls under it. */
@@ -1451,7 +1459,7 @@ window.addEventListener('resize', sizeView);
 /** The bar under the view: drag to make the view taller (never shorter than the default). */
 function resizeBar() {
   const bar = h('div', { class: 'vresize', role: 'separator', 'aria-orientation': 'horizontal',
-    title: 'Drag to resize the view. Double-click: back to the default size.' });
+    title: sentences(tr('Drag to resize the view.'), tr('Double-click: back to the default size.')) });
   bar.addEventListener('pointerdown', e => {
     if (e.button !== 0) return;
     e.preventDefault();
@@ -1476,21 +1484,26 @@ function showHelp(on) {
   help.hidden = !on;
   $('#helpbtn').setAttribute('aria-expanded', String(on));
   help.replaceChildren(
-    h('p', {}, 'Drag to turn the view, right-drag to move it, scroll to zoom, double-click to reset. Keys: W A S D turn the view, Q zooms out, E zooms in.'),
-    h('p', {}, 'The car weighs what it does in the game, with 46 litres of fuel and the driver and co-driver aboard '
-      + '(drawn where they sit), so it rests as low as it does there: heavier and lower than the car\'s own data says.'),
+    h('p', {}, sentences(tr('Drag to turn the view, right-drag to move it, scroll to zoom, double-click to reset.'),
+      tr('Keys: W A S D turn the view, Q zooms out, E zooms in.'))),
+    h('p', {}, tr("The car weighs what it does in the game, with 46 litres of fuel and the driver and co-driver aboard (drawn where they sit), so it rests as low as it does there: heavier and lower than the car's own data says.")),
     // press and lift is off in a replay, so there is no dot to grab
-    ...(S.replay ? [] : [h('p', {}, 'Grab a dot over a wheel, or anywhere on the dashed centre line, and drag to move the suspension.')]),
+    ...(S.replay ? [] : [h('p', {}, tr('Grab a dot over a wheel, or anywhere on the dashed centre line, and drag to move the suspension.'))]),
     // a drive loaded: what the view draws of it (ground lines, pedals, the two arrows), before the anti-roll bar's
     // line, which stays last in both modes (the panel's last line is the muted one)
     ...(S.replay ? [
-      h('p', {}, 'The lines in front of the car are the tracks of the front wheels. The lines behind the car are the tracks of the rear wheels.'),
-      h('p', {}, 'A track is blue where its wheel is in the air, and red where the wheel is on its bump stop. The timeline marks the same places.'),
-      h('p', {}, 'The two bars next to the car are the pedals: red is the brake, green is the throttle. A full bar is a pedal pressed all the way.'),
-      h('p', {}, 'Yellow arrow: the car\'s total acceleration, from braking or speeding up together with cornering. It points the way the tyres push the car. The number at its tip is its size in g.'),
-      h('p', {}, 'Blue arrow: the direction the car moves in. The number at its tip is the slide angle: the angle between where the car points and where it moves.'),
+      h('p', {}, sentences(tr('The lines in front of the car are the tracks of the front wheels.'),
+        tr('The lines behind the car are the tracks of the rear wheels.'))),
+      h('p', {}, sentences(tr('A track is blue where its wheel is in the air, and red where the wheel is on its bump stop.'),
+        tr('The timeline marks the same places.'))),
+      h('p', {}, sentences(tr('The two bars next to the car are the pedals: red is the brake, green is the throttle.'),
+        tr('A full bar is a pedal pressed all the way.'))),
+      h('p', {}, sentences(tr("Yellow arrow: the car's total acceleration, from braking or speeding up together with cornering."),
+        tr('It points the way the tyres push the car.'), tr('The number at its tip is its size in g.'))),
+      h('p', {}, sentences(tr('Blue arrow: the direction the car moves in.'),
+        tr('The number at its tip is the slide angle: the angle between where the car points and where it moves.'))),
     ] : []),
-    h('p', {}, 'The bold white U across each axle is its anti-roll bar.'));
+    h('p', {}, tr('The bold white U across each axle is its anti-roll bar.')));
 }
 
 function toggleHelp() {
@@ -1929,7 +1942,7 @@ async function loadDrive(d) {
   RL.progress = 0;
   renderReplayBar();
   try {
-    const parts = [];
+    const pieces = [];
     for (const [k, p] of d.parts.entries()) {
       const last = k === d.parts.length - 1;
       const bytes = await companion.telemetryRecords({ stretch: p.stretch, from: p.from, to: d.live && last ? undefined : p.to,
@@ -1937,9 +1950,9 @@ async function loadDrive(d) {
       if (run !== replayRun) return;
       done += bytes.byteLength;
       expect[k] = bytes.byteLength;
-      parts.push(columns(bytes));
+      pieces.push(columns(bytes));
     }
-    const cols = join(parts);
+    const cols = join(pieces);
     if (!cols.n) { // no records after all: as a drive that is gone, the list again
       RL.progress = null;
       openReplayList();
@@ -1986,7 +1999,7 @@ async function openDriveFile() {
     if (run !== replayRun) return;
     DF.loading = 0;
     if (drive.carModel !== S.game.replay.carModel) {
-      DF.error = `This drive was recorded with another car: ${drive.carModel}.`;
+      DF.error = tr('This drive was recorded with another car: {0}.', drive.carModel);
       renderReplayBar();
       return;
     }
@@ -1998,8 +2011,8 @@ async function openDriveFile() {
     DF.loading = 0;
     if (!(e instanceof DriveFileError)) console.warn('The drive file could not be read:', e);
     DF.error = e instanceof DriveFileError && e.code === 'newer'
-      ? 'This file was saved by a newer version of this page. Reload the page, then open the file again.'
-      : 'This file is not a saved drive.';
+      ? sentences(tr('This file was saved by a newer version of this page.'), tr('Reload the page, then open the file again.'))
+      : tr('This file is not a saved drive.');
     if (S.replay) { // a drive that cannot be shown: nothing of it stays
       S.replay = null;
       store.remove('replay').catch(() => {});
@@ -2023,7 +2036,7 @@ async function saveDrive() {
   try {
     if (typeof window.showSaveFilePicker === 'function') {
       const handle = await window.showSaveFilePicker({ suggestedName: driveFileName(drive),
-        types: [{ description: 'ACR Car Lab drive', accept: { 'application/octet-stream': [DRIVE_FILE_EXT] } }] });
+        types: [{ description: tr('ACR Car Lab drive'), accept: { 'application/octet-stream': [DRIVE_FILE_EXT] } }] });
       const file = await handle.createWritable();
       await file.write(encodeDrive(drive));
       await file.close();
@@ -2039,7 +2052,7 @@ async function saveDrive() {
     if (e?.name === 'AbortError') return; // the dialog was cancelled
     console.warn('The drive could not be saved:', e);
     if (S.replay !== R) return; // closed or replaced meanwhile: nothing to say on this page
-    DF.saveError = 'The drive could not be saved to that file.';
+    DF.saveError = tr('The drive could not be saved to that file.');
     showSaveError();
   }
 }
@@ -2050,7 +2063,7 @@ function showSaveError() {
   if (lines && S.replay) lines.replaceChildren(...replayLines().filter(Boolean));
 }
 
-const progressText = () => `Loading… ${Math.floor(100 * (RL.progress ?? 0))}%`;
+const progressText = () => tr('Loading… {0}%', Math.floor(100 * (RL.progress ?? 0)));
 
 /** m:ss.mmm */
 function clockText(s) {
@@ -2067,7 +2080,7 @@ function lengthText(s) {
 function checkText(c) {
   // said only when it does not fit (the springs off at standstill, or held at an end too often);
   // a setup that fits, or a run with nothing to check it against, says nothing
-  return c?.state === 'off' ? 'This is most likely not the setup you drove.' : '';
+  return c?.state === 'off' ? tr('This is most likely not the setup you drove.') : '';
 }
 
 /** The two lines under the timeline: what the run is drawn with and the check; an edited setup. */
@@ -2076,12 +2089,13 @@ function replayLines() {
   const tyres = S.data.compounds.find(c => c.id === S.compound)?.label ?? S.compound;
   const edited = changed(P(), S.current.values, S.current.base).size > 0;
   const check = checkText(R.check);
+  const drawn = sentences(tr('Drawn with the setup and tyres selected here: "{0}", {1}.', S.current.name, tyres), tr('Select what you drove in this run.'));
   return [
-    h('p', { class: 'replayline' },
-      `Drawn with the setup and tyres selected here: "${S.current.name}", ${tyres}. Select what you drove in this run.`,
-      ...(check ? [' ', h('span', { class: 'bad' }, check)] : [])),
+    // the check's sentence after it, a space between them as sentences puts it (none after a wide character)
+    h('p', { class: 'replayline' }, drawn,
+      ...(check ? [...(isWide(drawn.slice(-1)) ? [] : [' ']), h('span', { class: 'bad' }, check)] : [])),
     edited && h('p', { class: 'replayline need' },
-      'This is the recorded motion drawn with your edited setup, not a prediction of how the car would drive.'),
+      tr('This is the recorded motion drawn with your edited setup, not a prediction of how the car would drive.')),
     DF.saveError && h('p', { class: 'replayline bad' }, DF.saveError),
   ];
 }
@@ -2100,9 +2114,12 @@ function askReplayCars() {
 function replayList() {
   if (RL.progress !== null) return h('p', { class: 'replayline', id: 'replayprogress', role: 'status' }, progressText());
   if (RL.state === 'closed') return null;
-  if (RL.state === 'loading') return h('p', { class: 'replayline hint', role: 'status' }, 'Loading…');
-  if (RL.state === 'old') return h('p', { class: 'replayline bad' }, 'This companion app is too old for replays. Get the current one.');
-  if (RL.state === 'failed') return h('p', { class: 'replayline bad' }, 'The companion app could not hand over the drives. Try again, or restart the app.');
+  if (RL.state === 'loading') return h('p', { class: 'replayline hint', role: 'status' }, tr('Loading…'));
+  if (RL.state === 'old') return h('p', { class: 'replayline bad' }, sentences(tr('This companion app is too old for replays.'), tr('Get the current one.')));
+  if (RL.state === 'failed') {
+    return h('p', { class: 'replayline bad' },
+      sentences(tr('The companion app could not hand over the drives.'), tr('Try again, or restart the app.')));
+  }
   if (!RL.drives.length) {
     return h('p', { class: 'replayline hint' }, noDriveText(RL.keepSeconds));
   }
@@ -2112,9 +2129,9 @@ function replayList() {
     if (d.carModel !== S.game.replay.carModel) {
       // another car's run: listed, with its name, but it cannot be loaded here: a link to the page that can
       askReplayCars();
-      const parts = otherCarLine(d.carModel, RC.index, slug)
+      const pieces = otherCarLine(d.carModel, RC.index, slug)
         .map(p => p.slug ? h('a', { href: new URL(`${p.slug}/setups/`, SITE).href }, p.text) : p.text);
-      return h('li', { class: 'other' }, ...line, h('span', { class: 's' }, ...parts));
+      return h('li', { class: 'other' }, ...line, h('span', { class: 's' }, ...pieces));
     }
     return h('li', {}, h('button', { type: 'button', onclick: () => loadDrive(d) }, ...line));
   }));
@@ -2130,7 +2147,7 @@ function renderReplayBar() {
   if (!bar || !S.data || !S.game) return;
   stopStepRepeat(); // a held step button goes with the bar, and gets no pointerup
   if (!S.game?.replay) {
-    bar.replaceChildren(h('p', { class: 'replayline hint' }, 'Replay is not available for this car yet.'));
+    bar.replaceChildren(h('p', { class: 'replayline hint' }, tr('Replay is not available for this car yet.')));
     return;
   }
   const connected = COMPANION && S.comp.state === 'connected';
@@ -2138,24 +2155,25 @@ function renderReplayBar() {
   const focused = bar.contains(document.activeElement) ? document.activeElement.id : null;
   const R = S.replay;
   if (!R) {
-    const openFile = h('button', { type: 'button', class: 'pushbtn', id: 'replay-openfile', onclick: openDriveFile }, 'Open a drive file…');
+    const openFile = h('button', { type: 'button', class: 'pushbtn', id: 'replay-openfile', onclick: openDriveFile }, tr('Open a drive file…'));
     // about the file: being read, or why it was not opened
-    const fileLine = DF.loading && DF.loading === replayRun ? h('p', { class: 'replayline hint', role: 'status' }, 'Loading…')
+    const fileLine = DF.loading && DF.loading === replayRun ? h('p', { class: 'replayline hint', role: 'status' }, tr('Loading…'))
       : DF.error ? h('p', { class: 'replayline bad' }, DF.error) : null;
     bar.replaceChildren(
       h('div', { class: 'replayrow' },
         ...(connected ? [h('button', { type: 'button', class: 'pushbtn', id: 'replay-open', 'aria-expanded': String(RL.state !== 'closed'),
-          onclick: toggleReplayList }, 'Replay a drive')] : []),
+          onclick: toggleReplayList }, tr('Replay a drive'))] : []),
         openFile),
-      ...(connected ? [] : [h('p', { class: 'replayline hint' }, 'Replay a drive from the game: needs the companion app connected.')]),
+      ...(connected ? [] : [h('p', { class: 'replayline hint' }, tr('Replay a drive from the game: needs the companion app connected.'))]),
       ...[fileLine].filter(Boolean),
       ...[connected && replayList()].filter(Boolean));
   } else {
-    const speed = h('select', { id: 'replay-speed', 'aria-label': 'Speed', title: 'Speed (- slower, + faster)',
+    const speed = h('select', { id: 'replay-speed', 'aria-label': tr('Speed'), title: tr('Speed (- slower, + faster)'),
       onchange: e => setReplaySpeed(Number(e.target.value)) },
       ...REPLAY_SPEEDS.map(s => h('option', { value: s, selected: s === R.speed }, `${s}×`)));
-    const timeline = h('canvas', { id: 'replaytl', tabindex: 0, 'aria-label': 'Timeline. Click or drag to set the time. Scroll to zoom.',
-      title: 'Click or drag to set the time. Scroll to zoom.' });
+    const timeline = h('canvas', { id: 'replaytl', tabindex: 0,
+      'aria-label': sentences(tr('Timeline.'), tr('Click or drag to set the time.'), tr('Scroll to zoom.')),
+      title: sentences(tr('Click or drag to set the time.'), tr('Scroll to zoom.')) });
     // the right button drags the zoomed span; what the drag started from is kept in RP, so a rebuilt bar loses nothing
     timeline.addEventListener('pointerdown', e => {
       if (RP.tlDrag && !RP.tlDrag.el.isConnected) RP.tlDrag = null; // left over from a bar that was replaced
@@ -2186,34 +2204,37 @@ function renderReplayBar() {
     bar.replaceChildren(
       h('div', { class: 'replayctl' },
         h('div', { class: 'replayrow' },
-          skipButton(-REPLAY_SKIP_S, '−2 s', 'replay-skipback', 'Back 2 seconds (Ctrl+Left arrow)'),
-          stepButton(-1, '|◀', 'replay-back', 'Back one sample (Left arrow; Shift: 0.1 s)'),
+          skipButton(-REPLAY_SKIP_S, '−2 s', 'replay-skipback', tr('Back 2 seconds (Ctrl+Left arrow)')),
+          stepButton(-1, '|◀', 'replay-back', tr('Back one sample (Left arrow; Shift: 0.1 s)')),
           h('button', { type: 'button', class: 'pushbtn', id: 'replay-rev', onclick: () => togglePlay(-1) }),
           h('button', { type: 'button', class: 'pushbtn', id: 'replay-play', onclick: () => togglePlay(1) }),
-          stepButton(1, '▶|', 'replay-fwd', 'Forward one sample (Right arrow; Shift: 0.1 s)'),
-          skipButton(REPLAY_SKIP_S, '+2 s', 'replay-skipfwd', 'Forward 2 seconds (Ctrl+Right arrow)'),
+          stepButton(1, '▶|', 'replay-fwd', tr('Forward one sample (Right arrow; Shift: 0.1 s)')),
+          skipButton(REPLAY_SKIP_S, '+2 s', 'replay-skipfwd', tr('Forward 2 seconds (Ctrl+Right arrow)')),
           speed,
           h('span', { class: 'replaytime', id: 'replaytime' }),
           connected
             ? h('button', { type: 'button', class: 'linkbtn', id: 'replay-stage', 'aria-expanded': String(RL.state !== 'closed'),
-              title: 'Replay another drive', onclick: toggleReplayList }, `${R.drive.track} ▾`)
+              title: tr('Replay another drive'), onclick: toggleReplayList }, `${R.drive.track} ▾`)
             : h('span', { class: 'replaystage' }, R.drive.track),
-          ...(distanceText(R.lengthM) ? [h('span', { class: 'replaylen', id: 'replay-length', title: 'Length of this drive' }, distanceText(R.lengthM))] : []),
-          h('button', { type: 'button', class: 'linkbtn', id: 'replay-save', title: 'Save this drive to a file', onclick: saveDrive }, 'Save to a file…'),
-          h('button', { type: 'button', class: 'linkbtn', id: 'replay-close', title: 'Close this drive',
-            onclick: closeReplay }, 'Close')),
+          ...(distanceText(R.lengthM) ? [h('span', { class: 'replaylen', id: 'replay-length', title: tr('Length of this drive') }, distanceText(R.lengthM))] : []),
+          h('button', { type: 'button', class: 'linkbtn', id: 'replay-save', title: tr('Save this drive to a file'), onclick: saveDrive }, tr('Save to a file…')),
+          h('button', { type: 'button', class: 'linkbtn', id: 'replay-close', title: tr('Close this drive'),
+            onclick: closeReplay }, tr('Close'))),
         timeline),
       h('div', { id: 'replaylines' }, ...replayLines().filter(Boolean)),
       ...[connected && replayList()].filter(Boolean),
       h('button', { type: 'button', class: 'helpbtn', id: 'replay-helpbtn', 'aria-expanded': String(RP.help),
-        'aria-controls': 'replay-help', 'aria-label': 'What the timeline shows', onclick: toggleReplayHelp }, '?'),
+        'aria-controls': 'replay-help', 'aria-label': tr('What the timeline shows'), onclick: toggleReplayHelp }, '?'),
       h('div', { class: 'simhelp', id: 'replay-help', hidden: !RP.help },
-        h('p', {}, 'The timeline is the whole drive, from start to end. The vertical line is the time shown now.'),
-        h('p', {}, 'Grey shape: how far the suspension is pressed in, for the wheel that is pressed in the most. Higher means further in.'),
-        h('p', {}, h('span', { class: 'swatch air' }), 'Along the top: a wheel is in the air.'),
-        h('p', {}, h('span', { class: 'swatch bump' }), 'Along the bottom: a wheel is on its bump stop, with the setup selected here.'),
-        h('p', {}, h('span', { class: 'swatch slide' }), 'Orange: the best slides of the drive, the same as on the map. The Slides checkbox on the map turns them on.'),
-        h('p', {}, 'Scroll over the timeline to zoom in and out. Shift and scroll moves it, and so does a drag with the right mouse button.')));
+        h('p', {}, sentences(tr('The timeline is the whole drive, from start to end.'), tr('The vertical line is the time shown now.'))),
+        h('p', {}, sentences(tr('Grey shape: how far the suspension is pressed in, for the wheel that is pressed in the most.'),
+          tr('Higher means further in.'))),
+        h('p', {}, h('span', { class: 'swatch air' }), tr('Along the top: a wheel is in the air.')),
+        h('p', {}, h('span', { class: 'swatch bump' }), tr('Along the bottom: a wheel is on its bump stop, with the setup selected here.')),
+        h('p', {}, h('span', { class: 'swatch slide' }), sentences(tr('Orange: the best slides of the drive, the same as on the map.'),
+          tr('The Slides checkbox on the map turns them on.'))),
+        h('p', {}, sentences(tr('Scroll over the timeline to zoom in and out.'),
+          tr('Shift and scroll moves it, and so does a drag with the right mouse button.')))));
 
     updateReplayControls();
   }
@@ -2252,19 +2273,30 @@ function toggleReplayHelp() {
   sizeView(); // the box can change the panel's height
 }
 
+// the play buttons' words, looked up once (playLabels): the language never changes while the page is open
+let playWords = null;
+/** The two play buttons, [id, direction, arrow, the label as Space's, the other label], and the label of pause. */
+function playLabels() {
+  if (!playWords) {
+    playWords = { pause: tr('Pause (Space)'), buttons: [['replay-rev', -1, '◀', tr('Play backwards (Space)'), tr('Play backwards (Shift+Space)')],
+      ['replay-play', 1, '▶', tr('Play (Space)'), tr('Play (Shift+Space)')]] };
+  }
+  return playWords;
+}
+
 /** The play buttons, the time and the timeline, as the run is now. Nothing is rebuilt. */
 function updateReplayControls() {
   const R = S.replay;
   if (!R) return;
   // the button of the direction set is Space's: it plays, or pauses while playing; the other one
   // plays that way (Shift+Space). The direction set is the pressed one, also while paused.
-  for (const [id, dir, arrow, play, other] of [['replay-rev', -1, '◀', 'Play backwards (Space)', 'Play backwards (Shift+Space)'],
-    ['replay-play', 1, '▶', 'Play (Space)', 'Play (Shift+Space)']]) {
+  const words = playLabels();
+  for (const [id, dir, arrow, play, other] of words.buttons) {
     const button = document.getElementById(id);
     if (!button) continue;
     const set = R.dir === dir;
     const pause = R.playing && set;
-    const label = pause ? 'Pause (Space)' : set ? play : other;
+    const label = pause ? words.pause : set ? play : other;
     if (button.title !== label) {
       button.textContent = pause ? '❚❚' : arrow;
       button.title = label;
@@ -2772,11 +2804,22 @@ function longText(v) {
   const r = Number(v.toFixed(2));
   return r === 0 ? '0.00' : signed(r, 2);
 }
+// the last lateral g latText gave, in hundredths with the side's sign, and its text: looked up again only when it changed
+const latLast = { c: null, text: '' };
 /** Lateral g as shown: two decimals and the side the car turns to, a plain 0.00 under 0.005. */
 function latText(v) {
   const c = Math.round(Math.abs(v) * 100);
-  return c === 0 ? '0.00' : `${(c / 100).toFixed(2)} ${v > 0 ? 'L' : 'R'}`;
+  if (c === 0) return '0.00';
+  const signedC = v > 0 ? c : -c;
+  if (latLast.c !== signedC) {
+    latLast.c = signedC;
+    latLast.text = v > 0 ? tr('{0} L', (c / 100).toFixed(2)) : tr('{0} R', (c / 100).toFixed(2));
+  }
+  return latLast.text;
 }
+
+// The words and numbers drawn on the charts' canvases: the page's sans-serif, with the fonts app.css gives Japanese
+const CANVAS_FONT = '10px -apple-system, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif';
 
 // ------------------------------------------------------------------ the g-g chart
 //
@@ -2867,7 +2910,7 @@ function drawGG() {
   ctx.stroke();
   const k = Math.min(W, H) / 2 / edge;
   ctx.fillStyle = col('--muted-text');
-  ctx.font = '10px -apple-system, "Segoe UI", sans-serif';
+  ctx.font = CANVAS_FONT;
   for (let g = 0.5; g <= edge + 1e-9; g += 0.5) {
     ctx.beginPath();
     ctx.arc(W / 2, H / 2, g * k, 0, 2 * Math.PI);
@@ -2894,7 +2937,7 @@ function setGGSize(big, keep = true) {
   if (!box || !btn) return;
   if (big && document.getElementById('replayslidebox')?.classList.contains('big')) setSlideSize(false, keep);
   box.classList.toggle('big', big);
-  const label = big ? 'Make the chart smaller' : 'Make the chart bigger';
+  const label = big ? tr('Make the chart smaller') : tr('Make the chart bigger');
   btn.textContent = big ? '−' : '+';
   btn.title = label;
   btn.setAttribute('aria-label', label);
@@ -2957,6 +3000,14 @@ function clearSlide() {
   drawSlide();
 }
 
+// the sideways chart's words under its base line, looked up once (turnWords)
+let turnWordsSeen = null;
+/** [left turn, right turn, left, right] in the language in force: the long words, and the short ones for a narrow chart. */
+function turnWords() {
+  if (!turnWordsSeen) turnWordsSeen = [tr('Left turn'), tr('Right turn'), tr('Left'), tr('Right')];
+  return turnWordsSeen;
+}
+
 /** The sideways chart, at the moment last drawn. Does nothing while the box is hidden. */
 function drawSlide() {
   const c = document.getElementById('replayslide'), sl = RP.slide, R = S.replay;
@@ -3008,7 +3059,7 @@ function drawSlide() {
   ctx.moveTo(0, cy); ctx.lineTo(W, cy);
   ctx.stroke();
   ctx.fillStyle = col('--muted-text');
-  ctx.font = '10px -apple-system, "Segoe UI", sans-serif';
+  ctx.font = CANVAS_FONT;
   const ring = slideRing(edge);
   for (let v = ring; v <= edge + 1e-9; v += ring) {
     ctx.beginPath();
@@ -3033,10 +3084,12 @@ function drawSlide() {
     ctx.fillText(text, cx - sin * d, cy - Math.cos(a * Math.PI / 180) * d);
   }
   // under the base line: a slide in a left turn is on the left; shorter words when the long ones would come
-  // nearer than 6 px to the car's triangle (it reaches 4 px each side of the middle)
+  // nearer than 6 px to the car's triangle (it reaches 4 px each side of the middle), measured as they are drawn,
+  // in the language in force
   ctx.textBaseline = 'alphabetic';
-  const wide = Math.max(ctx.measureText('Left turn').width, ctx.measureText('Right turn').width) > cx - 14;
-  const names = wide ? ['Left', 'Right'] : ['Left turn', 'Right turn'];
+  const [leftTurn, rightTurn, left, right] = turnWords();
+  const wide = Math.max(ctx.measureText(leftTurn).width, ctx.measureText(rightTurn).width) > cx - 14;
+  const names = wide ? [left, right] : [leftTurn, rightTurn];
   ctx.fillStyle = col('--muted-text');
   ctx.textAlign = 'left';
   ctx.fillText(names[0], 4, H - 3);
@@ -3069,7 +3122,7 @@ function setSlideSize(big, keep = true) {
   if (!box || !btn) return;
   if (big && document.getElementById('replayggbox')?.classList.contains('big')) setGGSize(false, keep);
   box.classList.toggle('big', big);
-  const label = big ? 'Make the chart smaller' : 'Make the chart bigger';
+  const label = big ? tr('Make the chart smaller') : tr('Make the chart bigger');
   btn.textContent = big ? '−' : '+';
   btn.title = label;
   btn.setAttribute('aria-label', label);
@@ -3121,12 +3174,12 @@ function fillSlideList(cols) {
   const list = document.getElementById('slidelist');
   if (!list) return;
   const best = slides(cols, Infinity);
-  list.replaceChildren(h('div', { class: 'slidelisthead' }, 'Slides'),
+  list.replaceChildren(h('div', { class: 'slidelisthead' }, tr('Slides')),
     ...(best.length ? best.map((s, k) => {
       const [place, start, score] = slideRowTexts(k, cols.t[s.from] - cols.t[0], s.score);
-      return h('button', { type: 'button', class: 'sliderow', title: 'Jump to the start of this slide', onclick: () => { trackEvent('setups-slide-jump'); jumpToSlide(cols.t[s.from]); } },
+      return h('button', { type: 'button', class: 'sliderow', title: tr('Jump to the start of this slide'), onclick: () => { trackEvent('setups-slide-jump'); jumpToSlide(cols.t[s.from]); } },
         h('span', { class: 'place' }, place), h('span', {}, start), h('span', { class: 'score' }, score));
-    }) : [h('div', { class: 'slidenone' }, 'No slides in this drive.')]));
+    }) : [h('div', { class: 'slidenone' }, tr('No slides in this drive.'))]));
 }
 
 /** A row of the list: the replay time goes to time t, within the drive, as a click on the map's line does.
@@ -3254,41 +3307,44 @@ function layout() {
           h('div', { class: 'panel viewpanel' },
             // the canvas and what is drawn over it; the replay's row under it, in the same panel
             h('div', { class: 'viewstage' },
-              h('canvas', { id: 'view', 'aria-label': 'The running gear in 3D. Drag to turn, right-drag to move the view, scroll or pinch to zoom, double-click to reset.' }),
+              h('canvas', { id: 'view', 'aria-label': sentences(tr('The running gear in 3D.'),
+                tr('Drag to turn, right-drag to move the view, scroll or pinch to zoom, double-click to reset.')) }),
               h('div', { class: 'viewctl' },
                 h('div', { class: 'viewrow' },
                   ...['three', 'front', 'side', 'top'].map(v => h('button', { type: 'button', onclick: () => view.setView(v) },
-                    { three: '3D', front: 'Front', side: 'Side', top: 'Top' }[v])),
-                  h('label', { class: 'exag' }, h('input', { type: 'checkbox', id: 'exag', onchange: e => { view.exaggerate = e.target.checked ? 10 : 1; view.draw(); } }), 'Angles ×10'),
-                  h('label', { class: 'exag', title: 'Keep the 3D view at the top of the window while the page scrolls' },
+                    { three: '3D', front: tr('Front'), side: tr('Side'), top: tr('Top') }[v])),
+                  h('label', { class: 'exag' }, h('input', { type: 'checkbox', id: 'exag', onchange: e => { view.exaggerate = e.target.checked ? 10 : 1; view.draw(); } }), tr('Angles ×10')),
+                  h('label', { class: 'exag', title: tr('Keep the 3D view at the top of the window while the page scrolls') },
                     h('input', { type: 'checkbox', id: 'float', checked: true,
-                      onchange: e => setFloat(e.target.checked) }), 'Float'),
+                      onchange: e => setFloat(e.target.checked) }), tr('Float')),
                   h('label', { class: 'exag' },
                     h('input', { type: 'checkbox', id: 'units', onchange: () => renderReadout(...lastReadout) }), 'kN'),
                   h('label', { class: 'exag', id: 'dampbox', hidden: true },
                     h('input', { type: 'checkbox', id: 'nodamp', onchange: e => {
                       if (SIM.sim) { SIM.sim.dampers = !e.target.checked; SIM.dirty = true; }
-                    } }), 'Dampers off')),
+                    } }), tr('Dampers off'))),
                 // the map of the line driven around the car, while a run is loaded
                 h('div', { class: 'replaymapbox', id: 'replaymapbox', hidden: true },
-                  h('canvas', { class: 'replaymap', id: 'replaymap', role: 'img', 'aria-label': 'Map of the driven line around the car' }),
+                  h('canvas', { class: 'replaymap', id: 'replaymap', role: 'img', 'aria-label': tr('Map of the driven line around the car') }),
                   h('div', { class: 'mapchecks' },
-                    h('label', { class: 'mapcolwrap', id: 'mapcolwrap', title: 'Red: the car slows down. Green: it speeds up.' },
+                    h('label', { class: 'mapcolwrap', id: 'mapcolwrap', title: sentences(tr('Red: the car slows down.'), tr('Green: it speeds up.')) },
                       h('input', { type: 'checkbox', id: 'mapcol', checked: localStorage.getItem(MAPCOL_KEY) !== '0',
-                        onchange: e => { localStorage.setItem(MAPCOL_KEY, e.target.checked ? '1' : '0'); drawMap(); } }), 'Colours'),
-                    h('label', { class: 'mapcolwrap', id: 'mapslidewrap', title: 'Orange edge: the best slides of the drive. The stronger the colour, the higher the slide\'s score.' },
+                        onchange: e => { localStorage.setItem(MAPCOL_KEY, e.target.checked ? '1' : '0'); drawMap(); } }), tr('Colours')),
+                    h('label', { class: 'mapcolwrap', id: 'mapslidewrap',
+                      title: sentences(tr('Orange edge: the best slides of the drive.'), tr("The stronger the colour, the higher the slide's score.")) },
                       h('input', { type: 'checkbox', id: 'mapslides', checked: localStorage.getItem(MAPSLIDES_KEY) === '1',
-                        onchange: e => { localStorage.setItem(MAPSLIDES_KEY, e.target.checked ? '1' : '0'); drawMap(); drawTimeline(); if (e.target.checked) trackEvent('setups-map-slides-on'); } }), 'Slides')),
+                        onchange: e => { localStorage.setItem(MAPSLIDES_KEY, e.target.checked ? '1' : '0'); drawMap(); drawTimeline(); if (e.target.checked) trackEvent('setups-map-slides-on'); } }), tr('Slides'))),
                   h('button', { type: 'button', class: 'minihelp', id: 'map-helpbtn', 'aria-expanded': 'false',
-                    'aria-controls': 'map-help', 'aria-label': 'What the map shows', onclick: () => toggleBoxHelp('map-helpbtn', 'map-help') }, '?'),
+                    'aria-controls': 'map-help', 'aria-label': tr('What the map shows'), onclick: () => toggleBoxHelp('map-helpbtn', 'map-help') }, '?'),
                   h('div', { class: 'boxhelp', id: 'map-help', hidden: true },
-                    h('p', {}, 'Map colours: red where the car slows down, green where it speeds up.'),
-                    h('p', {}, 'Orange edge on the line: the best slides of the drive, 7 at most. The stronger the colour, the higher that slide\'s score.'),
-                    h('p', {}, 'Slides: this checkbox shows or hides the orange edge.'),
-                    h('p', {}, 'Click the line on the map to jump to that place.'),
-                    h('p', {}, 'Scroll over the map to zoom in and out.'),
-                    h('p', {}, 'Drag with the right mouse button to move the map.'),
-                    h('p', {}, 'Double-click an empty place on the map to put the car back in the middle.')))),
+                    h('p', {}, tr('Map colours: red where the car slows down, green where it speeds up.')),
+                    h('p', {}, sentences(tr('Orange edge on the line: the best slides of the drive, 7 at most.'),
+                      tr("The stronger the colour, the higher that slide's score."))),
+                    h('p', {}, tr('Slides: this checkbox shows or hides the orange edge.')),
+                    h('p', {}, tr('Click the line on the map to jump to that place.')),
+                    h('p', {}, tr('Scroll over the map to zoom in and out.')),
+                    h('p', {}, tr('Drag with the right mouse button to move the map.')),
+                    h('p', {}, tr('Double-click an empty place on the map to put the car back in the middle.'))))),
               // the display and simulation options, bottom right, in one column with what stands
               // above them: the warnings about the setup, then gear, speed and revs while a run is loaded
               // round 60: the two charts in one column at the left edge, the G chart over the sideways chart. Each box has
@@ -3296,90 +3352,100 @@ function layout() {
               // the g-g chart: a small box, a header over the canvas
               h('div', { class: 'replayboxes', id: 'replayboxes' },
               h('button', { type: 'button', class: 'charttab', id: 'ggtab', hidden: true, 'aria-expanded': 'false', 'aria-controls': 'replayggbox',
-                title: 'Show the G chart', 'aria-label': 'Show the G chart', onclick: () => { setChartOpen('gg', true); trackEvent('setups-gchart-on'); } },
-                h('span', { class: 'sign' }, '▸'), ' G chart'),
+                title: tr('Show the G chart'), 'aria-label': tr('Show the G chart'), onclick: () => { setChartOpen('gg', true); trackEvent('setups-gchart-on'); } },
+                h('span', { class: 'sign' }, '▸'), ' ' + tr('G chart')),
               h('div', { class: 'replayggbox', id: 'replayggbox', hidden: true },
                 h('button', { type: 'button', class: 'chartstrip', id: 'ggstrip', 'aria-expanded': 'true', 'aria-controls': 'replayggbox',
-                  title: 'Hide the G chart', 'aria-label': 'Hide the G chart', onclick: () => setChartOpen('gg', false) }, '◂'),
+                  title: tr('Hide the G chart'), 'aria-label': tr('Hide the G chart'), onclick: () => setChartOpen('gg', false) }, '◂'),
                 h('div', { class: 'ggbar' },
                   h('label', {}, h('input', { type: 'checkbox', id: 'ggwhole', checked: localStorage.getItem(GG_WHOLE_KEY) !== 'hidden',
                     onchange: e => {
                       localStorage.setItem(GG_WHOLE_KEY, e.target.checked ? 'shown' : 'hidden');
                       if (RP.gg) RP.gg.cloudStale = true;
                       drawGG();
-                    } }), 'Whole drive'),
+                    } }), tr('Whole drive')),
                   h('span', { class: 'ggright' },
                     h('button', { type: 'button', class: 'minihelp', id: 'gg-helpbtn', 'aria-expanded': 'false',
-                      'aria-controls': 'gg-help', 'aria-label': 'What the G chart shows', onclick: () => toggleBoxHelp('gg-helpbtn', 'gg-help') }, '?'),
+                      'aria-controls': 'gg-help', 'aria-label': tr('What the G chart shows'), onclick: () => toggleBoxHelp('gg-helpbtn', 'gg-help') }, '?'),
                     h('button', { type: 'button', class: 'ggsize', id: 'ggsize', onclick: () => setGGSize(!$('#replayggbox').classList.contains('big')) }))),
-                h('canvas', { class: 'replaygg', id: 'replaygg', role: 'img', title: 'Sideways g across, forward g up (braking is down). Double-click to clear.',
-                  'aria-label': 'G-G chart of the part of the drive played so far' }),
+                h('canvas', { class: 'replaygg', id: 'replaygg', role: 'img',
+                  title: sentences(tr('Sideways g across, forward g up (braking is down).'), tr('Double-click to clear.')),
+                  'aria-label': tr('G-G chart of the part of the drive played so far') }),
                 h('div', { class: 'boxhelp', id: 'gg-help', hidden: true },
-                  h('p', {}, 'The chart shows the g on the car. Left and right is sideways g, up is speeding up, down is braking.'),
-                  h('p', {}, 'Double-click the G chart to clear the part you have played.'))),
+                  h('p', {}, sentences(tr('The chart shows the g on the car.'),
+                    tr('Left and right is sideways g, up is speeding up, down is braking.'))),
+                  h('p', {}, tr('Double-click the G chart to clear the part you have played.')))),
               // the sideways chart: the same kind of box, under the G chart's
               h('button', { type: 'button', class: 'charttab', id: 'slidetab', hidden: true, 'aria-expanded': 'false', 'aria-controls': 'replayslidebox',
-                title: 'Show the sideways chart', 'aria-label': 'Show the sideways chart', onclick: () => { setChartOpen('slide', true); trackEvent('setups-sideways-chart-on'); } },
-                h('span', { class: 'sign' }, '▸'), ' Sideways chart'),
+                title: tr('Show the sideways chart'), 'aria-label': tr('Show the sideways chart'), onclick: () => { setChartOpen('slide', true); trackEvent('setups-sideways-chart-on'); } },
+                h('span', { class: 'sign' }, '▸'), ' ' + tr('Sideways chart')),
               h('div', { class: 'replayslidebox', id: 'replayslidebox', hidden: true },
                 h('button', { type: 'button', class: 'chartstrip', id: 'slidestrip', 'aria-expanded': 'true', 'aria-controls': 'replayslidebox',
-                  title: 'Hide the sideways chart', 'aria-label': 'Hide the sideways chart', onclick: () => setChartOpen('slide', false) }, '◂'),
+                  title: tr('Hide the sideways chart'), 'aria-label': tr('Hide the sideways chart'), onclick: () => setChartOpen('slide', false) }, '◂'),
                 h('div', { class: 'ggbar' },
                   h('label', {}, h('input', { type: 'checkbox', id: 'slidewhole', checked: localStorage.getItem(SLIDE_WHOLE_KEY) !== 'hidden',
                     onchange: e => {
                       localStorage.setItem(SLIDE_WHOLE_KEY, e.target.checked ? 'shown' : 'hidden');
                       if (RP.slide) RP.slide.cloudStale = true;
                       drawSlide();
-                    } }), 'Whole drive'),
+                    } }), tr('Whole drive')),
                   h('span', { class: 'ggright' },
                     h('button', { type: 'button', class: 'minihelp', id: 'slide-helpbtn', 'aria-expanded': 'false',
-                      'aria-controls': 'slide-help', 'aria-label': 'What the sideways chart shows', onclick: () => toggleBoxHelp('slide-helpbtn', 'slide-help') }, '?'),
+                      'aria-controls': 'slide-help', 'aria-label': tr('What the sideways chart shows'), onclick: () => toggleBoxHelp('slide-helpbtn', 'slide-help') }, '?'),
                     h('button', { type: 'button', class: 'ggsize', id: 'slidesize', onclick: () => setSlideSize(!$('#replayslidebox').classList.contains('big')) }))),
                 h('canvas', { class: 'replayslide', id: 'replayslide', role: 'img',
-                  title: 'Slides in left turns are on the left, in right turns on the right. Double-click to clear.',
-                  'aria-label': 'Sideways chart of the part of the drive played so far' }),
-                h('div', { class: 'slidescore', id: 'slidescore' }, 'Sideways score: ', h('span', { id: 'slidescoreval' }, '–'),
+                  title: sentences(tr('Slides in left turns are on the left, in right turns on the right.'), tr('Double-click to clear.')),
+                  'aria-label': tr('Sideways chart of the part of the drive played so far') }),
+                h('div', { class: 'slidescore', id: 'slidescore' }, ...withNodes(tr('Sideways score: {0}'), h('span', { id: 'slidescoreval' }, '–')),
                   h('button', { type: 'button', class: 'ggsize', id: 'slidelistbtn', 'aria-controls': 'slidelist', 'aria-expanded': 'false',
-                    'aria-label': 'List of the slides', title: 'List of the slides', onclick: () => { const open = $('#slidelist').hidden; setSlideList(open); if (open) trackEvent('setups-slide-list-open'); } }, '▸')),
+                    'aria-label': tr('List of the slides'), title: tr('List of the slides'), onclick: () => { const open = $('#slidelist').hidden; setSlideList(open); if (open) trackEvent('setups-slide-list-open'); } }, '▸')),
                 // the list of the slides, to the right of the box (filled by fillSlideList)
                 h('div', { class: 'slidelist', id: 'slidelist', hidden: true }),
                 h('div', { class: 'boxhelp', id: 'slide-help', hidden: true },
-                  h('p', {}, 'The triangle at the bottom is the car. The dot moves away from it when the car slides: to the left in a left turn, to the right in a right turn. The dot\'s angle from the middle line is the slide angle, and its distance from the triangle is how fast the car moves sideways, in km/h.'),
-                  h('p', {}, 'Sideways score: one number for the whole drive. Every slide adds to it: the bigger the slide angle and the higher the speed, the more it adds. A smooth slide counts in full: the angle goes up once and comes down once. If the angle goes up and down more than that, the slide loses part of its score. A slide counts when its angle is over 5° for at least 0.3 s. A slide that ends with the car stopped scores nothing.'),
-                  h('p', {}, 'The arrow next to the score opens the list of all the slides of the drive, the best first. Click a slide to jump to its start.'),
-                  h('p', {}, 'Double-click the sideways chart to clear the part you have played.')))),
+                  h('p', {}, sentences(tr('The triangle at the bottom is the car.'),
+                    tr('The dot moves away from it when the car slides: to the left in a left turn, to the right in a right turn.'),
+                    tr("The dot's angle from the middle line is the slide angle, and its distance from the triangle is how fast the car moves sideways, in km/h."))),
+                  h('p', {}, sentences(tr('Sideways score: one number for the whole drive.'),
+                    tr('Every slide adds to it: the bigger the slide angle and the higher the speed, the more it adds.'),
+                    tr('A smooth slide counts in full: the angle goes up once and comes down once.'),
+                    tr('If the angle goes up and down more than that, the slide loses part of its score.'),
+                    tr('A slide counts when its angle is over 5° for at least 0.3 s.'),
+                    tr('A slide that ends with the car stopped scores nothing.'))),
+                  h('p', {}, sentences(tr('The arrow next to the score opens the list of all the slides of the drive, the best first.'),
+                    tr('Click a slide to jump to its start.'))),
+                  h('p', {}, tr('Double-click the sideways chart to clear the part you have played.'))))),
               h('div', { class: 'viewctl viewopts' },
                 h('div', { class: 'warnbox', id: 'warnbox', hidden: true, role: 'status' }),
                 h('div', { class: 'replaydash', id: 'replaydash', hidden: true },
-                  ...[['gear', 'Gear'], ['speed', 'Speed'], ['revs', 'Revs'], ['long', 'Long g'], ['lat', 'Lat g']].map(([name, label]) =>
+                  ...[['gear', tr('Gear')], ['speed', tr('Speed')], ['revs', tr('Revs')], ['long', tr('Long g')], ['lat', tr('Lat g')]].map(([name, label]) =>
                     h('div', {}, h('span', {}, label), h('span', { class: 'v', id: `replaydash-${name}` })))),
                 h('div', { class: 'viewrow' },
                   h('label', { class: 'exag', id: 'pedalwrap', hidden: true,
-                    title: 'The brake and throttle pedals as two bars next to the car, while a drive is played' },
+                    title: tr('The brake and throttle pedals as two bars next to the car, while a drive is played') },
                     h('input', { type: 'checkbox', id: 'pedalbox', checked: localStorage.getItem(PEDAL_KEY) !== 'hidden',
                       onchange: e => {
                         localStorage.setItem(PEDAL_KEY, e.target.checked ? 'shown' : 'hidden');
                         RP.dirty = true; // the next frame draws the moment again, also while paused
-                      } }), 'Pedals'),
+                      } }), tr('Pedals')),
                   h('label', { class: 'exag weld', id: 'weldbox', hidden: true },
-                    h('input', { type: 'checkbox', id: 'weld' }), 'Wheels welded'),
+                    h('input', { type: 'checkbox', id: 'weld' }), tr('Wheels welded')),
                   h('label', { class: 'exag' },
-                    h('input', { type: 'checkbox', id: 'boxes', onchange: e => { view.showBoxes = e.target.checked; view.draw(); } }), 'Collision boxes'),
+                    h('input', { type: 'checkbox', id: 'boxes', onchange: e => { view.showBoxes = e.target.checked; view.draw(); } }), tr('Collision boxes')),
                   h('label', { class: 'exag' },
-                    h('input', { type: 'checkbox', id: 'tyres', checked: true, onchange: e => { view.showTyres = e.target.checked; view.draw(); } }), 'Tyres'),
+                    h('input', { type: 'checkbox', id: 'tyres', checked: true, onchange: e => { view.showTyres = e.target.checked; view.draw(); } }), tr('Tyres')),
                   // the tank, engine and gearbox boxes and their pictograms; kept; view.draw() redraws the scene it holds,
                   // so the picture is right at once in press and lift and in a replay, playing or paused
-                  h('label', { class: 'exag', title: 'The engine, the gearbox and the fuel tank' },
+                  h('label', { class: 'exag', title: tr('The engine, the gearbox and the fuel tank') },
                     h('input', { type: 'checkbox', id: 'parts', checked: localStorage.getItem(PARTS_KEY) !== 'hidden',
                       onchange: e => {
                         localStorage.setItem(PARTS_KEY, e.target.checked ? 'shown' : 'hidden');
                         view.showParts = e.target.checked;
                         view.draw();
-                      } }), 'Heavy parts'),
+                      } }), tr('Heavy parts')),
                   // round 60: the 3D view's help at the end of the row; its panel above the row, right edges level
                   h('div', { class: 'simhelp', id: 'simhelp', hidden: true }),
                   h('button', { type: 'button', class: 'helpbtn', id: 'helpbtn', hidden: true, 'aria-expanded': 'false',
-                    'aria-controls': 'simhelp', 'aria-label': 'How the 3D view works', onclick: toggleHelp }, '?'))),
+                    'aria-controls': 'simhelp', 'aria-label': tr('How the 3D view works'), onclick: toggleHelp }, '?'))),
               h('div', { class: 'viewempty', id: 'viewempty' }),
               // the table of values; its collapse button, ? and panel are beside it, not in it, because renderReadout replaces
               // its children at every drawn moment (setReadoutOpen gives the button its sign and words)
@@ -3387,7 +3453,7 @@ function layout() {
                 h('div', { class: 'readout', id: 'readout', hidden: true }),
                 h('button', { type: 'button', class: 'readfold', id: 'readout-fold', 'aria-controls': 'readout', onclick: () => setReadoutOpen(!readoutOpen) }),
                 h('button', { type: 'button', class: 'minihelp', id: 'readout-helpbtn', 'aria-expanded': 'false',
-                  'aria-controls': 'readout-help', 'aria-label': 'What the table shows', onclick: () => toggleBoxHelp('readout-helpbtn', 'readout-help') }, '?'),
+                  'aria-controls': 'readout-help', 'aria-label': tr('What the table shows'), onclick: () => toggleBoxHelp('readout-helpbtn', 'readout-help') }, '?'),
                 h('div', { class: 'boxhelp', id: 'readout-help', hidden: true }))),
             h('div', { class: 'replaybar', id: 'replaybar' }),
             resizeBar())),

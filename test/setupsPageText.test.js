@@ -847,3 +847,196 @@ test('in another language: the refused clipboard\'s line is Share setup\'s by it
   fns.forgetShareFallback();
   assert.equal(S.saved, '保存しました。');
 }));
+
+// ------------------------------------------------------------------ round 88: the 3D view, the table over it and the replay
+
+/** An element that keeps what is set on it, for the functions that set texts on elements they look up. */
+const keeper = () => {
+  const e = { attrs: {}, kids: null, textContent: '', title: '', classes: {} };
+  e.setAttribute = (k, v) => { e.attrs[k] = String(v); };
+  e.getAttribute = k => e.attrs[k] ?? null;
+  e.replaceChildren = (...k) => { e.kids = k; };
+  e.classList = { toggle: (c, on) => { e.classes[c] = on; }, contains: c => Boolean(e.classes[c]) };
+  return e;
+};
+/** Elements by id, made as they are asked for. */
+const keepers = () => {
+  const els = {};
+  return { els, get: id => (els[id] ??= keeper()) };
+};
+
+/**
+ * `code` of page.js run with `given` names, the i18n functions, and every other free name a stand-in that is
+ * anything (callable, any property is itself): for the functions that reach for many of the page's parts, of
+ * which a test looks at a few. Returns what `ret` evaluates to.
+ */
+function scoped(code, given, ret) {
+  const any = new Proxy(function () {}, {
+    get: (t, k) => (k === Symbol.toPrimitive ? () => '' : k === 'then' ? undefined : k === Symbol.iterator ? function* () {} : k === 'length' ? 0 : any),
+    apply: () => any, construct: () => any, set: () => true,
+  });
+  const names = { h, ...Object.fromEntries(I18N.map(n => [n, i18n[n]])), ...given };
+  const scope = new Proxy(names, {
+    has: (t, k) => typeof k === 'string' && (k in t || !(k in globalThis)),
+    get: (t, k) => (k in t ? t[k] : k === Symbol.unscopables ? undefined : any),
+    set: (t, k, v) => { t[k] = v; return true; },
+  });
+  return new Function('scope', `with (scope) {\n${code}\nreturn (${ret});\n}`)(scope);
+}
+
+const TABLE_WORDS = {
+  'Front left': 'フロント左', 'Front right': 'フロント右', 'Rear left': 'リア左', 'Rear right': 'リア右',
+  Suspension: 'サスペンション', Spring: 'スプリング', 'Tyre: load, squash': 'タイヤ：荷重、つぶれ量', Stops: 'ストッパー',
+  'in the air': '浮いている', 'bump {0}': 'バンプ {0}', 'droop {0}': 'ドループ {0}', 'rear {0}': 'リア {0}', '{0} front': '{0} フロント',
+  "Share of the car's weight on the front tyres.": '前の割合。', 'The thin mark is the share at rest.': '印は静止時。',
+  'Anti-roll bars: front {0}, rear {1}': 'ARB：前 {0}、後 {1}',
+};
+
+test('in another language: the numbers table\'s row names, heads, a wheel at rest, in the air and on a stop, the weight line', () => withTable(TABLE_WORDS, async () => {
+  const rest = readoutView(await readoutRun(readoutS({ front: { bump: { compression: 0.002, share: 0.3 } } })));
+  assert.deepEqual(rest.heads, ['', 'サスペンション', 'スプリング', 'タイヤ：荷重、つぶれ量', 'ストッパー']);
+  assert.deepEqual(rest.rows.map(r => r[0]), ['フロント左', 'フロント右', 'リア左', 'リア右']);
+  assert.deepEqual(rest.rows[0], ['フロント左', '0 mm', '316 kg', '351 kg, 9.4 mm', 'バンプ 95 kg [onstop]'], 'at rest, on its bump stop');
+  assert.deepEqual(rest.rows[2], ['リア左', '0 mm', '234 kg', '269 kg, 9.4 mm', '— [dim]']);
+  assert.equal(rest.arb, 'ARB：前 0 kg、後 0 kg');
+  assert.deepEqual(rest.weight, ['リア  43%', ' 57% フロント']);
+  assert.equal(rest.title, '前の割合。印は静止時。', 'no space after a Japanese sentence');
+  // the widths from the translated words, counted with charUnits (a wide character is two): Spring's column holds
+  // スプリング (10) at most, the tyre's its head (22), Stops' ドループ 00.00 kN (17); each with its 2ch of gap
+  assert.deepEqual(rest.widths, ['width:10ch', 'width:calc(10ch + 90px)', 'width:12ch', 'width:24ch', 'width:19ch']);
+  // a replay: a wheel in the air, one on its droop stop, no share
+  const air = [corner('front', 1, { airborne: true, tyre: 0 }), corner('front', -1, { droop: 800 }), corner('rear', 1), corner('rear', -1)];
+  const played = readoutView(await readoutRun(readoutS({ replay: { check: { state: 'fits' } } }), [air, { front: 0, rear: 0 }, null], { kN: true }));
+  assert.deepEqual(played.rows.slice(0, 2), [['フロント左', '0 mm', '1.50 kN', '浮いている', '— [dim]'], ['フロント右', '0 mm', '1.50 kN', '1.80 kN, 9.4 mm', 'ドループ 0.80 kN [onstop]']]);
+  assert.deepEqual(played.weight, ['リア   —', '  — フロント'], 'the words outside the number fields');
+  assert.deepEqual(played.widths, rest.widths, 'the same widths in kN, in a replay');
+}));
+
+test('in another language: no cell of the numbers table is cut, and no value makes a column wider', () => withTable(TABLE_WORDS, async () => {
+  const draw = await readoutPage();
+  const draws = [];
+  for (const kN of [false, true]) {
+    for (const snap of manyMoments()) draws.push(draw(readoutS(), [snap, { front: snap[0].force, rear: -snap[3].tyre }, 0.5], { kN }));
+  }
+  const widths = new Set(draws.map(d => JSON.stringify(readoutView(d).widths)));
+  assert.equal(widths.size, 1, 'one set of widths for every draw');
+  const least = JSON.parse([...widths][0]).map(w => Number(w.match(/^width:(\d+)ch$/)?.[1]));
+  for (const { kids } of draws) {
+    const table = kids.find(k => k.tag === 'table');
+    for (const [i, head] of table.kids.find(k => k.tag === 'thead').kids[0].kids.entries()) {
+      if (i >= 2) assert.ok(await cellUnits(head) + 2 <= least[i], `head ${text(head)}`);
+    }
+    for (const row of table.kids.find(k => k.tag === 'tbody').kids) {
+      for (const i of [2, 3, 4]) assert.ok(await cellUnits(row.kids[i]) + 2 <= least[i], `${text(row.kids[i])} in ${least[i]}ch`);
+    }
+  }
+}));
+
+test('in another language: the table\'s and the 3D view\'s help panels, their sentences joined as Japanese writes them', () => withTable({
+  'In a replay the game recorded two of these values: how far each spring is compressed, and the load on each tyre.': '記録値。',
+  'The rest is worked out from them with the setup selected here: the travel from rest, the spring force, the stops and the anti-roll bars.': '残りは計算。',
+  'They are right only with the setup you drove.': '走ったセットアップでのみ正しい。',
+  'Suspension: how far the wheel has moved from where it rests.': 'サスペンション：動き。',
+  '+ means compressed, − means extended.': '+ は縮み。',
+  'Drag to turn the view, right-drag to move it, scroll to zoom, double-click to reset.': 'ドラッグで回転。',
+  'Keys: W A S D turn the view, Q zooms out, E zooms in.': 'キー：W A S D。',
+  'Blue arrow: the direction the car moves in.': '青の矢印：進む方向。',
+}, () => {
+  const p = keepers();
+  scoped(`let readoutHelpMode = null;\n${body('readoutHelpLines')}\n${body('syncReadoutHelp')}`, { S: { replay: {} }, $: sel => p.get(sel.slice(1)) }, 'syncReadoutHelp()');
+  const lines = p.els['readout-help'].kids.map(text);
+  assert.deepEqual(lines.slice(0, 3), ['記録値。', '残りは計算。走ったセットアップでのみ正しい。', 'サスペンション：動き。+ は縮み。']);
+  assert.equal(lines[3], 'The bar next to the number: where the wheel is in its whole travel, droop stop on the left, bump stop on the right. The bright line is the wheel now, the thin mark is where it rests.',
+    'a line the table does not have stays English, its sentences joined with a space');
+  scoped(body('showHelp'), { S: { replay: {} }, $: sel => p.get(sel.slice(1)) }, 'showHelp(true)');
+  const view = p.els.simhelp.kids.map(text);
+  assert.equal(view[0], 'ドラッグで回転。キー：W A S D。');
+  assert.equal(view.find(l => l.startsWith('青')), "青の矢印：進む方向。The number at its tip is the slide angle: the angle between where the car points and where it moves.");
+}));
+
+test('in another language: the replay\'s line with the check\'s span after it, no space after a Japanese sentence', () => {
+  const lines = check => scoped(`${body('checkText')}\n${body('replayLines')}`, {
+    S: { replay: { check: { state: check } }, data: { compounds: [{ id: 'G', label: 'Gravel Hard' }] }, compound: 'G', current: { name: 'N', values: {}, base: {} } },
+    DF: { saveError: '' }, P: () => [], changed: () => new Set() }, 'replayLines()')[0];
+  const english = lines('off');
+  assert.deepEqual(english.kids.map(k => (typeof k === 'object' ? ser(k) : k)),
+    ['Drawn with the setup and tyres selected here: "N", Gravel Hard. Select what you drove in this run.', ' ', '<span.bad>This is most likely not the setup you drove.</span>']);
+  return withTable({
+    'Drawn with the setup and tyres selected here: "{0}", {1}.': '「{0}」、{1}で描画。',
+    'Select what you drove in this run.': '走ったものを選択。',
+    'This is most likely not the setup you drove.': 'おそらく違うセットアップ。',
+  }, () => {
+    assert.deepEqual(lines('off').kids.map(k => (typeof k === 'object' ? ser(k) : k)), ['「N」、Gravel Hardで描画。走ったものを選択。', '<span.bad>おそらく違うセットアップ。</span>']);
+    assert.deepEqual(lines('fits').kids, ['「N」、Gravel Hardで描画。走ったものを選択。']);
+  });
+});
+
+test('in another language: the dash\'s lateral g as {0} L and {0} R, looked up again only when it changed', () => withTable({
+  '{0} L': '左 {0}', '{0} R': '右 {0}',
+}, () => {
+  const latText = scoped(`${constant('latLast')}${body('latText')}`, {}, 'latText');
+  assert.deepEqual([0.64, 0.64, -0.64, 0.004, 1.2345, -0.004].map(latText), ['左 0.64', '左 0.64', '右 0.64', '0.00', '左 1.23', '0.00']);
+}));
+
+test('in another language: the play buttons\' and the size buttons\' labels picked by the state, the table\'s fold', () => withTable({
+  'Pause (Space)': '一時停止（Space）', 'Play (Space)': '再生（Space）', 'Play (Shift+Space)': '再生（Shift+Space）',
+  'Play backwards (Space)': '逆再生（Space）', 'Play backwards (Shift+Space)': '逆再生（Shift+Space）',
+  'Make the chart smaller': '小さく', 'Make the chart bigger': '大きく', 'Hide the table': '表を隠す', 'Show the table': '表を表示',
+}, () => {
+  const labels = (playing, dir) => {
+    const p = keepers();
+    scoped(`let playWords = null;\n${body('playLabels')}\n${body('updateReplayControls')}`, {
+      document: { getElementById: p.get }, S: { replay: { dir, playing, time: 0, cols: { t: [0] }, replay: { duration: 1 } } }, RP: {} }, 'updateReplayControls()');
+    return [p.els['replay-rev'].title, p.els['replay-play'].title, p.els['replay-play'].attrs['aria-label']];
+  };
+  assert.deepEqual(labels(false, 1), ['逆再生（Shift+Space）', '再生（Space）', '再生（Space）']);
+  assert.deepEqual(labels(true, 1), ['逆再生（Shift+Space）', '一時停止（Space）', '一時停止（Space）']);
+  assert.deepEqual(labels(true, -1), ['一時停止（Space）', '再生（Shift+Space）', '再生（Shift+Space）']);
+  const p = keepers();
+  scoped(`${body('setGGSize')}\n${body('setSlideSize')}`, { document: { getElementById: p.get }, localStorage: { setItem() {} } }, 'setGGSize(true)');
+  assert.deepEqual([p.els.ggsize.title, p.els.ggsize.attrs['aria-label']], ['小さく', '小さく']);
+  scoped(body('setReadoutOpen'), { document: { getElementById: p.get }, localStorage: { setItem() {} }, readoutOpen: true }, 'setReadoutOpen(false)');
+  assert.deepEqual([p.els['readout-fold'].title, p.els['readout-fold'].attrs['aria-label']], ['表を表示', '表を表示']);
+}));
+
+/** drawSlide on a chart W px wide: the words drawn under its base line, measured 6 px per unit of charUnits. */
+async function slideWordsDrawn(W) {
+  const { charUnits } = await import('../js/svg.js');
+  const drawn = [];
+  const ctx = new Proxy({}, {
+    get: (t, k) => (k === 'measureText' ? s => ({ width: 6 * charUnits(s) }) : k === 'fillText' ? (s, x, y) => drawn.push([s, t.textAlign, t.font]) : k in t ? t[k] : () => {}),
+    set: (t, k, v) => { t[k] = v; return true; },
+  });
+  const canvas = { clientWidth: W, clientHeight: 150, width: W, height: 150, offsetParent: {}, getContext: () => ctx };
+  scoped(`let turnWordsSeen = null;\n${constant('CANVAS_FONT')}${body('turnWords')}\n${body('drawSlide')}`, {
+    document: { getElementById: id => (id === 'replayslide' ? canvas : null), createElement: () => ({ getContext: () => ctx }) }, window: { devicePixelRatio: 1 },
+    getComputedStyle: () => ({ getPropertyValue: () => '' }), RP: { slide: { pts: { side: [0], ahead: [1] }, seen: [0], index: 0, W, H: 150, edge: 20, score: null } },
+    S: { replay: { cols: {} } }, slideXY: () => [1, 1], slideAt: () => ({}), slideRing: () => 10 }, 'drawSlide()');
+  return drawn.filter(([, align]) => align === 'left' || align === 'right');
+}
+
+test('in another language: the sideways chart measures the translated words, and draws them in the font that has them', () => withTable({
+  'Left turn': '左側のコーナー', 'Right turn': '右側のコーナー', Left: '左', Right: '右',
+}, async () => {
+  // 左側のコーナー is 14 units, 84 px here: whole beside a chart 200 px wide (half of it 100 px, less the car's 14 px),
+  // the short words beside one of 180 px (76 px), where the English words (60 px) would still fit
+  assert.deepEqual((await slideWordsDrawn(200)).map(([s, align]) => [s, align]), [['左側のコーナー', 'left'], ['右側のコーナー', 'right']]);
+  assert.deepEqual((await slideWordsDrawn(180)).map(([s, align]) => [s, align]), [['左', 'left'], ['右', 'right']]);
+  const font = (await slideWordsDrawn(200))[0][2];
+  assert.match(font, /"Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif$/);
+}));
+
+test('the sideways chart in English measures its own words the same way', async () => {
+  // Left turn is 9 units, 54 px: whole at 150 px (75 - 14 = 61), short at 120 px (60 - 14 = 46)
+  assert.deepEqual((await slideWordsDrawn(150)).map(([s]) => s), ['Left turn', 'Right turn']);
+  assert.deepEqual((await slideWordsDrawn(120)).map(([s]) => s), ['Left', 'Right']);
+  assert.deepEqual((await slideWordsDrawn(180)).map(([s]) => s), ['Left turn', 'Right turn']);
+});
+
+test('the press and lift words over the 3D view take a font constant with the Japanese fonts before the generic family', () => {
+  const v3 = readFileSync(new URL('../js/setups/view3d.js', import.meta.url), 'utf8');
+  assert.ok(v3.includes(`\nconst WORD_FONT = '12px "SF Mono",Menlo,Consolas,"Hiragino Sans","Yu Gothic UI","Meiryo",monospace';\n`));
+  const lift = v3.slice(v3.indexOf('ctx.font = WORD_FONT;'));
+  assert.ok(lift.length > 0 && lift.indexOf("tr('press {0} N ({1} kg)'") > 0 && lift.indexOf("tr('press {0} N ({1} kg)'") < 300, 'set just before the words are drawn');
+  assert.equal([...v3.matchAll(/ctx\.font = /g)].length, 2, 'the other font draws numbers only');
+});

@@ -723,6 +723,9 @@ Rules for wrapping texts:
   counts a character above U+2E7F as two (`charUnits()` in `js/svg.js`): Japanese characters are
   about twice as wide as Latin ones. A font stack written in JavaScript gets the same Japanese
   fonts as `app.css` (`"Hiragino Sans","Yu Gothic UI","Meiryo"` before `sans-serif`).
+- Text drawn on a canvas takes its font from one constant with those fonts (`CANVAS_FONT` in
+  `js/setups/page.js`, `WORD_FONT` in `js/setups/view3d.js`), and a choice made by a text's width
+  (the sideways chart's long or short words) measures the translated text.
 - Dates and times get their locale from `dateLocale()` in `js/i18n.js`: `undefined` while the texts
   are English (the browser's own, as before), else the language in force.
 - `test/i18n.test.js` walks `js/app.js` and every module it imports (not `js/setups/`) and fails

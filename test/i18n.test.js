@@ -1311,6 +1311,7 @@ const SETUPS_NOT_VISITOR_TEXT = new Map([
   ['{0}: no solution (residual {1})', 'thrown programming error'],
   ['{0} (other side)', 'internal joint name'],
   ['Length {0} is not a whole number of {1}-byte records', 'thrown programming error'],
+  ['12px "SF Mono",Menlo,Consolas,"Hiragino Sans","Yu Gothic UI","Meiryo",monospace', 'canvas font names'],
 ]);
 
 /** The Setups tab's modules this net covers: every module under js/setups/ but the page itself, which is next. */

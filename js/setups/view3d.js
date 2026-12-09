@@ -9,6 +9,9 @@ import { tr } from '../i18n.js';
 import { Corner, add, len, rotation, scale, sub } from './kinematics.js';
 
 const TAU = Math.PI * 2;
+// the press and lift words drawn over the view (with their numbers): monospace, with the fonts app.css gives Japanese
+// before the generic family, as a monospace font has no Japanese characters
+const WORD_FONT = '12px "SF Mono",Menlo,Consolas,"Hiragino Sans","Yu Gothic UI","Meiryo",monospace';
 const rotate = (R, v) => [R[0][0] * v[0] + R[0][1] * v[1] + R[0][2] * v[2], R[1][0] * v[0] + R[1][1] * v[1] + R[1][2] * v[2],
   R[2][0] * v[0] + R[2][1] * v[1] + R[2][2] * v[2]];
 const VIEWS = {
@@ -474,7 +477,7 @@ export class View3D {
     ctx.lineTo(tip[0] - 10 * Math.cos(ang - 0.4), tip[1] - 10 * Math.sin(ang - 0.4));
     ctx.lineTo(tip[0] - 10 * Math.cos(ang + 0.4), tip[1] - 10 * Math.sin(ang + 0.4));
     ctx.closePath(); ctx.fillStyle = colours.mark; ctx.fill();
-    ctx.font = '12px "SF Mono",Menlo,Consolas,monospace';
+    ctx.font = WORD_FONT;
     const N = Math.round(Math.abs(F)), kg = Math.round(Math.abs(F) / 9.81);
     ctx.fillText(F < 0 ? tr('press {0} N ({1} kg)', N, kg) : tr('lift {0} N ({1} kg)', N, kg), p[0] + 12, p[1] - 10);
   }
