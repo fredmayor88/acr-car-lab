@@ -14,6 +14,7 @@ import '../sitefooter.js';
 import { markSeen as markNewsSeen } from '../news.js';
 import { onThemeChange } from '../theme.js';
 import { Axle, WEIGHT_WINDOW_S, frontShare, frontShareAround, travelBar } from './derived.js';
+import { charUnits } from '../svg.js';
 import { ORBIT_KEYS, View3D, layout as viewLayout } from './view3d.js';
 import { AxleSim, BodySim } from './dynamics.js';
 import { Corner } from './kinematics.js';
@@ -1271,15 +1272,49 @@ function travelText(d) {
   return Math.abs(d) < 0.5 ? '0 mm' : `${signed(d)} mm`;
 }
 
-/** The two texts on each side of the weight bar, from the share of the weight on the front tyres (frontShare): the
+/** The two numbers on each side of the weight bar, from the share of the weight on the front tyres (frontShare): the
  *  rear's before the bar, the front's after it, so each number sits at the end of the bar it belongs to. Whole percents
- *  that add up to 100 (the front's rounded, the rear's 100 minus it), each number in a field of three characters,
- *  right-aligned, so the bar does not move as they change: 0.584 gives "rear  42%" and " 58% front". No share (null):
- *  a dash in each field. */
+ *  that add up to 100 (the front's rounded, the rear's 100 minus it), each number in a field of three characters before
+ *  its %: 0.584 gives " 42%" and " 58%". No share (null): a dash in each field, "  —". Each goes into a field of its own
+ *  beside the bar, with its word (rear, front) outside the field (readoutWords). */
 function shareTexts(share) {
-  if (!Number.isFinite(share)) return ['rear   —', '  — front'];
+  if (!Number.isFinite(share)) return ['  —', '  —'];
   const front = Math.round(100 * share);
-  return [`rear ${String(100 - front).padStart(3)}%`, `${String(front).padStart(3)}% front`];
+  return [`${String(100 - front).padStart(3)}%`, `${String(front).padStart(3)}%`];
+}
+
+// the tyre's squash: a place of its own this many ch wide (app.css .simtable .sq), so the loads before it line up
+const SQUASH_CH = 7;
+// what readoutWords worked out, once: the language never changes while the page is open
+let readoutLook = null;
+
+/**
+ * The words of the table of values and the widths of its columns, worked out the first time the table is drawn, not at
+ * every moment drawn. A column of values is at least as wide as the longest text it can hold, its head included, and 2ch
+ * of gap before it, counted with charUnits (a wide character is two); so a value that changes, or a wheel that leaves
+ * the ground or touches a stop, never makes a column wider, whichever unit is shown. The table is laid out by the browser
+ * (app.css .simtable): these widths are its columns' least, and a text that needs more, a long row name or head, gets it,
+ * never cut. The names column starts at 10ch ("Front right" and room before the numbers); the Suspension column holds
+ * 2ch of gap, the number's field (7ch, app.css .tnum), 1ch and the bar (90px, app.css .tbar). The words beside the
+ * weight bar are pieces with null where the number's field goes.
+ */
+function readoutWords() {
+  if (readoutLook) return readoutLook;
+  // the longest force in each unit: 12.00 kN (no corner holds 100 kN), 1223 kg
+  const forces = ['00.00 kN', '0000 kg'];
+  const heads = ['Suspension', 'Spring', 'Tyre: load, squash', 'Stops'];
+  const air = 'in the air';
+  const widest = texts => Math.max(...texts.map(charUnits));
+  const column = units => `${units + 2}ch`;
+  return readoutLook = {
+    heads, air,
+    names: { front: ['Front left', 'Front right'], rear: ['Rear left', 'Rear right'] },
+    rear: ['rear ', null], front: [null, ' front'],
+    widths: ['10ch', 'calc(10ch + 90px)', column(widest([heads[1], ...forces])),
+      // the load, its comma and the squash's place; or the words of a wheel in the air
+      column(Math.max(widest([heads[2], air]), ...forces.map(f => charUnits(`${f}, `) + SQUASH_CH))),
+      column(widest([heads[3], ...forces.flatMap(f => [`bump ${f}`, `droop ${f}`])]))],
+  };
 }
 
 /** The table of values: snap the four corners and arb the anti-roll bars' forces (none: the car at rest on the selected
@@ -1291,6 +1326,7 @@ function renderReadout(snap, arb, share) {
   if (!S.measures) { box.hidden = true; return; }
   box.hidden = false;
   syncReadoutHelp();
+  const look = readoutWords();
   // a tyre's load with the car standing on the selected setup: the sprung load and the wheel's own weight
   const restTyre = w => S.axles[w].load + S.axles[w].unsprungMass * 9.81;
   if (!snap) {
@@ -1326,22 +1362,24 @@ function renderReadout(snap, arb, share) {
   // The share now is the one given (a replay's average over WEIGHT_WINDOW_S), or else the corners' own
   const weight = () => {
     const now = share === undefined ? frontShare(snap) : share, rest = frontShare(['front', 'front', 'rear', 'rear'].map(w => ({ w, tyre: restTyre(w) })));
-    const [rearText, frontText] = shareTexts(now);
+    const [rearNum, frontNum] = shareTexts(now);
+    // a word and the number's field: the field where the word's pieces have null
+    const words = (pieces, num) => pieces.map(p => p ?? h('span', { class: 'wnum' }, num));
     const tip = "Share of the car's weight on the front tyres. The thin mark is the share at rest.";
-    return h('span', { class: 'wshare' }, h('span', { class: 'wtext wrear' }, rearText),
+    return h('span', { class: 'wshare' }, h('span', { class: 'wtext wrear' }, ...words(look.rear, rearNum)),
       h('span', { class: 'wbar', role: 'img', title: tip, 'aria-label': tip },
         ...(rest === null ? [] : [h('span', { class: 'trest', style: `left:${at(rest)}` })]),
         ...(now === null ? [] : [h('span', { class: 'tnow', style: `left:clamp(1px, ${at(now)}, calc(100% - 1px))` })])),
-      h('span', { class: 'wtext wfront' }, frontText));
+      h('span', { class: 'wtext wfront' }, ...words(look.front, frontNum)));
   };
   const row = c => {
     // +x is the car's left (z forward, y up, seen through this projection): side +1 is the left
-    const name = `${c.w === 'front' ? 'Front' : 'Rear'} ${c.side > 0 ? 'left' : 'right'}`;
+    const name = look.names[c.w][c.side > 0 ? 0 : 1];
     const travel = travelText(c.fromRest * 1000);
     // what the rubber stops carry (under 5 N: not touching, as far as anyone can tell)
     const stop = c.stops?.bump > 5 ? `bump ${kn(c.stops.bump)}` : c.stops?.droop > 5 ? `droop ${kn(c.stops.droop)}` : '';
     // the squash has its own fixed, right-aligned place, so the loads line up too; the cell's text is as ever "175 kg, 9.4 mm"
-    const tyre = c.airborne ? [h('span', { class: 'air' }, 'in the air')]
+    const tyre = c.airborne ? [h('span', { class: 'air' }, look.air)]
       : [`${force(c.tyre)}, `, h('span', { class: 'sq' }, `${(c.squash * 1000).toFixed(1)} mm`)];
     // the Suspension cell: the number right-aligned in its own field, so the bars all start at the same place
     return h('tr', {}, h('th', {}, name), h('td', {}, h('span', { class: 'tnum' }, travel), bar(c)), h('td', {}, force(c.force)),
@@ -1354,16 +1392,15 @@ function renderReadout(snap, arb, share) {
   box.classList.toggle('offsetup', Boolean(warn));
   // collapsed: one short line, room for the button (outside the box), the word, and the warning whenever there is one
   if (!readoutOpen) {
-    box.replaceChildren(h('div', { class: 'readbar' }, h('span', {}, 'Suspension'), ...(warn ? [h('span', { class: 'readwarn bad' }, warn)] : [])));
+    box.replaceChildren(h('div', { class: 'readbar' }, h('span', {}, look.heads[0]), ...(warn ? [h('span', { class: 'readwarn bad' }, warn)] : [])));
     return;
   }
   box.replaceChildren(...(warn ? [h('p', { class: 'readwarn bad' }, warn)] : []),
     h('table', { class: 'simtable' },
-      // fixed widths, wide enough for the longest texts ("+100 mm" and its bar, "12.00 kN", "12.00 kN, 50.0 mm",
-      // "droop 11.66 kN"), so the panel keeps its size as the numbers change. The names: "Front right" and room before the
-      // numbers. The Suspension column: 2ch of gap, the number's field (7ch), 1ch, the bar (90px; app.css .tbar)
-      h('colgroup', {}, ...['10ch', 'calc(10ch + 90px)', '10ch', '20ch', '16ch'].map(w => h('col', { style: `width:${w}` }))),
-      h('thead', {}, h('tr', {}, h('th', {}, ''), h('th', {}, 'Suspension'), h('th', {}, 'Spring'), h('th', {}, 'Tyre: load, squash'), h('th', {}, 'Stops'))),
+      // each column at least as wide as its longest text can be (readoutWords), so the panel keeps its size as the
+      // numbers change; wider where a name or a head needs it
+      h('colgroup', {}, ...look.widths.map(w => h('col', { style: `width:${w}` }))),
+      h('thead', {}, h('tr', {}, h('th', {}, ''), ...look.heads.map(t => h('th', {}, t)))),
       h('tbody', {}, ...order.map(([w, side]) => row(snap.find(c => c.w === w && c.side === side))))),
     // the anti-roll bars at the left, the weight at the right end of the same line (under it when both do not fit)
     h('p', { class: 'arbline' }, h('span', {}, `Anti-roll bars: front ${kn(arb.front)}, rear ${kn(arb.rear)}`), weight()));

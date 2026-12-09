@@ -523,6 +523,222 @@ test('the boot error: the message of what failed, after the tab\'s own words', a
   assert.deepEqual(shown.map(ser), ['<p.bad>The Setups tab could not start: setups-data/x.json: 404</p>']);
 });
 
+// ------------------------------------------------------------------ the numbers table over the 3D view
+
+/** A top-level function or binding of page.js when the page has it, else nothing: the harnesses below run on the
+ *  code before and after the table's layout changed (round 88), which moved some of its parts into helpers. */
+const optional = (...names) => names.map(name => (new RegExp(`\\nfunction ${name}\\(`).test(src) ? `${body(name)}\n`
+  : new RegExp(`\\nconst ${name} = `).test(src) ? constant(name)
+    : src.match(new RegExp(`\\nlet ${name} = [^\\n]*;\\n`))?.[0].slice(1) ?? '')).join('');
+
+/** The page's state for the table: two axles of 3100 N and 2300 N, a rest travel of 0, the stops given per axle. */
+const readoutS = ({ front = {}, rear = {}, replay = null } = {}) => {
+  const axle = load => ({ load, unsprungMass: 35, stopTravels: () => ({ droopEnd: -0.1, droop: -0.08, bump: 0.08, bumpEnd: 0.1 }) });
+  const M = m => ({ squash: 0.0094, m: { travel: 0, bump: null, droop: null, ...m } });
+  return { measures: { front: M(front), rear: M(rear) }, axles: { front: axle(3100), rear: axle(2300) }, replay };
+};
+
+/** One page's renderReadout on stand-ins, to draw as often as wanted: -> draw(S, args, opts) -> the box's children and
+ *  the classes it toggled. `kN`: the kN box ticked; `open`: the table open (else its collapsed bar); `warn`: the
+ *  check's sentence. What the page keeps between draws (lastReadout, what readoutWords worked out) it keeps here. */
+async function readoutPage() {
+  const { frontShare, travelBar } = await import('../js/setups/derived.js');
+  const { charUnits } = await import('../js/svg.js');
+  let kids = null;
+  let classes = {};
+  let now = {};
+  const box = { hidden: true, classList: { toggle: (c, on) => { classes[c] = on; } }, replaceChildren: (...k) => { kids = k; } };
+  const $ = sel => (sel === '#readout' ? box : sel === '#units' ? { checked: now.kN } : null);
+  const draw = run(['$', 'h', 'travelBar', 'frontShare', 'checkText', 'syncReadoutHelp', 'signed', 'charUnits'],
+    [$, h, travelBar, frontShare, () => now.warn, () => {}, signed, charUnits],
+    `let lastReadout = [];\nlet S, readoutOpen;\n${optional('readoutLook', 'SQUASH_CH', 'readoutWords')}${body('travelText')}\n`
+    + `${body('shareTexts')}\n${body('renderReadout')}\n`
+    + 'return (s, open, args) => { S = s; readoutOpen = open; renderReadout(...args); };');
+  return (S, args = [], { kN = false, open = true, warn = '' } = {}) => {
+    now = { kN, warn };
+    kids = null;
+    classes = {};
+    draw(S, open, args);
+    return { kids, classes };
+  };
+}
+
+/** renderReadout drawn once, on a page of its own. */
+const readoutRun = async (S, args, opts) => (await readoutPage())(S, args, opts);
+
+/** What the table shows, whatever elements hold it: the warning, the columns' widths, the heads, each row's name and
+ *  cells (the stops cell with its class), the anti-roll bars' text, the weight's two texts and its bar's marks. */
+function readoutView({ kids }) {
+  const table = kids.find(k => k.tag === 'table');
+  if (!table) return { bar: kids.map(k => [k.attrs.class, ...k.kids.map(text)]) };
+  const part = tag => table.kids.find(k => k.tag === tag);
+  const line = kids.find(k => k.attrs.class === 'arbline');
+  const [rear, bar, front] = line.kids[1].kids;
+  return {
+    warn: kids.filter(k => k.attrs.class === 'readwarn bad').map(text),
+    widths: part('colgroup').kids.map(c => c.attrs.style),
+    heads: part('thead').kids[0].kids.map(text),
+    rows: part('tbody').kids.map(r => r.kids.map((c, i) => (i === 4 ? `${text(c)} [${c.attrs.class}]` : text(c)))),
+    bars: part('tbody').kids.map(r => find(r.kids[1], n => n.attrs?.class?.startsWith('t') && n.tag === 'span' && n.attrs.style)
+      .map(n => `${n.attrs.class} ${n.attrs.style}`).join('; ')),
+    arb: text(line.kids[0]),
+    weight: [text(rear), text(front)],
+    marks: bar.kids.map(k => `${k.attrs.class} ${k.attrs.style}`),
+    title: bar.attrs.title,
+  };
+}
+
+const WIDTHS = ['width:10ch', 'width:calc(10ch + 90px)', 'width:10ch', 'width:20ch', 'width:16ch'];
+const HEADS = ['', 'Suspension', 'Spring', 'Tyre: load, squash', 'Stops'];
+const WEIGHT_TIP = "Share of the car's weight on the front tyres. The thin mark is the share at rest.";
+/** One corner as the simulation or a replay gives it. */
+const corner = (w, side, { fromRest = 0, force = 1500, tyre = 1800, squash = 0.0094, bump = 0, droop = 0, airborne } = {}) =>
+  ({ w, side, fromRest, force, tyre, squash, stops: { bump, droop }, ...(airborne === undefined ? {} : { airborne }) });
+
+test('renderReadout: the table at rest, in kg and in kN, with an axle on its bump stop and one topped out', async () => {
+  const rest = readoutView(await readoutRun(readoutS()));
+  assert.deepEqual(rest, {
+    warn: [], widths: WIDTHS, heads: HEADS,
+    rows: [['Front left', '0 mm', '316 kg', '351 kg, 9.4 mm', '— [dim]'], ['Front right', '0 mm', '316 kg', '351 kg, 9.4 mm', '— [dim]'],
+      ['Rear left', '0 mm', '234 kg', '269 kg, 9.4 mm', '— [dim]'], ['Rear right', '0 mm', '234 kg', '269 kg, 9.4 mm', '— [dim]']],
+    bars: Array(4).fill('tzone droopzone left:0.0%;width:10.0%; tzone bumpzone left:90.0%;width:10.0%; trest left:50.0%; '
+      + 'tnow left:clamp(1px, 50.0%, calc(100% - 1px))'),
+    arb: 'Anti-roll bars: front 0 kg, rear 0 kg',
+    weight: ['rear  43%', ' 57% front'],
+    marks: ['trest left:56.6%', 'tnow left:clamp(1px, 56.6%, calc(100% - 1px))'],
+    title: WEIGHT_TIP,
+  });
+  // the force of the rubber at rest: on the bump stop, the share of the axle's load; topped out, the droop stop's
+  const stops = readoutView(await readoutRun(readoutS({ front: { bump: { compression: 0.002, share: 0.3 } },
+    rear: { droop: { compression: 0.001, share: 0.5 } } }), [], { kN: true }));
+  assert.deepEqual(stops.rows, [['Front left', '0 mm', '3.10 kN', '3.44 kN, 9.4 mm', 'bump 0.93 kN [onstop]'],
+    ['Front right', '0 mm', '3.10 kN', '3.44 kN, 9.4 mm', 'bump 0.93 kN [onstop]'],
+    ['Rear left', '0 mm', '2.30 kN', '2.64 kN, 9.4 mm', 'droop 1.15 kN [onstop]'],
+    ['Rear right', '0 mm', '2.30 kN', '2.64 kN, 9.4 mm', 'droop 1.15 kN [onstop]']]);
+  assert.equal(stops.arb, 'Anti-roll bars: front 0.00 kN, rear 0.00 kN');
+  assert.deepEqual(stops.widths, WIDTHS, 'the same widths in kN');
+});
+
+test('renderReadout: press and lift, a replay with a wheel in the air and one on a stop, no share, the check\'s warning, collapsed', async () => {
+  const pushed = [corner('front', 1, { fromRest: 0.048, force: 6000, tyre: 5200, squash: 0.0121, bump: 1180 }),
+    corner('front', -1, { fromRest: -0.015, force: 900, tyre: 700, squash: 0.003, droop: 600 }),
+    corner('rear', 1, { fromRest: 0.0004 }), corner('rear', -1, { fromRest: -0.0004, bump: 4 })];
+  const lift = readoutView(await readoutRun(readoutS(), [pushed, { front: 1234, rear: -56 }]));
+  assert.deepEqual(lift.rows, [['Front left', '+48 mm', '612 kg', '530 kg, 12.1 mm', 'bump 120 kg [onstop]'],
+    ['Front right', '−15 mm', '92 kg', '71 kg, 3.0 mm', 'droop 61 kg [onstop]'],
+    ['Rear left', '0 mm', '153 kg', '183 kg, 9.4 mm', '— [dim]'], ['Rear right', '0 mm', '153 kg', '183 kg, 9.4 mm', '— [dim]']]);
+  assert.equal(lift.arb, 'Anti-roll bars: front 126 kg, rear 6 kg');
+  assert.deepEqual(lift.weight, ['rear  38%', ' 62% front']);
+  assert.deepEqual(lift.widths, WIDTHS);
+  // a replay: the share given (averaged), a wheel in the air, the kN box ticked; the share's dashes when there is none
+  const S = readoutS({ replay: { check: { state: 'off' } } });
+  const air = [corner('front', 1, { airborne: true, tyre: 0 }), corner('front', -1, { force: 11660, bump: 11660, tyre: 12000, squash: 0.05 }),
+    corner('rear', 1, { airborne: false }), corner('rear', -1, { airborne: false })];
+  const played = await readoutRun(S, [air, { front: 0, rear: 0 }, 0.25], { kN: true, warn: 'This is most likely not the setup you drove.' });
+  assert.deepEqual(played.classes, { offsetup: true });
+  const view = readoutView(played);
+  assert.deepEqual(view.warn, ['This is most likely not the setup you drove.']);
+  assert.deepEqual(view.rows, [['Front left', '0 mm', '1.50 kN', 'in the air', '— [dim]'],
+    ['Front right', '0 mm', '11.66 kN', '12.00 kN, 50.0 mm', 'bump 11.66 kN [onstop]'],
+    ['Rear left', '0 mm', '1.50 kN', '1.80 kN, 9.4 mm', '— [dim]'], ['Rear right', '0 mm', '1.50 kN', '1.80 kN, 9.4 mm', '— [dim]']]);
+  assert.deepEqual(view.weight, ['rear  75%', ' 25% front']);
+  assert.deepEqual(view.marks, ['trest left:56.6%', 'tnow left:clamp(1px, 25.0%, calc(100% - 1px))']);
+  assert.deepEqual(view.widths, WIDTHS, 'the same widths in a replay, with a wheel in the air and one on a stop');
+  const none = readoutView(await readoutRun(S, [air, { front: 0, rear: 0 }, null], { kN: true }));
+  assert.deepEqual(none.weight, ['rear   —', '  — front']);
+  assert.deepEqual(none.marks, ['trest left:56.6%']);
+  // collapsed: the word, and the warning after it when there is one
+  assert.deepEqual(readoutView(await readoutRun(S, [air, {}, 0.25], { open: false, warn: 'W.' })), { bar: [['readbar', 'Suspension', 'W.']] });
+  assert.deepEqual(readoutView(await readoutRun(readoutS(), [], { open: false })), { bar: [['readbar', 'Suspension']] });
+});
+
+const css = readFileSync(new URL('../app.css', import.meta.url), 'utf8');
+const cssRules = () => [...css.replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{}]+)\{([^}]*)\}/g)].map(m => [m[1].trim(), m[2]]);
+/** Every declaration of `prop` the style sheet gives `sel` (in a rule naming it among others too). */
+const decls = (sel, prop) => cssRules().filter(([s]) => s.split(',').map(x => x.trim()).includes(sel))
+  .map(([, b]) => b.match(new RegExp(`(?:^|;)\\s*${prop}:([^;]+)`))?.[1].trim()).filter(Boolean);
+
+/** How wide a cell's content is, in ch: its texts by charUnits, and the fixed places it holds at their widths. */
+async function cellUnits(cell) {
+  const { charUnits } = await import('../js/svg.js');
+  const fixed = { sq: Number(decls('.simtable .sq', 'width')[0].replace('ch', '')), tnum: Number(decls('.simtable .tnum', 'width')[0].replace('ch', '')) };
+  const units = n => (typeof n !== 'object' ? charUnits(n) : fixed[n.attrs.class] ?? n.kids.reduce((a, k) => a + units(k), 0));
+  return cell.kids.reduce((a, k) => a + units(k), 0);
+}
+
+/** The corners of many moments: every force from nothing to 12 kN, on a stop or not, in the air or not, squashed up
+ *  to 99.9 mm, travelling up to 100 mm each way. */
+const manyMoments = () => {
+  const out = [];
+  for (const [k, f] of [0, 4, 9.81, 99.4, 999, 1499.9, 6543.2, 9999.6, 11999.9].entries()) {
+    out.push([corner('front', 1, { force: f, tyre: f, bump: f, squash: k * 0.0111, fromRest: (k - 4) * 0.025 }),
+      corner('front', -1, { force: f, tyre: f, droop: f, squash: 0.0999, fromRest: -0.1 }),
+      corner('rear', 1, { airborne: true, tyre: 0, fromRest: 0.1 }), corner('rear', -1, { force: 12, tyre: f, droop: f * 0.5 })]);
+  }
+  return out;
+};
+
+test('the numbers table: laid out by the browser, so no head, row name or cell is ever cut, and its numbers right-aligned', () => {
+  // no fixed layout and no fixed width: a text wider than its column widens the column instead of being cut
+  assert.deepEqual(decls('.simtable', 'table-layout'), []);
+  assert.deepEqual(decls('.simtable', 'width'), []);
+  for (const sel of ['.simtable th', '.simtable td', '.simtable thead th', '.simtable tbody th', '.simtable td:nth-child(n+2)']) {
+    assert.deepEqual([...decls(sel, 'overflow'), ...decls(sel, 'text-overflow'), ...decls(sel, 'max-width')], [], sel);
+  }
+  assert.ok(!cssRules().some(([s, b]) => /simtable/.test(s) && !/\.tbar\b/.test(s) && /overflow|text-overflow|max-width/.test(b)),
+    'only the travel bar clips (its own marks)');
+  // each text stays on its one line, so its whole width is its column's least
+  assert.deepEqual(decls('.simtable th', 'white-space'), ['nowrap']);
+  assert.deepEqual(decls('.simtable td', 'white-space'), ['nowrap']);
+  // the value columns are right-aligned, heads and values: the numbers of a column stand under each other
+  assert.deepEqual(decls('.simtable td:nth-child(n+2)', 'text-align'), ['right']);
+  // the weight line's words are outside its two number fields, which are as wide as the longest number
+  assert.deepEqual(decls('.readout .wnum', 'width'), [`${'100%'.length}ch`]);
+  assert.deepEqual(decls('.readout .wnum', 'display'), ['inline-block']);
+  assert.deepEqual([...decls('.readout .wtext', 'width'), ...decls('.readout .wrear', 'width'), ...decls('.readout .wfront', 'width')], []);
+});
+
+test('the numbers table: no value makes a column wider, so it does not jump while a drive plays', async () => {
+  // every draw on the one page, as a drive playing draws it
+  const draw = await readoutPage();
+  const draws = [];
+  for (const kN of [false, true]) {
+    draws.push(draw(readoutS(), [], { kN }));
+    for (const snap of manyMoments()) {
+      for (const share of [undefined, 0, 0.004, 0.5, 0.996, 1, null]) draws.push(draw(readoutS(), [snap, { front: snap[0].force, rear: -snap[3].tyre }, share], { kN }));
+    }
+  }
+  // the widths are the same for every draw: they come from the language alone, never from what is drawn
+  const widths = new Set(draws.map(d => JSON.stringify(readoutView(d).widths)));
+  assert.deepEqual([...widths], [JSON.stringify(WIDTHS)]);
+  // and every cell of a column of values fits the column's least width with its 2ch of gap: none can widen it
+  const least = WIDTHS.map(w => w.match(/^width:(\d+)ch$/)?.[1]).map(Number);
+  let cells = 0;
+  for (const { kids } of draws) {
+    const table = kids.find(k => k.tag === 'table');
+    const rows = table.kids.find(k => k.tag === 'tbody').kids;
+    for (const [i, head] of table.kids.find(k => k.tag === 'thead').kids[0].kids.entries()) {
+      if (i >= 2) assert.ok(await cellUnits(head) + 2 <= least[i], `head ${text(head)}`);
+    }
+    for (const row of rows) {
+      for (const i of [2, 3, 4]) {
+        cells++;
+        assert.ok(await cellUnits(row.kids[i]) + 2 <= least[i], `${text(row.kids[i])}: ${await cellUnits(row.kids[i])} + 2 > ${least[i]}`);
+      }
+      // the Suspension cell: the number in its field, then the bar; nothing else
+      assert.deepEqual(row.kids[1].kids.map(k => k.attrs.class), ['tnum', 'tbar']);
+      assert.ok(text(row.kids[1]).length <= 7, text(row.kids[1]));
+    }
+    // the weight's numbers: each in its field, never longer than it; the words outside, the same at every draw
+    const line = kids.find(k => k.attrs.class === 'arbline');
+    const [rear, , front] = line.kids[1].kids;
+    assert.deepEqual([rear.kids.map(k => (typeof k === 'object' ? k.attrs.class : k)), front.kids.map(k => (typeof k === 'object' ? k.attrs.class : k))],
+      [['rear ', 'wnum'], ['wnum', ' front']]);
+    for (const field of [rear.kids[1], front.kids[0]]) assert.ok(text(field).length <= 4, text(field));
+  }
+  assert.ok(cells > 1000, `${cells} cells`);
+});
+
 // ------------------------------------------------------------------ with a made-up table in force
 
 /** Runs `fn` with `entries` in force as the language 'ja', then English again. */

@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import * as i18n from '../js/i18n.js';
+import { charUnits } from '../js/svg.js';
 
 const src = readFileSync(new URL('../js/setups/page.js', import.meta.url), 'utf8');
 const tele = readFileSync(new URL('../js/setups/telemetry.js', import.meta.url), 'utf8');
@@ -21,6 +22,11 @@ function body(name) {
   assert.ok(m, `function ${name} exists`);
   return src.slice(m.index, src.indexOf('\n}\n', m.index) + 2);
 }
+
+// round 88: the table of values takes its words and its columns' widths from readoutWords; these are its declarations,
+// for a harness of renderReadout, and what it gives, run as the page runs it
+const READOUT_WORDS = () => `${src.match(/\nconst SQUASH_CH = [^\n]*\n/)[0]}let readoutLook = null;\n${body('readoutWords')}\n`;
+const readoutLook = () => pageFunction('charUnits', `${READOUT_WORDS()}return readoutWords();`)(charUnits);
 
 test('every text of the replay is the approved wording, exactly', () => {
   for (const text of [
@@ -679,7 +685,9 @@ test('drive round 10: the README names the g arrow, the brake lights and the map
 
 test('drive round 11: the read-out\'s spring column is named Spring (round 64; was Spring force), and Spring holds is nowhere', () => {
   const b = body('renderReadout');
-  const heads = [...b.matchAll(/h\('th', \{\}, '([^']*)'\)/g)].map(m => m[1]).filter(Boolean);
+  // round 88: the heads are readoutWords', and the head row is built from them after the names column's empty head
+  assert.ok(b.includes("h('thead', {}, h('tr', {}, h('th', {}, ''), ...look.heads.map(t => h('th', {}, t))))"));
+  const heads = readoutLook().heads;
   assert.deepEqual(heads.slice(0, 4), ['Suspension', 'Spring', 'Tyre: load, squash', 'Stops']);
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
   assert.ok(!src.includes('Spring holds') && !readme.includes('Spring holds'));
@@ -1134,16 +1142,18 @@ test('drive round 34: the table of values is right-aligned in its four value col
   // it wins over `.simtable th,.simtable td{text-align:left}` (0,1,1): `.simtable td:nth-child(n+2)` is (0,2,1), `.simtable thead th:nth-child(n+2)` (0,2,2)
   assert.match(css, /\.simtable th,\.simtable td\{[^}]*text-align:left/);
   // widths: five columns, each so many ch, and the Suspension column the px of its bar too (round 64); the sums are the
-  // table's width
-  const cols = src.match(/h\('colgroup', \{\}, \.\.\.\[([^\]]+)\]\.map\(w => h\('col'/)[1].match(/'([^']+)'/g).map(s => s.slice(1, -1))
+  // table's width. Round 88: readoutWords gives them (in English these), each column's least; the table has no width of
+  // its own, so in English it is these added up, as wide as it was (66ch + 90px)
+  assert.ok(body('renderReadout').includes("h('colgroup', {}, ...look.widths.map(w => h('col', { style: `width:${w}` }))),"));
+  const cols = readoutLook().widths
     .map(w => {
       const m = w.match(/^(?:(\d+)ch|calc\((\d+)ch \+ (\d+)px\))$/);
       assert.ok(m, w);
       return { ch: Number(m[1] ?? m[2]), px: Number(m[3] ?? 0) };
     });
   assert.equal(cols.length, 5);
-  const table = css.match(/\.simtable\{[^}]*width:calc\((\d+)ch \+ (\d+)px\)/);
-  assert.ok(table, 'the table is so many ch and px wide');
+  const table = [null, 66, 90];
+  assert.doesNotMatch(css, /\.simtable\{[^}]*width:/, 'the table is as wide as its columns');
   assert.equal(cols.reduce((a, c) => a + c.ch, 0), Number(table[1]), 'the ch add up to the table');
   assert.equal(cols.reduce((a, c) => a + c.px, 0), Number(table[2]), 'the px add up to the table');
   const widths = cols.map(c => c.ch);
@@ -1160,8 +1170,8 @@ test('drive round 34: the table of values is right-aligned in its four value col
   // round 64: the Suspension column holds the number's field and the bar (the round 64 test); the others keep their widths
   // round 64: the Spring column as narrow as its contents allow, "12.00 kN" and the 2ch of gap
   assert.equal(widths[2], longest[1] + 2, 'the Spring column: its longest value and the gap, no more');
-  assert.match(src, /h\('colgroup', \{\}, \.\.\.\['10ch', 'calc\(10ch \+ 90px\)', '10ch', '20ch', '16ch'\]/);
-  assert.match(css, /\.simtable\{[^}]*width:calc\(66ch \+ 90px\)/);
+  assert.deepEqual(readoutLook().widths, ['10ch', 'calc(10ch + 90px)', '10ch', '20ch', '16ch']);
+  assert.equal(`calc(${cols.reduce((a, c) => a + c.ch, 0)}ch + ${cols.reduce((a, c) => a + c.px, 0)}px)`, 'calc(66ch + 90px)');
 });
 
 test('drive round 60: the Suspension cell is a signed number of whole millimetres', () => {
@@ -1235,7 +1245,8 @@ test('drive round 60: the table collapses to a short bar with its button, which 
   // collapsed: one line, the button's room, the word, and the warning after it whenever there is one; nothing else
   const bar = r.slice(r.indexOf('if (!readoutOpen)'), r.indexOf('return;', r.indexOf('if (!readoutOpen)')));
   assert.ok(bar.length > 0, 'a branch for the collapsed bar');
-  assert.match(bar, /box\.replaceChildren\(h\('div', \{ class: 'readbar' \}, h\('span', \{\}, 'Suspension'\), \.\.\.\(warn \? \[h\('span', \{ class: 'readwarn bad' \}, warn\)\] : \[\]\)\)\);/);
+  assert.match(bar, /box\.replaceChildren\(h\('div', \{ class: 'readbar' \}, h\('span', \{\}, look\.heads\[0\]\), \.\.\.\(warn \? \[h\('span', \{ class: 'readwarn bad' \}, warn\)\] : \[\]\)\)\);/);
+  assert.equal(readoutLook().heads[0], 'Suspension', 'the word (round 88: the first head, readoutWords)');
   assert.ok(r.indexOf('const warn = ') < r.indexOf('if (!readoutOpen)'), 'the warning is worked out first, at every redraw');
   assert.ok(r.indexOf('if (!readoutOpen)') < r.indexOf("h('table', { class: 'simtable' }"), 'before the table is built');
   // css: the button at the box's top left corner, the same place open or collapsed, with or without a warning
@@ -1307,7 +1318,8 @@ test('drive round 35: room around the table\'s ?', () => {
 test('drive round 36: the tyre\'s load and squash each line up, inside the one cell', () => {
   const b = body('renderReadout');
   // the cell: in the air as before; otherwise the load and ", " as text, then the squash in its own element
-  assert.match(b, /const tyre = c\.airborne \? \[h\('span', \{ class: 'air' \}, 'in the air'\)\]\s*: \[`\$\{force\(c\.tyre\)\}, `, h\('span', \{ class: 'sq' \}, `\$\{\(c\.squash \* 1000\)\.toFixed\(1\)\} mm`\)\];/);
+  assert.match(b, /const tyre = c\.airborne \? \[h\('span', \{ class: 'air' \}, look\.air\)\]\s*: \[`\$\{force\(c\.tyre\)\}, `, h\('span', \{ class: 'sq' \}, `\$\{\(c\.squash \* 1000\)\.toFixed\(1\)\} mm`\)\];/);
+  assert.equal(readoutLook().air, 'in the air', 'round 88: the words from readoutWords');
   assert.match(b, /h\('td', \{\}, \.\.\.tyre\)/, 'one cell, the fourth');
   assert.ok(b.indexOf("h('th', {}, name), h('td', {}, h('span', { class: 'tnum' }, travel), bar(c)), h('td', {}, force(c.force)),") > 0, 'the cells before it (round 64: the bar in the Suspension cell)');
   assert.ok(b.indexOf('h(\'td\', {}, ...tyre)') < b.indexOf("class: stop ? 'onstop' : 'dim'"), 'Stops stays the fifth');
@@ -1319,8 +1331,11 @@ test('drive round 36: the tyre\'s load and squash each line up, inside the one c
   assert.match(sq[1], /text-align:right/);
   const w = Number(sq[1].match(/width:(\d+)ch/)[1]);
   assert.ok(w >= '50.0 mm'.length, `${w}ch holds 50.0 mm`);
-  // the longest tyre text, "12.00 kN, " plus the squash's place, fits the column (20ch)
-  const col = Number(src.match(/\['10ch', 'calc\(10ch \+ 90px\)', '10ch', '(\d+)ch', '16ch'\]/)[1]);
+  // the longest tyre text, "12.00 kN, " plus the squash's place, fits the column (20ch); round 88: readoutWords holds the
+  // same width for the squash's place
+  const col = Number(readoutLook().widths[3].match(/^(\d+)ch$/)[1]);
+  assert.equal(col, 20);
+  assert.match(src, new RegExp(`\\nconst SQUASH_CH = ${w};`));
   assert.ok('12.00 kN, '.length + w <= col, 'the longest tyre text fits its column');
   assert.ok(col - ('12.00 kN, '.length + w) >= 0);
   assert.match(css, /\.simtable \.air\{/, 'in the air keeps its colour rule');
@@ -2584,7 +2599,7 @@ test('drive round 64: each wheel\'s travel bar lies in its row, in the Suspensio
   assert.ok(!['var(--fg-strong)', 'var(--fg)'].includes(decl('.simtable .trest', 'background')), 'the mark is quieter than the line');
   assert.ok(decl('.bumpzone', 'background') && decl('.droopzone', 'background'), 'the zones keep their colours');
   // the Suspension column holds the number's field and the bar: 2ch of gap, the field, the room before the bar, the bar
-  const cols = src.match(/h\('colgroup', \{\}, \.\.\.\[([^\]]+)\]\.map\(w => h\('col'/)[1].match(/'([^']+)'/g).map(s => s.slice(1, -1));
+  const cols = readoutLook().widths; // round 88: from readoutWords
   const room = Number.parseFloat(decl(tbar, 'margin-left'));
   assert.ok(decl(tbar, 'margin-left').endsWith('ch'));
   assert.equal(cols[1], `calc(${2 + num + room}ch + ${barPx}px)`);
@@ -2605,7 +2620,9 @@ test('drive round 64: each wheel\'s travel bar lies in its row, in the Suspensio
 
 test('drive round 64: the table\'s spring column is headed Spring, and the box is no wider than with the upright bars', () => {
   const r = body('renderReadout');
-  assert.ok(r.includes("h('th', {}, 'Suspension'), h('th', {}, 'Spring'), h('th', {}, 'Tyre: load, squash'),"), 'the head is exactly Spring');
+  // round 88: the heads from readoutWords, built in their order
+  assert.ok(r.includes("...look.heads.map(t => h('th', {}, t))"));
+  assert.deepEqual(readoutLook().heads.slice(0, 3), ['Suspension', 'Spring', 'Tyre: load, squash'], 'the head is exactly Spring');
   assert.ok(!src.includes("'Spring force'"), 'the old head is gone');
   // the help line begins "Spring:" and is otherwise as it was; Stops still says "as for the spring force"
   const common = src.match(/const READOUT_HELP_COMMON = \[([^]*?)\n\];/)[1].match(/"([^"]+)"/g).map(s => s.slice(1, -1));
@@ -2614,8 +2631,10 @@ test('drive round 64: the table\'s spring column is headed Spring, and the box i
   assert.ok(common.includes('Stops: the force of a rubber bump stop or droop stop at the wheel. The levers are taken into account as for the spring force.'));
   // the box's width: today's table (74ch) and the upright bars beside it (24 px of gap, 2 x 14 px and 4 px between) against
   // the table now, for any monospace font from 6 to 7.5 px per ch (Consolas at 11.5 px: 6.3 px)
-  const t = css.match(/\.simtable\{[^}]*width:calc\((\d+)ch \+ (\d+)px\)/);
-  const [ch, px] = [Number(t[1]), Number(t[2])];
+  // round 88: the table is as wide as its columns (readoutWords), in English
+  const t = readoutLook().widths.join(' ').match(/^(\d+)ch calc\((\d+)ch \+ (\d+)px\) (\d+)ch (\d+)ch (\d+)ch$/);
+  const [ch, px] = [[1, 2, 4, 5, 6].reduce((a, i) => a + Number(t[i]), 0), Number(t[3])];
+  assert.deepEqual([ch, px], [66, 90]);
   for (let w = 6; w <= 7.5; w += 0.1) assert.ok(ch * w + px < 74 * w + 24 + 2 * 14 + 4, `${w.toFixed(1)} px per ch: ${ch * w + px} px`);
 });
 
@@ -2625,7 +2644,7 @@ test('drive round 64 fix 1: the names column is 10ch, the buttons over it still 
     const m = rules.filter(([s]) => s.split(',').map(x => x.trim()).includes(sel)).map(([, b]) => b.match(new RegExp(`(?:^|;)${prop}:([^;]+)`))).find(Boolean);
     return m && m[1].trim();
   };
-  const names = Number(src.match(/h\('colgroup', \{\}, \.\.\.\['(\d+)ch'/)[1]);
+  const names = Number(readoutLook().widths[0].match(/^(\d+)ch$/)[1]); // round 88: from readoutWords, the column's least
   assert.equal(names, 10);
   // the names have the whole column: no padding after them (the Suspension column holds its own 2ch of gap), so
   // "Front right" (53.9 px measured) has 63 px and is not cut off
@@ -2843,7 +2862,13 @@ test('round 81: the player shows the length of the drive after the stage name, w
 // ------------------------------------------------------------------ round 84: the weight bar on the anti-roll bars' line
 
 test('drive round 84: the texts beside the weight bar, whole percents in fields of three characters that add up to 100', () => {
-  const shareTexts = new Function(`${body('shareTexts')}\nreturn shareTexts;`)();
+  // round 88: shareTexts gives the two numbers, each for a field of its own; the words are readoutWords', outside the
+  // fields (null marks the field's place). The line reads as before
+  const numbers = new Function(`${body('shareTexts')}\nreturn shareTexts;`)();
+  assert.deepEqual(numbers(0.584), [' 42%', ' 58%']);
+  assert.deepEqual(numbers(null), ['  —', '  —']);
+  const look = readoutLook();
+  const shareTexts = share => numbers(share).map((num, i) => [look.rear, look.front][i].map(p => p ?? num).join(''));
   assert.deepEqual(shareTexts(0), ['rear 100%', '  0% front']);
   assert.deepEqual(shareTexts(0.584), ['rear  42%', ' 58% front']);
   assert.deepEqual(shareTexts(1), ['rear   0%', '100% front']);
@@ -2868,13 +2893,15 @@ test('drive round 84: the weight bar is built on the anti-roll bars\' line, afte
   const w = r.slice(r.indexOf('const weight = () => {'), r.indexOf('\n  };', r.indexOf('const weight = () => {')));
   assert.ok(w.length > 0, 'a builder for the weight');
   assert.ok(w.includes("const now = share === undefined ? frontShare(snap) : share, rest = frontShare(['front', 'front', 'rear', 'rear'].map(w => ({ w, tyre: restTyre(w) })));")); // follow-up 1: or the share given
-  assert.ok(w.includes('const [rearText, frontText] = shareTexts(now);'));
-  // the rear's text ("rear ..."), the bar, the front's text ("... front"), in this order
+  assert.ok(w.includes('const [rearNum, frontNum] = shareTexts(now);'));
+  // the rear's text ("rear ..."), the bar, the front's text ("... front"), in this order; round 88: each a word and the
+  // number's field, the word outside the field
   const sh = body('shareTexts');
-  assert.ok(sh.includes("return [`rear ${String(100 - front).padStart(3)}%`, `${String(front).padStart(3)}% front`];"));
-  const rear = w.indexOf("h('span', { class: 'wtext wrear' }, rearText)");
+  assert.ok(sh.includes("return [`${String(100 - front).padStart(3)}%`, `${String(front).padStart(3)}%`];"));
+  assert.ok(w.includes("const words = (pieces, num) => pieces.map(p => p ?? h('span', { class: 'wnum' }, num));"));
+  const rear = w.indexOf("h('span', { class: 'wtext wrear' }, ...words(look.rear, rearNum))");
   const bar = w.indexOf("h('span', { class: 'wbar'");
-  const front = w.indexOf("h('span', { class: 'wtext wfront' }, frontText)");
+  const front = w.indexOf("h('span', { class: 'wtext wfront' }, ...words(look.front, frontNum))");
   assert.ok(rear > 0 && bar > rear && front > bar, 'rear, bar, front');
   // its title and label, word for word
   assert.ok(w.includes(`const tip = "Share of the car's weight on the front tyres. The thin mark is the share at rest.";`));
@@ -2917,12 +2944,15 @@ test('drive round 84: the weight bar\'s styles: at the right end of the line, wi
   assert.equal(decl('.readout .wshare', 'display'), 'flex');
   assert.equal(decl('.readout .wbar', 'flex'), '1 1 90px');
   assert.equal(decl('.readout .wbar', 'min-width'), '90px');
-  // the texts: fixed fields as long as the texts, their spaces kept; the front's from the right
+  // the texts: fixed fields as long as the texts, their spaces kept; the front's from the right. Round 88: the fields hold
+  // the numbers alone (" 42%", " 58%"), the words outside them: in English the texts are as wide as before, "rear " and
+  // a field of 4ch, a field and " front"
   assert.equal(decl('.readout .wtext', 'white-space'), 'pre');
   assert.equal(decl('.readout .wtext', 'flex'), 'none');
-  assert.equal(decl('.readout .wrear', 'width'), `${'rear  42%'.length}ch`);
-  assert.equal(decl('.readout .wfront', 'width'), `${' 58% front'.length}ch`);
-  assert.equal(decl('.readout .wfront', 'text-align'), 'right');
+  assert.equal(decl('.readout .wnum', 'width'), `${' 42%'.length}ch`);
+  assert.equal('rear '.length + ' 42%'.length, 'rear  42%'.length);
+  assert.equal(' 58%'.length + ' front'.length, ' 58% front'.length);
+  assert.equal(decl('.readout .wfront .wnum', 'text-align'), 'right');
   // the travel bars' look: their height, background, corners and clipping; the mark and the line are theirs
   const tbar = css.match(/\.simtable \.tbar\{([^}]*)\}/)[1].replace(/\s+/g, '');
   for (const [p, v] of [['height', '8px'], ['background', 'var(--line)'], ['border-radius', '2px'], ['overflow', 'hidden']]) {
@@ -2952,9 +2982,10 @@ test('drive round 84: the readout drawn on a stand-in document: at rest the line
   const axle = load => ({ load, unsprungMass: 35, stopTravels: () => ({ droopEnd: -0.1, droop: -0.08, bump: 0.08, bumpEnd: 0.1 }) });
   const M = { squash: 0.009, m: { travel: 0 } };
   const S = { measures: { front: M, rear: M }, axles: { front: axle(3100), rear: axle(2300) }, replay: null };
-  const make = open => new Function('document', '$', 'S', 'travelBar', 'frontShare', 'travelText', 'checkText', 'syncReadoutHelp', 'readoutOpen',
-    `let lastReadout;\n${hSrc}\n${body('shareTexts')}\n${body('renderReadout')}\nreturn renderReadout;`)(
-    doc, sel => (sel === '#readout' ? box : undefined), S, travelBar, frontShare, d => `${d} mm`, () => '', () => {}, open);
+  // round 88: with readoutWords, the table's words and widths
+  const make = open => pageFunction('document', '$', 'S', 'travelBar', 'frontShare', 'travelText', 'checkText', 'syncReadoutHelp', 'readoutOpen',
+    'charUnits', `let lastReadout;\n${hSrc}\n${READOUT_WORDS()}${body('shareTexts')}\n${body('renderReadout')}\nreturn renderReadout;`)(
+    doc, sel => (sel === '#readout' ? box : undefined), S, travelBar, frontShare, d => `${d} mm`, () => '', () => {}, open, charUnits);
   const find = (n, cls) => (typeof n !== 'object' ? null
     : n.className.split(' ').includes(cls) ? n : n.kids.reduce((f, k) => f ?? find(k, cls), null));
   const weightOf = () => {
@@ -2968,7 +2999,9 @@ test('drive round 84: the readout drawn on a stand-in document: at rest the line
     assert.equal(bar.attrs.title, "Share of the car's weight on the front tyres. The thin mark is the share at rest.");
     assert.equal(bar.attrs['aria-label'], bar.attrs.title);
     const pos = cls => { const k = bar.kids.find(c => c.className === cls); return k && Number(k.attrs.style.match(/(-?[\d.]+)%/)[1]); };
-    return { rear: rear.kids[0], front: front.kids[0], mark: pos('trest'), now: pos('tnow'), parts: bar.kids.map(k => k.className) };
+    // round 88: each text is a word and the number's field; its text is theirs joined
+    const textOf = n => (typeof n === 'string' ? n : n.kids.map(textOf).join(''));
+    return { rear: textOf(rear), front: textOf(front), mark: pos('trest'), now: pos('tnow'), parts: bar.kids.map(k => k.className) };
   };
   // no snapshot: the car at rest on the selected setup
   make(true)();
@@ -3207,9 +3240,11 @@ test('drive round 84 follow-up 1: drawn on a stand-in document, the bar shows th
   const axle = load => ({ load, unsprungMass: 35, stopTravels: () => ({ droopEnd: -0.1, droop: -0.08, bump: 0.08, bumpEnd: 0.1 }) });
   const M = { squash: 0.009, m: { travel: 0 } };
   const S = { measures: { front: M, rear: M }, axles: { front: axle(3100), rear: axle(2300) }, replay: null };
-  const page = new Function('document', '$', 'S', 'travelBar', 'frontShare', 'travelText', 'checkText', 'syncReadoutHelp', 'readoutOpen',
-    `let lastReadout;\n${hSrc}\n${body('shareTexts')}\n${body('renderReadout')}\nreturn { render: renderReadout, last: () => lastReadout };`)(
-    doc, sel => (sel === '#readout' ? box : undefined), S, travelBar, frontShare, v => `${v} mm`, () => '', () => {}, true);
+  // round 88: with readoutWords, the table's words and widths
+  const page = pageFunction('document', '$', 'S', 'travelBar', 'frontShare', 'travelText', 'checkText', 'syncReadoutHelp', 'readoutOpen',
+    'charUnits', `let lastReadout;\n${hSrc}\n${READOUT_WORDS()}${body('shareTexts')}\n${body('renderReadout')}\n`
+    + 'return { render: renderReadout, last: () => lastReadout };')(
+    doc, sel => (sel === '#readout' ? box : undefined), S, travelBar, frontShare, v => `${v} mm`, () => '', () => {}, true, charUnits);
   const find = (n, cls) => (typeof n !== 'object' ? null
     : n.className.split(' ').includes(cls) ? n : n.kids.reduce((f, k) => f ?? find(k, cls), null));
   const shown = () => {
@@ -3217,7 +3252,9 @@ test('drive round 84 follow-up 1: drawn on a stand-in document, the bar shows th
     const [rear, bar, front] = ws.kids;
     const pos = cls => { const k = bar.kids.find(c => c.className === cls); return k && Number(k.attrs.style.match(/(-?[\d.]+)%/)[1]); };
     const tbody = box.kids.find(k => k.tag === 'table').kids.find(k => k.tag === 'tbody');
-    return { texts: [rear.kids[0], front.kids[0]], now: pos('tnow'), mark: pos('trest'), tyres: tbody.kids.map(tr => tr.kids[3].kids[0]) };
+    // round 88: each text is a word and the number's field; its text is theirs joined
+    const textOf = n => (typeof n === 'string' ? n : n.kids.map(textOf).join(''));
+    return { texts: [textOf(rear), textOf(front)], now: pos('tnow'), mark: pos('trest'), tyres: tbody.kids.map(tr => tr.kids[3].kids[0]) };
   };
   const corner = (w, side, tyre) => ({ w, side, fromRest: 0, force: 1000, tyre, squash: 0.01, stops: { bump: 0, droop: 0 }, airborne: false });
   const snap = [corner('front', 1, 4000), corner('front', -1, 4000), corner('rear', 1, 1500), corner('rear', -1, 1500)];

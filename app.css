@@ -510,12 +510,16 @@ a.act{text-decoration:none}
 
 .viewctl .pushbtn[aria-pressed="true"]{color:var(--accent-text);border-color:var(--accent);background:var(--accent-wash)}
 .simhint{margin:0 0 6px}
-.simtable{border-collapse:collapse;font:11.5px "SF Mono",Menlo,Consolas,monospace;color:var(--fg);table-layout:fixed;width:calc(66ch + 90px)}
-.simtable th,.simtable td{padding:1px 8px 1px 0;text-align:left;font-weight:400;white-space:nowrap;overflow:hidden}
+/* round 88: laid out by the browser (no fixed layout, no width, nothing clipped), so no head, row name or cell is ever cut,
+   in any language: a text wider than its column makes the column wider. The <col> widths renderReadout sets
+   (readoutWords in page.js) are each column's least: wide enough for every value the column can show, so the table keeps
+   its size while the numbers change; only a longer name or head, which does not change, makes it wider */
+.simtable{border-collapse:collapse;font:11.5px "SF Mono",Menlo,Consolas,monospace;color:var(--fg)}
+.simtable th,.simtable td{padding:1px 8px 1px 0;text-align:left;font-weight:400;white-space:nowrap}
 /* the four value columns are right-aligned, heads and values on one line at the right; each column is its longest text
    plus 2ch (12.6 px) of gap, so no padding on that side. Specificity (0,2,1) / (0,2,2) over `.simtable th,.simtable td` (0,1,1) */
 .simtable td:nth-child(n+2),.simtable thead th:nth-child(n+2){text-align:right;padding-right:0}
-/* the names have their whole column (10ch): the Suspension column holds its own gap before the numbers */
+/* the names have their whole column (10ch at least): the Suspension column holds its own gap before the numbers */
 .simtable th:first-child{text-align:left;padding-right:0}
 /* round 64: the head Suspension starts where the number's field starts (after the column's 2ch of gap), so it stands over
    the number and its bar. The same specificity as the rule above, so it comes after it */
@@ -726,12 +730,13 @@ body.vresizing,body.vresizing *{cursor:ns-resize !important;user-select:none}
 /* round 84: the weight bar on the anti-roll bars' line, the share of the weight on the front tyres: the travel bars' look and
    height, all on the rear tyres at the left end and all on the front at the right, no zones; the rest mark and the line now
    are the travel bars' (.trest, .tnow above). It takes all the room the line has left after the two texts, never under
-   90 px. The texts are fields as wide as shareTexts' ("rear  42%", " 58% front"), the rear's from the left and the front's
-   from the right, their spaces kept, so neither the bar nor the words move as the numbers change or turn to dashes */
+   90 px. Round 88: each text is a word ("rear", "front", as long as the language makes it) and a field as wide as
+   shareTexts' numbers (" 42%", "100%"), their spaces kept; the rear's dash ("  —") from the left of its field, the
+   front's from the right, as before. So neither the bar nor the words move as the numbers change or turn to dashes */
 .readout .wshare{flex:1 0 auto;display:flex;align-items:center;column-gap:1ch}
 .readout .wtext{flex:none;white-space:pre}
-.readout .wrear{width:9ch}
-.readout .wfront{width:10ch;text-align:right}
+.readout .wnum{display:inline-block;width:4ch}
+.readout .wfront .wnum{text-align:right}
 .readout .wbar{position:relative;flex:1 1 90px;min-width:90px;height:8px;background:var(--line);border-radius:2px;overflow:hidden}
 
 /* the replay of a recorded drive: a row under the 3D view, in its panel (it floats and pins with it) */
