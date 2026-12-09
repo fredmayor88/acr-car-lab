@@ -839,7 +839,7 @@ export function driveLengthM(cols) {
 
 /** A length in metres as the player shows it: kilometres, one decimal, then km ('12.4 km').
  *  A value that is not a finite number gives '' (no length is shown). */
-export function lengthText(metres) {
+export function distanceText(metres) {
   return typeof metres === 'number' && Number.isFinite(metres) ? `${(metres / 1000).toFixed(1)} km` : '';
 }
 

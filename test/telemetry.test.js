@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { columns, slice, join, staticNames, drives, driveLine, noDriveText, marks, ground, gearText, playStep, playKey, travel, wheelStates, mapLine, mapAround, zoomSpan, followSpan, panSpan, gAt, ggPoints, ggSpan, ggScale, ggClamp, slideAt, slidePoints, slideScale, slideRing, isSlid, sidewaysScore, driveLengthM, lengthText, slides, slideBlock, mapSlides, keyForReplay, typingIn, mapKinds, mapZoom, mapReach, mapPick, mapPan, dragSpan, wheelTurns, speedStep,
+import { columns, slice, join, staticNames, drives, driveLine, noDriveText, marks, ground, gearText, playStep, playKey, travel, wheelStates, mapLine, mapAround, zoomSpan, followSpan, panSpan, gAt, ggPoints, ggSpan, ggScale, ggClamp, slideAt, slidePoints, slideScale, slideRing, isSlid, sidewaysScore, driveLengthM, distanceText, slides, slideBlock, mapSlides, keyForReplay, typingIn, mapKinds, mapZoom, mapReach, mapPick, mapPan, dragSpan, wheelTurns, speedStep,
   FIELDS, RECORD_BYTES, PACKET_BYTES } from '../js/setups/telemetry.js';
 import { levelFrame } from '../js/setups/replay.js';
 
@@ -1952,9 +1952,9 @@ test('sidewaysScore reports the distance driveLengthM gives', () => {
   assert.equal(sidewaysScore(cols).distance, driveLengthM(cols));
 });
 
-test('lengthText: kilometres with one decimal, a space and km; nothing for a value that is not a number', () => {
-  assert.equal(lengthText(0), '0.0 km');
-  assert.equal(lengthText(12449), '12.4 km');
-  assert.equal(lengthText(12450.0001), '12.5 km');
-  for (const bad of [NaN, Infinity, undefined, null, 'x']) assert.equal(lengthText(bad), '', String(bad));
+test('distanceText: kilometres with one decimal, a space and km; nothing for a value that is not a number', () => {
+  assert.equal(distanceText(0), '0.0 km');
+  assert.equal(distanceText(12449), '12.4 km');
+  assert.equal(distanceText(12450.0001), '12.5 km');
+  for (const bad of [NaN, Infinity, undefined, null, 'x']) assert.equal(distanceText(bad), '', String(bad));
 });

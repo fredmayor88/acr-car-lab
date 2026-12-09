@@ -2731,12 +2731,12 @@ test('drive round 77: the README says a drive of another car is listed with a li
 
 test('round 81: the player shows the length of the drive after the stage name, worked out once per drive', () => {
   const bar = body('renderReplayBar');
-  assert.match(bar, /h\('span', \{ class: 'replaylen', id: 'replay-length', title: 'Length of this drive' \}, lengthText\(R\.lengthM\)\)/);
-  assert.match(bar, /lengthText\(R\.lengthM\) \? \[h\('span', \{ class: 'replaylen'/); // no element when there is no length
+  assert.match(bar, /h\('span', \{ class: 'replaylen', id: 'replay-length', title: 'Length of this drive' \}, distanceText\(R\.lengthM\)\)/);
+  assert.match(bar, /distanceText\(R\.lengthM\) \? \[h\('span', \{ class: 'replaylen'/); // no element when there is no length
   assert.ok(bar.indexOf("class: 'replaystage'") < bar.indexOf("class: 'replaylen'") && bar.indexOf("class: 'replaylen'") < bar.indexOf("id: 'replay-save'"));
   assert.ok(bar.indexOf("id: 'replay-stage'") < bar.indexOf("class: 'replaylen'"));
   assert.match(body('useReplay'), /S\.replay\.lengthM = driveLengthM\(cols\);/);
-  assert.match(src, /import \{[^}]*\bdriveLengthM\b[^}]*\blengthText\b[^}]*\} from '\.\/telemetry\.js'/);
+  assert.match(src, /import \{[^}]*\bdriveLengthM\b[^}]*\bdistanceText\b[^}]*\} from '\.\/telemetry\.js'/);
   assert.match(css, /\.replaylen\{color:var\(--fg\);white-space:nowrap\}/);
   assert.doesNotMatch(tele.slice(tele.indexOf('export function sidewaysScore')), /dt <= SLIDE_HOLE_S/);
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');

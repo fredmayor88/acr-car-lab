@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildHeadPromo, showHeadPromo } from '../js/headpromo.js';
 import { PROMO } from '../js/footer.js';
@@ -86,7 +87,7 @@ function reaches(entry, target, seen = new Set()) {
   if (seen.has(file)) return false;
   seen.add(file);
   const src = readFileSync(file, 'utf8');
-  for (const m of src.matchAll(/(?:^|\n)\s*import\s+(?:[^'"\n;]*?from\s+)?'(\.[^']+)'/g)) {
+  for (const m of src.matchAll(/(?:^|\n)\s*import\s+(?:[^'";]*?\s+from\s+)?'(\.[^']+)'/g)) {
     if (reaches(resolve(dirname(file), m[1]), target, seen)) return true;
   }
   return false;
@@ -99,6 +100,15 @@ test('each page kind reaches js/headpromo.js: home, gears, drivetrain and change
   }
   const home = readFileSync(`${root}/index.html`, 'utf8');
   assert.match(home, /<script type="module" src="js\/theme\.js"><\/script>/);
+});
+
+test('reaches() follows an import clause that spans several lines', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'reach-'));
+  writeFileSync(`${dir}/a.js`, "import {\n  one,\n  two,\n} from './b.js';\n");
+  writeFileSync(`${dir}/b.js`, 'export const one = 1, two = 2;\n');
+  writeFileSync(`${dir}/c.js`, 'export const c = 3;\n');
+  assert.ok(reaches(`${dir}/a.js`, `${dir}/b.js`));
+  assert.ok(!reaches(`${dir}/a.js`, `${dir}/c.js`));
 });
 
 test('theme.js, which every page loads, shows the line at load', () => {
