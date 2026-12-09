@@ -520,7 +520,10 @@ a.act{text-decoration:none}
 .readout{position:static;font-size:11.5px;color:var(--muted-text);
   background:var(--surface);border:1px solid var(--line);border-radius:2px;padding:6px 9px;pointer-events:none}
 .readout[hidden]{display:none}
-.readout .arbline{margin:4px 0 0;font:11px "SF Mono",Menlo,Consolas,monospace;color:var(--muted-text)}
+/* round 84: a flex row, the anti-roll bars' text at the left and the weight's part (.wshare) at the right end; when both
+   do not fit, the weight's part wraps under the text. Width 0 and at least the whole width: the line adds nothing to the
+   box's width, so the table alone decides it and the line wraps inside it */
+.readout .arbline{margin:4px 0 0;font:11px "SF Mono",Menlo,Consolas,monospace;color:var(--muted-text);display:flex;flex-wrap:wrap;align-items:center;column-gap:3ch;row-gap:2px;width:0;min-width:100%}
 /* a drive that does not fit the selected setup: the warning line over the table, and what the setup decides greyed
    (travel and its bar, spring force, stops, the tyre's load and squash, anti-roll bars); only the row names, the head
    and the warning line stay. Each selector has three classes and a pseudo-class or more, so it wins over
@@ -700,8 +703,18 @@ body.vresizing,body.vresizing *{cursor:ns-resize !important;user-select:none}
 .simtable .tzone{position:absolute;top:0;bottom:0}
 .bumpzone{background:var(--warn-text);opacity:.45}
 .droopzone{background:var(--accent);opacity:.45}
-.simtable .trest{position:absolute;top:0;bottom:0;width:1px;background:var(--muted)}
-.simtable .tnow{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--fg-strong)}
+.simtable .trest,.wbar .trest{position:absolute;top:0;bottom:0;width:1px;background:var(--muted)}
+.simtable .tnow,.wbar .tnow{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--fg-strong)}
+/* round 84: the weight bar on the anti-roll bars' line, the share of the weight on the front tyres: the travel bars' look and
+   height, all on the rear tyres at the left end and all on the front at the right, no zones; the rest mark and the line now
+   are the travel bars' (.trest, .tnow above). It takes all the room the line has left after the two texts, never under
+   90 px. The texts are fields as wide as shareTexts' ("rear  42%", " 58% front"), the rear's from the left and the front's
+   from the right, their spaces kept, so neither the bar nor the words move as the numbers change or turn to dashes */
+.readout .wshare{flex:1 0 auto;display:flex;align-items:center;column-gap:1ch}
+.readout .wtext{flex:none;white-space:pre}
+.readout .wrear{width:9ch}
+.readout .wfront{width:10ch;text-align:right}
+.readout .wbar{position:relative;flex:1 1 90px;min-width:90px;height:8px;background:var(--line);border-radius:2px;overflow:hidden}
 
 /* the replay of a recorded drive: a row under the 3D view, in its panel (it floats and pins with it) */
 .viewstage{position:relative}

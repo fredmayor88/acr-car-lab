@@ -1075,6 +1075,7 @@ test('drive round 33: the table of values has its own help, kept apart from the 
     'Tyre: the load on the tyre, and how far that load squashes it.',
     'Stops: the force of a rubber bump stop or droop stop at the wheel. The levers are taken into account as for the spring force.',
     'Anti-roll bars: what each bar pushes with. It comes from the difference between the left and the right wheel.',
+    "Weight: the share of the car's weight that is on the front tyres now. The thin mark on the bar is the share at rest. Braking moves it to the front, accelerating to the rear.", // round 84
     'kg is the weight of that many kilograms. Tick kN for kilonewtons.',
     "The dampers' forces are not shown."]);
   for (const s of [...rest, ...drive, ...common]) assert.equal(src.split(s).length, 2, `once: ${s}`);
@@ -2433,7 +2434,7 @@ test('drive round 64: each wheel\'s travel bar lies in its row, in the Suspensio
   assert.ok(r.includes("h('th', {}, name), h('td', {}, h('span', { class: 'tnum' }, travel), bar(c)), h('td', {}, force(c.force)),"),
     'the bar is in the Suspension cell, after the number');
   // the bar's places come from the pure travelBar (derived.js), with the stops of the axle, the travel at rest and now
-  assert.match(src, /^import \{ Axle, travelBar \} from '\.\/derived\.js';$/m);
+  assert.match(src, /^import \{ Axle, frontShare, travelBar \} from '\.\/derived\.js';$/m); // round 84: and the weight bar's share
   const bar = r.slice(r.indexOf('const bar = c => {'), r.indexOf('\n  };', r.indexOf('const bar = c => {')));
   assert.ok(bar.length > 0, 'a bar for each row');
   assert.match(bar, /const rest = S\.measures\[c\.w\]\.m\.travel;/);
@@ -2741,4 +2742,165 @@ test('round 81: the player shows the length of the drive after the stage name, w
   assert.doesNotMatch(tele.slice(tele.indexOf('export function sidewaysScore')), /dt <= SLIDE_HOLE_S/);
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
   assert.ok(readme.includes("Next to the stage's name the row shows how long the drive is, in km."));
+});
+
+// ------------------------------------------------------------------ round 84: the weight bar on the anti-roll bars' line
+
+test('drive round 84: the texts beside the weight bar, whole percents in fields of three characters that add up to 100', () => {
+  const shareTexts = new Function(`${body('shareTexts')}\nreturn shareTexts;`)();
+  assert.deepEqual(shareTexts(0), ['rear 100%', '  0% front']);
+  assert.deepEqual(shareTexts(0.584), ['rear  42%', ' 58% front']);
+  assert.deepEqual(shareTexts(1), ['rear   0%', '100% front']);
+  assert.deepEqual(shareTexts(null), ['rear   —', '  — front']);
+  // the front's is rounded, the rear's is 100 minus it, so they always add up to 100; the lengths never change
+  for (let i = 0; i <= 1000; i++) {
+    const [rear, front] = shareTexts(i / 1000);
+    assert.match(rear, /^rear [ \d]{2}\d%$/);
+    assert.match(front, /^[ \d]{2}\d% front$/);
+    assert.equal(Number(rear.slice(5, 8)) + Number(front.slice(0, 3)), 100, `${i / 1000}`);
+    assert.equal(Number(front.slice(0, 3)), Math.round(100 * (i / 1000)), `${i / 1000}`);
+  }
+});
+
+test('drive round 84: the weight bar is built on the anti-roll bars\' line, after its text, never in the collapsed bar', () => {
+  const r = body('renderReadout');
+  assert.ok(r.includes("h('p', { class: 'arbline' }, h('span', {}, `Anti-roll bars: front ${kn(arb.front)}, rear ${kn(arb.rear)}`), weight()));"),
+    'the anti-roll text first, then the weight');
+  // the share now from the corners the table shows, the share at rest from the rest rows' tyre loads
+  assert.match(r, /const restTyre = w => S\.axles\[w\]\.load \+ S\.axles\[w\]\.unsprungMass \* 9\.81;/);
+  assert.match(r, /snap\.push\(\{ w, side, fromRest: 0, force: load, tyre: restTyre\(w\), squash: M\.squash,/);
+  const w = r.slice(r.indexOf('const weight = () => {'), r.indexOf('\n  };', r.indexOf('const weight = () => {')));
+  assert.ok(w.length > 0, 'a builder for the weight');
+  assert.ok(w.includes("const now = frontShare(snap), rest = frontShare(['front', 'front', 'rear', 'rear'].map(w => ({ w, tyre: restTyre(w) })));"));
+  assert.ok(w.includes('const [rearText, frontText] = shareTexts(now);'));
+  // the rear's text ("rear ..."), the bar, the front's text ("... front"), in this order
+  const sh = body('shareTexts');
+  assert.ok(sh.includes("return [`rear ${String(100 - front).padStart(3)}%`, `${String(front).padStart(3)}% front`];"));
+  const rear = w.indexOf("h('span', { class: 'wtext wrear' }, rearText)");
+  const bar = w.indexOf("h('span', { class: 'wbar'");
+  const front = w.indexOf("h('span', { class: 'wtext wfront' }, frontText)");
+  assert.ok(rear > 0 && bar > rear && front > bar, 'rear, bar, front');
+  // its title and label, word for word
+  assert.ok(w.includes(`const tip = "Share of the car's weight on the front tyres. The thin mark is the share at rest.";`));
+  assert.ok(w.includes("h('span', { class: 'wbar', role: 'img', title: tip, 'aria-label': tip },"));
+  // the rest mark and the line now, in the travel bars' look and places; the line only with a share; no zones
+  assert.ok(w.includes("h('span', { class: 'trest', style: `left:${at(rest)}` })"));
+  assert.ok(w.includes("...(now === null ? [] : [h('span', { class: 'tnow', style: `left:clamp(1px, ${at(now)}, calc(100% - 1px))` })])"));
+  assert.ok(w.indexOf("class: 'trest'") < w.indexOf("class: 'tnow'"), 'the line is drawn over the mark');
+  assert.doesNotMatch(w, /zone/);
+  // collapsed: no weight
+  const folded = r.slice(r.indexOf('if (!readoutOpen)'), r.indexOf('return;', r.indexOf('if (!readoutOpen)')));
+  assert.ok(folded.length > 0 && !folded.includes('weight') && !folded.includes('wbar') && !folded.includes('arbline'));
+  assert.ok(r.indexOf('if (!readoutOpen)') < r.indexOf('weight()'), 'built after the collapsed branch returned');
+  // the help: right after the anti-roll bars' paragraph (the whole list is in the round 33 test)
+  const common = src.match(/const READOUT_HELP_COMMON = \[([^]*?)\n\];/)[1].match(/"([^"]+)"/g).map(s => s.slice(1, -1));
+  const weightHelp = "Weight: the share of the car's weight that is on the front tyres now. The thin mark on the bar is the share at rest. Braking moves it to the front, accelerating to the rear.";
+  assert.equal(common.indexOf(weightHelp), common.findIndex(s => s.startsWith('Anti-roll bars:')) + 1);
+  // the README
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
+  assert.ok(readme.includes("in kg, or in kN with **kN** ticked; beside the anti-roll bars, a bar of the share of the car's weight on the front tyres now, with a thin mark at the share at rest) are always"));
+});
+
+test('drive round 84: the weight bar\'s styles: at the right end of the line, wide, the travel bars\' look, greyed with the line', () => {
+  const rules = [...css.replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{}]+)\{([^}]*)\}/g)].map(m => [m[1].trim(), m[2]]);
+  const decl = (sel, prop) => {
+    const m = rules.filter(([s]) => s.split(',').map(x => x.trim()).includes(sel)).map(([, b]) => b.match(new RegExp(`(?:^|;)${prop}:([^;]+)`))).find(Boolean);
+    return m && m[1].trim();
+  };
+  // the line: a row that wraps, the anti-roll text and the weight 3ch apart; it adds nothing to the box's width
+  const line = '.readout .arbline';
+  assert.equal(decl(line, 'display'), 'flex');
+  assert.equal(decl(line, 'flex-wrap'), 'wrap');
+  assert.equal(decl(line, 'align-items'), 'center');
+  assert.equal(decl(line, 'column-gap'), '3ch');
+  assert.equal(decl(line, 'width'), '0');
+  assert.equal(decl(line, 'min-width'), '100%');
+  assert.equal(decl(line, 'font'), '11px "SF Mono",Menlo,Consolas,monospace', 'monospace, as before');
+  // the weight takes the rest of the line, so it ends at the right end; the bar grows, never under 90 px
+  assert.equal(decl('.readout .wshare', 'flex'), '1 0 auto');
+  assert.equal(decl('.readout .wshare', 'display'), 'flex');
+  assert.equal(decl('.readout .wbar', 'flex'), '1 1 90px');
+  assert.equal(decl('.readout .wbar', 'min-width'), '90px');
+  // the texts: fixed fields as long as the texts, their spaces kept; the front's from the right
+  assert.equal(decl('.readout .wtext', 'white-space'), 'pre');
+  assert.equal(decl('.readout .wtext', 'flex'), 'none');
+  assert.equal(decl('.readout .wrear', 'width'), `${'rear  42%'.length}ch`);
+  assert.equal(decl('.readout .wfront', 'width'), `${' 58% front'.length}ch`);
+  assert.equal(decl('.readout .wfront', 'text-align'), 'right');
+  // the travel bars' look: their height, background, corners and clipping; the mark and the line are theirs
+  const tbar = css.match(/\.simtable \.tbar\{([^}]*)\}/)[1].replace(/\s+/g, '');
+  for (const [p, v] of [['height', '8px'], ['background', 'var(--line)'], ['border-radius', '2px'], ['overflow', 'hidden']]) {
+    assert.ok(tbar.includes(`${p}:${v}`), `the travel bars' ${p}`);
+    assert.equal(decl('.readout .wbar', p), v, p);
+  }
+  assert.equal(decl('.readout .wbar', 'position'), 'relative');
+  for (const p of ['position', 'top', 'bottom', 'width', 'margin-left', 'background']) {
+    assert.equal(decl('.wbar .trest', p), decl('.simtable .trest', p), `mark ${p}`);
+    assert.equal(decl('.wbar .tnow', p), decl('.simtable .tnow', p), `line ${p}`);
+  }
+  // the table's own bars keep their scope and size
+  assert.equal(decl('.simtable .tbar', 'width'), '90px');
+  assert.ok(!rules.some(([s]) => s.split(',').map(x => x.trim()).some(x => /^\.t(bar|rest|now)$/.test(x))), 'no unscoped travel-bar rule');
+  // greyed with the rest of the line, not a second time
+  assert.ok(rules.some(([s, b]) => s.split(',').map(x => x.trim()).includes('.readout.offsetup .arbline') && b.includes('opacity:.55')));
+  assert.ok(!rules.some(([s]) => s.includes('.offsetup') && /\.w(bar|share|text|rear|front)/.test(s)), 'not greyed a second time');
+});
+
+test('drive round 84: the readout drawn on a stand-in document: at rest the line on the mark, the numbers add up to 100', async () => {
+  const { frontShare, travelBar } = await import('../js/setups/derived.js');
+  const doc = {
+    createElement: tag => ({ tag, className: '', attrs: {}, kids: [], setAttribute(k, v) { this.attrs[k] = v; }, append(...k) { this.kids.push(...k); } }),
+  };
+  const hSrc = src.slice(src.indexOf('const h = (tag'), src.indexOf('\n};\n', src.indexOf('const h = (tag')) + 3);
+  const box = { hidden: true, kids: [], classList: { toggle() {} }, replaceChildren(...k) { this.kids = k; } };
+  const axle = load => ({ load, unsprungMass: 35, stopTravels: () => ({ droopEnd: -0.1, droop: -0.08, bump: 0.08, bumpEnd: 0.1 }) });
+  const M = { squash: 0.009, m: { travel: 0 } };
+  const S = { measures: { front: M, rear: M }, axles: { front: axle(3100), rear: axle(2300) }, replay: null };
+  const make = open => new Function('document', '$', 'S', 'travelBar', 'frontShare', 'travelText', 'checkText', 'syncReadoutHelp', 'readoutOpen',
+    `let lastReadout;\n${hSrc}\n${body('shareTexts')}\n${body('renderReadout')}\nreturn renderReadout;`)(
+    doc, sel => (sel === '#readout' ? box : undefined), S, travelBar, frontShare, d => `${d} mm`, () => '', () => {}, open);
+  const find = (n, cls) => (typeof n !== 'object' ? null
+    : n.className.split(' ').includes(cls) ? n : n.kids.reduce((f, k) => f ?? find(k, cls), null));
+  const weightOf = () => {
+    const line = box.kids.map(k => find(k, 'arbline')).find(Boolean);
+    assert.ok(line, 'the anti-roll bars\' line');
+    assert.match(line.kids[0].kids[0], /^Anti-roll bars: front 0 kg, rear 0 kg$/, 'its text first');
+    const ws = line.kids[1];
+    assert.equal(ws.className, 'wshare');
+    assert.deepEqual(ws.kids.map(k => k.className), ['wtext wrear', 'wbar', 'wtext wfront'], 'rear, bar, front');
+    const [rear, bar, front] = ws.kids;
+    assert.equal(bar.attrs.title, "Share of the car's weight on the front tyres. The thin mark is the share at rest.");
+    assert.equal(bar.attrs['aria-label'], bar.attrs.title);
+    const pos = cls => { const k = bar.kids.find(c => c.className === cls); return k && Number(k.attrs.style.match(/(-?[\d.]+)%/)[1]); };
+    return { rear: rear.kids[0], front: front.kids[0], mark: pos('trest'), now: pos('tnow'), parts: bar.kids.map(k => k.className) };
+  };
+  // no snapshot: the car at rest on the selected setup
+  make(true)();
+  const atRest = weightOf();
+  const share = (3100 + 35 * 9.81) / (3100 + 2300 + 2 * 35 * 9.81);
+  assert.deepEqual(atRest.parts, ['trest', 'tnow'], 'the mark, then the line over it');
+  assert.equal(atRest.mark, Number((100 * share).toFixed(1)));
+  assert.equal(atRest.now, atRest.mark, 'the line sits on the mark');
+  assert.match(atRest.rear, /^rear [ \d]{2}\d%$/);
+  assert.match(atRest.front, /^[ \d]{2}\d% front$/);
+  assert.equal(Number(atRest.rear.slice(5, 8)) + Number(atRest.front.slice(0, 3)), 100);
+  assert.equal(Number(atRest.front.slice(0, 3)), Math.round(100 * share), 'the rest share');
+  // braking: more on the front tyres than at rest; the line right of the mark, the mark where it was
+  const corner = (w, side, tyre, airborne = false) => ({ w, side, fromRest: 0, force: 1000, tyre, squash: 0.01, stops: { bump: 0, droop: 0 }, airborne });
+  const braking = [corner('front', 1, 4000), corner('front', -1, 4000), corner('rear', 1, 1500), corner('rear', -1, 1500)];
+  make(true)(braking, { front: 0, rear: 0 });
+  const b = weightOf();
+  assert.equal(b.mark, atRest.mark);
+  assert.ok(b.now > b.mark, `${b.now} right of ${b.mark}`);
+  assert.deepEqual([b.rear, b.front], ['rear  27%', ' 73% front']);
+  // all four in the air: the mark only, and dashes
+  make(true)(braking.map(c => ({ ...c, airborne: true })), { front: 0, rear: 0 });
+  const air = weightOf();
+  assert.deepEqual(air.parts, ['trest']);
+  assert.equal(air.mark, atRest.mark);
+  assert.deepEqual([air.rear, air.front], ['rear   —', '  — front']);
+  // collapsed: no weight bar anywhere
+  make(false)();
+  assert.equal(box.kids.map(k => find(k, 'wbar')).find(Boolean), undefined);
+  assert.equal(box.kids.length, 1);
 });

@@ -44,7 +44,8 @@ checked against the running game; what differs on the other cars is listed under
   grip, body flex, large angles. The numbers in the top left (each corner's travel from rest with a bar beside it
   showing where the wheel is in its whole travel, droop stop on the left and bump stop on the right, the rubber zones
   shaded and a thin mark where it rests; the force through spring and stops, the tyre's load and squash, what a bump or
-  droop stop carries at the wheel, the anti-roll bars; in kg, or in kN with **kN** ticked) are always
+  droop stop carries at the wheel, the anti-roll bars; in kg, or in kN with **kN** ticked; beside the anti-roll bars, a
+  bar of the share of the car's weight on the front tyres now, with a thin mark at the share at rest) are always
   there (the button in their top left corner collapses them to one line, and opens them again); the ride heights sit outboard of the tyres on the side facing the camera; the help is
   behind the **?** at the right end of the row of options in the bottom right. **Tyres** (on at first) shows or hides the tyres, leaving
   the rims and discs. The driver, co-driver (heads at the game's first-person camera, mirrored for

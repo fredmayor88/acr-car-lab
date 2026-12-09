@@ -11,7 +11,7 @@ import '../theme.js';
 import '../sitefooter.js';
 import { markSeen as markNewsSeen } from '../news.js';
 import { onThemeChange } from '../theme.js';
-import { Axle, travelBar } from './derived.js';
+import { Axle, frontShare, travelBar } from './derived.js';
 import { ORBIT_KEYS, View3D, layout as viewLayout } from './view3d.js';
 import { AxleSim, BodySim } from './dynamics.js';
 import { Corner } from './kinematics.js';
@@ -1239,6 +1239,7 @@ const READOUT_HELP_COMMON = [
   "Tyre: the load on the tyre, and how far that load squashes it.",
   "Stops: the force of a rubber bump stop or droop stop at the wheel. The levers are taken into account as for the spring force.",
   "Anti-roll bars: what each bar pushes with. It comes from the difference between the left and the right wheel.",
+  "Weight: the share of the car's weight that is on the front tyres now. The thin mark on the bar is the share at rest. Braking moves it to the front, accelerating to the rear.",
   "kg is the weight of that many kilograms. Tick kN for kilonewtons.",
   "The dampers' forces are not shown.",
 ];
@@ -1258,6 +1259,17 @@ function travelText(d) {
   return Math.abs(d) < 0.5 ? '0 mm' : `${signed(d)} mm`;
 }
 
+/** The two texts on each side of the weight bar, from the share of the weight on the front tyres (frontShare): the
+ *  rear's before the bar, the front's after it, so each number sits at the end of the bar it belongs to. Whole percents
+ *  that add up to 100 (the front's rounded, the rear's 100 minus it), each number in a field of three characters,
+ *  right-aligned, so the bar does not move as they change: 0.584 gives "rear  42%" and " 58% front". No share (null):
+ *  a dash in each field. */
+function shareTexts(share) {
+  if (!Number.isFinite(share)) return ['rear   —', '  — front'];
+  const front = Math.round(100 * share);
+  return [`rear ${String(100 - front).padStart(3)}%`, `${String(front).padStart(3)}% front`];
+}
+
 function renderReadout(snap, arb) {
   const box = $('#readout');
   if (!box) return;
@@ -1265,11 +1277,13 @@ function renderReadout(snap, arb) {
   if (!S.measures) { box.hidden = true; return; }
   box.hidden = false;
   syncReadoutHelp();
+  // a tyre's load with the car standing on the selected setup: the sprung load and the wheel's own weight
+  const restTyre = w => S.axles[w].load + S.axles[w].unsprungMass * 9.81;
   if (!snap) {
     snap = [];
     for (const w of ['front', 'rear']) for (const side of [1, -1]) {
       const M = S.measures[w], load = S.axles[w].load;
-      snap.push({ w, side, fromRest: 0, force: load, tyre: load + S.axles[w].unsprungMass * 9.81, squash: M.squash,
+      snap.push({ w, side, fromRest: 0, force: load, tyre: restTyre(w), squash: M.squash,
         // at the wheel, as the simulation reports them: the rubber's force × its motion ratio
         stops: { bump: M.m.bump?.compression > 0 ? M.m.bump.share * load : 0, droop: M.m.droop?.compression > 0 ? M.m.droop.share * load : 0 } });
     }
@@ -1281,16 +1295,29 @@ function renderReadout(snap, arb) {
   const kn = f => force(Math.abs(f));
   // where the wheel is in its whole travel, lying on its side: the droop end at the left, the bump end at the right,
   // the rubber zones shaded, a thin mark where it rests and the line of the wheel now drawn over it (travelBar)
+  const at = v => `${(100 * v).toFixed(1)}%`;
   const bar = c => {
     const rest = S.measures[c.w].m.travel;
     const p = travelBar(S.axles[c.w].stopTravels(), rest, rest + c.fromRest);
-    const at = v => `${(100 * v).toFixed(1)}%`;
     return h('span', { class: 'tbar' },
       h('span', { class: 'tzone droopzone', style: `left:${at(p.droopZone[0])};width:${at(p.droopZone[1] - p.droopZone[0])}` }),
       h('span', { class: 'tzone bumpzone', style: `left:${at(p.bumpZone[0])};width:${at(p.bumpZone[1] - p.bumpZone[0])}` }),
       h('span', { class: 'trest', style: `left:${at(p.rest)}` }),
       // held 1 px inside each end, so the 2 px line is whole there too (the bar clips what sticks out)
       h('span', { class: 'tnow', style: `left:clamp(1px, ${at(p.now)}, calc(100% - 1px))` }));
+  };
+  // where the car's weight is, front to rear (frontShare, shareTexts): the rear's share, a bar from all of it on the rear
+  // tyres (left) to all of it on the front tyres (right) with a thin mark at the share at rest and the line of the share
+  // now over it, held 1 px inside each end as in the travel bars, then the front's share. No share now: the mark only
+  const weight = () => {
+    const now = frontShare(snap), rest = frontShare(['front', 'front', 'rear', 'rear'].map(w => ({ w, tyre: restTyre(w) })));
+    const [rearText, frontText] = shareTexts(now);
+    const tip = "Share of the car's weight on the front tyres. The thin mark is the share at rest.";
+    return h('span', { class: 'wshare' }, h('span', { class: 'wtext wrear' }, rearText),
+      h('span', { class: 'wbar', role: 'img', title: tip, 'aria-label': tip },
+        ...(rest === null ? [] : [h('span', { class: 'trest', style: `left:${at(rest)}` })]),
+        ...(now === null ? [] : [h('span', { class: 'tnow', style: `left:clamp(1px, ${at(now)}, calc(100% - 1px))` })])),
+      h('span', { class: 'wtext wfront' }, frontText));
   };
   const row = c => {
     // +x is the car's left (z forward, y up, seen through this projection): side +1 is the left
@@ -1323,7 +1350,8 @@ function renderReadout(snap, arb) {
       h('colgroup', {}, ...['10ch', 'calc(10ch + 90px)', '10ch', '20ch', '16ch'].map(w => h('col', { style: `width:${w}` }))),
       h('thead', {}, h('tr', {}, h('th', {}, ''), h('th', {}, 'Suspension'), h('th', {}, 'Spring'), h('th', {}, 'Tyre: load, squash'), h('th', {}, 'Stops'))),
       h('tbody', {}, ...order.map(([w, side]) => row(snap.find(c => c.w === w && c.side === side))))),
-    h('p', { class: 'arbline' }, `Anti-roll bars: front ${kn(arb.front)}, rear ${kn(arb.rear)}`));
+    // the anti-roll bars at the left, the weight at the right end of the same line (under it when both do not fit)
+    h('p', { class: 'arbline' }, h('span', {}, `Anti-roll bars: front ${kn(arb.front)}, rear ${kn(arb.rear)}`), weight()));
 }
 
 /** Pin the 3D view to the top of the window while the page scrolls under it. */

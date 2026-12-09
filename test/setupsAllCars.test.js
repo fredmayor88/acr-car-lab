@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { Axle, CREW_KG, rubberForce, sprungLoads, springForce, travelBar, unsprungKg } from '../js/setups/derived.js';
+import { Axle, CREW_KG, frontShare, rubberForce, sprungLoads, springForce, travelBar, unsprungKg } from '../js/setups/derived.js';
 import { AxleSim, BodySim } from '../js/setups/dynamics.js';
 import { check } from '../js/setups/model.js';
 
@@ -333,6 +333,26 @@ test('the travel bar of the table of values: each place a share of the whole tra
   // only a stop missing, its end given
   const noBump = travelBar({ droopEnd: -0.1, droop: -0.08, bump: null, bumpEnd: 0.1 }, 0, 0.02);
   near(noBump.bumpZone[0], 0.17 / 0.2, 'the bump stop 50 mm above the wheel now');
+});
+
+test('drive round 84: the weight bar\'s share, the load on the front tyres over the load on all four', () => {
+  const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-9, `${msg}: ${a} against ${b}`);
+  const car = (fl, fr, rl, rr, air = {}) => [['front', fl, 'fl'], ['front', fr, 'fr'], ['rear', rl, 'rl'], ['rear', rr, 'rr']]
+    .map(([w, tyre, k]) => ({ w, tyre, airborne: Boolean(air[k]) }));
+  near(frontShare(car(2500, 2500, 2500, 2500)), 0.5, 'four equal loads');
+  near(frontShare(car(300, 300, 200, 200)), 0.6, 'front 300 + 300, rear 200 + 200');
+  // a front corner in the air counts 0, whatever load is left in it
+  near(frontShare(car(300, 300, 200, 200, { fl: true })), 300 / 700, 'one front corner airborne');
+  near(frontShare(car(300, 300, 200, 200, { fl: true, fr: true })), 0, 'both front corners airborne');
+  near(frontShare(car(300, Number.NaN, 200, 200, { fr: true })), 300 / 700, 'an airborne corner\'s load is not read');
+  // the car in the air: less than 50 N on the four together
+  assert.equal(frontShare(car(10, 10, 10, 10)), null, 'all under 50 N in total');
+  assert.equal(frontShare(car(3000, 3000, 2000, 2000, { fl: true, fr: true, rl: true, rr: true })), null, 'all four airborne');
+  near(frontShare(car(25, 25, 0, 0)), 1, '50 N is enough');
+  // a load that is not a number
+  for (const bad of [undefined, null, Number.NaN, Infinity, '300']) assert.equal(frontShare(car(300, bad, 200, 200)), null, String(bad));
+  // within 0 and 1 even if a load came in below 0
+  assert.equal(frontShare(car(300, 300, -100, 0)), 1);
 });
 
 test('a live axle: both wheels up together keeps it level, one wheel up tilts it', () => {

@@ -383,3 +383,20 @@ export function travelBar(stops, rest, now) {
   if (d > b) d = b = (d + b) / 2;
   return { droopZone: [0, d], bumpZone: [b, 1], rest: at(rest), now: at(now) };
 }
+
+/**
+ * The weight bar of the table of values: the share of the car's weight on the front tyres, the load on the two
+ * front tyres over the load on all four. From the corners { w: 'front' | 'rear', tyre (N), airborne }; a corner
+ * in the air counts 0. -> a number from 0 to 1, or null when the four loads add up to less than 50 N (the car in
+ * the air: no share to speak of) or a load is not a finite number.
+ */
+export function frontShare(corners) {
+  let front = 0, all = 0;
+  for (const c of corners) {
+    const load = c.airborne ? 0 : c.tyre;
+    if (!Number.isFinite(load)) return null;
+    all += load;
+    if (c.w === 'front') front += load;
+  }
+  return all < 50 ? null : Math.max(0, Math.min(1, front / all));
+}
