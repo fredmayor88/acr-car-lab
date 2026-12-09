@@ -85,9 +85,9 @@ const h = (tag, attrs = {}, ...kids) => {
 const svgOf = id => document.getElementById('svg-' + id);
 
 /**
- * The two lines under the name: the gearing and rev limit, then the peaks and the steering
- * lock. The rev limit and peak power spans are kept, so an edited limit or a unit switch
- * repaints them.
+ * The two lines under the name: the gearing and rev limit, then the engine (when the data has
+ * its layout), the peaks and the steering lock. The rev limit and peak power spans are kept, so
+ * an edited limit or a unit switch repaints them.
  */
 function subtitle() {
   const counts = car.gear_sets.map(s => s.gears.length);
@@ -99,6 +99,8 @@ function subtitle() {
   const power = h('span', {}, peaks.power);
   // each figure with its label stays on one line when the line wraps on a phone
   const item = (label, value) => h('span', { class: 'nw' }, label, value);
+  const engine = car.engine.layout ? powerTorque.engineText(car.engine.layout) : '';
+  const engineItem = engine ? [item('engine ', h('span', {}, engine)), ' · '] : [];
   const lock = car.steering_lock
     ? [' · ', item('steering lock ', h('span', {}, `${car.steering_lock}°`))] : [];
   return { limit, power, node: h('div', { class: 'subs' },
@@ -106,7 +108,7 @@ function subtitle() {
       h('span', {}, lo === hi ? String(lo) : `${lo}–${hi}`), ' speed · ',
       h('span', {}, String(n)), n === 1 ? ' gear set · ' : ' gear sets · ',
       'rev limit ', limit, ' rpm'),
-    h('p', { class: 'sub' }, item('peak power ', power), ' · ',
+    h('p', { class: 'sub' }, ...engineItem, item('peak power ', power), ' · ',
       item('peak torque ', h('span', {}, peaks.torque)), ...lock)) };
 }
 

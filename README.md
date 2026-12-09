@@ -287,7 +287,9 @@ Both data files are built on a machine with the game installed, in this order:
 
 1. `python tools/build_setups_data.py`: `setups-data/<slug>.json` for every car (ranges, steps,
    options, the game's defaults, the body from the Blueprint, with `body.engine` and
-   `body.gearbox` from the car's skeletons); `--car <slug>` for one. Needs an
+   `body.gearbox` from the car's skeletons, and `engine`: its `type`, `displacementCc` and
+   `induction` from the game's car table `DT_Cars`, and its `position`, `front`, `mid` or `rear`
+   by where the data puts it); `--car <slug>` for one. Needs an
    acr-setup-engineer checkout next to this one (only imported, never changed).
 2. `node tools/build_setups_game.mjs`: `setups-data/<slug>.game.json` (the car itself), with the
    same reader the tests check against the Python decode. `test/setupsGame.test.js` fails when
@@ -297,6 +299,9 @@ Both data files are built on a machine with the game installed, in this order:
    without the game.
 3. `python tools/car-lab/export_car_data.py --pages`: each car's `<slug>/setups/index.html` and
    the Setups tab on its gearing page.
+4. `python tools/car-lab/export_car_data.py --engine-layout`: copies each car's `engine` into
+   `data/<slug>.json` as `engine.layout`, for the gearing page's line under the name. Only that
+   key changes, in place, without the game; an `--all` export copies it too.
 
 To try the tab with your own setups and without the file picker: `node tools/devserver.mjs`, then
 `http://localhost:8123/lancia-stratos/setups/?dev` (reads the local save over HTTP; never writes).
@@ -304,8 +309,10 @@ To try the tab with your own setups and without the file picker: `node tools/dev
 ## Using a gearing page
 
 **Under the car's name**, two lines: gears per set, the number of gear sets and the rev limit;
-then peak power and peak torque with their rpm (power in the unit of the kW · hp switch) and the
-steering lock, lock to lock, read from the car's `DA_<car>` asset (see below).
+then the engine (its size in litres, type, induction and place, "2.4 L V6, mid-mounted", from
+`engine.layout`; a car without it shows no engine item), peak power and peak torque with their
+rpm (power in the unit of the kW · hp switch) and the steering lock, lock to lock, read from the
+car's `DA_<car>` asset (see below).
 
 **The control bar** at the top holds:
 
@@ -492,6 +499,11 @@ them on the path) and never writes there.
    A change to how the pages look (a template in `tools/car-lab/`, the prose in
    `drivetrain_notes.json`) needs no game: `python tools/car-lab/export_car_data.py --pages`
    rebuilds every page from the data already here.
+
+   Each car's `engine` in `data/<slug>.json` also gets `layout`, a copy of the `engine` in its
+   `setups-data/<slug>.json` (type, displacement, induction, place); a car without one gets none.
+   `python tools/car-lab/export_car_data.py --engine-layout` writes only that key into the
+   existing files, without the game, and leaves every other byte as it was.
 
    What the exporter reads besides the game files:
    - `calibration.json`, in `acr-setup-engineer/tools/gearing-charts/`: per car, the game's rev limiter (`game_rpm`, which the fit uses) and

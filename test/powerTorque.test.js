@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { layout, readout } from '../js/charts/powerTorque.js';
 
 const car = {
@@ -309,4 +310,54 @@ test('render puts the readout where the pointer is, and top-left without one', a
   assert.ok(Math.abs(near.x - (lineX + 14)) < 1e-9);
   assert.equal(near.y, 260 - 40 - 58);
   assert.deepEqual(boxAt(null), { x: 80, y: 52 });
+});
+
+// Drive round 83: the engine on the Gearing page's second line under the name, from the car's
+// engine.layout (the game's type, displacement and induction; its place from the car's data).
+test('engineText: size, type, induction and place, word for word', async () => {
+  const { engineText } = await import('../js/charts/powerTorque.js');
+  assert.equal(engineText({ type: 'V6', displacementCc: 2418, induction: 'Natural', position: 'mid' }), '2.4 L V6, mid-mounted');
+  assert.equal(engineText({ type: 'Inline5', displacementCc: 2144, induction: 'Turbo', position: 'front' }),
+    '2.1 L inline-5 turbo, front-mounted');
+  assert.equal(engineText({ type: 'Inline4', displacementCc: 1759, induction: 'Volumetric&Turbo', position: 'mid' }),
+    '1.8 L inline-4, supercharger and turbo, mid-mounted');
+  assert.equal(engineText({ type: 'Inline4', displacementCc: 1774, induction: 'Natural', position: 'rear' }),
+    '1.8 L inline-4, rear-mounted');
+  assert.equal(engineText({ type: 'Boxer4', displacementCc: 1998, induction: 'Turbo', position: 'front' }),
+    '2.0 L boxer-4 turbo, front-mounted');
+  // litres with one decimal; the other types
+  assert.equal(engineText({ type: 'Inline4', displacementCc: 1298, induction: 'Natural', position: 'front' }), '1.3 L inline-4, front-mounted');
+  assert.equal(engineText({ type: 'Inline3', displacementCc: 1199, induction: 'Turbo', position: 'front' }), '1.2 L inline-3 turbo, front-mounted');
+  assert.equal(engineText({ type: 'V4', displacementCc: 1584, induction: 'Natural', position: 'front' }), '1.6 L V4, front-mounted');
+});
+
+test('engineText: what it does not know it shows as the game spells it, or leaves out', async () => {
+  const { engineText } = await import('../js/charts/powerTorque.js');
+  const base = { type: 'V6', displacementCc: 2418, induction: 'Natural', position: 'mid' };
+  assert.equal(engineText({ ...base, type: 'W12' }), '2.4 L W12, mid-mounted');
+  assert.equal(engineText({ ...base, type: 'toString' }), '2.4 L toString, mid-mounted');
+  assert.equal(engineText({ ...base, induction: 'Electric' }), '2.4 L V6, Electric, mid-mounted');
+  assert.equal(engineText({ ...base, induction: 'constructor' }), '2.4 L V6, constructor, mid-mounted');
+  assert.equal(engineText({ ...base, position: 'Front' }), '2.4 L V6');
+  assert.equal(engineText({ ...base, position: 'toString' }), '2.4 L V6');
+  for (const displacementCc of [undefined, null, 0, -1, NaN, '2418']) {
+    assert.equal(engineText({ ...base, displacementCc }), 'V6, mid-mounted', String(displacementCc));
+  }
+  assert.equal(engineText({ induction: 'Turbo', position: 'rear' }), 'turbo, rear-mounted');
+  assert.equal(engineText({ position: 'front' }), 'front-mounted');
+  assert.equal(engineText({}), '');
+  assert.equal(engineText(undefined), '');
+  assert.equal(engineText(null), '');
+});
+
+test('the Gearing page: with engine.layout the engine item comes first on the second line; without, the line is as it was', () => {
+  const src = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  const sub = src.slice(src.indexOf('function subtitle()'), src.indexOf('\n}\n', src.indexOf('function subtitle()')));
+  // the text is engineText's, of the car's layout; no layout, or an empty text, gives no item
+  assert.match(sub, /const engine = car\.engine\.layout \? powerTorque\.engineText\(car\.engine\.layout\) : '';/);
+  assert.match(sub, /const engineItem = engine \? \[item\('engine ', h\('span', \{\}, engine\)\), ' · '\] : \[\];/);
+  // the second line: the engine item, then the line as it was
+  assert.match(sub, /h\('p', \{ class: 'sub' \}, \.\.\.engineItem, item\('peak power ', power\), ' · ',\s*item\('peak torque ', h\('span', \{\}, peaks\.torque\)\), \.\.\.lock\)\) \};/);
+  // no per-car test in the page
+  assert.doesNotMatch(sub, /slug|lancia|alpine|audi/i);
 });

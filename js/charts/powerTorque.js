@@ -150,6 +150,27 @@ export function peakFacts(car, unit = 'kW') {
   };
 }
 
+// The engine's words for the line under the name, by the game's own spelling (DT_Cars).
+const ENGINE_TYPES = new Map([['Inline3', 'inline-3'], ['Inline4', 'inline-4'], ['Inline5', 'inline-5'],
+  ['V4', 'V4'], ['V6', 'V6'], ['Boxer4', 'boxer-4']]);
+const INDUCTIONS = new Map([['Natural', ''], ['Turbo', ' turbo'], ['Volumetric&Turbo', ', supercharger and turbo']]);
+const PLACES = new Map([['front', ', front-mounted'], ['mid', ', mid-mounted'], ['rear', ', rear-mounted']]);
+
+/**
+ * The engine for the line under the name, from the car's `engine.layout` ({ type, displacementCc,
+ * induction, position }): "2.4 L V6, mid-mounted". A type or an induction it has no words for is
+ * shown as the game spells it; a place it does not know, or no displacement, is left out. Nothing
+ * known gives an empty string.
+ */
+export function engineText(layout) {
+  const { type, displacementCc: cc, induction, position } = layout ?? {};
+  const size = Number.isFinite(cc) && cc > 0 ? `${(cc / 1000).toFixed(1)} L` : '';
+  const kind = type ? (ENGINE_TYPES.get(type) ?? type) : '';
+  const air = induction ? (INDUCTIONS.get(induction) ?? `, ${induction}`) : '';
+  return ([size, kind].filter(Boolean).join(' ') + air + (PLACES.get(position) ?? ''))
+    .replace(/^[ ,]+/, '');
+}
+
 export { tipPlacement };
 
 // The unit switch sits in the panel's padding above the chart, so the plot keeps its own margins.
