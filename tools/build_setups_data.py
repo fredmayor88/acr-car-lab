@@ -11,13 +11,14 @@ It only *imports* acr-setup-engineer's readers; nothing there is written or chan
 
 Geometry, tyre sizes and disc sizes are not in this file: the page reads them from the
 player's own install (js/game/). The one exception is `body`: where the game measures ride
-height and where the floor is, from the car's Blueprint (see body_from_blueprint).
+height and where the floor is, from the car's Blueprint (see body_from_blueprint), and where the
+engine and the gearbox are, from the car's skeletons (see part_sockets).
 
 Values use the game's own setting ids and raw values, the ones the save file holds:
 `Suspensions.FrontLeft.AdjusterRing` = 0.05, `Brakes.FrontLeft.Disc` = an id from DT_Discs.
 The page edits one value per axle and writes it to both corners.
 """
-import argparse, json, math, os, struct, sys, tempfile
+import argparse, json, math, os, re, struct, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
@@ -31,6 +32,7 @@ import extract_default_setups as EDS         # noqa: E402
 import mapping as M                          # noqa: E402
 from acrpkg import Package                   # noqa: E402
 from datatable import rows as dt_rows        # noqa: E402
+from unversioned import read_header          # noqa: E402
 
 import car_identity as CI                    # noqa: E402
 sys.path.insert(0, os.path.abspath(os.path.join(ASE, '..', 'gearing-charts')))
@@ -111,10 +113,11 @@ def _vec(b, o):
     return struct.unpack_from('<3d', b, o)
 
 
-def body_from_blueprint(pkg):
+def body_from_blueprint(pkg, parts=None):
     """Where the game measures ride height, and where the floor is, in the physics body's frame
     (metres; x left/right, y up, z forward; origin at the body's centre of gravity, the hubs at
-    y = BaseY below it, as acr.exe places them).
+    y = BaseY below it, as acr.exe places them). `parts`: {name: a point in the Blueprint's frame,
+    cm}, placed the same way (the engine and the gearbox, from part_sockets).
 
     The Blueprint holds, in centimetres with Y forward and Z up, relative to its own root:
     - RidePickupPointF/R: scene components; one value, RelativeLocation (property 5). Half the cars
@@ -131,6 +134,10 @@ def body_from_blueprint(pkg):
     A component at p in the Blueprint is, in the physics body (acr.exe, 0x144fb9730):
     rotate p about the Blueprint's X axis (left/right) by graphic_pitch_rotation degrees, the way
     Unreal rolls (a positive angle lowers what is ahead), then add graphic_offset.
+
+    The engine and the gearbox are not in the Blueprint (nor in the physics, which has no engine
+    position): they are the places the game plays their sounds from, sockets of the car's skeletons
+    in the same frame (part_sockets).
     """
     by = {e[2]: i for i, e in enumerate(pkg.exports)}
     blob = lambda name: bytes(pkg.export_bytes(by[name])[1])
@@ -195,8 +202,104 @@ def body_from_blueprint(pkg):
     eye = at(_vec(b, o + 4 * len(early)))
     assert 0.1 < abs(eye[0]) < 0.6 and 0 < eye[1] < 1 and abs(eye[2]) < 1.5, eye
     return {'pickup': pickup, 'floorY': round(floor, 5), 'floorSlope': round(slope, 6), 'boxes': boxes,
-            'fuelTank': fuel_tank, 'driverEye': eye, 'coDriverEye': [round(-eye[0], 5), eye[1], eye[2]],
+            'fuelTank': fuel_tank, **{name: at(cm) for name, cm in (parts or {}).items()},
+            'driverEye': eye, 'coDriverEye': [round(-eye[0], 5), eye[1], eye[2]],
             'graphicOffsetCm': [round(v, 4) for v in go], 'graphicPitchDeg': round(pitch, 4)}
+
+
+# The parts the Setups tab draws besides the crew and the fuel tank, by the skeleton socket the game
+# plays their sound from. The game has no size for either.
+PART_SOCKETS = {'engine': 'Socket_Audio_Engine', 'gearbox': 'Socket_Audio_Transmission'}
+# where a container's listing puts /Game/
+GAME_ROOT = '../../../acr/Content/'
+
+
+def vehicle_folder(pkg):
+    """The car's vehicle folder, /Game/Vehicles/<Group>/<Car>: the one folder of the skeletal meshes
+    (SK_) its Blueprint uses. The Blueprint's name table also holds other cars' folders (materials
+    and textures they share), never their meshes. Asserted: exactly one."""
+    folders = {m.group(1) for n in pkg.names
+               for m in [re.match(r'(/Game/Vehicles/[^/]+/[^/]+)/(?:[^/]+/)*SK_[^/]+$', n)] if m}
+    assert len(folders) == 1, f'vehicle folder: {sorted(folders)}'
+    return folders.pop()
+
+
+def is_skeleton_path(path):
+    """A skeleton asset by its name: S_<name>, or one that says Skeleton (S_Body_Skeleton)."""
+    base = path.rsplit('/', 1)[-1]
+    return base.startswith('S_') or 'Skeleton' in base
+
+
+def extract_paths(paks, wanted, out_dir):
+    """Pull each asset whose game path (/Game/..., no extension) `wanted` accepts out of the paks:
+    ECC.extract's way (the same Toc reader and unpacker, the first container that lists a path gives
+    it), by path, since a base name like S_Body is in every car's folder. Returns {game path: file}."""
+    jobs, found = [], {}
+    for entry in sorted(os.listdir(paks)):
+        if not entry.endswith('.utoc'):
+            continue
+        try:
+            toc = ECC.Toc(os.path.join(paks, entry))
+            listing = toc.files()
+        except Exception:
+            continue          # the containers ECC.extract skips too
+        cas = os.path.join(paks, entry[:-5] + '.ucas')
+        for path, idx in listing.items():
+            if not (path.startswith(GAME_ROOT) and path.endswith('.uasset')):
+                continue
+            game = '/Game/' + path[len(GAME_ROOT):-7]
+            if game in found or not wanted(game):
+                continue
+            plan = toc.plan(idx, cas)
+            plan['out'] = os.path.join(out_dir, f'{len(jobs)}_{os.path.basename(path)}')
+            jobs.append(plan)
+            found[game] = plan['out']
+    if jobs:
+        job_path = os.path.join(out_dir, '_jobs.json')
+        with open(job_path, 'w') as fh:
+            json.dump(jobs, fh)
+        subprocess.run(['node', os.path.join(ECC.TORQUE, 'ooz_unpack.mjs'), job_path],
+                       check=True, cwd=ECC.TORQUE, stdout=subprocess.DEVNULL)
+    return found
+
+
+def part_sockets(slug, skeletons):
+    """Where the game plays the engine's and the gearbox's sounds: {part: (RelativeLocation, cm, in
+    the Blueprint's frame; the skeleton's path; the bone)}. `skeletons`: {game path: file} of every
+    skeleton asset in the car's vehicle folder.
+
+    A SkeletalMeshSocket export is unversioned property data: SocketName (property 0, a name: an
+    index into the name table, then a number), BoneName (1, a name), RelativeLocation (2, three
+    doubles), RelativeRotation (3), RelativeScale (4). A socket's name is read with the zero-mask
+    reader, so every socket's name is known (a name absent or zero is None, none of the two); a
+    package with no sockets gives nothing. Asserted, naming the car: each of the two exactly once in
+    the car, its header without a zero mask, properties 0 to 2 present, on a root bone (Root, or a
+    name starting with root in any case: the root of another skeleton of the car, on two cars).
+    """
+    found = {part: [] for part in PART_SOCKETS}
+    for path, file in sorted(skeletons.items()):
+        pkg = Package(open(file, 'rb').read())
+        for i, e in enumerate(pkg.exports):
+            if e[2] != 'SkeletalMeshSocket':
+                continue
+            b = bytes(pkg.export_bytes(i)[1])
+            present, o = read_header(b, 0)
+            name = pkg.name(*struct.unpack_from('<II', b, o)) if present and present[0] == (0, False) else 'None'
+            part = next((p for p, s in PART_SOCKETS.items() if s == name), None)
+            if part is None:
+                continue
+            try:
+                frs, o = _fragments(b)
+            except ValueError as err:
+                raise AssertionError(f'{slug}: {name} in {path}: {err}')
+            have = {k for start, n in frs for k in range(start, start + n)}
+            assert {0, 1, 2} <= have, f'{slug}: {name} in {path}: properties {sorted(have)}'
+            bone = pkg.name(*struct.unpack_from('<II', b, o + 8))
+            assert bone.lower().startswith('root'), f'{slug}: {name} in {path} is on the bone {bone}'
+            found[part].append((list(_vec(b, o + 16)), path, bone))
+    for part, got in found.items():
+        assert len(got) == 1, f'{slug}: {len(got)} sockets {PART_SOCKETS[part]}: {[g[1] for g in got]}'
+    return {part: got[0] for part, got in found.items()}
 
 
 # What a default setup's surface puts on the car when the game picks the tyres itself.
@@ -226,8 +329,16 @@ def car_data(path):
     return car
 
 
-def build(slug, paths, tables, db):
-    body = body_from_blueprint(Package(open(paths[CAR_BLUEPRINTS[slug]], 'rb').read()))
+def build(slug, paths, tables, db, skeletons):
+    sockets = part_sockets(slug, skeletons)
+    body = body_from_blueprint(Package(open(paths[CAR_BLUEPRINTS[slug]], 'rb').read()),
+                               {part: s[0] for part, s in sockets.items()})
+    # the engine and the gearbox inside the car: inside the box that encloses its collision boxes
+    for part in PART_SOCKETS:
+        for k in range(3):
+            lo = min(b['centre'][k] - b['half'][k] for b in body['boxes'])
+            hi = max(b['centre'][k] + b['half'][k] for b in body['boxes'])
+            assert lo < body[part][k] < hi, f'{slug}: the {part} at {body[part]} is outside the car ({k}: {lo}..{hi})'
     pkg = Package(open(paths[ECC.CAR_MAP[slug]], 'rb').read())
     car = car_data(paths[CAR_ASSET[slug]])
     brakes = {**BRAKES_DEFAULTS, **car['BrakesData']}
@@ -456,8 +567,20 @@ def main():
                      ('DT_MasterCylindersSetsLists', 'DBReferencesList')):
             db[n], used = DT.rows(paths[n], s)
             assert used[0] == used[1], f'{n}: decoded {used[0]} of {used[1]} bytes'
+        # every skeleton in each car's vehicle folder (the folder named by its Blueprint), by path
+        folders = {}
         for slug in slugs:
-            build(slug, paths, tables, db)
+            try:
+                folders[slug] = vehicle_folder(Package(open(paths[CAR_BLUEPRINTS[slug]], 'rb').read())) + '/'
+            except AssertionError as err:
+                raise AssertionError(f'{slug}: {err}')
+        assert len(set(folders.values())) == len(folders), folders
+        skel_dir = os.path.join(tmp, 'skeletons')
+        os.makedirs(skel_dir)
+        skel = extract_paths(args.paks, lambda p: is_skeleton_path(p) and any(p.startswith(f) for f in folders.values()),
+                             skel_dir)
+        for slug in slugs:
+            build(slug, paths, tables, db, {p: f for p, f in skel.items() if p.startswith(folders[slug])})
 
 
 if __name__ == '__main__':

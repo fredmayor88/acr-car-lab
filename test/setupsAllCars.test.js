@@ -494,3 +494,27 @@ test('in the body simulation each tyre at rest carries its corner\'s load and it
     }
   }
 });
+
+// Drive round 82: the engine and the gearbox, where the game plays their sounds from (the car's
+// skeleton sockets Socket_Audio_Engine and Socket_Audio_Transmission), in the body's frame like the
+// fuel tank: inside the box that encloses the car's three collision boxes.
+test('drive round 82: every car has body.engine and body.gearbox, three finite numbers each, inside its collision boxes', () => {
+  for (const slug of cars) {
+    const { body } = json(`setups-data/${slug}.json`);
+    const lo = [0, 1, 2].map(k => Math.min(...body.boxes.map(b => b.centre[k] - b.half[k])));
+    const hi = [0, 1, 2].map(k => Math.max(...body.boxes.map(b => b.centre[k] + b.half[k])));
+    for (const part of ['engine', 'gearbox']) {
+      const p = body[part];
+      assert.ok(Array.isArray(p) && p.length === 3 && p.every(Number.isFinite), `${slug} ${part}: ${JSON.stringify(p)}`);
+      for (let k = 0; k < 3; k++) assert.ok(p[k] > lo[k] && p[k] < hi[k], `${slug} ${part}[${k}] = ${p[k]}, boxes ${lo[k]}..${hi[k]}`);
+    }
+  }
+});
+
+test('drive round 82: the Stratos\'s engine is behind the driver and its gearbox behind the engine; the Audi\'s engine ahead of the driver, its gearbox behind the engine', () => {
+  const stratos = json('setups-data/lancia-stratos.json').body, audi = json('setups-data/audi-quattro-gr4-1981.json').body;
+  assert.ok(stratos.engine[2] < stratos.driverEye[2], `Stratos engine ${stratos.engine[2]}, eye ${stratos.driverEye[2]}`);
+  assert.ok(stratos.gearbox[2] < stratos.engine[2], `Stratos gearbox ${stratos.gearbox[2]}, engine ${stratos.engine[2]}`);
+  assert.ok(audi.engine[2] > audi.driverEye[2], `Audi engine ${audi.engine[2]}, eye ${audi.driverEye[2]}`);
+  assert.ok(audi.gearbox[2] < audi.engine[2], `Audi gearbox ${audi.gearbox[2]}, engine ${audi.engine[2]}`);
+});
