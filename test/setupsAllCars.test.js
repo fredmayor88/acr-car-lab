@@ -5,7 +5,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { Axle, CREW_KG, WEIGHT_WINDOW_S, frontShare, frontShareAround, rubberForce, sprungLoads, springForce, travelBar, unsprungKg } from '../js/setups/derived.js';
+import { Axle, CREW_KG, STIFFNESS_STEP, WEIGHT_WINDOW_S, frontShare, frontShareAround, heldWidths, leftShare, leftShareAround, rubberForce, sprungLoads, springForce,
+  BAR_LAYERS, springWidth, stepZones, stiffnessProfile, stopWidth, travelBar, travelEnds, unsprungKg } from '../js/setups/derived.js';
 import { AxleSim, BodySim } from '../js/setups/dynamics.js';
 import { check } from '../js/setups/model.js';
 
@@ -333,6 +334,216 @@ test('the travel bar of the table of values: each place a share of the whole tra
   // only a stop missing, its end given
   const noBump = travelBar({ droopEnd: -0.1, droop: -0.08, bump: null, bumpEnd: 0.1 }, 0, 0.02);
   near(noBump.bumpZone[0], 0.17 / 0.2, 'the bump stop 50 mm above the wheel now');
+  // round 98: an anchor given (the main panel's standing bars give the travel at rest) places a missing stop instead of
+  // the wheel now, so the ends and the zones stay put while the wheel moves; with both stops there it changes nothing
+  const anchored = d => travelBar({ droopEnd: null, droop: null, bump: null, bumpEnd: null }, 0, d, 0);
+  for (const d of [-0.03, 0, 0.01, 0.04]) {
+    near(anchored(d).droopZone[1], 0.02 / 0.14, `droop zone, anchored, now ${d}`);
+    near(anchored(d).bumpZone[0], 0.12 / 0.14, `bump zone, anchored, now ${d}`);
+    near(anchored(d).rest, 0.5, `the rest mark, anchored, now ${d}`);
+    near(anchored(d).now, 0.5 + d / 0.14, `the line now, anchored, now ${d}`);
+  }
+  assert.deepEqual(travelBar(st, 0.01, 0.05, 0.01), travelBar(st, 0.01, 0.05));
+  assert.deepEqual(travelEnds({ droopEnd: null, droop: null, bump: null, bumpEnd: null }, 0.01), { lo: -0.06, hi: 0.08, droop: -0.04, bump: 0.060000000000000005 });
+  assert.deepEqual(travelEnds(st, 5), { lo: -0.1, hi: 0.1, droop: -0.08, bump: 0.08 }, 'stops and ends given: the anchor is not used');
+});
+
+test('drive round 98: the stiffness along a travel bar: the steps, a linear spring flat, a rising one rising, a stop a step up', () => {
+  const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg}: ${a} against ${b}`);
+  assert.deepEqual(STIFFNESS_STEP, { stops: 0.001, free: 0.005 });
+  // a made-up axle: forces(t, rod, ring, k).wheel is all stiffnessProfile asks of it
+  const axle = wheel => ({ calls: [], forces(t, rod, ring, k) { this.calls.push([rod, ring, k]); return { wheel: wheel(t, k) }; } });
+  const ends = { lo: -0.1, droop: -0.08, bump: 0.06, hi: 0.1 };
+  const linear = axle((t, k) => k * (t + 0.1));
+  const p = stiffnessProfile(linear, { ring: 0.12, k: 30000, rod: 0.001 }, ends);
+  // the travels: lo first and hi last, the stops' starts exactly, 1 mm steps in the zones and 5 mm between them
+  assert.equal(p.at[0], -0.1);
+  assert.equal(p.at.at(-1), 0.1);
+  assert.equal(p.rate.length, p.at.length - 1);
+  assert.ok(p.at.includes(-0.08) && p.at.includes(0.06), 'the stops start at the end of a step');
+  for (let i = 0; i < p.rate.length; i++) {
+    const [a, b] = [p.at[i], p.at[i + 1]];
+    assert.ok(b > a, `in order at ${i}`);
+    const inZone = b <= -0.08 + 1e-12 || a >= 0.06 - 1e-12;
+    assert.ok(b - a <= (inZone ? 0.001 : 0.005) + 1e-12, `step ${i}: ${b - a}`);
+  }
+  assert.equal(p.rate.length, 20 + 28 + 40);
+  // the setup's values go to forces as Axle.measure gives them: the rod, the ring, the spring rate
+  assert.ok(linear.calls.every(c => c.join(' ') === '0.001 0.12 30000'));
+  // a linear spring: the same stiffness all along, its rate
+  for (const r of p.rate) near(r, 30000, 1e-6, 'flat');
+  // a rising rate (k x + P x^2 / 2): the stiffness rises with the travel, k + P x in the middle of each step
+  const rising = stiffnessProfile(axle((t, k) => k * (t + 0.1) + 0.5 * 1.5e6 * (t + 0.1) ** 2), { ring: 0, k: 30000, rod: 0 }, ends);
+  for (let i = 1; i < rising.rate.length; i++) assert.ok(rising.rate[i] > rising.rate[i - 1], `rising at ${i}`);
+  near(rising.rate[0], 30000 + 1.5e6 * 0.0005, 1e-6, 'the first step');
+  // the stops' start the wrong way round: they meet half way, as in travelBar, and nothing is outside lo..hi
+  const crossed = stiffnessProfile(linear, { ring: 0, k: 1, rod: 0 }, { lo: -0.1, droop: 0.05, bump: -0.05, hi: 0.1 });
+  assert.ok(crossed.at.includes(0) && crossed.at.every((t, i) => i === 0 || t > crossed.at[i - 1]));
+  assert.ok(crossed.at.every(t => t >= -0.1 && t <= 0.1));
+  // where forces throws (beyond what the links reach), a step takes the nearest step's that has one
+  const reach = stiffnessProfile(axle(t => { if (t > 0.071 || t < -0.0905) throw new Error('out of reach'); return 1000 * t + 1e5 * Math.max(0, t) ** 2; }),
+    { ring: 0, k: 1, rod: 0 }, ends);
+  const firstOut = reach.at.findIndex(t => t > 0.071) - 1, lastIn = firstOut - 1;
+  for (let i = firstOut; i < reach.rate.length; i++) assert.equal(reach.rate[i], reach.rate[lastIn], `past the reach, step ${i}`);
+  const lowIn = reach.at.findIndex(t => t >= -0.0905);
+  for (let i = 0; i < lowIn; i++) assert.equal(reach.rate[i], reach.rate[lowIn], `below the reach, step ${i}`);
+  assert.ok(reach.rate[lastIn] > reach.rate[lowIn], 'the steps that have one keep their own');
+  // nowhere in reach: 0 all along
+  assert.ok(stiffnessProfile(axle(() => { throw new Error('no'); }), { ring: 0, k: 1, rod: 0 }, ends).rate.every(r => r === 0));
+});
+
+test('drive round 98: on the cars, the stiffness at rest is the wheel rate, and each bump stop starts with a step up', () => {
+  for (const [slug, w] of [['lancia-stratos', 'front'], ['lancia-stratos', 'rear'], ['alfa-romeo-gta-1300-junior-1972', 'rear'], ['mini-cooper-s-1964', 'front']]) {
+    const ax = load(slug).axles[w];
+    const m = ax.measure({}, 0.3);
+    const stops = ax.stopTravels(), ends = travelEnds(stops, m.travel);
+    const p = stiffnessProfile(ax, { ring: ax.ring0, k: ax.k0, rod: 0 }, ends);
+    const at = t => p.rate[p.at.findIndex(x => x > t) - 1];
+    assert.ok(Math.abs(at(m.travel) / m.wheelRate - 1) < 0.01, `${slug} ${w}: ${at(m.travel)} at rest against ${m.wheelRate}`);
+    // the bump stop: the step that starts where it touches is stiffer than the one ending there, by more than the steps
+    // before it change from one to the next
+    const i = p.at.indexOf(stops.bump);
+    assert.ok(i > 1, `${slug} ${w}: a step ends where the bump stop starts`);
+    const [before, below, above] = [p.rate[i - 2], p.rate[i - 1], p.rate[i]];
+    assert.ok(above > below * 1.1 && above - below > 5 * Math.abs(below - before), `${slug} ${w}: ${before}, ${below}, then ${above}`);
+    // the spring alone: the whole stiffness where no stop touches, less inside a touching stop's zone
+    const free = (s, e) => e <= stops.bump - 1e-12 && s >= stops.droop - 1e-12;
+    for (let k = 0; k < p.rate.length; k++) {
+      if (free(p.at[k], p.at[k + 1])) assert.ok(Math.abs(p.rate[k] - p.spring[k]) <= 1e-6 * Math.abs(p.rate[k]) + 1e-6, `${slug} ${w}: free at ${p.at[k]}`);
+    }
+    for (let k = i; k < p.rate.length && p.at[k] < stops.bump + 0.01; k++) {
+      assert.ok(p.rate[k] > p.spring[k] * 1.05, `${slug} ${w}: on the bump stop at ${p.at[k]}: ${p.rate[k]} against ${p.spring[k]}`);
+    }
+  }
+  // a live axle: Axle.forces as it is, the other wheel at the same height
+  const alfa = load('alfa-romeo-gta-1300-junior-1972').axles.rear;
+  assert.ok(alfa.corner.axle, 'the Alfa\'s rear is a live axle');
+});
+
+test('drive round 98: the profile\'s two values on a made-up axle, and the drawn width held in the stops\' zones', () => {
+  // a spring of 30 kN/m and a bump stop that adds 400 kN/m from 60 mm: `spring` is the spring alone, `rate` both
+  const axle = { forces: t => ({ wheel: 30000 * (t + 0.1) + 4e5 * Math.max(0, t - 0.06), spring: 30000 * (t + 0.1) / 1.25, mrS: 1.25 }) };
+  const ends = { lo: -0.1, droop: -0.08, bump: 0.06, hi: 0.1 };
+  const p = stiffnessProfile(axle, { ring: 0, k: 1, rod: 0 }, ends);
+  for (let i = 0; i < p.rate.length; i++) {
+    assert.ok(Math.abs(p.spring[i] - 30000) < 1e-6, `spring alone at ${p.at[i]}`);
+    if (p.at[i] < 0.06 - 1e-12) assert.ok(Math.abs(p.rate[i] - p.spring[i]) < 1e-6, `equal outside the stop at ${p.at[i]}`);
+    else assert.ok(p.rate[i] > p.spring[i] + 3e5, `larger on the stop at ${p.at[i]}`);
+  }
+  // heldWidths: between the stops as given; in the bump zone the largest so far going up, in the droop zone going down
+  const at = [-0.1, -0.09, -0.08, -0.04, 0, 0.06, 0.07, 0.08, 0.09, 0.1];
+  const widths = [0.5, 0.9, 0.3, 0.2, 0.25, 0.6, 0.9, 0.4, 0.7];
+  //               droop zone  | free between | bump zone
+  assert.deepEqual(heldWidths(at, widths, ends), [0.9, 0.9, 0.3, 0.2, 0.25, 0.6, 0.9, 0.9, 0.9]);
+  assert.deepEqual(widths, [0.5, 0.9, 0.3, 0.2, 0.25, 0.6, 0.9, 0.4, 0.7], 'the widths given are left as they are');
+  // the zones of the steps: droop up to the droop stop's start, bump from the bump stop's start, none between
+  assert.deepEqual(stepZones(at, ends), ['droop', 'droop', null, null, null, 'bump', 'bump', 'bump', 'bump']);
+  // never narrower towards either end inside a zone, on a real car's outer layer (what the stops add)
+  const ax = load('lancia-stratos').axles.front;
+  const m = ax.measure({}, 0.3), e = travelEnds(ax.stopTravels(), m.travel);
+  const real = stiffnessProfile(ax, { ring: ax.ring0, k: ax.k0, rod: 0 }, e);
+  const added = Array.from(real.rate, (r, i) => Math.max(0, r - real.spring[i]));
+  const most = Math.max(...added);
+  const outer = added.map(v => stopWidth(v, most));
+  const drawn = heldWidths(real.at, outer, e);
+  const iBump = real.at.indexOf(e.bump), iDroop = real.at.indexOf(e.droop);
+  for (let i = iBump + 1; i < drawn.length; i++) assert.ok(drawn[i] >= drawn[i - 1], `bump zone at ${real.at[i]}`);
+  for (let i = iDroop - 2; i >= 0; i--) assert.ok(drawn[i] >= drawn[i + 1], `droop zone at ${real.at[i]}`);
+  for (let i = iDroop; i < iBump; i++) assert.equal(drawn[i], outer[i], `free at ${real.at[i]}`);
+  // what the stops add falls back near the end (the rubber's flat part): the rule is doing work there
+  assert.ok(added.slice(iBump).some((r, k, a) => k > 0 && r < a[k - 1]), 'the profile itself is not held');
+  assert.ok(drawn.some((v, i) => v > outer[i]), 'held somewhere');
+});
+
+test('drive round 98: the widths of the two layers: the spring in proportion up to 0.4, what the stops add in proportion up to 0.6', () => {
+  const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-12, `${msg}: ${a} against ${b}`);
+  assert.deepEqual(BAR_LAYERS, { spring: 0.4, stops: 0.6 });
+  // the spring: 0.4 at the stiffest spring of the four bars, twice the stiffness twice the width, from nothing
+  const maxSpring = 60000;
+  assert.equal(springWidth(maxSpring, maxSpring), 0.4);
+  near(springWidth(30000, maxSpring), 0.2, 'half the spring, half the width');
+  near(springWidth(20000, maxSpring), 2 * springWidth(10000, maxSpring), 'twice the value, twice the width');
+  near(springWidth(15000, maxSpring), 0.1, 'in proportion from nothing');
+  assert.equal(springWidth(2 * maxSpring, maxSpring), 0.4, 'held at 0.4');
+  // the floor: never invisible
+  assert.equal(springWidth(100, maxSpring), 0.03);
+  for (const v of [0, -5000, Number.NaN, undefined, null]) assert.equal(springWidth(v, maxSpring), 0.03, String(v));
+  assert.equal(springWidth(1000, 0), 0.03, 'no spring anywhere');
+  // the stops: 0.6 at the most a stop of that kind adds, in proportion, nothing added: nothing
+  const maxAdded = 2e6;
+  assert.equal(stopWidth(maxAdded, maxAdded), 0.6);
+  near(stopWidth(5e5, maxAdded), 0.15, 'a quarter of the most');
+  near(stopWidth(4e5, maxAdded), 2 * stopWidth(2e5, maxAdded), 'twice the value, twice the width');
+  assert.equal(stopWidth(3 * maxAdded, maxAdded), 0.6, 'held at 0.6');
+  for (const v of [0, -10, Number.NaN, undefined, null]) assert.equal(stopWidth(v, maxAdded), 0, String(v));
+  assert.equal(stopWidth(100, 0), 0);
+  // monotonic, both
+  let ls = 0, lo = 0;
+  for (let v = 0; v <= 3 * maxAdded; v += 9973) {
+    assert.ok(springWidth(v / 30, maxSpring) >= ls && stopWidth(v, maxAdded) >= lo, `${v}`);
+    ls = springWidth(v / 30, maxSpring); lo = stopWidth(v, maxAdded);
+  }
+});
+
+test('drive round 98: the left share, the mirror of the front share', () => {
+  const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-9, `${msg}: ${a} against ${b}`);
+  const car = (fl, fr, rl, rr, air = {}) => [['front', 1, fl, 'fl'], ['front', -1, fr, 'fr'], ['rear', 1, rl, 'rl'], ['rear', -1, rr, 'rr']]
+    .map(([w, side, tyre, k]) => ({ w, side, tyre, airborne: Boolean(air[k]) }));
+  near(leftShare(car(2500, 2500, 2500, 2500)), 0.5, 'four equal loads');
+  near(leftShare(car(300, 200, 300, 200)), 0.6, 'left 300 + 300, right 200 + 200');
+  near(leftShare(car(300, 200, 300, 200, { fl: true })), 300 / 700, 'one left corner airborne');
+  near(leftShare(car(300, 200, 300, 200, { fl: true, rl: true })), 0, 'both left corners airborne');
+  near(leftShare(car(Number.NaN, 200, 300, 200, { fl: true })), 300 / 700, 'an airborne corner\'s load is not read');
+  assert.equal(leftShare(car(10, 10, 10, 10)), null, 'all under 50 N in total');
+  assert.equal(leftShare(car(3000, 3000, 2000, 2000, { fl: true, fr: true, rl: true, rr: true })), null, 'all four airborne');
+  near(leftShare(car(25, 0, 25, 0)), 1, '50 N is enough');
+  for (const bad of [undefined, null, Number.NaN, Infinity, '300']) assert.equal(leftShare(car(300, 200, bad, 200)), null, String(bad));
+  assert.equal(leftShare(car(300, -100, 300, 0)), 1);
+  // the same rule as the front's: the corners with their sides taken for axles give the front share
+  for (const loads of [[300, 200, 250, 180], [0, 900, 40, 3], [700, 700, 1, 1]]) {
+    const c = car(...loads), turned = c.map(x => ({ ...x, w: x.side > 0 ? 'front' : 'rear' }));
+    assert.equal(leftShare(c), frontShare(turned));
+  }
+});
+
+test('drive round 98: the left share in a replay, the loads averaged over the window around a record (frontShareAround\'s mirror)', async () => {
+  const { WHEELS } = await import('../js/setups/replay.js');
+  const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-9, `${msg}: ${a} against ${b}`);
+  // the loads are in WHEELS' order: the left wheels are the first and the third
+  assert.deepEqual(WHEELS.map(([, side]) => side), [1, -1, 1, -1]);
+  const drive = (times, rec) => ({ t: Float64Array.from(times), load: Float32Array.from(times.flatMap((_, j) => rec(j))) });
+  const steps = n => Array.from({ length: n }, (_, j) => j / 10);
+  const flat = drive(steps(11), () => [300, 200, 300, 200]);
+  for (const win of [0, 0.3, 0.5, 1, 5]) for (let i = 0; i < 11; i++) near(leftShareAround(flat.t, flat.load, i, win), 0.6, `${win} s at ${i}`);
+  const hop = drive(steps(11), j => (j === 6 ? [0, 200, 300, 200] : [300, 200, 300, 200]));
+  near(leftShareAround(hop.t, hop.load, 5, 0.5), (5 * 600 - 300) / (5 * 1000 - 300), 'one wheel in the air in the window');
+  near(leftShareAround(hop.t, hop.load, 6, 0), 300 / 700, 'its own share, with a window of 0');
+  near(leftShareAround(hop.t, hop.load, 2, 0.5), 0.6, 'out of the window: not seen');
+  const ramp = drive(steps(11), j => [50 * (j + 1), 1000 - 50 * (j + 1), 0, 0]);
+  const meanOf = js => js.reduce((a, j) => a + 50 * (j + 1), 0) / (1000 * js.length);
+  near(leftShareAround(ramp.t, ramp.load, 0, 0.5), meanOf([0, 1, 2]), 'the first record');
+  near(leftShareAround(ramp.t, ramp.load, 10, 0.5), meanOf([8, 9, 10]), 'the last record');
+  near(leftShareAround(ramp.t, ramp.load, 5, 1), meanOf([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]), 'a window of 1 s');
+  const uneven = drive([0, 0.01, 0.02, 0.5, 0.51, 1.0], j => [0, 0, 50 * (j + 1), 1000 - 50 * (j + 1)]);
+  near(leftShareAround(uneven.t, uneven.load, 3, 0.5), meanOf([3, 4]), 'only the records within 0.25 s of 0.5 s');
+  for (const bad of [Number.NaN, Infinity]) {
+    const broken = drive(steps(11), j => (j === 7 ? [300, 200, bad, 200] : [300, 200, 300, 200]));
+    assert.equal(leftShareAround(broken.t, broken.load, 5, 0.5), null, String(bad));
+    near(leftShareAround(broken.t, broken.load, 3, 0.5), 0.6, `${bad} out of the window`);
+  }
+  const jump = drive(steps(11), j => (j >= 4 && j <= 8 ? [0, 0, -5, 0] : [300, 200, 300, 200]));
+  assert.equal(leftShareAround(jump.t, jump.load, 6, 0.5), null, 'the whole window in the air');
+  const light = drive(steps(3), j => [[10, 10, 5, 5], [10, 10, 10, 10], [20, 20, 20, 20]][j]);
+  assert.equal(leftShareAround(light.t, light.load, 0, 0.3), null, '30 and 40 N: 35 N per record');
+  near(leftShareAround(light.t, light.load, 1, 0.3), 75 / 150, '30, 40 and 80 N: 50 N per record');
+  // a window of 0 gives each record's own share, as leftShare has it for that record's corners
+  const rough = drive(steps(11), j => [300 + 37 * j, 280 - 13 * j, 150 + 29 * (j % 3), j === 4 ? 0 : 190]);
+  for (let i = 0; i < 11; i++) {
+    const corners = WHEELS.map(([w, side], k) => ({ w, side, tyre: rough.load[i * 4 + k], airborne: rough.load[i * 4 + k] <= 0 }));
+    near(leftShareAround(rough.t, rough.load, i, 0), leftShare(corners), `record ${i}`);
+    // and the front's, from the same records, as before
+    near(frontShareAround(rough.t, rough.load, i, 0), frontShare(corners), `front, record ${i}`);
+  }
 });
 
 test('drive round 84: the weight bar\'s share, the load on the front tyres over the load on all four', () => {

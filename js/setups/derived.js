@@ -365,19 +365,28 @@ export class Axle {
 }
 
 /**
- * The travel bar of the table of values: where the wheel is in its whole travel, lying on its side, the
- * droop end at the left (0) and the bump end at the right (1). From the axle's stopTravels(), the travel at
- * rest and the travel now (m, bump +). The ends are droopEnd and bumpEnd; a stop that is missing starts
- * 50 mm from the wheel now, an end that is missing is 20 mm beyond its stop. Each place is a share of the
- * bar's length, held between 0 and 1: the droop zone from the left end to where the droop stop touches,
- * the bump zone from where the bump stop touches to the right end (stops the wrong way round would make
- * the zones cross: they meet half way instead), the mark at rest and the line now. The line is right of
- * the mark exactly when the wheel is compressed (now above rest), so long as rest is inside the ends.
+ * The ends of a wheel's travel bar and where its stops start to touch (m, bump +), from the axle's stopTravels():
+ * the ends are droopEnd and bumpEnd; a stop that is missing starts 50 mm from `anchor`, an end that is missing is
+ * 20 mm beyond its stop. -> { lo (the droop end), hi (the bump end), droop, bump }
+ */
+export function travelEnds(stops, anchor) {
+  const bump = stops.bump ?? anchor + 0.05, droop = stops.droop ?? anchor - 0.05;
+  return { lo: stops.droopEnd ?? droop - 0.02, hi: stops.bumpEnd ?? bump + 0.02, droop, bump };
+}
+
+/**
+ * The travel bar of the table of values: where the wheel is in its whole travel, from the droop end (0) to the
+ * bump end (1). From the axle's stopTravels(), the travel at rest and the travel now (m, bump +). The ends are
+ * travelEnds', with a missing stop placed from `anchor`: the wheel now, unless given (round 98: the main panel's
+ * standing bars give the travel at rest, so their ends and zones stay put while the wheel moves). Each place is a
+ * share of the bar's length, held between 0 and 1: the droop zone from the droop end to where the droop stop
+ * touches, the bump zone from where the bump stop touches to the bump end (stops the wrong way round would make
+ * the zones cross: they meet half way instead), the mark at rest and the line now. The line is past the mark
+ * towards the bump end exactly when the wheel is compressed (now above rest), so long as rest is inside the ends.
  * -> { droopZone: [from, to], bumpZone: [from, to], rest, now }
  */
-export function travelBar(stops, rest, now) {
-  const bump = stops.bump ?? now + 0.05, droop = stops.droop ?? now - 0.05;
-  const hi = stops.bumpEnd ?? bump + 0.02, lo = stops.droopEnd ?? droop - 0.02;
+export function travelBar(stops, rest, now, anchor = now) {
+  const { lo, hi, droop, bump } = travelEnds(stops, anchor);
   const at = v => Math.max(0, Math.min(1, (v - lo) / (hi - lo)));
   let d = at(droop), b = at(bump);
   if (d > b) d = b = (d + b) / 2;
@@ -385,20 +394,139 @@ export function travelBar(stops, rest, now) {
 }
 
 /**
- * The weight bar of the table of values: the share of the car's weight on the front tyres, the load on the two
- * front tyres over the load on all four. From the corners { w: 'front' | 'rear', tyre (N), airborne }; a corner
- * in the air counts 0. -> a number from 0 to 1, or null when the four loads add up to less than 50 N (the car in
- * the air: no share to speak of) or a load is not a finite number.
+ * Round 98: the steps along a travel bar at which stiffnessProfile works the stiffness out (m): 1 mm in the stops'
+ * zones, so the start of a stop is a clear step and the rubber's rise is drawn as it is; 5 mm between them, where
+ * only the spring and the levers change it, and slowly.
  */
-export function frontShare(corners) {
+export const STIFFNESS_STEP = { stops: 0.001, free: 0.005 };
+
+/**
+ * Round 98: the stiffness at the wheel along a wheel's travel bar, from which the main panel's suspension bars get their
+ * two layers' widths (springWidth, stopWidth): d(Axle.forces(t, rod, ring, k).wheel)/dt, with the setup's `s` { ring, k, rod } as Axle.measure takes them for
+ * its wheelRate, so it holds the spring (a rising rate included), the levers, and each stop where it touches. On a
+ * live axle the other wheel at the same height, as Axle.forces is. `ends`: travelEnds' { lo, hi, droop, bump }. The
+ * bar is cut where the stops start to touch (held inside lo..hi; the wrong way round, half way between them, as in
+ * travelBar) and each piece into equal steps no longer than STIFFNESS_STEP's, so a stop's start is the end of a
+ * step. -> { at: the travels (m), lo first and hi last, rate: the stiffness (N/m) over each step, rate[i] from at[i]
+ * to at[i + 1]; spring: the same for the spring alone at the wheel, d(spring x mrS)/dt, no stops: equal to rate where
+ * no stop touches }. Where forces throws (beyond what the links reach) a step takes the nearest step's that has one
+ * (none has: 0). The rubber's force stays put from 70 % to 85 % of its length (rubberForce), so there `rate` falls
+ * back to the spring's: the values are the real ones (the drawing holds its width there, heldWidths). Slow, a few
+ * hundred Axle.forces: worked out once per setup.
+ */
+export function stiffnessProfile(axle, s, ends) {
+  const { lo, hi } = ends;
+  const [d, b] = stopStarts(ends);
+  const at = [lo];
+  for (const [from, to, step] of [[lo, d, STIFFNESS_STEP.stops], [d, b, STIFFNESS_STEP.free], [b, hi, STIFFNESS_STEP.stops]]) {
+    const n = Math.ceil((to - from) / step - 1e-9);
+    for (let i = 1; i <= n; i++) at.push(i === n ? to : from + (to - from) * i / n);
+  }
+  // each travel's force at the wheel, the whole and the spring's alone; null beyond what the links reach
+  const f = at.map(t => {
+    try {
+      const F = axle.forces(t, s.rod, s.ring, s.k);
+      return { wheel: F.wheel, spring: F.spring * F.mrS };
+    } catch { return null; }
+  });
+  const rate = new Float64Array(at.length - 1), spring = new Float64Array(at.length - 1);
+  const has = [];
+  for (let i = 0; i < rate.length; i++) {
+    if (f[i] === null || f[i + 1] === null) continue;
+    rate[i] = (f[i + 1].wheel - f[i].wheel) / (at[i + 1] - at[i]);
+    spring[i] = (f[i + 1].spring - f[i].spring) / (at[i + 1] - at[i]);
+    has.push(i);
+  }
+  // a step without a value takes the nearest step's that has one (`has` is in order, so the nearest only moves on)
+  if (has.length) {
+    for (let i = 0, j = 0; i < rate.length; i++) {
+      while (j + 1 < has.length && Math.abs(has[j + 1] - i) <= Math.abs(has[j] - i)) j++;
+      rate[i] = rate[has[j]];
+      spring[i] = spring[has[j]];
+    }
+  }
+  return { at: Float64Array.from(at), rate, spring };
+}
+
+/** Where the droop stop and the bump stop start to touch on a bar (travelEnds' `ends`), held inside its ends; the wrong
+ *  way round, half way between them (as in travelBar). -> [droop, bump] (m) */
+function stopStarts(ends) {
+  const inside = v => Math.max(ends.lo, Math.min(ends.hi, v));
+  const d = inside(ends.droop), b = inside(ends.bump);
+  return d > b ? [(d + b) / 2, (d + b) / 2] : [d, b];
+}
+
+/**
+ * Round 98: which of a bar's steps (a stiffnessProfile's `at`) lie in a stop's zone, from its `ends`: 'droop' from the
+ * droop end to where the droop stop touches, 'bump' from where the bump stop touches to the bump end, null between.
+ * -> one per step
+ */
+export function stepZones(at, ends) {
+  const [d, b] = stopStarts(ends);
+  return Array.from({ length: at.length - 1 }, (_, i) => (at[i + 1] <= d + 1e-12 ? 'droop' : at[i] >= b - 1e-12 ? 'bump' : null));
+}
+
+/**
+ * Round 98: the widths of a suspension bar's outer layer as it is drawn, from the width of each step (`widths`) of a
+ * stiffnessProfile (`at`) and the bar's `ends`. Between the stops' starts the widths as they are; in a stop's zone the
+ * width never gets narrower towards the bar's end: from where the stop touches it is the largest so far, upwards in the
+ * bump zone, downwards in the droop zone. So the last millimetres before the rigid contact, where the rubber's force
+ * stays put and the real stiffness falls back to the spring's, are drawn as wide as the rubber got. A rule of the
+ * drawing only: the profile keeps the real values. -> a new array of the widths
+ */
+export function heldWidths(at, widths, ends) {
+  const zones = stepZones(at, ends);
+  const out = Array.from(widths);
+  for (let i = 0, most = -Infinity; i < out.length; i++) if (zones[i] === 'bump') out[i] = most = Math.max(most, out[i]);
+  for (let i = out.length - 1, most = -Infinity; i >= 0; i--) if (zones[i] === 'droop') out[i] = most = Math.max(most, out[i]);
+  return out;
+}
+
+/** Round 98: the shares of a suspension bar's width its two layers take at most: the spring's (inner) and the stops' (outer). */
+export const BAR_LAYERS = { spring: 0.4, stops: 0.6 };
+
+/**
+ * Round 98: the width of a suspension bar's inner layer, the spring alone at the wheel (a stiffnessProfile's `spring`),
+ * as a share of the bar's width: in proportion, from nothing, BAR_LAYERS.spring at `maxSpring` (the stiffest spring
+ * anywhere in the four bars), so a spring twice as stiff is twice as wide. Never under 0.03, so it is never invisible.
+ */
+export function springWidth(spring, maxSpring) {
+  if (!(spring > 0) || !(maxSpring > 0)) return 0.03;
+  return Math.max(0.03, Math.min(BAR_LAYERS.spring, BAR_LAYERS.spring * spring / maxSpring));
+}
+
+/**
+ * Round 98: the width of a suspension bar's outer layer, what a stop adds to the spring (`added`: the profile's rate less
+ * its spring), as a share of the bar's width, drawn outside the inner layer: in proportion, from nothing, BAR_LAYERS.stops
+ * at `maxAdded` (the most any stop of that kind adds in the four bars: bump stops and droop stops each on their own
+ * scale), and no more. Nothing added: no width.
+ */
+export function stopWidth(added, maxAdded) {
+  if (!(added > 0) || !(maxAdded > 0)) return 0;
+  return Math.min(BAR_LAYERS.stops, BAR_LAYERS.stops * added / maxAdded);
+}
+
+/**
+ * The weight bar of the table of values: the share of the car's weight on the front tyres, the load on the two
+ * front tyres over the load on all four. From the corners { w: 'front' | 'rear', side (1: left), tyre (N), airborne };
+ * a corner in the air counts 0. Round 98: `mine` tells a corner of the side whose share it is, the front's unless
+ * given (leftShare gives the left's). -> a number from 0 to 1, or null when the four loads add up to less than 50 N
+ * (the car in the air: no share to speak of) or a load is not a finite number.
+ */
+export function frontShare(corners, mine = c => c.w === 'front') {
   let front = 0, all = 0;
   for (const c of corners) {
     const load = c.airborne ? 0 : c.tyre;
     if (!Number.isFinite(load)) return null;
     all += load;
-    if (c.w === 'front') front += load;
+    if (mine(c)) front += load;
   }
   return all < 50 ? null : Math.max(0, Math.min(1, front / all));
+}
+
+/** Round 98: the share of the car's weight on the left tyres, side 1: frontShare's rule for the other pair of tyres. */
+export function leftShare(corners) {
+  return frontShare(corners, c => c.side > 0);
 }
 
 /** The weight bar's window in a replay (s): its share is the average over this long around the moment shown. */
@@ -411,10 +539,12 @@ export const WEIGHT_WINDOW_S = 0.5;
  * same records. From the drive's columns: t, each record's time (s), and load, each record's four tyre loads (N) in
  * replay.js's WHEELS order, the two front wheels first (front left, front right, rear left, rear right). A load of 0 or
  * less is a wheel in the air and counts 0, as in frontShare. It depends only on the drive, i and the window, nothing
- * carried from one call to the next; a window of 0 gives record i's own share. -> a number from 0 to 1, or null when
- * the loads add up to less than 50 N per record on average or a load in the window is not a finite number.
+ * carried from one call to the next; a window of 0 gives record i's own share. Round 98: `mine` tells the place k (0 to
+ * 3) of a tyre of the side whose share it is, the front's unless given (leftShareAround gives the left's). -> a number
+ * from 0 to 1, or null when the loads add up to less than 50 N per record on average or a load in the window is not a
+ * finite number.
  */
-export function frontShareAround(t, load, i, window) {
+export function frontShareAround(t, load, i, window, mine = k => k < 2) {
   const half = window / 2 + 1e-9; // 1e-9: the rounding of t
   let a = i, b = i;
   while (a > 0 && t[i] - t[a - 1] <= half) a--;
@@ -426,8 +556,13 @@ export function frontShareAround(t, load, i, window) {
       if (!Number.isFinite(v)) return null;
       if (v <= 0) continue;
       all += v;
-      if (k < 2) front += v;
+      if (mine(k)) front += v;
     }
   }
   return all < 50 * (b - a + 1) ? null : Math.max(0, Math.min(1, front / all));
+}
+
+/** Round 98: the left tyres' share in a replay (front left and rear left in WHEELS): frontShareAround's rule for them. */
+export function leftShareAround(t, load, i, window) {
+  return frontShareAround(t, load, i, window, k => k % 2 === 0);
 }

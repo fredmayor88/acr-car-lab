@@ -1387,7 +1387,7 @@ test('drive round 60: the table collapses to a short bar with its button, which 
   assert.match(lay, /setReadoutOpen\(localStorage\.getItem\(READOUT_KEY\) !== 'closed', false\);/);
   assert.equal([...src.matchAll(/localStorage\.setItem\(READOUT_KEY/g)].length, 1, 'stored in setReadoutOpen only');
   // setReadoutOpen run on stand-ins: the two states of the button, the wrapper's class, the help closed, the choice, a redraw
-  const fn = pageFunction('document', 'localStorage', 'READOUT_KEY', 'renderReadout', 'lastReadout',
+  const fn = pageFunction('document', 'localStorage', 'READOUT_KEY', 'drawReadout', 'lastReadout', // round 98: the redraw asks drawReadout
     `let readoutOpen = true;\n${body('setReadoutOpen')}\nreturn { set: setReadoutOpen, open: () => readoutOpen };`);
   const attrs = {}, btn = { textContent: '', title: '', setAttribute: (k, v) => { attrs[k] = v; } };
   const helpAttrs = {}, help = { hidden: false }, helpBtn = { setAttribute: (k, v) => { helpAttrs[k] = v; } };
@@ -2447,7 +2447,7 @@ test('drive round 84b and its follow-up 1 (round 89: in two rows; round 97: Angl
   assert.match(row, /^h\('div', \{ class: 'viewrow' \},\s*\.\.\.\['three', 'front', 'side', 'top'\]\.map\(v => h\('button', [^\n]*\n\s*\{ three: '3D', front: 'Front', side: 'Side', top: 'Top' \}\[v\]\)\)\),\s*(?:\/\/[^\n]*\s*)*h\('div', \{ class: 'viewrow' \},\s*h\('label', \{ class: 'exag', title: 'Keep the 3D view at the top of the window while the page scrolls' \},\s*h\('input', \{ type: 'checkbox', id: 'float', /);
   // each in a label.exag, its input, handler and ids as before (Float: its new name and title; Dampers off
   // still hidden at first), and Dampers off the last item of the row
-  assert.match(row, /h\('div', \{ class: 'viewrow' \},\s*h\('label', \{ class: 'exag', title: 'Keep the 3D view at the top of the window while the page scrolls' \},\s*h\('input', \{ type: 'checkbox', id: 'float', checked: true,\s*onchange: e => setFloat\(e\.target\.checked\) \}\), 'Float'\),\s*h\('label', \{ class: 'exag' \},\s*h\('input', \{ type: 'checkbox', id: 'units', onchange: \(\) => renderReadout\(\.\.\.lastReadout\) \}\), 'kN'\),\s*h\('label', \{ class: 'exag', id: 'dampbox', hidden: true \},\s*h\('input', \{ type: 'checkbox', id: 'nodamp', onchange: e => \{\s*if \(SIM\.sim\) \{ SIM\.sim\.dampers = !e\.target\.checked; SIM\.dirty = true; \}\s*\} \}\), 'Dampers off'\)\),\s*\/\/ the map of the line/);
+  assert.match(row, /h\('div', \{ class: 'viewrow' \},\s*h\('label', \{ class: 'exag', title: 'Keep the 3D view at the top of the window while the page scrolls' \},\s*h\('input', \{ type: 'checkbox', id: 'float', checked: true,\s*onchange: e => setFloat\(e\.target\.checked\) \}\), 'Float'\),\s*h\('label', \{ class: 'exag' \},\s*h\('input', \{ type: 'checkbox', id: 'units', onchange: \(\) => drawReadout\(\.\.\.lastReadout\) \}\), 'kN'\),\s*h\('label', \{ class: 'exag', id: 'dampbox', hidden: true \},\s*h\('input', \{ type: 'checkbox', id: 'nodamp', onchange: e => \{\s*if \(SIM\.sim\) \{ SIM\.sim\.dampers = !e\.target\.checked; SIM\.dirty = true; \}\s*\} \}\), 'Dampers off'\)\),\s*\/\/ the map of the line/);
   const opts = l.slice(l.indexOf("class: 'viewctl viewopts'"), l.indexOf("id: 'viewempty'"));
   for (const t of ["id: 'float'", "id: 'units'", "id: 'dampbox'", "id: 'nodamp'", "'Float'", "'kN'", "'Dampers off'"]) assert.ok(!opts.includes(t), `${t}: not in the options row`);
   for (const id of ['float', 'units', 'dampbox', 'nodamp']) assert.equal(src.split(`id: '${id}'`).length, 2, `one ${id}`);
@@ -3076,7 +3076,7 @@ test('drive round 64: each wheel\'s travel bar lies in its row, in the Suspensio
   assert.ok(r.includes("h('th', {}, name), h('td', {}, h('span', { class: 'tnum' }, travel), bar(c)), h('td', {}, force(c.force)),"),
     'the bar is in the Suspension cell, after the number');
   // the bar's places come from the pure travelBar (derived.js), with the stops of the axle, the travel at rest and now
-  assert.match(src, /^import \{ Axle, WEIGHT_WINDOW_S, frontShare, frontShareAround, travelBar \} from '\.\/derived\.js';$/m); // round 84 and its follow-up 1: and the weight bar's share
+  assert.match(src, /^import \{ Axle, WEIGHT_WINDOW_S, frontShare, frontShareAround, [^}]*\btravelBar\b[^}]*\} from '\.\/derived\.js';$/m); // round 84 and its follow-up 1: and the weight bar's share; round 98: and the panel's
   const bar = r.slice(r.indexOf('const bar = c => {'), r.indexOf('\n  };', r.indexOf('const bar = c => {')));
   assert.ok(bar.length > 0, 'a bar for each row');
   assert.match(bar, /const rest = S\.measures\[c\.w\]\.m\.travel;/);
@@ -3217,7 +3217,7 @@ test('drive round 65: one shared question, true exactly while a drive is loaded,
   }
   // the question, not the condition written out in each place (setLive's readout line is older and not about the lock)
   for (const name of ['setValue', 'setLive', 'applyGearing', 'tyrePicker', 'control', 'scrubbable', 'renderEditor']) {
-    assert.doesNotMatch(body(name).replace('if (!S.replay) renderReadout();', ''), /S\.replay/, name);
+    assert.doesNotMatch(body(name).replace('if (!S.replay) drawReadout();', ''), /S\.replay/, name);
   }
   // asked first: before anything is counted or written
   const first = (name, re) => assert.match(body(name), re, name);
@@ -3774,14 +3774,17 @@ test('drive round 84 follow-up 1: in a replay the weight bar gets the share aver
   const d = body('drawMoment');
   // the corners keep the moment's own loads (the Tyre column), the bar gets the average over WEIGHT_WINDOW_S
   assert.ok(d.includes('snap.push({ w, side: wh.side, fromRest: wh.travel - M.m.travel, force: F.spring, tyre: wh.load,'), 'the Tyre column: the moment\'s load');
-  assert.ok(d.includes('  renderReadout(snap, arb, frontShareAround(R.cols.t, R.cols.wheelLoad, mo.index, WEIGHT_WINDOW_S));\n'));
-  assert.equal(d.split('renderReadout(').length, 2, 'drawn once');
+  // round 98: through drawReadout, which also takes the left share (the graphical panel's), from the same window
+  assert.ok(d.includes('  const weight = [R.cols.t, R.cols.wheelLoad, mo.index, WEIGHT_WINDOW_S];\n'));
+  assert.ok(d.includes('  drawReadout(snap, arb, frontShareAround(...weight), leftShareAround(...weight));\n'));
+  assert.equal(d.split('drawReadout(').length, 2, 'drawn once');
   // from the drive and the record only: nothing kept from frame to frame
-  const call = d.match(/frontShareAround\(([^)]*)\)/)[1];
+  const call = d.match(/const weight = \[([^\]]*)\]/)[1];
   assert.doesNotMatch(call, /RP\.|R\.time|lastReadout/);
   // press and lift, and the car at rest: no share given, so the bar shows the corners' own
-  assert.ok(src.includes('  renderReadout(snap, SIM.sim.arbForce);\n'));
-  for (const name of ['setReadoutOpen']) assert.ok(body(name).includes('renderReadout(...lastReadout);'), name);
+  assert.ok(src.includes('  drawReadout(snap, SIM.sim.arbForce);\n'));
+  for (const name of ['setReadoutOpen']) assert.ok(body(name).includes('drawReadout(...lastReadout);'), name);
+  assert.ok(body('drawReadout').includes('renderReadout(snap, arb, front);'), 'the table gets the front share as before');
   const r = body('renderReadout');
   assert.match(r, /^function renderReadout\(snap, arb, share\) \{/m);
   assert.ok(r.includes('lastReadout = [snap, arb, share];'), 'kept for the redraw in the other unit, and open or collapsed');
@@ -3856,8 +3859,10 @@ test('drive round 84 follow-up 1: the share at a moment is the same after playin
     tyres: { front: car.compounds.GravelHard.front.tyre, rear: car.compounds.GravelHard.rear.tyre },
   });
   // the page's own expression, run on the moment the replay gives for a time
-  const expr = body('drawMoment').match(/renderReadout\(snap, arb, (frontShareAround\([^)]*\))\);/)[1];
-  const shareAt = new Function('R', 'mo', 'frontShareAround', 'WEIGHT_WINDOW_S', `return ${expr};`);
+  // round 98: the window's arguments in their own line, the front share from them
+  const args = body('drawMoment').match(/const weight = (\[[^\]]*\]);/)[1];
+  assert.match(body('drawMoment'), /drawReadout\(snap, arb, frontShareAround\(\.\.\.weight\), /);
+  const shareAt = new Function('R', 'mo', 'frontShareAround', 'WEIGHT_WINDOW_S', `return frontShareAround(...${args});`);
   const R = { cols };
   const at = time => shareAt(R, replay.at(time), frontShareAround, WEIGHT_WINDOW_S);
   const start = cols.t[0], end = cols.t[cols.n - 1];

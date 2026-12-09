@@ -752,6 +752,43 @@ body.vresizing,body.vresizing *{cursor:ns-resize !important;user-select:none}
 .readout .wfront .wnum{text-align:right}
 .readout .wbar{position:relative;flex:1 1 90px;min-width:90px;height:8px;background:var(--line);border-radius:2px;overflow:hidden}
 
+/* round 98: the graphical panel (page.js renderPanel, on the cars of newPanel; the box is marked .panel then): the main
+   panel, a drawing of fixed size with the details button along its right edge, then the details panel when it is open.
+   The box grows to the right with it; the main panel keeps its width and place */
+.readout.panel .readpanel{display:flex;align-items:flex-start}
+.readout.panel .readmain{flex:none;display:flex;align-items:stretch}
+.readout.panel .readsvg{display:block;flex:none}
+.readout.panel .readdetails{flex:none;margin-left:12px}
+.readout.panel .readdetails[hidden]{display:none}
+/* the details button: a strip along the main panel's right edge, its arrow as the charts' strips have it (.chartstrip);
+   the box lets the pointer through, the button takes it */
+.readout.panel .readmore{flex:none;width:15px;margin-left:6px;padding:0;box-sizing:border-box;border:0;border-left:1px solid var(--line);
+  display:flex;align-items:center;justify-content:center;font:17px/1 -apple-system,"Segoe UI","Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif;
+  color:var(--muted-text);background:none;cursor:pointer;pointer-events:auto}
+.readout.panel .readmore:hover{color:var(--accent-text);background:var(--accent-wash)}
+.readout.panel .readmore:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+/* the details' first head is Spring: right-aligned as the other value heads (the table's second head is its Suspension) */
+.readout.panel .readdetails .simtable thead th:nth-child(2){text-align:right;padding-left:0}
+/* the drawing's parts, in the page's colours so both themes work. Each suspension bar: its track, the stops' zones faint
+   over the whole width, what a stop adds in the zone's colour, the spring over it, the rest mark and the line of now */
+.readsvg text{font:11px "SF Mono",Menlo,Consolas,monospace;fill:var(--fg)}
+.readsvg .rtrack{fill:var(--line)}
+.readsvg .droopzone{fill:var(--accent-text);opacity:.18}
+.readsvg .bumpzone{fill:var(--warn-text);opacity:.18}
+.readsvg .rdroopadd{fill:var(--accent-text);opacity:.75}
+.readsvg .rbumpadd{fill:var(--warn-text);opacity:.75}
+.readsvg .rspring{fill:var(--muted-text)}
+.readsvg .rrest{fill:var(--fg);opacity:.6}
+.readsvg .wrest{fill:var(--muted-text)}
+.readsvg .rnow{fill:var(--fg-strong)}
+.readsvg .rwheel{fill:var(--fg);opacity:.45}
+.readsvg .rbody{fill:var(--line);stroke:var(--muted);stroke-width:1}
+.readsvg .rglass,.readsvg .rcross{fill:none;stroke:var(--muted);stroke-width:1}
+.readsvg .rdash{stroke:var(--fg-strong);stroke-width:1;stroke-dasharray:2 2;opacity:.7}
+.readsvg .rdot{fill:var(--fg-strong)}
+/* a drive that does not fit the selected setup: the drawing greyed, as the table's values are */
+.readout.offsetup .readsvg{opacity:.55;filter:grayscale(1)}
+
 /* the replay of a recorded drive: a row under the 3D view, in its panel (it floats and pins with it) */
 .viewstage{position:relative}
 .replaybar{border-top:1px solid var(--line);padding:7px 12px 13px;font-size:12.5px}

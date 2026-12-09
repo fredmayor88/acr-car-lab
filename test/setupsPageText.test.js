@@ -897,7 +897,7 @@ function momentRun(checked = {}) {
     S: { replay: R, measures: { front: {}, rear: {} }, axles: {}, current: { values: {} }, game: 'game' },
     RP: { corners: {} }, view: { set: sc => scenes.push(sc) },
     ground: (...args) => { grounds.push(args); return { lines: 'the ground' }; },
-    renderReadout: (...args) => { readouts.push(args); }, frontShareAround: () => 0.57,
+    drawReadout: (...args) => { readouts.push(args); }, frontShareAround: () => 0.57, leftShareAround: () => 0.5, // round 98: drawReadout
     document: { getElementById: id => (id in checked ? { checked: checked[id] } : null) },
   }, 'drawMoment()');
   return { scenes, grounds, readouts, R };
@@ -1259,4 +1259,328 @@ test('the press and lift words over the 3D view take a font constant with the Ja
   const lift = v3.slice(v3.indexOf('ctx.font = WORD_FONT;'));
   assert.ok(lift.length > 0 && lift.indexOf("tr('press {0} N ({1} kg)'") > 0 && lift.indexOf("tr('press {0} N ({1} kg)'") < 300, 'set just before the words are drawn');
   assert.equal([...v3.matchAll(/ctx\.font = /g)].length, 2, 'the other font draws numbers only');
+});
+
+// ------------------------------------------------------------------ round 98: the graphical panel, on the Stratos
+
+/** Round 98: a stand-in element, for the html parts (h) and the svg's (document.createElementNS): attributes, kids and
+ *  text as a browser keeps them, each attribute or text written counted (writes). */
+function panelEl(tag, attrs = {}, ...kids) {
+  const n = { tag, attrs: {}, kids: [], writes: 0, hidden: false, title: '', classes: new Set(),
+    get textContent() { return n.kids.map(k => (typeof k === 'object' ? k.textContent : String(k))).join(''); },
+    set textContent(t) { n.kids = [String(t)]; n.writes++; },
+    getAttribute: k => (k in n.attrs ? n.attrs[k] : null),
+    setAttribute: (k, v) => { n.attrs[k] = String(v); n.writes++; },
+    append: (...k) => { n.kids.push(...k); },
+    replaceChildren: (...k) => { n.kids = k; n.replaced = (n.replaced ?? 0) + 1; },
+  };
+  n.classList = { toggle: (c, on) => (on ? n.classes.add(c) : n.classes.delete(c)), contains: c => n.classes.has(c) };
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'hidden') n.hidden = v; else if (k.startsWith('on')) n[k] = v; else n.attrs[k] = v;
+  }
+  n.kids = kids.flat().filter(k => k !== null && k !== undefined && k !== false);
+  return n;
+}
+
+/** Round 98: the Stratos as the page holds it, on its first stored setup; `values` changed over the setup's. */
+function stratosS(values = {}, replay = null) {
+  const json = p => JSON.parse(readFileSync(new URL(`../${p}`, import.meta.url), 'utf8'));
+  const data = json('setups-data/lancia-stratos.json'), game = json('setups-data/lancia-stratos.game.json').car;
+  game.rideRef = data.body.pickup
+    ? { front: data.body.pickup.front[1] - game.baseY.front, rear: data.body.pickup.rear[1] - game.baseY.rear } : null;
+  return { game, values: { ...data.setups[0].values, ...values }, replay };
+}
+
+/**
+ * Round 98: the page's values box on stand-ins: the table (renderReadout, its help, its words) and the graphical panel
+ * (the round 98 section of page.js, as it stands), with the page's slug settable (`car`) to move from car to car in the
+ * same page state. -> { draw(args), set: { S, car, open, warn, kN }, box, help, kept, profiles: the axles the stiffness
+ * was worked out for, details(open) }
+ */
+async function panelPage(car = 'lancia-stratos', given = stratosS()) {
+  const derived = await import('../js/setups/derived.js');
+  const { WHEELS } = await import('../js/setups/replay.js');
+  const { charUnits } = await import('../js/svg.js');
+  const profiles = [];
+  const stiffnessProfile = (axle, s, ends) => { profiles.push(axle.which ?? axle); return derived.stiffnessProfile(axle, s, ends); };
+  const box = panelEl('div', { id: 'readout' }), help = panelEl('div', { id: 'readout-help' });
+  const now = { kN: false, warn: '' }, kept = {};
+  const $ = sel => ({ '#readout': box, '#readout-help': help, '#units': { checked: now.kN } })[sel] ?? null;
+  const document = { createElementNS: (ns, tag) => Object.assign(panelEl(tag), { ns }) };
+  const localStorage = { setItem: (k, v) => { kept[k] = v; } };
+  const section = src.slice(src.indexOf('// ------------------------------------------------------------------ round 98: the graphical panel'),
+    src.indexOf('/**\n * Called by a ResizeObserver'));
+  const names = ['$', 'h', 'document', 'localStorage', 'WHEELS', 'charUnits', 'signed', 'checkText', 'fitHelps', 'stiffnessProfile',
+    ...['travelBar', 'travelEnds', 'frontShare', 'leftShare', 'stepZones', 'heldWidths', 'springWidth', 'stopWidth']];
+  const values = [$, panelEl, document, localStorage, WHEELS, charUnits, signed, () => now.warn, () => {}, stiffnessProfile,
+    ...['travelBar', 'travelEnds', 'frontShare', 'leftShare', 'stepZones', 'heldWidths', 'springWidth', 'stopWidth'].map(n => derived[n])];
+  const api = run(names, values,
+    `let lastReadout = [];\nlet S, slug, readoutOpen = true;\n${constant('cap')}${body('axleValues')}\n${body('rodOf')}\n`
+    + `${optional('readoutLook', 'SQUASH_CH', 'readoutWords')}${body('travelText')}\n${body('shareTexts')}\n${body('renderReadout')}\n`
+    + `${body('readoutHelpLines')}\nlet readoutHelpMode = null;\n${body('syncReadoutHelp')}\n${section}\n`
+    + 'return { draw: (...a) => drawReadout(...a), details: open => setReadoutDetails(open), parts: () => readoutKept,'
+    + ' set: o => { if ("S" in o) S = o.S; if ("car" in o) slug = o.car; if ("open" in o) readoutOpen = o.open; },'
+    + ' shown: () => newPanel() };');
+  // the page's state for a setup: its axles kept while the car is the same, its measures worked out as compute() does
+  const axles = { front: new derived.Axle(given.game, 'front'), rear: new derived.Axle(given.game, 'rear') };
+  const pageS = ({ values: v = given.values, replay = given.replay, same = axles } = {}) => {
+    const S = { axles: same, current: { values: v }, replay, measures: {} };
+    for (const w of ['front', 'rear']) {
+      const A = w[0].toUpperCase() + w.slice(1);
+      S.measures[w] = { squash: 0.0094, m: same[w].measure({ ring: v[`Suspensions.${A}.AdjusterRing`], k: v[`Suspensions.${A}.SpringStiffness`],
+        camber: v[`Wheels.${A}.Camber`], toe: v[`Wheels.${A}.Toe`] }, 0.3) };
+    }
+    return S;
+  };
+  api.set({ S: pageS(), car });
+  return { ...api, box, help, kept, profiles, now, pageS, axles,
+    draw: (...a) => { api.draw(...a); return box; }, svg: () => api.parts()?.svg };
+}
+
+/** Round 98: every element under n (n included) with this class. */
+const withClass = (n, cls) => find(n, k => (k.attrs?.class ?? '').split(' ').includes(cls));
+/** Round 98: the help panel's lines, as text. */
+const helpLines = help => help.kids.map(text);
+/** Round 98: the four moving corners of a moment, the front left one further compressed. */
+const panelSnap = (frontLeft = 0.02) => [corner('front', 1, { fromRest: frontLeft }), corner('front', -1), corner('rear', 1), corner('rear', -1)];
+
+test('drive round 98: one switch, NEW_PANEL_CARS: the Stratos gets the graphical panel, any other car the table, and switching car switches the box and the help lines', async () => {
+  assert.ok(src.includes("const NEW_PANEL_CARS = new Set(['lancia-stratos']);"));
+  assert.ok(src.includes('const newPanel = () => NEW_PANEL_CARS.has(slug);'));
+  assert.ok(src.includes('\nconst slug = root.dataset.car;\n'), "the page's own car");
+  // everything asks it through drawReadout: the table and the panel are drawn there only, the help with them
+  const calls = name => [...src.matchAll(new RegExp(`\\b${name}\\(`, 'g'))].length;
+  assert.equal(calls('renderReadout'), 2, 'defined, and called by drawReadout');
+  assert.equal(calls('renderPanel'), 2, 'defined, and called by drawReadout');
+  assert.equal(calls('newPanel'), 2, 'asked by drawReadout, and by layout for the details panel\'s kept choice');
+  assert.match(src, /\n  if \(newPanel\(\)\) setReadoutDetails\(localStorage\.getItem\(READOUT_DETAILS_KEY\) === 'open', false\);\n/);
+  assert.match(body('drawReadout'), /const panel = newPanel\(\);\n  \$\('#readout'\)\?\.classList\.toggle\('panel', panel\);/);
+  assert.equal(calls('syncReadoutHelp'), 2, 'the table\'s help: renderReadout only');
+  assert.equal(calls('syncPanelHelp'), 2, 'the panel\'s help: renderPanel only');
+  // the panel's styles apply in a box marked .panel only, or to the panel's own parts
+  for (const [sel] of cssRules().filter(([s]) => /readpanel|readmain|readsvg|readmore|readdetails/.test(s))) {
+    assert.ok(sel.split(',').every(s => /\.readout\.(panel|offsetup) |^\.readsvg /.test(s.trim())), sel);
+  }
+
+  const page = await panelPage('alfa-romeo-gta-1300-junior-1972');
+  assert.equal(page.shown(), false);
+  const table = page.draw();
+  assert.equal(table.classes.has('panel'), false);
+  assert.ok(table.kids.some(k => k.tag === 'table'), 'a car outside the set: the table');
+  assert.equal(withClass(table, 'readpanel').length, 0);
+  const tableHelp = helpLines(page.help);
+  assert.ok(tableHelp.some(l => l.includes('droop stop on the left, bump stop on the right.')));
+  assert.ok(!tableHelp.some(l => l.includes('The inner part of the bar')));
+
+  page.set({ car: 'lancia-stratos' });
+  const panel = page.draw();
+  assert.equal(panel.classes.has('panel'), true);
+  assert.equal(panel.kids.length, 1);
+  assert.equal(panel.kids[0].attrs.class, 'readpanel', 'the Stratos: the panel, and nothing of the table');
+  assert.equal(find(panel, k => k.tag === 'table').length, 0, 'details closed: no table at all');
+  const panelHelp = helpLines(page.help);
+  assert.ok(panelHelp.some(l => l.includes('droop stop at the bottom, bump stop at the top.')));
+  assert.ok(!panelHelp.some(l => l.includes('droop stop on the left')));
+
+  page.set({ car: 'alfa-romeo-gta-1300-junior-1972' });
+  const back = page.draw();
+  assert.equal(back.classes.has('panel'), false);
+  assert.equal(withClass(back, 'readpanel').length, 0, 'nothing of the panel left in the box');
+  assert.deepEqual(helpLines(page.help), tableHelp);
+  page.set({ car: 'lancia-stratos' });
+  assert.equal(page.draw().kids[0].attrs.class, 'readpanel', 'and back: the panel put into the box again');
+  assert.deepEqual(helpLines(page.help), panelHelp);
+});
+/** Round 98: the half widths an svg path's H commands reach either side of x = mid, in px. */
+const reach = (path, mid) => Math.max(...[...path.attrs.d.matchAll(/H([\d.]+)/g)].map(m => Math.abs(Number(m[1]) - mid)));
+
+test('drive round 98: the main panel on the Stratos: four bars standing in two layers, the car with its dot, the two weight bars, in an svg of a fixed size', async () => {
+  const page = await panelPage();
+  page.draw(panelSnap(), { front: 10, rear: 20 });
+  const svg = page.svg();
+  assert.deepEqual(svg.attrs, { class: 'readsvg', width: '342', height: '150', viewBox: '0 0 342 150' });
+  const groups = svg.kids.filter(k => k.tag === 'g');
+  assert.deepEqual(groups.map(g => g.attrs['aria-label']), ['Front left', 'Front right', 'Rear left', 'Rear right',
+    "Share of the car's weight on the rear tyres and on the front tyres. The thin mark is the share at rest.",
+    "Share of the car's weight on the left tyres and on the right tyres. The thin mark is the share at rest.",
+    "Weight: the dot in the car shows where the car's weight is."]);
+  for (const g of groups) {
+    assert.equal(g.attrs.role, 'img');
+    assert.equal(text(g.kids[0]), g.attrs['aria-label'], 'its title: the same words');
+  }
+  // each bar, from the bottom: the track, the zones faintly, the stops' layer under the spring's, the marks over them
+  for (const g of groups.slice(0, 4)) {
+    assert.deepEqual(g.kids.slice(1).map(k => k.attrs.class), ['rtrack', 'droopzone', 'bumpzone', 'rdroopadd', 'rbumpadd', 'rspring', 'rrest', 'rnow']);
+    const zone = g.kids.find(k => k.attrs.class === 'bumpzone');
+    assert.equal(zone.attrs.width, '18', 'the zone: faintly over the whole width');
+  }
+  assert.deepEqual(groups[6].kids.slice(1).map(k => k.attrs.class), ['rwheel', 'rwheel', 'rwheel', 'rwheel', 'rbody', 'rglass', 'rcross', 'rdash', 'rdash', 'rdot']);
+  // the widths: the spring's at most 0.4 of the bar (18 px), reached by the stiffest of the four; spring and stop together at most all of it
+  const mids = { front: 270 + 9, rear: 54 + 9 }, bars = groups.slice(0, 4), w = ['front', 'front', 'rear', 'rear'];
+  const springs = bars.map((g, i) => reach(withClass(g, 'rspring')[0], mids[w[i]]));
+  assert.ok(springs.every(r => r <= 3.6 + 1e-9 && r >= 0.03 * 9 - 1e-9), springs.join());
+  assert.ok(Math.abs(Math.max(...springs) - 3.6) < 0.01, 'the stiffest spring: 0.4 of the bar');
+  // in proportion: the front's widest over the rear's widest is the front's stiffest spring over the rear's
+  const { stiffnessProfile, travelEnds } = await import('../js/setups/derived.js');
+  const v = stratosS().values, most = {};
+  for (const W of ['Front', 'Rear']) {
+    const ax = page.axles[W.toLowerCase()], rest = page.pageS().measures[W.toLowerCase()].m.travel;
+    const p = stiffnessProfile(ax, { ring: v[`Suspensions.${W}.AdjusterRing`], k: v[`Suspensions.${W}.SpringStiffness`],
+      rod: ax.hasToe ? ax.rodSign * (v[`Wheels.${W}.Toe`] || 0) : 0 }, travelEnds(ax.stopTravels(), rest));
+    most[W] = Math.max(...p.spring);
+  }
+  assert.ok(Math.abs(springs[0] / springs[2] - most.Front / most.Rear) < 0.01, `${springs[0] / springs[2]} against ${most.Front / most.Rear}`);
+  const bumps = bars.map((g, i) => reach(withClass(g, 'rbumpadd')[0], mids[w[i]]));
+  assert.ok(bumps.every((r, i) => r > springs[i] && r <= 9 + 1e-9), bumps.join());
+  assert.ok(Math.abs(Math.max(...bumps) - 9) < 0.01, 'the most a bump stop adds: 0.6 of the bar outside the spring');
+  // symmetric about the bar's middle line
+  for (const [i, g] of bars.entries()) {
+    const hs = [...withClass(g, 'rspring')[0].attrs.d.matchAll(/H([\d.]+)/g)].map(m => Number(m[1]) - mids[w[i]]);
+    assert.ok(Math.abs(Math.max(...hs) + Math.min(...hs)) < 0.02, 'as far left as right');
+  }
+  // the numbers: each bar's travel, then the shares at the weight bars' ends
+  assert.deepEqual(withClass(svg, 'rnum').map(text), ['+20 mm', '0 mm', '0 mm', '0 mm', '50%', '50%', '50%', '50%']);
+});
+
+test('drive round 98: the dot sits where the weight is: all of it on the front is the nose, on the left the top, held inside the car; no share: no dot', async () => {
+  const page = await panelPage();
+  const dotAt = (front, left) => {
+    page.draw(panelSnap(), { front: 0, rear: 0 }, front, left);
+    const svg = page.svg(), [dot] = withClass(svg, 'rdot'), [down, across] = withClass(svg, 'rdash');
+    return { dot: [dot.attrs.display, dot.attrs.cx, dot.attrs.cy], down: [down.attrs.x1, down.attrs.y1, down.attrs.x2, down.attrs.y2],
+      across: [across.attrs.x1, across.attrs.y1, across.attrs.x2, across.attrs.y2], nums: withClass(svg, 'rnum').slice(4).map(text),
+      now: withClass(svg, 'rnow').slice(4).map((n, i) => [n.attrs.display, i ? n.attrs.y : n.attrs.x]) };
+  };
+  // the car spans x 84..234 (nose right) and y 44..108 (its left side up); the lines of now are 2 px, held 1 px inside
+  assert.deepEqual(dotAt(0.5, 0.5), { dot: ['inline', '159.0', '76.0'], down: ['159.0', '76.0', '159.0', '138'],
+    across: ['159.0', '76.0', '246', '76.0'], nums: ['50%', '50%', '50%', '50%'], now: [['inline', '158.0'], ['inline', '75.0']] });
+  assert.deepEqual(dotAt(1, 1).dot, ['inline', '233.0', '45.0']);
+  assert.deepEqual(dotAt(0, 0).dot, ['inline', '85.0', '107.0']);
+  assert.deepEqual(dotAt(0.584, 0.25).nums, ['42%', '58%', '25%', '75%'], 'rear, front; left at the top, right at the bottom');
+  const none = dotAt(null, null);
+  assert.deepEqual(none.dot.slice(0, 1), ['none']);
+  assert.deepEqual(none.nums, ['—', '—', '—', '—']);
+  assert.deepEqual(none.now.map(n => n[0]), ['none', 'none']);
+  assert.equal(withClass(page.svg(), 'rcross').length, 1, 'the cross at rest stays');
+  // no share given: the corners' own (the car at rest: its shares at rest, the dot on the cross)
+  page.draw();
+  const cross = withClass(page.svg(), 'rcross')[0].attrs.d.match(/^M([\d.]+),([\d.]+)H([\d.]+)/);
+  const [dot] = withClass(page.svg(), 'rdot');
+  assert.ok(Math.abs(Number(dot.attrs.cx) - (Number(cross[1]) + 5)) < 0.11 && Math.abs(Number(dot.attrs.cy) - Number(cross[2])) < 0.11);
+});
+
+test('drive round 98: from moment to moment only the moving parts are written, the drawing kept and its size the same; a stiffness worked out once per axle and setup', async () => {
+  const page = await panelPage();
+  const box = page.draw(panelSnap(0.02), { front: 0, rear: 0 }, 0.55, 0.5);
+  const svg = page.svg(), kids = svg.kids, row = box.kids[0], placed = box.replaced;
+  assert.deepEqual(page.profiles, ['front', 'rear']);
+  const writes = () => find(svg, () => true).reduce((n, k) => n + k.writes, 0);
+  const before = writes();
+  page.draw(panelSnap(0.02), { front: 0, rear: 0 }, 0.55, 0.5);
+  assert.equal(writes(), before, 'the same moment again: nothing written');
+  page.draw(panelSnap(-0.01), { front: 0, rear: 0 }, 0.6, 0.45);
+  const moved = writes() - before;
+  assert.ok(moved > 0 && moved <= 20, String(moved));
+  assert.equal(svg.kids, kids, 'the drawing kept');
+  assert.equal(box.kids[0], row);
+  assert.equal(box.replaced, placed, 'the box not set again');
+  assert.deepEqual(svg.attrs, { class: 'readsvg', width: '342', height: '150', viewBox: '0 0 342 150' });
+  assert.deepEqual(page.profiles, ['front', 'rear'], 'no stiffness worked out again');
+  // the bar's line of now: compressed is up, held 1 px inside the bar's ends
+  const nowY = () => Number(withClass(page.svg(), 'rnow')[0].attrs.y);
+  page.draw(panelSnap(0.5));
+  assert.equal(nowY(), 24, 'past the bump end: at the top, 2 px inside the bar (24..72)');
+  page.draw(panelSnap(-0.5));
+  assert.equal(nowY(), 70);
+  // a setting that is not the axle's ring, spring rate or toe: nothing worked out again
+  const tyres = page.pageS({ values: { ...stratosS().values, 'Wheels.Front.TyrePressure': 30, 'Wheels.Rear.Camber': -1 } });
+  page.set({ S: tyres });
+  page.draw();
+  assert.equal(page.svg().kids, kids);
+  assert.deepEqual(page.profiles, ['front', 'rear']);
+  // the rear spring: that axle worked out again, and the drawing built again (its scales are the four bars')
+  page.set({ S: page.pageS({ values: { ...stratosS().values, 'Suspensions.Rear.SpringStiffness': 60000 } }) });
+  page.draw();
+  assert.deepEqual(page.profiles, ['front', 'rear', 'rear']);
+  assert.notEqual(page.svg().kids, kids);
+  // the front ring, then the front toe
+  page.set({ S: page.pageS({ values: { ...stratosS().values, 'Suspensions.Rear.SpringStiffness': 60000, 'Suspensions.Front.AdjusterRing': 0.06 } }) });
+  page.draw();
+  assert.deepEqual(page.profiles, ['front', 'rear', 'rear', 'front']);
+  assert.ok(page.axles.front.hasToe, 'the Stratos steers its front toe');
+  page.set({ S: page.pageS({ values: { ...stratosS().values, 'Suspensions.Rear.SpringStiffness': 60000, 'Suspensions.Front.AdjusterRing': 0.06,
+    'Wheels.Front.Toe': 0.002 } }) });
+  page.draw();
+  assert.deepEqual(page.profiles, ['front', 'rear', 'rear', 'front', 'front']);
+  // another car's axles (the same values): everything again
+  const others = { front: new page.axles.front.constructor(stratosS().game, 'front'), rear: new page.axles.rear.constructor(stratosS().game, 'rear') };
+  page.set({ S: page.pageS({ values: { ...stratosS().values, 'Suspensions.Rear.SpringStiffness': 60000, 'Suspensions.Front.AdjusterRing': 0.06,
+    'Wheels.Front.Toe': 0.002 }, same: others }) });
+  page.draw();
+  assert.deepEqual(page.profiles.slice(5), ['front', 'rear']);
+});
+
+test('drive round 98: the details button opens the table\'s numbers beside the panel, without the Suspension column; closed, they are not drawn', async () => {
+  const page = await panelPage();
+  page.draw(panelSnap(), { front: 120, rear: -40 });
+  const [, more] = page.box.kids[0].kids[0].kids, details = page.box.kids[0].kids[1];
+  assert.deepEqual([more.tag, more.attrs.class, more.attrs.id, more.attrs['aria-controls'], more.attrs['aria-expanded']],
+    ['button', 'readmore', 'readout-more', 'readout-details', 'false']);
+  assert.equal(details.hidden, true, 'closed at first');
+  assert.deepEqual(details.kids, [], 'and not drawn');
+  page.details(true);
+  assert.deepEqual(page.kept, { 'acr-car-lab-readout-details': 'open' });
+  assert.deepEqual([more.textContent, more.title, more.attrs['aria-label'], more.attrs['aria-expanded'], details.hidden],
+    ['◂', 'Hide the details', 'Hide the details', 'true', false]);
+  const table = details.kids[0];
+  assert.deepEqual(find(table, k => k.tag === 'thead')[0].kids[0].kids.map(text), ['', 'Spring', 'Tyre: load, squash', 'Stops']);
+  assert.deepEqual(find(table, k => k.tag === 'col').map(c => c.attrs.style), ['width:10ch', 'width:10ch', 'width:20ch', 'width:16ch']);
+  assert.deepEqual(find(table, k => k.tag === 'tbody')[0].kids.map(r => text(r.kids[0])), ['Front left', 'Front right', 'Rear left', 'Rear right']);
+  assert.equal(text(details.kids[1]), 'Anti-roll bars: front 12 kg, rear 4 kg');
+  // the redraw of each moment: the details again, the button the same element
+  page.draw(panelSnap(-0.01), { front: 0, rear: 0 });
+  assert.equal(page.box.kids[0].kids[0].kids[1], more);
+  assert.equal(text(details.kids[1]), 'Anti-roll bars: front 0 kg, rear 0 kg');
+  page.details(false);
+  assert.deepEqual([more.textContent, more.title, more.attrs['aria-expanded'], details.hidden, page.kept['acr-car-lab-readout-details']],
+    ['▸', 'Show the details', 'false', true, 'closed']);
+  // the kept choice is read when the page is laid out, for the panel's cars only
+  assert.ok(src.includes("const READOUT_DETAILS_KEY = 'acr-car-lab-readout-details';"));
+  assert.equal([...src.matchAll(/localStorage\.setItem\(READOUT_DETAILS_KEY/g)].length, 1, 'stored in setReadoutDetails only');
+});
+
+test('drive round 98: the panel collapsed is the table\'s short line; a drive that does not fit the setup greys the panel under its warning', async () => {
+  const page = await panelPage();
+  page.set({ open: false, S: page.pageS({ replay: { check: 'the check' } }) });
+  page.now.warn = 'Not the setup you drove.';
+  const folded = page.draw();
+  assert.deepEqual(folded.kids.map(k => [k.attrs.class, ...k.kids.map(text)]), [['readbar', 'Suspension', 'Not the setup you drove.']]);
+  assert.ok(folded.classes.has('offsetup'));
+  page.set({ open: true });
+  const open = page.draw();
+  assert.deepEqual(open.kids.map(k => k.attrs.class), ['readwarn bad', 'readpanel']);
+  page.now.warn = '';
+  const fine = page.draw();
+  assert.deepEqual(fine.kids.map(k => k.attrs.class), ['readpanel']);
+  assert.ok(!fine.classes.has('offsetup'));
+  assert.deepEqual(decls('.readout.offsetup .readsvg', 'filter'), ['grayscale(1)']);
+});
+
+test('drive round 98: the panel\'s help: the bars standing, their two layers, and the dot in the car with its two bars', async () => {
+  const page = await panelPage();
+  page.draw();
+  const lines = helpLines(page.help);
+  assert.ok(lines.includes('The bar next to the number: where the wheel is in its whole travel, droop stop at the bottom, bump stop at the top. '
+    + 'The bright line is the wheel now, the thin mark is where it rests.'));
+  assert.ok(lines.includes('The inner part of the bar is the stiffness of the spring at the wheel at that height, levers included. '
+    + 'Where it gets wider, the spring gets stiffer. The outer part, in the colour of the stops, is the stiffness that a bump stop or a droop stop adds. '
+    + 'The two parts have different scales: a stop is many times stiffer than a spring.'));
+  assert.ok(lines.some(l => l.startsWith("Weight: the dot in the car shows where the car's weight is. The bar under the car is the share on the rear tyres")));
+  assert.ok(!lines.some(l => l.startsWith("Weight: the share of the car's weight that is on the front tyres.")));
+  assert.equal(lines.indexOf(lines.find(l => l.startsWith('The inner part'))), lines.indexOf(lines.find(l => l.startsWith('The bar next to the number'))) + 1,
+    'right after the bar line');
+  // set once per mode: the same lines are not set again
+  const kids = page.help.kids;
+  page.draw(panelSnap());
+  assert.equal(page.help.kids, kids);
 });
