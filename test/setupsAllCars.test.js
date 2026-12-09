@@ -498,17 +498,22 @@ test('in the body simulation each tyre at rest carries its corner\'s load and it
 // Drive round 82: the engine and the gearbox, where the game plays their sounds from (the car's
 // skeleton sockets Socket_Audio_Engine and Socket_Audio_Transmission), in the body's frame like the
 // fuel tank: inside the box that encloses the car's three collision boxes.
-test('drive round 82: every car has body.engine and body.gearbox, three finite numbers each, inside its collision boxes', () => {
+// Follow-up 2: the gearbox only where the body's skeleton (the one with the engine's socket) has it.
+test('drive round 82: every car has body.engine, and 18 have body.gearbox; three finite numbers each, inside its collision boxes', () => {
+  let gearboxes = 0;
   for (const slug of cars) {
     const { body } = json(`setups-data/${slug}.json`);
     const lo = [0, 1, 2].map(k => Math.min(...body.boxes.map(b => b.centre[k] - b.half[k])));
     const hi = [0, 1, 2].map(k => Math.max(...body.boxes.map(b => b.centre[k] + b.half[k])));
-    for (const part of ['engine', 'gearbox']) {
+    assert.ok('engine' in body, `${slug}: engine`);
+    if ('gearbox' in body) gearboxes++;
+    for (const part of ['engine', 'gearbox'].filter(part => part in body)) {
       const p = body[part];
       assert.ok(Array.isArray(p) && p.length === 3 && p.every(Number.isFinite), `${slug} ${part}: ${JSON.stringify(p)}`);
       for (let k = 0; k < 3; k++) assert.ok(p[k] > lo[k] && p[k] < hi[k], `${slug} ${part}[${k}] = ${p[k]}, boxes ${lo[k]}..${hi[k]}`);
     }
   }
+  assert.equal(gearboxes, 18, "a gearbox where the body's skeleton has its point");
 });
 
 test('drive round 82: the Stratos\'s engine is behind the driver and its gearbox behind the engine; the Audi\'s engine ahead of the driver, its gearbox behind the engine', () => {

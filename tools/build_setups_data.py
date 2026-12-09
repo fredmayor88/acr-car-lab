@@ -138,7 +138,8 @@ def body_from_blueprint(pkg, parts=None):
 
     The engine and the gearbox are not in the Blueprint (nor in the physics, which has no engine
     position): they are the places the game plays their sounds from, sockets of the car's skeletons
-    in the same frame (part_sockets).
+    in the same frame (part_sockets). The gearbox is kept only where the body's skeleton (the one
+    with the engine's socket) has it (build).
     """
     by = {e[2]: i for i, e in enumerate(pkg.exports)}
     blob = lambda name: bytes(pkg.export_bytes(by[name])[1])
@@ -379,6 +380,13 @@ def build(slug, paths, tables, db, skeletons, car_row):
             lo = min(b['centre'][k] - b['half'][k] for b in body['boxes'])
             hi = max(b['centre'][k] + b['half'][k] for b in body['boxes'])
             assert lo < body[part][k] < hi, f'{slug}: the {part} at {body[part]} is outside the car ({k}: {lo}..{hi})'
+    # the gearbox only from the body's skeleton, the one that holds the engine's socket: elsewhere
+    # (the i20's suspension skeleton, the 306's interior one) the socket is where the cabin hears the
+    # gearbox, not where it is, and the car gets no body.gearbox
+    if sockets['gearbox'][1] != sockets['engine'][1]:
+        del body['gearbox']
+        print(f'{slug}: no gearbox: {PART_SOCKETS["gearbox"]} is in {sockets["gearbox"][1]}, '
+              f'not in the body\'s skeleton {sockets["engine"][1]}')
     pkg = Package(open(paths[ECC.CAR_MAP[slug]], 'rb').read())
     car = car_data(paths[CAR_ASSET[slug]])
     engine = engine_of(slug, car_row, body, car)
