@@ -350,14 +350,28 @@ test('engineText: what it does not know it shows as the game spells it, or leave
   assert.equal(engineText(null), '');
 });
 
-test('the Gearing page: with engine.layout the engine item comes first on the second line; without, the line is as it was', () => {
+test('the Gearing page: with engine.layout the engine item comes first on the second line; without, the line is as it was', async () => {
+  // the lines' facts are built in js/subtitle.js, which app.js draws, each figure where its {0} is
+  const { subtitleFacts, subtitleText } = await import('../js/subtitle.js');
+  const { engineText, peakFacts } = await import('../js/charts/powerTorque.js');
+  const full = { ...car, gear_sets: [{ gears: [1, 2, 3, 4, 5] }], steering_lock: 900,
+    engine: { ...car.engine, layout: { type: 'V6', displacementCc: 2418, induction: 'Natural', position: 'mid' } } };
+  const peaks = peakFacts(full, 'hp');
+  // the text is engineText's, of the car's layout, and its item comes first
+  const [, second] = subtitleFacts(full, 'hp');
+  assert.deepEqual(second.map(f => f.key), ['engine', 'power', 'torque', 'lock']);
+  assert.equal(second[0].value, engineText(full.engine.layout));
+  assert.equal(subtitleText(second),
+    `engine 2.4 L V6, mid-mounted · peak power ${peaks.power} · peak torque ${peaks.torque} · steering lock 900°`);
+  // no layout, or a layout that gives an empty text, gives no item: the line as it was
+  for (const layout of [undefined, {}]) {
+    const [, without] = subtitleFacts({ ...full, engine: { ...full.engine, layout } }, 'hp');
+    assert.equal(subtitleText(without), `peak power ${peaks.power} · peak torque ${peaks.torque} · steering lock 900°`);
+  }
   const src = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
   const sub = src.slice(src.indexOf('function subtitle()'), src.indexOf('\n}\n', src.indexOf('function subtitle()')));
-  // the text is engineText's, of the car's layout; no layout, or an empty text, gives no item
-  assert.match(sub, /const engine = car\.engine\.layout \? powerTorque\.engineText\(car\.engine\.layout\) : '';/);
-  assert.match(sub, /const engineItem = engine \? \[item\('engine ', h\('span', \{\}, engine\)\), ' · '\] : \[\];/);
-  // the second line: the engine item, then the line as it was
-  assert.match(sub, /h\('p', \{ class: 'sub' \}, \.\.\.engineItem, item\('peak power ', power\), ' · ',\s*item\('peak torque ', h\('span', \{\}, peaks\.torque\)\), \.\.\.lock\)\) \};/);
-  // no per-car test in the page
+  assert.match(sub, /const \[first, second\] = subtitleFacts\(car, powerUnitOf\(state\)\);/);
+  // no per-car test in the page or in the facts
   assert.doesNotMatch(sub, /slug|lancia|alpine|audi/i);
+  assert.doesNotMatch(readFileSync(new URL('../js/subtitle.js', import.meta.url), 'utf8'), /slug|lancia|alpine|audi/i);
 });

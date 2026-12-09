@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { CHANGELOG, SITE_CHANGELOG } from '../js/footer.js';
+import { parts } from '../js/i18n.js';
 
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const index = JSON.parse(read('data/index.json'));
@@ -37,10 +38,13 @@ test('the log is newest first, one entry per version', () => {
 
 test("the gears page links the car's own changelog above the footer, by the car's name", () => {
   assert.equal(CHANGELOG.href, '../changelog/');
-  assert.equal(CHANGELOG.link('Lancia Delta S4 1986'), 'Lancia Delta S4 1986 changelog');
-  assert.match(CHANGELOG.after, /this car/);
+  // one sentence, one key: the linked words marked inside it, the name put in
+  const [before, link, after] = parts(CHANGELOG.text('Lancia Delta S4 1986'));
+  assert.equal(before, '');
+  assert.equal(link, 'Lancia Delta S4 1986 changelog');
+  assert.match(after, /this car/);
   const src = read('js/app.js');
-  assert.match(src, /h\('a', \{ href: CHANGELOG\.href, onclick: \(\) => track\('click-changelog'\) \},\s*CHANGELOG\.link\(car\.name\)\), CHANGELOG\.after\)\);/);
+  assert.match(src, /const log = parts\(CHANGELOG\.text\(car\.name\)\);\s*root\.appendChild\(h\('p', \{ class: 'carlog' \}, log\[0\],\s*h\('a', \{ href: CHANGELOG\.href, onclick: \(\) => track\('click-changelog'\) \}, log\[1\] \?\? ''\),\s*log\[2\] \?\? ''\)\);/);
   // not on the footer's promo line, which is about the whole site
   assert.ok(src.indexOf("class: 'carlog'") < src.indexOf('buildFooter();'));
   assert.doesNotMatch(src.slice(src.indexOf('function buildFooter')), /[^_]CHANGELOG\./);

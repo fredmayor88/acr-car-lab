@@ -12,6 +12,7 @@
 
 import { ceilingOf, circumference, finalDriveCombos, gearAtSpeed, gearTops, overallRatio, rpmAt }
   from '../gearing.js';
+import { tr } from '../i18n.js';
 import { C, el, text, tip, tipWidth, tipPlacement, clear } from '../svg.js';
 
 /**
@@ -31,7 +32,7 @@ const circOf = (car, state) =>
 export function layout(car, state) {
   const circ = circOf(car, state);
   const lanes = car.gear_sets.map((set, i) => ({
-    label: `${set.label}   (${set.gears.length}-speed)`,
+    label: tr('{0}   ({1}-speed)', set.label, set.gears.length),
     tops: gearTops(set.gears, fdValue(car, state, i), circ, ceilingOf(car, state)),
     selected: i === state.set,
   }));
@@ -43,8 +44,8 @@ export function layout(car, state) {
 export function axisTitle(car, state) {
   const ceil = ceilingOf(car, state);
   return ceil === car.engine.redline
-    ? `speed at the ${ceil} rpm rev limit — km/h`
-    : `speed at the ${ceil} rpm rev ceiling — km/h`;
+    ? tr('speed at the {0} rpm rev limit — km/h', ceil)
+    : tr('speed at the {0} rpm rev ceiling — km/h', ceil);
 }
 
 /** A hovered speed, held inside its lane: a standing start up to that lane's top gear. */
@@ -61,7 +62,8 @@ export function hoverLine(car, state, laneIndex, speed) {
   const gear = gearAtSpeed(tops, speed);
   const total = car.gear_sets[laneIndex].gears[gear].value * fdValue(car, state, laneIndex);
   const rpm = rpmAt(speed, total, circOf(car, state));
-  return `${speed.toFixed(0)} km/h  ·  gear ${gear + 1}  ·  ${rpm.toFixed(0)} rpm`;
+  // three facts joined by ·: only the gear has words, a key of its own
+  return `${speed.toFixed(0)} km/h  ·  ${tr('gear {0}', gear + 1)}  ·  ${rpm.toFixed(0)} rpm`;
 }
 
 // viewBox geometry: plot left and right edges, top of the first lane, lane height
@@ -109,7 +111,7 @@ export function render(svg, car, state, hover = null) {
                       stroke: C.muted, 'stroke-opacity': 0.16 });
     text(svg, xs(v), T - 20, p + '%', 'axis', { 'text-anchor': 'middle' });
   }
-  text(svg, (L + R) / 2, T - 38, 'relative to the slowest gear', 'lbl',
+  text(svg, (L + R) / 2, T - 38, tr('relative to the slowest gear'), 'lbl',
        { 'text-anchor': 'middle' });
   for (let v = 0; v <= l.vmax; v += 50) {
     text(svg, xs(v), bottom + 19, v, 'axis', { 'text-anchor': 'middle' });
@@ -136,7 +138,7 @@ export function render(svg, car, state, hover = null) {
     });
     name.setAttribute('class', 'rowlbl hit');
     if (lane.selected) {
-      text(svg, L - 22, y + 19, 'selected', 'lbl',
+      text(svg, L - 22, y + 19, tr('selected'), 'lbl',
            { 'text-anchor': 'end', fill: C.accentText });
     }
     // Invisible, and no listener of its own: the <svg> has it (see laneAtPoint). On a

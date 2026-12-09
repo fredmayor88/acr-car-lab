@@ -103,6 +103,19 @@ export function parts(text) {
   return [text.slice(0, open), text.slice(open + 3, close), text.slice(close + 4)];
 }
 
+/** A character drawn about twice as wide as a Latin one: CJK and everything above it. */
+export const isWide = ch => ch.codePointAt(0) > 0x2e7f;
+
+/**
+ * Sentences, each its own key, joined into one text: a space between two of them, as English
+ * writes it, but none after a sentence that ends in a wide character (Japanese ends a sentence
+ * with 。 and puts no space after it). Empty ones are left out.
+ */
+export function sentences(...texts) {
+  return texts.filter(Boolean).reduce((all, s) =>
+    (all && !isWide(all.slice(-1)) ? `${all} ${s}` : all + s), '');
+}
+
 /** The attributes translatePage looks at, on every element under <body>. */
 export const PAGE_ATTRIBUTES = Object.freeze(['title', 'aria-label', 'placeholder', 'alt']);
 const SKIP = new Set(['SCRIPT', 'STYLE', 'script', 'style']);

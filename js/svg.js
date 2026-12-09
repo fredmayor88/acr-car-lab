@@ -1,6 +1,14 @@
 // SVG plumbing shared by every chart. Knows nothing about gearing.
 
+import { isWide } from './i18n.js';
+
 const NS = 'http://www.w3.org/2000/svg';
+
+/**
+ * A text's width in Latin characters, for the width estimates made before a text is drawn: a
+ * Japanese character (anything above U+2E7F) is about twice as wide, so it counts as two.
+ */
+export const charUnits = str => [...String(str)].reduce((n, ch) => n + (isWide(ch) ? 2 : 1), 0);
 
 /**
  * Chart colours, by role. Each is a custom property from app.css, which holds the light
@@ -43,7 +51,7 @@ export function text(parent, x, y, str, cls = 'axis', attrs = {}) {
 }
 
 /** Width of a monospace tooltip, needed before drawing when it is right-aligned. */
-export const tipWidth = lines => Math.max(...lines.map(l => l.length)) * 6.4 + 22;
+export const tipWidth = lines => Math.max(...lines.map(charUnits)) * 6.4 + 22;
 
 export function tip(parent, x, y, lines, warnIndex = -1) {
   const w = tipWidth(lines);

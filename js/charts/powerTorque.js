@@ -3,6 +3,7 @@
 // The peaks are annotated with their values rather than the words "peak torque" and
 // "peak power": where they sit on the curve already says which is which.
 
+import { tr } from '../i18n.js';
 import { C, el, text, tip, tipWidth, tipPlacement, clear } from '../svg.js';
 
 // Power in hp, as the car catalogue in acr-setup-engineer writes it (extract_torque_curves.py):
@@ -37,7 +38,7 @@ export const peakPowerLabel = (peak, unit = 'kW') =>
 
 /** The rev ceiling marker, or null when the ceiling is the rev limit (or not given). */
 export const ceilingMarker = (redline, ceil) =>
-  ceil != null && ceil < redline ? { rpm: ceil, label: 'rev ceiling' } : null;
+  ceil != null && ceil < redline ? { rpm: ceil, label: tr('rev ceiling') } : null;
 
 /**
  * The dashed ceiling line, and its label low down on the plot: every curve that reaches the
@@ -63,7 +64,7 @@ export const boxesOverlap = (a, b, pad = 0) =>
 export function drawCeilingMarker(svg, x, T, B) {
   el(svg, 'line', { x1: x, x2: x, y1: T, y2: B, stroke: C.muted, 'stroke-opacity': 0.9,
                     'stroke-width': 1.2, 'stroke-dasharray': '2 3' });
-  text(svg, x - 7, B - 8, 'rev ceiling', 'lbl', { 'text-anchor': 'end' });
+  text(svg, x - 7, B - 8, tr('rev ceiling'), 'lbl', { 'text-anchor': 'end' });
 }
 
 /**
@@ -73,7 +74,8 @@ export function drawCeilingMarker(svg, x, T, B) {
 export const borrowedCurveNote = car => {
   const from = car.engine.curve_from;
   if (!from || from.slug === car.slug) return '';
-  return `This car uses the ${from.name.replace(/\s+\d{4}$/, '')} engine curve in the game files.`;
+  const name = from.name.replace(/\s+\d{4}$/, '');
+  return tr`This car uses the ${name} engine curve in the game files.`;
 };
 
 /** The x axis reaches past both the rev limit and the end of the curve, whichever is later. */
@@ -134,8 +136,8 @@ export function readout(car, rpm) {
  */
 export const readoutLines = (r, unit = 'kW') => [
   `${r.rpm.toFixed(0)} rpm`,
-  `${r.nm.toFixed(0)} Nm    ${r.nmPct}% of peak`,
-  `${powerIn(r.kw, unit).toFixed(0)} ${unit}    ${r.kwPct}% of peak`,
+  `${r.nm.toFixed(0)} Nm    ${tr('{0}% of peak', r.nmPct)}`,
+  `${powerIn(r.kw, unit).toFixed(0)} ${unit}    ${tr('{0}% of peak', r.kwPct)}`,
 ];
 
 /**
@@ -144,31 +146,56 @@ export const readoutLines = (r, unit = 'kW') => [
  */
 export function peakFacts(car, unit = 'kW') {
   const l = layout(car);
+  const power = powerIn(l.peakPower.kw, unit).toFixed(0);
   return {
-    power: `${powerIn(l.peakPower.kw, unit).toFixed(0)} ${unit} at ${l.peakPower.rpm} rpm`,
-    torque: `${l.peakTorque.nm.toFixed(0)} Nm at ${l.peakTorque.rpm} rpm`,
+    // one key per unit, so the translator sees the whole fact (powerIn reads any unit but hp as kW)
+    power: unit === 'hp' ? tr('{0} hp at {1} rpm', power, l.peakPower.rpm)
+      : tr('{0} kW at {1} rpm', power, l.peakPower.rpm),
+    torque: tr('{0} Nm at {1} rpm', l.peakTorque.nm.toFixed(0), l.peakTorque.rpm),
   };
 }
 
-// The engine's words for the line under the name, by the game's own spelling (DT_Cars).
-const ENGINE_TYPES = new Map([['Inline3', 'inline-3'], ['Inline4', 'inline-4'], ['Inline5', 'inline-5'],
-  ['V4', 'V4'], ['V6', 'V6'], ['Boxer4', 'boxer-4']]);
-const INDUCTIONS = new Map([['Natural', ''], ['Turbo', ' turbo'], ['Volumetric&Turbo', ', supercharger and turbo']]);
-const PLACES = new Map([['front', ', front-mounted'], ['mid', ', mid-mounted'], ['rear', ', rear-mounted']]);
+// The engine's words for the line under the name, by the game's own spelling (DT_Cars): small
+// closed sets, each word a key of its own, read when the line is built.
+const ENGINE_TYPES = new Map([['Inline3', () => tr('inline-3')], ['Inline4', () => tr('inline-4')],
+  ['Inline5', () => tr('inline-5')], ['V4', () => tr('V4')], ['V6', () => tr('V6')],
+  ['Boxer4', () => tr('boxer-4')]]);
+// Natural has no word; the others say how English joins them on: 'space' (2.0 L inline-4 turbo)
+// or 'comma' (1.8 L inline-4, supercharger and turbo)
+const INDUCTIONS = new Map([['Natural', null], ['Turbo', { word: () => tr('turbo'), join: 'space' }],
+  ['Volumetric&Turbo', { word: () => tr('supercharger and turbo'), join: 'comma' }]]);
+const PLACES = new Map([['front', () => tr('front-mounted')], ['mid', () => tr('mid-mounted')],
+  ['rear', () => tr('rear-mounted')]]);
 
 /**
  * The engine for the line under the name, from the car's `engine.layout` ({ type, displacementCc,
  * induction, position }): "2.4 L V6, mid-mounted". A type or an induction it has no words for is
- * shown as the game spells it; a place it does not know, or no displacement, is left out. Nothing
- * known gives an empty string.
+ * shown as the game spells it (an induction after a comma); a place it does not know, or no
+ * displacement, is left out. Nothing known gives an empty string.
  */
 export function engineText(layout) {
   const { type, displacementCc: cc, induction, position } = layout ?? {};
   const size = Number.isFinite(cc) && cc > 0 ? `${(cc / 1000).toFixed(1)} L` : '';
-  const kind = type ? (ENGINE_TYPES.get(type) ?? type) : '';
-  const air = induction ? (INDUCTIONS.get(induction) ?? `, ${induction}`) : '';
-  return ([size, kind].filter(Boolean).join(' ') + air + (PLACES.get(position) ?? ''))
-    .replace(/^[ ,]+/, '');
+  const kind = type ? (ENGINE_TYPES.get(type)?.() ?? type) : '';
+  const head = [size, kind].filter(Boolean).join(' ');
+  let air = null;
+  if (induction && INDUCTIONS.has(induction)) {
+    const known = INDUCTIONS.get(induction);
+    air = known && { word: known.word(), join: known.join };
+  } else if (induction) air = { word: induction, join: 'comma' };
+  const place = PLACES.get(position)?.() ?? '';
+  // The patterns that join the words, one key per shape the line can take. This is the one place
+  // where a key's values are other translations: the words above, from closed sets, so each
+  // language orders and joins them its own way.
+  if (head) {
+    if (!air) return place ? tr('{0}, {1}', head, place) : head;
+    if (air.join === 'space') {
+      return place ? tr('{0} {1}, {2}', head, air.word, place) : tr('{0} {1}', head, air.word);
+    }
+    return place ? tr('{0}, {1}, {2}', head, air.word, place) : tr('{0}, {1}', head, air.word);
+  }
+  if (!air) return place;
+  return place ? tr('{0}, {1}', air.word, place) : air.word;
 }
 
 export { tipPlacement };
@@ -210,7 +237,7 @@ export function render(svg, car, hoverRpm = null, ceil = car.engine.redline, uni
                     stroke: C.fg, 'stroke-opacity': 0.5, 'stroke-width': 1.2,
                     'stroke-dasharray': '4 4' });
   const limitAt = revLimitLabel(xs(l.redline), T, B, Boolean(l.ceilMarker));
-  const limitLabel = text(svg, limitAt.x, limitAt.y, 'rev limit', 'lbl',
+  const limitLabel = text(svg, limitAt.x, limitAt.y, tr('rev limit'), 'lbl',
                           { 'text-anchor': limitAt.anchor });
   if (l.ceilMarker) drawCeilingMarker(svg, xs(l.ceilMarker.rpm), T, B);
 
@@ -244,7 +271,7 @@ export function render(svg, car, hoverRpm = null, ceil = car.engine.redline, uni
 
   text(svg, L - 9, T - 16, 'Nm', 'lbl', { 'text-anchor': 'end', fill: C.data });
   text(svg, R + 9, T - 16, unit, 'lbl', { fill: C.accentText });
-  text(svg, (L + R) / 2, B + 42, 'engine speed — rpm', 'lbl',
+  text(svg, (L + R) / 2, B + 42, tr('engine speed — rpm'), 'lbl',
        { 'text-anchor': 'middle' });
 
   if (hoverRpm !== null) {

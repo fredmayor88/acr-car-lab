@@ -2,6 +2,7 @@
 // what someone was looking at, so every control's value lives here and nowhere else.
 // Values arriving from a URL get the same validation as typed input.
 
+import { tr } from './i18n.js';
 import { DEFAULT_FACTOR, REV_FLOOR, SURFACES, finalDriveCombos, hasRatioSettings, matchingRow,
   primaryIndex, rowRatios, stockRatios, withRevLimit } from './gearing.js';
 
@@ -118,6 +119,15 @@ export const revControlViews = (car, state) => ({
   floor: rpmControlView(state.floor, floorBounds(car, state.ceil)),
   ceil: rpmControlView(state.ceil, ceilBounds(car, state.floor)),
 });
+
+/**
+ * The names of the rev floor's (`'floor'`) or the rev ceiling's (`'ceil'`) −/+ buttons, and of the
+ * control itself. Each is a whole key: the button names are not built from the control's name.
+ */
+export const rpmControlNames = which => (which === 'floor'
+  ? { label: tr('Rev floor'), lower: tr('Lower rev floor by 100 rpm'), raise: tr('Raise rev floor by 100 rpm') }
+  : { label: tr('Rev ceiling'), lower: tr('Lower rev ceiling by 100 rpm'),
+    raise: tr('Raise rev ceiling by 100 rpm') });
 
 /**
  * What a key does in an rpm input. Enter commits the typed value; Escape cancels it, so the

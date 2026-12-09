@@ -1,6 +1,6 @@
-// Core gearing arithmetic. Pure — no DOM, no globals, no imports. Everything the charts
-// show is derived from these functions, which is why they are the only unit-tested
-// surface that really matters.
+// Core gearing arithmetic. Pure — no DOM, no globals; its one import is tr, for the surfaces'
+// names. Everything the charts show is derived from these functions, which is why they are
+// the only unit-tested surface that really matters.
 //
 // The ratio model, stated once so nobody double-counts again:
 //
@@ -25,6 +25,8 @@
 // A state for one of them carries `ratios`, `{ settingKey: stepIndex }`. Every other car has
 // no `settings` and no `ratios`, and takes exactly the path above.
 
+import { tr } from './i18n.js';
+
 // Fitted in acr-setup-engineer (tools/gearing-charts/calibration.json) against measured top
 // speeds at their measured rev limits. Every car's data carries the same value.
 export const DEFAULT_FACTOR = 0.9812;
@@ -32,12 +34,13 @@ export const REV_FLOOR = 3000;
 
 // Frozen: these are shared across every chart module on the page, and one in-place
 // .sort() or .splice() by a consumer would poison all the others for the page's lifetime.
+// Each `label` is read in the language in force when it is read (a getter), the key never changes.
 export const SURFACES = Object.freeze([
-  Object.freeze({ key: 'Tarmac_Dry', label: 'Dry tarmac' }),
-  Object.freeze({ key: 'Tarmac_Wet', label: 'Wet tarmac' }),
-  Object.freeze({ key: 'Gravel', label: 'Gravel' }),
-  Object.freeze({ key: 'Sweden', label: 'Snow' }),
-  Object.freeze({ key: 'Montecarlo', label: 'Winter tarmac' }),
+  Object.freeze({ key: 'Tarmac_Dry', get label() { return tr('Dry tarmac'); } }),
+  Object.freeze({ key: 'Tarmac_Wet', get label() { return tr('Wet tarmac'); } }),
+  Object.freeze({ key: 'Gravel', get label() { return tr('Gravel'); } }),
+  Object.freeze({ key: 'Sweden', get label() { return tr('Snow'); } }),
+  Object.freeze({ key: 'Montecarlo', get label() { return tr('Winter tarmac'); } }),
 ]);
 
 export const SET_COLOURS = Object.freeze(

@@ -2,15 +2,17 @@
 // and re-renders everything on any state change. All arithmetic lives in the modules;
 // this file only moves state around.
 
-import './i18n.js'; // first: the language is in force before any module that imports it runs
+// first: the language is in force before any module that imports it runs
+import { parts, tr } from './i18n.js';
 import { REV_FLOOR, SET_COLOURS, SET_COLOURS_DARK, SURFACES, finalDriveCombos, hasRatioSettings,
   primaryIndex, withRevLimit } from './gearing.js';
 import { REV_LIMIT_MAX, REV_LIMIT_MIN, applyRevLimit, floorFocusAfterStep, parseCeil, parseFloor,
-  parseHash, parseRevLimit, pickRow, powerUnitOf, ratioFormatOf, revControlViews, rpmInputKey,
-  setPowerUnit, setRatioFormat,
+  parseHash, parseRevLimit, pickRow, powerUnitOf, ratioFormatOf, revControlViews, rpmControlNames,
+  rpmInputKey, setPowerUnit, setRatioFormat,
   setPrimary, setRatio, stepCeil, stepFloor, toHash } from './state.js';
 import { settingsText } from './settingsText.js';
 import { barSummaryParts, setLabel } from './barSummary.js';
+import { aroundFigure, subtitleFacts } from './subtitle.js';
 import { CHANGELOG, dataLine, factorNote, revLimitNote } from './footer.js';
 import './sitefooter.js';
 import './news.js';
@@ -54,13 +56,13 @@ const hover = { power: null, ladder: null, shift: null, revs: null };
 const maps = {};
 
 const SECTIONS = [
-  { id: 'power', title: 'Power and torque',
-    cap: 'Engine output against revs. Hover or tap for the values and how far off peak they are.' },
-  { id: 'fd', title: 'Final drive', cap: '' },
-  { id: 'ladder', title: 'Where each gear tops out',
-    cap: 'One lane per gear set, all of them at once. Click or tap a lane name to select that gear set.' },
-  { id: 'shift', title: 'Shift points', cap: shiftPoints.shiftCaption(REV_FLOOR) },
-  { id: 'revs', title: 'Speed against revs', cap: 'One line per gear of the selected gear set.' },
+  { id: 'power', title: tr('Power and torque'),
+    cap: tr('Engine output against revs. Hover or tap for the values and how far off peak they are.') },
+  { id: 'fd', title: tr('Final drive'), cap: '' },
+  { id: 'ladder', title: tr('Where each gear tops out'),
+    cap: tr('One lane per gear set, all of them at once. Click or tap a lane name to select that gear set.') },
+  { id: 'shift', title: tr('Shift points'), cap: shiftPoints.shiftCaption(REV_FLOOR) },
+  { id: 'revs', title: tr('Speed against revs'), cap: tr('One line per gear of the selected gear set.') },
 ];
 
 const K_MIN = 0.8;
@@ -86,31 +88,25 @@ const h = (tag, attrs = {}, ...kids) => {
 const svgOf = id => document.getElementById('svg-' + id);
 
 /**
- * The two lines under the name: the gearing and rev limit, then the engine (when the data has
- * its layout), the peaks and the steering lock. The rev limit and peak power spans are kept, so
- * an edited limit or a unit switch repaints them.
+ * The two lines under the name (js/subtitle.js): the gearing and rev limit, then the engine (when
+ * the data has its layout), the peaks and the steering lock. Each figure is a span, put where its
+ * fact's {0} is; the rev limit and peak power spans are kept, so an edited limit or a unit switch
+ * repaints them.
  */
 function subtitle() {
-  const counts = car.gear_sets.map(s => s.gears.length);
-  const lo = Math.min(...counts);
-  const hi = Math.max(...counts);
-  const n = car.gear_sets.length;
-  const limit = h('span', { class: 'sublimit' }, String(car.engine.redline));
-  const peaks = powerTorque.peakFacts(car, powerUnitOf(state));
-  const power = h('span', {}, peaks.power);
-  // each figure with its label stays on one line when the line wraps on a phone
-  const item = (label, value) => h('span', { class: 'nw' }, label, value);
-  const engine = car.engine.layout ? powerTorque.engineText(car.engine.layout) : '';
-  const engineItem = engine ? [item('engine ', h('span', {}, engine)), ' · '] : [];
-  const lock = car.steering_lock
-    ? [' · ', item('steering lock ', h('span', {}, `${car.steering_lock}°`))] : [];
-  return { limit, power, node: h('div', { class: 'subs' },
-    h('p', { class: 'sub' },
-      h('span', {}, lo === hi ? String(lo) : `${lo}–${hi}`), ' speed · ',
-      h('span', {}, String(n)), n === 1 ? ' gear set · ' : ' gear sets · ',
-      'rev limit ', limit, ' rpm'),
-    h('p', { class: 'sub' }, ...engineItem, item('peak power ', power), ' · ',
-      item('peak torque ', h('span', {}, peaks.torque)), ...lock)) };
+  const [first, second] = subtitleFacts(car, powerUnitOf(state));
+  const spans = {};
+  const fact = f => {
+    const [before, after] = aroundFigure(f.text);
+    spans[f.key] = h('span', f.key === 'limit' ? { class: 'sublimit' } : {}, f.value);
+    return [before, spans[f.key], after].filter(kid => kid !== '');
+  };
+  // on the second line each figure with its label stays on one line when the line wraps on a phone
+  const line = (facts, keepTogether) => facts.flatMap((f, i) => [...(i ? [' · '] : []),
+    ...(keepTogether ? [h('span', { class: 'nw' }, ...fact(f))] : fact(f))]);
+  return { limit: spans.limit, power: spans.power, node: h('div', { class: 'subs' },
+    h('p', { class: 'sub' }, ...line(first, false)),
+    h('p', { class: 'sub' }, ...line(second, true))) };
 }
 
 /** A state change that is not a control's own: the rev limit and the ceiling under it. */
@@ -124,7 +120,7 @@ function tarmacNote() {
   const wet = car.tyres.Tarmac_Wet;
   const same = dry && wet && dry.free_radius === wet.free_radius;
   return h('p', { class: 'barnote' },
-    same ? 'Dry and wet tarmac tyres have the same radius on this car. Same speeds.' : '');
+    same ? tr('Dry and wet tarmac tyres have the same radius on this car. Same speeds.') : '');
 }
 
 function buildShell() {
@@ -163,7 +159,7 @@ function buildShell() {
       track(event);
       try {
         await navigator.clipboard.writeText(content());
-        button.textContent = 'Copied';
+        button.textContent = tr('Copied');
         setTimeout(() => { button.textContent = label; }, 1500);
       } catch {
         // no clipboard access (insecure context, denied permission): the URL bar has the
@@ -173,10 +169,10 @@ function buildShell() {
     return button;
   };
   const copies = h('div', { class: 'copies' },
-    copyButton('Copy link', 'copy-link', () => location.href),
+    copyButton(tr('Copy link'), 'copy-link', () => location.href),
     // the hash is written on every commit(); writing it again here makes the link line match
     // the settings above it even if something changed state without committing
-    copyButton('Copy settings', 'copy-settings', () => {
+    copyButton(tr('Copy settings'), 'copy-settings', () => {
       history.replaceState({ gearSync: 1 }, '', toHash(state, data));
       return settingsText(data, state, location.href);
     }));
@@ -185,11 +181,11 @@ function buildShell() {
   // there (display: contents), so the bar is the row of controls it always was. On a narrow
   // one the bar collapses to the head: a summary line and a button that opens the controls.
   const ctls = h('div', { class: 'barctls', id: 'bar-controls' },
-    h('div', { class: 'ctl' }, h('label', {}, 'Surface'), surfaceSel));
+    h('div', { class: 'ctl' }, h('label', {}, tr('Surface')), surfaceSel));
   if (!ratios && combos.length) {
-    ctls.appendChild(h('div', { class: 'ctl' }, h('label', {}, 'Final drive'), fdSel));
+    ctls.appendChild(h('div', { class: 'ctl' }, h('label', {}, tr('Final drive')), fdSel));
   }
-  ctls.appendChild(h('div', { class: 'ctl' }, h('label', {}, 'Gear set'), setSel));
+  ctls.appendChild(h('div', { class: 'ctl' }, h('label', {}, tr('Gear set')), setSel));
   // the same rev ceiling as Shift points', a second control on the one state.ceil
   const barCeil = buildRpmControl(ceilSpec('bar-rev-ceiling'), { stacked: true });
   ctls.appendChild(barCeil.box);
@@ -198,7 +194,7 @@ function buildShell() {
     // an averaged-axle car: the Primary Gear where it has one, a select per ratio setting in
     // the game's order, and what they make below the gearbox. They do not fit beside the other
     // controls at 1280, so they take a second row of the bar, on these cars only.
-    ctls.appendChild(h('div', { class: 'ratiorow', role: 'group', 'aria-label': 'Final drive' },
+    ctls.appendChild(h('div', { class: 'ratiorow', role: 'group', 'aria-label': tr('Final drive') },
       ...ratios.boxes));
   }
 
@@ -208,10 +204,10 @@ function buildShell() {
     if (!open && ctls.contains(document.activeElement)) toggle.focus();
     bar.classList.toggle('open', open);
     toggle.setAttribute('aria-expanded', String(open));
-    toggle.setAttribute('aria-label', open ? 'Hide controls' : 'Show controls');
+    toggle.setAttribute('aria-label', open ? tr('Hide controls') : tr('Show controls'));
   };
   const toggle = h('button', { class: 'bartoggle', type: 'button',
-    'aria-controls': 'bar-controls', 'aria-expanded': 'false', 'aria-label': 'Show controls',
+    'aria-controls': 'bar-controls', 'aria-expanded': 'false', 'aria-label': tr('Show controls'),
     onclick: () => setOpen(!bar.classList.contains('open')) }, chevron());
   const bar = h('div', { class: 'bar' }, h('div', { class: 'barhead' }, summary, toggle), ctls);
   document.addEventListener('keydown', e => {
@@ -247,9 +243,11 @@ function buildShell() {
       ...(warn ? [h('p', { class: 'cap axlewarn', role: 'status' })] : []), panel));
   }
   // this car's changelog sits with the car, above the site-wide footer, and names the car
-  root.appendChild(h('p', { class: 'carlog' },
-    h('a', { href: CHANGELOG.href, onclick: () => track('click-changelog') },
-      CHANGELOG.link(car.name)), CHANGELOG.after));
+  // one sentence, the car's changelog linked inside it (parts splits it around the link)
+  const log = parts(CHANGELOG.text(car.name));
+  root.appendChild(h('p', { class: 'carlog' }, log[0],
+    h('a', { href: CHANGELOG.href, onclick: () => track('click-changelog') }, log[1] ?? ''),
+    log[2] ?? ''));
   const { foot, factor, revLimit } = buildFooter();
   root.appendChild(foot);
 
@@ -288,7 +286,7 @@ function buildPowerUnitControl() {
       commit();
     } }, unit);
   }
-  const box = h('div', { class: 'unitbox', role: 'group', 'aria-label': 'Power unit' },
+  const box = h('div', { class: 'unitbox', role: 'group', 'aria-label': tr('Power unit') },
     buttons.kW, h('span', { class: 'sep', 'aria-hidden': 'true' }, '·'), buttons.hp);
   return { box, buttons };
 }
@@ -306,21 +304,21 @@ function buildRatioFormatControl() {
       state = setRatioFormat(state, format === 'fraction');
       track('toggle-ratio-format');
       commit();
-    } }, format);
+    } }, shiftPoints.formatLabel(format));
   }
-  const copy = h('button', { class: 'ratiocopy', type: 'button', 'aria-label': 'Copy gear ratios',
+  const copy = h('button', { class: 'ratiocopy', type: 'button', 'aria-label': tr('Copy gear ratios'),
     onclick: async () => {
       track('copy-gear-ratios');
       try {
         await navigator.clipboard.writeText(shiftPoints.ratiosText(car, state, ratioFormatOf(state)));
-        copy.textContent = 'copied';
+        copy.textContent = tr('copied');
         copy.classList.add('done');
-        setTimeout(() => { copy.textContent = 'copy'; copy.classList.remove('done'); }, 1500);
+        setTimeout(() => { copy.textContent = tr('copy'); copy.classList.remove('done'); }, 1500);
       } catch {
         // no clipboard access: the ratios are on the chart to read
       }
-    } }, 'copy');
-  const box = h('div', { class: 'unitbox ratiobox', role: 'group', 'aria-label': 'Gear ratios' },
+    } }, tr('copy'));
+  const box = h('div', { class: 'unitbox ratiobox', role: 'group', 'aria-label': tr('Gear ratios') },
     buttons.decimal, h('span', { class: 'sep', 'aria-hidden': 'true' }, '·'), buttons.fraction,
     copy);
   return { box, buttons };
@@ -341,6 +339,7 @@ function buildRatioControls() {
       track('edit-final-drive-setting');
       commit();
     } }, ...fd.primaries.map((p, i) => h('option', { value: String(i) }, finalDrive.stepLabel(p))));
+    // the game's own setting name, as the player finds it in the game: not translated
     boxes.push(h('div', { class: 'ctl' }, h('label', { for: 'bar-primary' }, 'Primary Gear'),
       primary));
   }
@@ -392,7 +391,7 @@ function syncSummary() {
  */
 function buildRevControls() {
   const floor = buildRpmControl({
-    id: 'rev-floor', label: 'Rev floor', noun: 'rev floor', event: 'edit-rev-floor',
+    id: 'rev-floor', ...rpmControlNames('floor'), event: 'edit-rev-floor',
     get: () => state.floor, put: v => { state.floor = v; },
     parse: raw => parseFloor(raw, car, state.ceil),
     step: d => stepFloor(state.floor, d, car, state.ceil),
@@ -407,7 +406,7 @@ function buildRevControls() {
  * read and write state.ceil, so there is one ceiling and syncControls keeps both showing it.
  */
 const ceilSpec = id => ({
-  id, label: 'Rev ceiling', noun: 'rev ceiling', event: 'edit-rev-ceiling',
+  id, ...rpmControlNames('ceil'), event: 'edit-rev-ceiling',
   get: () => state.ceil, put: v => { state.ceil = v; },
   parse: raw => parseCeil(raw, car, state.floor),
   step: d => stepCeil(state.ceil, d, car, state.floor),
@@ -417,7 +416,7 @@ const ceilSpec = id => ({
  * [−] [typed rpm] [+]. `stacked` puts the label above the row, the way the control bar's
  * other controls are labelled; otherwise it sits inline, as over the Shift points chart.
  */
-function buildRpmControl({ id, label, noun, event, get, put, parse, step }, { stacked } = {}) {
+function buildRpmControl({ id, label, lower, raise, event, get, put, parse, step }, { stacked } = {}) {
   const set = v => {
     if (v !== get()) {
       put(v);
@@ -452,8 +451,8 @@ function buildRpmControl({ id, label, noun, event, get, put, parse, step }, { st
       floorFocusAfterStep(e.currentTarget, { minus, plus, input }, e.detail === 0)?.focus();
     },
   }, glyph);
-  const minus = button(-1, `Lower ${noun} by 100 rpm`, '−');
-  const plus = button(1, `Raise ${noun} by 100 rpm`, '+');
+  const minus = button(-1, lower, '−');
+  const plus = button(1, raise, '+');
   const unit = h('span', { class: 'unit' }, 'rpm');
   const box = stacked
     ? h('div', { class: 'ctl' }, h('label', { for: id }, label),
@@ -501,7 +500,7 @@ function buildFooter() {
   // the car's rev limit, editable the same way as the factor: typed, with a reset link
   const revLimit = h('input', { id: 'rev-limit', type: 'number', step: '1',
     min: String(REV_LIMIT_MIN), max: String(REV_LIMIT_MAX), value: String(state.rl),
-    inputmode: 'numeric', autocomplete: 'off', 'aria-label': 'Rev limit in rpm',
+    inputmode: 'numeric', autocomplete: 'off', 'aria-label': tr('Rev limit in rpm'),
     onchange: e => {
       const v = parseRevLimit(e.target.value);
       if (v === null) {
@@ -513,34 +512,34 @@ function buildFooter() {
       }
     } });
   const ul = h('ul');
-  for (const line of ['Speeds are gearing alone. No drag, no slip.',
-                      'Compound does not change gearing. Compounds share a carcass.']) {
+  for (const line of [tr('Speeds are gearing alone. No drag, no slip.'),
+                      tr('Compound does not change gearing. Compounds share a carcass.')]) {
     ul.appendChild(h('li', {}, line));
   }
   const foot = h('div', { class: 'foot' },
     h('div', {},
-      h('h3', {}, 'Rolling radius factor'),
+      h('h3', {}, tr('Rolling radius factor')),
       h('div', { class: 'kbox' }, factor,
         h('a', { href: '#', onclick: e => {
           e.preventDefault();
           state.k = car.defaults.loaded_radius_factor;
           commit();
-        } }, 'reset')),
+        } }, tr('reset'))),
       h('p', { class: 'fnote' }, factorNote(index))),
     h('div', {},
-      h('h3', {}, 'Rev limit'),
+      h('h3', {}, tr('Rev limit')),
       h('div', { class: 'kbox' }, revLimit, h('span', { class: 'unit' }, 'rpm'),
         h('a', { href: '#', onclick: e => {
           e.preventDefault();
           setRevLimit(data.engine.redline);
           commit();
-        } }, 'reset')),
+        } }, tr('reset'))),
       h('p', { class: 'fnote' }, revLimitNote(data.engine.redline_source))),
     h('div', {},
-      h('h3', {}, 'Known limits'),
+      h('h3', {}, tr('Known limits')),
       h('div', { class: 'limits' }, ul)),
     h('div', {},
-      h('h3', {}, 'Data'),
+      h('h3', {}, tr('Data')),
       h('p', { class: 'limits' }, dataLine(index))),
     h('site-footer'));
   return { foot, factor, revLimit };
@@ -708,7 +707,7 @@ function renderFinalDrive() {
     svg.replaceChildren();
     svg.style.display = 'none';
     section.querySelector('.panel').appendChild(
-      h('p', { class: 'notadjustable' }, 'The final drive is not adjustable on this car.'));
+      h('p', { class: 'notadjustable' }, tr('The final drive is not adjustable on this car.')));
   }
 }
 
@@ -808,7 +807,7 @@ async function main() {
     ]);
   } catch (err) {
     const loading = root.querySelector('.loading');
-    if (loading) loading.textContent = 'Could not load the data for this car.';
+    if (loading) loading.textContent = tr('Could not load the data for this car.');
     throw err;
   }
   // A hash this page wrote (a reload, Back) gives way to what the Setups tab stored since. A

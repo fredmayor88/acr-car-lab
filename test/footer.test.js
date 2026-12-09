@@ -72,13 +72,19 @@ test('every entry module defines the footer element', () => {
   assert.match(picker, /<script type="module" src="js\/sitefooter\.js"><\/script>/);
 });
 
-test('car pages track rev ceiling edits as edit-rev-ceiling, with named step buttons', () => {
+test('car pages track rev ceiling edits as edit-rev-ceiling, with named step buttons', async () => {
   const src = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
   assert.match(src, /'edit-rev-ceiling'/);
-  // the step buttons are named from the noun: "Lower rev ceiling by 100 rpm" and "Raise …"
-  assert.match(src, /noun: 'rev ceiling'/);
-  assert.match(src, /`Lower \$\{noun\} by 100 rpm`/);
-  assert.match(src, /`Raise \$\{noun\} by 100 rpm`/);
+  // the step buttons are named by rpmControlNames, each name a whole key: "Lower rev ceiling by
+  // 100 rpm" and "Raise …"
+  assert.match(src, /id, \.\.\.rpmControlNames\('ceil'\), event: 'edit-rev-ceiling',/);
+  assert.match(src, /const minus = button\(-1, lower, '−'\);/);
+  assert.match(src, /const plus = button\(1, raise, '\+'\);/);
+  const { rpmControlNames } = await import('../js/state.js');
+  assert.deepEqual(rpmControlNames('ceil'), { label: 'Rev ceiling', lower: 'Lower rev ceiling by 100 rpm',
+    raise: 'Raise rev ceiling by 100 rpm' });
+  assert.deepEqual(rpmControlNames('floor'), { label: 'Rev floor', lower: 'Lower rev floor by 100 rpm',
+    raise: 'Raise rev floor by 100 rpm' });
 });
 
 test('car pages send no car-<slug> event on load: GoatCounter already counts the page view', () => {

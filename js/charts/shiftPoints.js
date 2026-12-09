@@ -6,7 +6,8 @@
 
 import { REV_FLOOR, circumference, gearTops, kmh, rpmAt } from '../gearing.js';
 import { fdValue } from './ladder.js';
-import { C, el, text, clear } from '../svg.js';
+import { tr } from '../i18n.js';
+import { C, charUnits, el, text, clear } from '../svg.js';
 
 const circOf = (car, state) =>
   circumference(car.tyres[state.surface].free_radius, state.k);
@@ -20,7 +21,11 @@ const ceilOf = (car, state) => state.ceil ?? car.engine.redline;
 const totals = (car, state) =>
   car.gear_sets[state.set].gears.map(g => g.value * fdValue(car, state));
 
+// the state's names for the two formats; the switch's button labels are formatLabel's
 export const RATIO_FORMATS = ['decimal', 'fraction'];
+
+/** A format's name on its button. */
+export const formatLabel = format => (format === 'fraction' ? tr('fraction') : tr('decimal'));
 
 /**
  * Each gear's own ratio in the selected gear set, gearbox only (no final drive): three
@@ -72,12 +77,9 @@ export function shiftReadout(car, state, gear, speed) {
 }
 
 /** `ceil` equal to `redline`, or not given, reads as the rev limit. */
-export const shiftCaption = (floor, ceil, redline) =>
-  'The selected gear set, one row per gear. Each bar covers the speeds where that gear '
-  + `is usable, from ${floor} rpm to `
-  + (ceil == null || ceil === redline ? 'the rev limit' : `${ceil} rpm`)
-  + '. Where bars overlap you have a choice of gear. Hover or tap for the revs either side of '
-  + 'a shift.';
+export const shiftCaption = (floor, ceil, redline) => (ceil == null || ceil === redline
+  ? tr('The selected gear set, one row per gear. Each bar covers the speeds where that gear is usable, from {0} rpm to the rev limit. Where bars overlap you have a choice of gear. Hover or tap for the revs either side of a shift.', floor)
+  : tr('The selected gear set, one row per gear. Each bar covers the speeds where that gear is usable, from {0} rpm to {1} rpm. Where bars overlap you have a choice of gear. Hover or tap for the revs either side of a shift.', floor, ceil));
 
 /**
  * Right edge (text-anchor end) of the speed-at-floor value left of a bar: 12 short of the
@@ -86,7 +88,7 @@ export const shiftCaption = (floor, ceil, redline) =>
  */
 export function floorValueX(fromX, label, plotLeft = 132) {
   const x = fromX - 12;
-  return x - label.length * 6.4 >= plotLeft ? x : null;
+  return x - charUnits(label) * 6.4 >= plotLeft ? x : null;
 }
 
 /**
@@ -128,7 +130,7 @@ export function render(svg, car, state, hover = null, readoutEdge = 1096,
                       stroke: C.data, 'stroke-width': on ? 11 : 8,
                       'stroke-opacity': on ? 0.95 : 0.45, 'stroke-linecap': 'round' });
     // "Gear N · ratio": the ratio in a column of its own against the plot edge
-    text(svg, L - 66, y + 4, 'Gear ' + (i + 1), 'rowlbl',
+    text(svg, L - 66, y + 4, tr('Gear {0}', i + 1), 'rowlbl',
          { 'text-anchor': 'end', 'fill-opacity': on ? 1 : 0.7,
            'font-weight': on ? '600' : '400' });
     text(svg, L - 57, y + 3.6, '·', 'val', { 'text-anchor': 'middle', fill: C.mutedText });
@@ -153,9 +155,9 @@ export function render(svg, car, state, hover = null, readoutEdge = 1096,
                       stroke: C.ink, 'stroke-width': 1.3, 'stroke-opacity': 0.7,
                       'stroke-dasharray': '3 3' });
     // the readout sits above the plot, so it covers no bar
-    const label = `${speed.toFixed(0)} km/h   ·   gear ${r.gear + 1}`
+    const label = `${speed.toFixed(0)} km/h   ·   ${tr('gear {0}', r.gear + 1)}`
                 + `   ·   ${r.rpm.toFixed(0)} rpm`;
-    const w = label.length * 6.4 + 24;
+    const w = charUnits(label) * 6.4 + 24;
     const x = readoutX(xs(speed), w, readoutEdge);
     el(svg, 'rect', { x, y: T - 62, width: w, height: 25, rx: 3, fill: C.tipBg });
     text(svg, x + w / 2, T - 44.5, label, 'val',
@@ -166,8 +168,8 @@ export function render(svg, car, state, hover = null, readoutEdge = 1096,
     const chip = (target, arrow, warn) => {
       const y = T + target.gear * step + step / 2;
       const t = `${arrow} ${target.rpm.toFixed(0)} rpm`
-              + (warn ? '   over limit' : '');
-      const cw = t.length * 6.4 + 18;
+              + (warn ? `   ${tr('over limit')}` : '');
+      const cw = charUnits(t) * 6.4 + 18;
       el(svg, 'circle', { cx: xs(speed), cy: y, r: 4.4,
                           fill: warn ? C.warn : C.ink, stroke: warn ? C.warnRing : C.halo,
                           'stroke-width': 1.6 });
@@ -178,11 +180,11 @@ export function render(svg, car, state, hover = null, readoutEdge = 1096,
       text(svg, cx + cw / 2, y + 3.8, t, 'val',
            { 'text-anchor': 'middle', fill: warn ? C.onWarn : C.tipFg, 'font-weight': '600' });
     };
-    if (r.up) chip(r.up, '↑ upshift', false);
-    if (r.down) chip(r.down, '↓ downshift', r.overRev);
+    if (r.up) chip(r.up, tr('↑ upshift'), false);
+    if (r.down) chip(r.down, tr('↓ downshift'), r.overRev);
   }
 
-  text(svg, (L + R) / 2, bottom + 43, 'road speed — km/h', 'lbl',
+  text(svg, (L + R) / 2, bottom + 43, tr('road speed — km/h'), 'lbl',
        { 'text-anchor': 'middle' });
   return {
     xToSpeed: x => Math.max(0, Math.min(l.vmax, (x - L) / (R - L) * l.vmax)),

@@ -11,6 +11,7 @@
 import { SET_COLOURS, ceilingOf, circumference, kmh } from '../gearing.js';
 import { fdValue } from './ladder.js';
 import { ceilingMarker, drawCeilingMarker, revLimitLabel } from './powerTorque.js';
+import { tr } from '../i18n.js';
 import { C, el, text, tip, tipWidth, tipPlacement, clear } from '../svg.js';
 
 /** Plot frame in viewBox units. The km/h title sits above the plot, clear of the ticks. */
@@ -110,7 +111,7 @@ export function render(svg, car, state, hover = null, colours = SET_COLOURS) {
                     stroke: C.fg, 'stroke-opacity': 0.5, 'stroke-width': 1.2,
                     'stroke-dasharray': '4 4' });
   const limitAt = revLimitLabel(xs(car.engine.redline), T, B, Boolean(marker));
-  text(svg, limitAt.x, limitAt.y, 'rev limit', 'lbl', { 'text-anchor': limitAt.anchor });
+  text(svg, limitAt.x, limitAt.y, tr('rev limit'), 'lbl', { 'text-anchor': limitAt.anchor });
   if (marker) drawCeilingMarker(svg, xs(marker.rpm), T, B);
 
   l.lines.forEach(line => {
@@ -130,7 +131,7 @@ export function render(svg, car, state, hover = null, colours = SET_COLOURS) {
       const colour = colours[line.set % colours.length];
       el(svg, 'circle', { cx: xs(hover.rpm), cy: ys(v), r: 5, fill: colour,
                           stroke: C.halo, 'stroke-width': 1.7 });
-      const lines = [`${car.gear_sets[line.set].label}  ·  gear ${line.gear + 1}`,
+      const lines = [`${car.gear_sets[line.set].label}  ·  ${tr('gear {0}', line.gear + 1)}`,
                      `${hover.rpm.toFixed(0)} rpm    ${v.toFixed(0)} km/h`];
       // With the pointer known (hover.y, hover.gap) the box keeps the same distance from it as
       // the other charts' readouts, so a finger never covers it (see tipPlacement). Without:
@@ -147,7 +148,7 @@ export function render(svg, car, state, hover = null, colours = SET_COLOURS) {
     }
   }
 
-  text(svg, (L + R) / 2, B + 42, 'engine speed — rpm', 'lbl',
+  text(svg, (L + R) / 2, B + 42, tr('engine speed — rpm'), 'lbl',
        { 'text-anchor': 'middle' });
   text(svg, L - 9, FRAME.titleY, 'km/h', 'lbl', { 'text-anchor': 'end' });
   return {

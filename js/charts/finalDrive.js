@@ -17,7 +17,8 @@
 
 import { averagedBelow, ceilingOf, circumference, finalDriveCombos, hasRatioSettings, kmh,
   matchingRow, overallRatio, primaryIndex, ratioSteps, selectedRow } from '../gearing.js';
-import { C, el, text, clear } from '../svg.js';
+import { sentences, tr } from '../i18n.js';
+import { C, charUnits, el, text, clear } from '../svg.js';
 
 const NBSP = '\u00a0';
 
@@ -39,44 +40,71 @@ export const selectLabel = combo => combo.primary
   ? `${comboLabel(combo)} · ${(combo.primary.value * combo.below).toFixed(3)}`
   : stepLabel(combo.option);
 
-/** The ratio settings' short names: the control bar's labels, and the caption's words. */
+/** The ratio settings' short names: the control bar's labels, and the caption's words. Each is
+ *  read in the language in force when it is read (a getter). */
 export const RATIO_LABELS = Object.freeze({
-  cdr: 'Centre diff', ctf: 'Centre to front', ctr: 'Centre to rear',
-  dfr: 'Front diff', drr: 'Rear diff',
+  get cdr() { return tr('Centre diff'); },
+  get ctf() { return tr('Centre to front'); },
+  get ctr() { return tr('Centre to rear'); },
+  get dfr() { return tr('Front diff'); },
+  get drr() { return tr('Rear diff'); },
 });
 
-const and = words => words.length < 2 ? words.join('')
-  : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`;
+// The same names inside a sentence, where English writes them in lower case: keys of their own,
+// so no translation is ever lower-cased.
+const RATIO_WORDS = Object.freeze({
+  get cdr() { return tr('centre diff'); },
+  get ctf() { return tr('centre to front'); },
+  get ctr() { return tr('centre to rear'); },
+  get dfr() { return tr('front diff'); },
+  get drr() { return tr('rear diff'); },
+});
+
+/** 'a', 'a and b', 'a, b and c': the joining words are keys, the list's items their values. */
+const and = words => (words.length < 2 ? words.join('')
+  : tr('{0} and {1}', words.slice(0, -1).reduce((all, w) => tr('{0}, {1}', all, w)), words[words.length - 1]));
 
 /**
  * What a row is on a car with ratio settings: the `rows` settings moved together, every other
  * setting held where it is. Named with its value, because a held setting moves every row's
  * km/h without moving the highlight, and nothing else on the chart says why.
+ *
+ * Which settings a car moves and holds is data, so the sentence cannot be one key per car. Like
+ * the engine's line (engineText in powerTorque.js), its values are other translations: the
+ * settings' names, from the closed set RATIO_WORDS, and the lists they make (`and`). Each shape
+ * of the sentence is a key of its own.
  */
 function rowsSentence(car, state) {
   const fd = car.final_drive;
-  const word = s => (RATIO_LABELS[s.key] ?? s.adjustment).toLowerCase();
+  // a setting with no short name is named by the game's own name, in lower case
+  const word = s => RATIO_WORDS[s.key] ?? s.adjustment.toLowerCase();
   const moved = fd.settings.filter(s => fd.rows.includes(s.key));
   const steps = ratioSteps(fd, state.ratios);
-  const held = fd.settings.filter(s => !fd.rows.includes(s.key))
-    .map(s => `${word(s)} ${steps[s.key].name}`);
-  const what = moved.length > 1 ? `${and(moved.map(word))} on the same ratio`
-    : `${word(moved[0])} ratios`;
-  return `Rows are ${what}${held.length ? `, with ${and(held)} as selected` : ''}.`;
+  const held = and(fd.settings.filter(s => !fd.rows.includes(s.key))
+    .map(s => `${word(s)} ${steps[s.key].name}`));
+  if (moved.length > 1) {
+    const what = and(moved.map(word));
+    return held ? tr('Rows are {0} on the same ratio, with {1} as selected.', what, held)
+      : tr('Rows are {0} on the same ratio.', what);
+  }
+  const what = word(moved[0]);
+  return held ? tr('Rows are {0} ratios, with {1} as selected.', what, held)
+    : tr('Rows are {0} ratios.', what);
 }
 
 /** The section caption: which gear set and rpm the km/h column is read at. */
 export function caption(car, state) {
   const ceil = ceilingOf(car, state);
-  const at = ceil === car.engine.redline ? 'the rev limit' : `the ${ceil} rpm rev ceiling`;
-  const rows = hasRatioSettings(car) && state.ratios ? rowsSentence(car, state)
-    : 'Every selectable combination.';
-  return `${rows} 100% is the shortest. Speed is top gear of `
-    + `${car.gear_sets[state.set].label.toLowerCase()} at ${at}. `
-    + 'Click a row to use that final drive.'
+  const set = car.gear_sets[state.set].label.toLowerCase();
+  return sentences(
+    hasRatioSettings(car) && state.ratios ? rowsSentence(car, state) : tr('Every selectable combination.'),
+    tr('100% is the shortest.'),
+    ceil === car.engine.redline ? tr('Speed is top gear of {0} at the rev limit.', set)
+      : tr('Speed is top gear of {0} at the {1} rpm rev ceiling.', set, ceil),
+    tr('Click a row to use that final drive.'),
     // front and rear apart: say what the extra row is (see `layout`)
-    + (hasRatioSettings(car) && state.ratios && selectedRow(car, state) < 0
-      ? ' The highlighted row is your current front and rear ratios.' : '');
+    hasRatioSettings(car) && state.ratios && selectedRow(car, state) < 0
+      ? tr('The highlighted row is your current front and rear ratios.') : '');
 }
 
 /**
@@ -107,11 +135,10 @@ export function formulaNote(car) {
   const f = car.final_drive.formula;
   // fixed_front/fixed_rear are otherwise unexplained numbers dropped into the expression
   // (2.778, 2.786 on the Xsara): say what they are and why they're not on the setup screen.
-  const fixed = !f.front.length && !f.rear.length
-    ? ` (${f.fixed_front.toFixed(3)} front, ${f.fixed_rear.toFixed(3)} rear: fixed in the `
-      + `game files, not on the setup screen)`
-    : '';
-  return `Final drive = ${formulaExpression(car)}${fixed}`;
+  return !f.front.length && !f.rear.length
+    ? tr('Final drive = {0} ({1} front, {2} rear: fixed in the game files, not on the setup screen)',
+      formulaExpression(car), f.fixed_front.toFixed(3), f.fixed_rear.toFixed(3))
+    : tr('Final drive = {0}', formulaExpression(car));
 }
 
 /**
@@ -125,22 +152,22 @@ export function adjustmentNote(car) {
   const fd = car.final_drive;
   if (!fd || hasRatioSettings(car)) return '';
   const rest = Math.abs(fd.rest - 1) < 1e-9 ? '' : ` × ${fd.rest.toFixed(3)}`;
+  // the game's own setting names, as the player finds them in the game: not translated
   const primary = fd.primaries.length ? 'Primary Gear × ' : '';
-  return `Final drive = ${primary}${fd.adjustment}${rest}`;
+  return tr('Final drive = {0}', `${primary}${fd.adjustment}${rest}`);
 }
 
 /** Only on a car with no centre differential, and only while its row settings disagree. */
 export function axleWarning(car, state) {
   if (!hasRatioSettings(car) || car.final_drive.formula.centre_differential !== false) return '';
   return matchingRow(car.final_drive, state.ratios) < 0
-    ? 'No centre differential: different front and rear ratios make the axles fight and the car '
-      + 'hard to control.'
+    ? tr('No centre differential: different front and rear ratios make the axles fight and the car hard to control.')
     : '';
 }
 
 /** The bar's readout on an averaged-axle car: below the gearbox, primary not included. */
 export const finalDriveReadout = (car, state) =>
-  `final drive ${averagedBelow(car.final_drive, state.ratios).toFixed(2)}`;
+  tr('final drive {0}', averagedBelow(car.final_drive, state.ratios).toFixed(2));
 
 /**
  * The readout where a Primary Gear is selectable (the 206 WRC): the final drive, then the same
@@ -151,8 +178,9 @@ export function fullReadout(car, state) {
   const fd = car.final_drive;
   const primary = fd.primaries[primaryIndex(car, state)];
   const base = finalDriveReadout(car, state);
+  // two facts joined by ·, each a key of its own
   return primary
-    ? `${base} · with primary gear ${(primary.value * averagedBelow(fd, state.ratios)).toFixed(2)}`
+    ? `${base} · ${tr('with primary gear {0}', (primary.value * averagedBelow(fd, state.ratios)).toFixed(2))}`
     : base;
 }
 
@@ -191,7 +219,7 @@ export function layout(car, state) {
       custom: true,
       primary,
       option: null,
-      label: primary ? `${primary.name}  ·  current settings` : 'Current settings',
+      label: primary ? `${primary.name}  ·  ${tr('current settings')}` : tr('Current settings'),
       value: overallRatio(car, state.set, { primary }, state.ratios),
       selected: true,
     });
@@ -200,7 +228,7 @@ export function layout(car, state) {
 
   // the selected row says so, with the final drive the bar reads out: a setting the rows hold
   // (the 206's centre diff) moves that number and nothing else the eye catches
-  const note = averaged ? `selected · ${fullReadout(car, state)}` : '';
+  const note = averaged ? `${tr('selected')} · ${fullReadout(car, state)}` : '';
   const shortest = rows[0].value;
   for (const r of rows) {
     r.note = r.selected ? note : '';
@@ -220,7 +248,7 @@ export function render(svg, car, state, onPick) {
   // longest bar reaches 95% of the way to R, and the readout (22 characters of % and km/h,
   // then the note, at 6.4 a character) has to end inside the 1086 the row is wide.
   const L = 196, T = 16, step = 26.6;
-  const noteLength = Math.max(...rows.map(r => r.note.length));
+  const noteLength = Math.max(...rows.map(r => charUnits(r.note)));
   const R = noteLength
     ? Math.min(930, L + (1086 - 12 - 6.4 * (22 + noteLength) - L) / 0.95) : 930;
   const maxPct = Math.max(...rows.map(r => r.pct));

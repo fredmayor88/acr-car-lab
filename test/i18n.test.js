@@ -757,7 +757,10 @@ test('every entry module imports js/i18n.js before anything else', () => {
 test('no module that imports tr has another variable named tr, which would hide it', () => {
   const importers = jsFiles().map(f => relative(ROOT, f).split(sep).join('/'))
     .filter(f => /^import \{[^}]*\btr\b[^}]*\} from '\.\.?\/i18n\.js'/m.test(read(f)));
-  assert.deepEqual(importers, ['js/footer.js', 'js/news.js', 'js/sitefooter.js', 'js/theme.js']);
+  assert.deepEqual(importers, ['js/app.js', 'js/barSummary.js', 'js/charts/finalDrive.js', 'js/charts/ladder.js',
+    'js/charts/powerTorque.js', 'js/charts/shiftPoints.js', 'js/charts/speedRevs.js', 'js/footer.js',
+    'js/gearing.js', 'js/news.js', 'js/settingsText.js', 'js/sitefooter.js', 'js/state.js', 'js/subtitle.js',
+    'js/theme.js']);
   for (const f of importers) {
     const src = read(f).replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, '');
     assert.doesNotMatch(src, /\b(?:const|let|var)\s+tr\b|function\s+tr\s*\(|[(,]\s*tr\s*[,)=]|\btr\s*=>/, f);

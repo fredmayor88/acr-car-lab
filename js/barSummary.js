@@ -2,10 +2,11 @@
 // Pure: no DOM. Each part is the label the matching select shows, so the line always reads
 // the same as the controls it stands for.
 
+import { tr } from './i18n.js';
 import { SURFACES, ceilingOf, finalDriveCombos, hasRatioSettings } from './gearing.js';
 import { comboLabel, finalDriveReadout } from './charts/finalDrive.js';
 
-export const setLabel = set => `${set.label}  (${set.gears.length}-speed)`;
+export const setLabel = set => tr('{0}  ({1}-speed)', set.label, set.gears.length);
 
 /**
  * Surface, final drive, gear set, each tagged with which control it stands for. No final
@@ -25,7 +26,7 @@ export function barSummaryParts(car, state) {
   }
   parts.push({ key: 'set', text: setLabel(car.gear_sets[state.set]) });
   const ceil = ceilingOf(car, state);
-  if (ceil < car.engine.redline) parts.push({ key: 'ceil', text: `ceiling ${ceil} rpm` });
+  if (ceil < car.engine.redline) parts.push({ key: 'ceil', text: tr('ceiling {0} rpm', ceil) });
   return parts;
 }
 
