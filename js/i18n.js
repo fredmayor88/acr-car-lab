@@ -1,0 +1,236 @@
+// Languages. Every text a visitor reads is written in English where it is used and wrapped in
+// t(); that English is the key into lang/<code>.json, one flat file per language (English text ->
+// translation), so there is no English file and no invented key names. tools/langKeys.mjs lists
+// every key the site uses and checks each file against it (test/i18n.test.js runs it).
+//
+// The language is decided once per page load and never changes while the page is open: the
+// switcher in the footer stores the choice and reloads. Before first paint, the inline script in
+// each page's head (tools/car-lab/layout.py, LANG_HEAD) works out the language the same way
+// pickLang does and, when it is not English, marks <html data-lang> and app.css hides the body.
+// This module, which every entry module imports first, loads the language's file with a
+// top-level await (so every importer can call t at its own top level), translates the texts that
+// are already in the page's HTML (translatePage), then marks <html data-lang-ready> to show it.
+// In Node (the tests) there is no document: the language is English and t gives back its key.
+
+const SVG_GB = '<clipPath id="flag-gb-red"><path d="M30,15h30v15zv15h-30zh-30v-15zv-15h30z"/></clipPath>'
+  + '<rect width="60" height="30" fill="#012169"/>'
+  + '<path d="M0,0L60,30M60,0L0,30" stroke="#fff" stroke-width="6"/>'
+  + '<path d="M0,0L60,30M60,0L0,30" stroke="#C8102E" stroke-width="4" clip-path="url(#flag-gb-red)"/>'
+  + '<path d="M30,0v30M0,15h60" stroke="#fff" stroke-width="10"/>'
+  + '<path d="M30,0v30M0,15h60" stroke="#C8102E" stroke-width="6"/>';
+// the disc's diameter is three fifths of the flag's height: 8.4 of 14
+const SVG_JP = '<rect width="20" height="14" fill="#fff"/><circle cx="10" cy="7" r="4.2" fill="#BC002D"/>';
+
+/**
+ * The site's languages, English first. `name` is the language's own name, never translated.
+ * `flag` is drawn by the switcher in a 20 x 14 px box: `viewBox` and the SVG `shapes` inside it
+ * (the Union Jack is drawn 60 x 30 and stretched to the box).
+ */
+export const LANGS = Object.freeze([
+  Object.freeze({ code: 'en', name: 'English', flag: Object.freeze({ viewBox: '0 0 60 30', shapes: SVG_GB }) }),
+  Object.freeze({ code: 'ja', name: '日本語', flag: Object.freeze({ viewBox: '0 0 20 14', shapes: SVG_JP }) }),
+]);
+
+/** The stored choice. The head script in every page reads the same key. */
+export const STORAGE_KEY = 'acr-car-lab-lang';
+
+const known = code => LANGS.some(l => l.code === code);
+/** 'ja-JP' -> 'ja'; anything that is not a string -> ''. */
+const base = value => (typeof value === 'string' ? value.split('-')[0].trim().toLowerCase() : '');
+
+/**
+ * The language to show: the first of the address's `?lang=` (`query`), the `stored` choice and
+ * each of the browser's languages (`browser`, navigator.languages, by the part before the `-`)
+ * that names a language in LANGS; otherwise 'en'. Pure.
+ */
+export function pickLang({ query, stored, browser } = {}) {
+  for (const candidate of [query, stored, ...Array.from(browser ?? [])]) {
+    const code = base(candidate);
+    if (known(code)) return code;
+  }
+  return 'en';
+}
+
+/** The address's query with every `lang` parameter taken out and everything else as it was. */
+export function withoutLang(search) {
+  const kept = String(search ?? '').replace(/^\?/, '').split('&').filter(p => p.split('=')[0] !== 'lang');
+  const rest = kept.join('&');
+  return rest ? `?${rest}` : '';
+}
+
+let table = null;      // Map: English text -> translation, for the language in force
+let tableLang = 'en';
+
+/** A translation, or null when the table has none (an empty value counts as none). */
+const lookup = key => table?.get(key) || null;
+
+/** `text` with {0}, {1}… replaced by `values`; a number with no value stays as written. */
+const fill = (text, values) =>
+  text.replace(/\{(\d+)\}/g, (whole, n) => (Number(n) < values.length ? String(values[n]) : whole));
+
+/**
+ * The text in the language in force, or the English when the table has none. Both a function and
+ * a template tag:
+ *   t('Loading…')
+ *   t`Length ${km} km`        looked up under 'Length {0} km', then the value put in
+ *   t('Length {0} km', km)    the same thing
+ * The first argument is always a literal and every `${…}` a simple expression (see the README's
+ * Languages section): tools/langKeys.mjs reads the keys straight from the source.
+ */
+export function t(text, ...values) {
+  const key = Array.isArray(text) && Array.isArray(text.raw)
+    ? text.reduce((all, piece, i) => (i ? `${all}{${i - 1}}${piece}` : piece), '')
+    : String(text);
+  const out = lookup(key) ?? key;
+  return values.length ? fill(out, values) : out;
+}
+
+/**
+ * A text with one marked part, split around it: 'If this tool helps you, <a>subscribing to my
+ * YouTube channel</a> helps me a lot.' -> ['If this tool helps you, ', 'subscribing to my YouTube
+ * channel', ' helps me a lot.']. The caller makes the middle piece the link (or the emphasis). A
+ * text with no markers is one piece.
+ */
+export function parts(text) {
+  const open = text.indexOf('<a>');
+  const close = open < 0 ? -1 : text.indexOf('</a>', open + 3);
+  if (close < 0) return [text];
+  return [text.slice(0, open), text.slice(open + 3, close), text.slice(close + 4)];
+}
+
+/** The attributes translatePage looks at, on every element under <body>. */
+export const PAGE_ATTRIBUTES = Object.freeze(['title', 'aria-label', 'placeholder', 'alt']);
+const SKIP = new Set(['SCRIPT', 'STYLE', 'script', 'style']);
+
+/**
+ * One text of the page translated, the white space around it kept; null when there is nothing to
+ * do. A text that is not a key but contains the page's <h1> text is tried again with that part
+ * replaced by {0}, which then gets the <h1> text (translated, if it is a key itself): so
+ * '<car> setups — Assetto Corsa Rally' is found under '{0} setups — Assetto Corsa Rally'.
+ */
+function translateText(text, h1) {
+  const key = text.trim();
+  if (!key) return null;
+  let out = lookup(key);
+  if (out === null && h1 && key !== h1 && key.includes(h1)) {
+    const found = lookup(key.split(h1).join('{0}'));
+    if (found !== null) out = fill(found, [lookup(h1) ?? h1]);
+  }
+  if (out === null) return null;
+  const at = text.indexOf(key);
+  return text.slice(0, at) + out + text.slice(at + key.length);
+}
+
+/**
+ * Translates what the page's HTML already holds, for a language that is not English: every text
+ * node under <body> whose trimmed text is a key, the attributes in PAGE_ATTRIBUTES, <title> and
+ * <meta name="description">; sets <html lang>. Texts built by JavaScript are not its job: they go
+ * through t where they are written.
+ */
+export function translatePage(doc) {
+  if (!table || !doc) return;
+  const h1 = doc.querySelector('h1')?.textContent?.trim() ?? '';
+  const title = doc.querySelector('title');
+  if (title) {
+    const got = translateText(title.textContent, h1);
+    if (got !== null) title.textContent = got;
+  }
+  const meta = doc.querySelector('meta[name="description"]');
+  const content = meta?.getAttribute('content');
+  if (content) {
+    const got = translateText(content, h1);
+    if (got !== null) meta.setAttribute('content', got);
+  }
+  const walk = node => {
+    for (const child of node.childNodes ?? []) {
+      if (child.nodeType === 3) {
+        const got = translateText(child.nodeValue, h1);
+        if (got !== null) child.nodeValue = got;
+      } else if (child.nodeType === 1 && !SKIP.has(child.nodeName)) {
+        for (const name of PAGE_ATTRIBUTES) {
+          const value = child.getAttribute(name);
+          const got = value ? translateText(value, h1) : null;
+          if (got !== null) child.setAttribute(name, got);
+        }
+        walk(child);
+      }
+    }
+  };
+  if (doc.body) walk(doc.body);
+  doc.documentElement.lang = tableLang;
+}
+
+/**
+ * Stores the choice and reloads the page: switching is a reload on purpose, so nothing has to
+ * redraw itself. Where storage is blocked the choice goes into the address instead (?lang=), which
+ * this module reads on the next load; it then lasts for that page only.
+ */
+export function setLang(code) {
+  try {
+    localStorage.setItem(STORAGE_KEY, code);
+  } catch {
+    const url = new URL(location.href);
+    url.searchParams.set('lang', code);
+    location.assign(url.href);
+    return;
+  }
+  location.reload();
+}
+
+/** For tests: put `entries` (English -> translation) in force as language `code`; `_useTable(null)`
+ *  takes it out again. The page's own `lang` does not change. */
+export function _useTable(code, entries) {
+  table = entries ? new Map(Object.entries(entries)) : null;
+  tableLang = entries ? code : 'en';
+}
+
+/**
+ * The language of this page load. The head script's <html data-lang> when it set one (the two
+ * agree: same inputs, same rule); otherwise pickLang. A `?lang=` in the address is stored when it
+ * names a language, and taken out of the address bar, every other parameter and the hash kept.
+ */
+function pageLang() {
+  const query = new URLSearchParams(location.search).get('lang');
+  let stored = null;
+  try {
+    stored = localStorage.getItem(STORAGE_KEY);
+  } catch {
+    // storage blocked: the browser's languages decide
+  }
+  if (query !== null) {
+    if (known(base(query))) {
+      try { localStorage.setItem(STORAGE_KEY, base(query)); } catch { /* blocked: this page only */ }
+    }
+    history.replaceState(history.state, '', location.pathname + withoutLang(location.search) + location.hash);
+  }
+  const marked = document.documentElement?.dataset?.lang;
+  return known(marked) ? marked : pickLang({ query, stored, browser: navigator.languages });
+}
+
+async function loadTable(code) {
+  try {
+    const res = await fetch(new URL(`../lang/${code}.json`, import.meta.url));
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.json();
+  } catch (e) {
+    console.warn(`lang/${code}.json did not load, so the page stays in English:`, e);
+    return null;
+  }
+}
+
+const inPage = typeof document !== 'undefined' && typeof location !== 'undefined';
+let wanted = 'en';
+if (inPage) {
+  try { wanted = pageLang(); } catch { wanted = 'en'; }
+}
+const loaded = wanted === 'en' ? null : await loadTable(wanted);
+if (loaded) _useTable(wanted, loaded);
+
+/** The language in force, fixed for the life of the page: 'en' in Node and when the file failed. */
+export const lang = loaded ? wanted : 'en';
+
+if (inPage && wanted !== 'en') {
+  translatePage(document);
+  document.documentElement.lang = lang;
+  document.documentElement.setAttribute('data-lang-ready', '');
+}

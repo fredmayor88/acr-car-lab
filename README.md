@@ -641,6 +641,51 @@ site, so a move to a domain of its own can never stop the counting. The exporter
 (`ANALYTICS` in `tools/car-lab/layout.py`); the hand-written page (`changelog/index.html`)
 carries it itself. `test/preview.test.js` runs it for both paths.
 
+## Languages
+
+The site is written in English, and English is the key to every translation: each language has
+one flat file, `lang/<code>.json`, with the English text on the left and the translation on the
+right, in the order the texts appear in the source (`lang/README.md` explains the file to a
+translator). `js/i18n.js` decides the language once per page load: the address's `?lang=`, then
+the stored choice, then the browser's languages, otherwise English. For any language but English
+it loads that language's file before any other module runs, so `t()` can be called anywhere, even
+at a module's top level. Texts built by JavaScript go through `t()` where they are written; the
+texts already in the generated HTML are translated once by `translatePage()`. A text with no
+translation, or a file that does not load, stays in English.
+
+Rules for wrapping texts:
+
+- Every text a visitor can read (visible text, `title`, `aria-label`, placeholders, error
+  messages that reach the page, text put on the clipboard for people) is wrapped where it is
+  written: `t('…')` or `` t`…` ``. No key is ever computed: the argument is a literal.
+- Inside `` t`…` `` every `${…}` holds a simple expression: no backtick and no `{` or `}` inside
+  it. Anything longer goes into a `const` first. The key scanner relies on this and the test
+  fails when it is broken.
+- A module that imports `t` has no other variable named `t`: a local one would hide it.
+- One key is one whole sentence or one whole label, never built from translated pieces. Where
+  English needs two forms (1 car, 2 cars) there are two keys. A sentence with a link inside is one
+  key with `<a>`…`</a>` around the linked words; `parts()` splits it for the page.
+- Values go in as `{0}`, `{1}`: `` t`Length ${km} km` `` is the key `Length {0} km`, and
+  `t('Length {0} km', km)` is the same thing.
+- Stay English, never wrapped: names of cars, stages, tyre compounds, the game's setting names and
+  the names of its default setups (they come from the data, and players see them in English in
+  the game), units (`km/h`, `rpm`, `Nm`, `hp`, `kg`, `mm`, `°`), `ACR Car Lab`,
+  `Assetto Corsa Rally`, `YouTube`, file names and formats.
+- Not wrapped: anything a program reads (drive files, share links, storage keys, tracking event
+  names, CSS classes, `console` messages).
+
+`node tools/langKeys.mjs` lists, per language file, the keys it lacks and the keys nothing uses
+any more. `node tools/langKeys.mjs --write` rewrites each file in source order: translations kept,
+missing keys added with an empty value (which the test reports until they are translated), unused
+ones dropped. `test/i18n.test.js` runs the same check.
+
+Adding a language:
+
+1. Copy `lang/ja.json` to `lang/<code>.json` (the language's two-letter code).
+2. Translate the right side of every line.
+3. Add the language, with its own name and its flag, to `LANGS` in `js/i18n.js`.
+4. Run the tests: `npm test` and `npm run test:build`.
+
 ## Layout
 
 | Path | What it is |
@@ -653,6 +698,9 @@ carries it itself. `test/preview.test.js` runs it for both paths.
 | `js/settingsText.js` | The Copy settings text. Pure. |
 | `js/footer.js` | The footer's notes and links. Pure. |
 | `js/sitefooter.js` | `<site-footer>`: the line that closes every page, from `footer.js`. Every page holds only the tag. |
+| `js/i18n.js` | Languages: the list, the choice, the translation file's loading, `t()` and `translatePage()`. Every entry module imports it first. See *Languages*. |
+| `lang/` | One translation file per language (`ja.json`), English text to translation, and a README for translators. |
+| `tools/langKeys.mjs` | Lists every key the site uses and checks the language files against it; `--write` brings them in line. |
 | `js/theme.js` | Light and dark theme toggle, shared by every page. |
 | `js/news.js` | The one-time bar about the Setups tab, on every page that is not a Setups page. Gone for good once closed, followed or after any Setups page opens. It counts `news-setups-open` (the link) and `news-setups-close` (the close button). |
 | `js/svg.js` | SVG helpers. |
