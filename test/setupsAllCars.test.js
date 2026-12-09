@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { Axle, CREW_KG, frontShare, rubberForce, sprungLoads, springForce, travelBar, unsprungKg } from '../js/setups/derived.js';
+import { Axle, CREW_KG, WEIGHT_WINDOW_S, frontShare, frontShareAround, rubberForce, sprungLoads, springForce, travelBar, unsprungKg } from '../js/setups/derived.js';
 import { AxleSim, BodySim } from '../js/setups/dynamics.js';
 import { check } from '../js/setups/model.js';
 
@@ -353,6 +353,57 @@ test('drive round 84: the weight bar\'s share, the load on the front tyres over 
   for (const bad of [undefined, null, Number.NaN, Infinity, '300']) assert.equal(frontShare(car(300, bad, 200, 200)), null, String(bad));
   // within 0 and 1 even if a load came in below 0
   assert.equal(frontShare(car(300, 300, -100, 0)), 1);
+});
+
+test('drive round 84 follow-up 1: the weight bar\'s share in a replay, the loads averaged over the window around a record', async () => {
+  const { WHEELS } = await import('../js/setups/replay.js');
+  const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-9, `${msg}: ${a} against ${b}`);
+  // the loads are in WHEELS' order, the two front wheels first
+  assert.deepEqual(WHEELS.map(([w]) => w), ['front', 'front', 'rear', 'rear']);
+  assert.equal(WEIGHT_WINDOW_S, 0.5);
+  const drive = (times, rec) => ({ t: Float64Array.from(times), load: Float32Array.from(times.flatMap((_, j) => rec(j))) });
+  const steps = n => Array.from({ length: n }, (_, j) => j / 10); // a record every 0.1 s
+  // a constant share stays, at every record and for any window, the ends included
+  const flat = drive(steps(11), () => [300, 300, 200, 200]);
+  for (const win of [0, 0.3, 0.5, 1, 5]) for (let i = 0; i < 11; i++) near(frontShareAround(flat.t, flat.load, i, win), 0.6, `${win} s at ${i}`);
+  // one record with a front wheel in the air: the five records within 0.25 s of record 5 are averaged, and that
+  // record moves the average by its part only (its wheel counts 0, the others count as recorded)
+  const hop = drive(steps(11), j => (j === 6 ? [0, 300, 200, 200] : [300, 300, 200, 200]));
+  near(frontShareAround(hop.t, hop.load, 5, 0.5), (5 * 600 - 300) / (5 * 1000 - 300), 'one wheel in the air in the window');
+  near(frontShareAround(hop.t, hop.load, 6, 0), 300 / 700, 'its own share, with a window of 0');
+  near(frontShareAround(hop.t, hop.load, 2, 0.5), 0.6, 'out of the window: not seen');
+  // the ends: what exists of the window. Each record's front load tells which were taken
+  const ramp = drive(steps(11), j => [50 * (j + 1), 0, 1000 - 50 * (j + 1), 0]);
+  const meanOf = js => js.reduce((a, j) => a + 50 * (j + 1), 0) / (1000 * js.length);
+  near(frontShareAround(ramp.t, ramp.load, 0, 0.5), meanOf([0, 1, 2]), 'the first record: the 0.25 s after it');
+  near(frontShareAround(ramp.t, ramp.load, 10, 0.5), meanOf([8, 9, 10]), 'the last record: the 0.25 s before it');
+  near(frontShareAround(ramp.t, ramp.load, 5, 0.5), meanOf([3, 4, 5, 6, 7]), 'the middle: 0.25 s on each side');
+  near(frontShareAround(ramp.t, ramp.load, 5, 1), meanOf([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]), 'a window of 1 s');
+  // uneven time steps: the window is in seconds, not in records
+  const uneven = drive([0, 0.01, 0.02, 0.5, 0.51, 1.0], j => [50 * (j + 1), 0, 1000 - 50 * (j + 1), 0]);
+  near(frontShareAround(uneven.t, uneven.load, 3, 0.5), meanOf([3, 4]), 'only the records within 0.25 s of 0.5 s');
+  near(frontShareAround(uneven.t, uneven.load, 0, 0.5), meanOf([0, 1, 2]), 'three records in the first 0.02 s');
+  near(frontShareAround(uneven.t, uneven.load, 5, 0.5), meanOf([5]), 'alone in its window');
+  // a load that is not a finite number in the window: null; outside it: not seen
+  for (const bad of [Number.NaN, Infinity]) {
+    const broken = drive(steps(11), j => (j === 7 ? [300, bad, 200, 200] : [300, 300, 200, 200]));
+    assert.equal(frontShareAround(broken.t, broken.load, 5, 0.5), null, String(bad));
+    near(frontShareAround(broken.t, broken.load, 3, 0.5), 0.6, `${bad} out of the window`);
+  }
+  // the whole window in the air: null; a window partly in the air: the records with load
+  const jump = drive(steps(11), j => (j >= 4 && j <= 8 ? [0, 0, -5, 0] : [300, 300, 200, 200]));
+  assert.equal(frontShareAround(jump.t, jump.load, 6, 0.5), null, 'the whole window in the air');
+  near(frontShareAround(jump.t, jump.load, 3, 0.5), 0.6, 'landing in the window');
+  // under 50 N per record on average: null
+  const light = drive(steps(3), j => [[10, 10, 5, 5], [10, 10, 10, 10], [20, 20, 20, 20]][j]);
+  assert.equal(frontShareAround(light.t, light.load, 0, 0.3), null, '30 and 40 N: 35 N per record');
+  near(frontShareAround(light.t, light.load, 1, 0.3), 80 / 150, '30, 40 and 80 N: 50 N per record');
+  // a window of 0 gives each record's own share, as frontShare has it for that record's corners
+  const rough = drive(steps(11), j => [300 + 37 * j, 280 - 13 * j, 150 + 29 * (j % 3), j === 4 ? 0 : 190]);
+  for (let i = 0; i < 11; i++) {
+    const corners = WHEELS.map(([w], k) => ({ w, tyre: rough.load[i * 4 + k], airborne: rough.load[i * 4 + k] <= 0 }));
+    near(frontShareAround(rough.t, rough.load, i, 0), frontShare(corners), `record ${i}`);
+  }
 });
 
 test('a live axle: both wheels up together keeps it level, one wheel up tilts it', () => {

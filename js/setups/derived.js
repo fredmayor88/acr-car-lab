@@ -400,3 +400,34 @@ export function frontShare(corners) {
   }
   return all < 50 ? null : Math.max(0, Math.min(1, front / all));
 }
+
+/** The weight bar's window in a replay (s): its share is the average over this long around the moment shown. */
+export const WEIGHT_WINDOW_S = 0.5;
+
+/**
+ * The weight bar's share in a replay: the share of the car's weight on the front tyres, averaged over the records
+ * within window / 2 seconds of record i (before and after; at the ends of the drive, what exists of it). An average of
+ * loads, not of shares: the front tyres' loads summed over those records, over all four tyres' loads summed over the
+ * same records. From the drive's columns: t, each record's time (s), and load, each record's four tyre loads (N) in
+ * replay.js's WHEELS order, the two front wheels first (front left, front right, rear left, rear right). A load of 0 or
+ * less is a wheel in the air and counts 0, as in frontShare. It depends only on the drive, i and the window, nothing
+ * carried from one call to the next; a window of 0 gives record i's own share. -> a number from 0 to 1, or null when
+ * the loads add up to less than 50 N per record on average or a load in the window is not a finite number.
+ */
+export function frontShareAround(t, load, i, window) {
+  const half = window / 2 + 1e-9; // 1e-9: the rounding of t
+  let a = i, b = i;
+  while (a > 0 && t[i] - t[a - 1] <= half) a--;
+  while (b < t.length - 1 && t[b + 1] - t[i] <= half) b++;
+  let front = 0, all = 0;
+  for (let j = a; j <= b; j++) {
+    for (let k = 0; k < 4; k++) {
+      const v = load[j * 4 + k];
+      if (!Number.isFinite(v)) return null;
+      if (v <= 0) continue;
+      all += v;
+      if (k < 2) front += v;
+    }
+  }
+  return all < 50 * (b - a + 1) ? null : Math.max(0, Math.min(1, front / all));
+}

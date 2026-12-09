@@ -1086,7 +1086,7 @@ test('drive round 33: the table of values has its own help, kept apart from the 
     'Tyre: the load on the tyre, and how far that load squashes it.',
     'Stops: the force of a rubber bump stop or droop stop at the wheel. The levers are taken into account as for the spring force.',
     'Anti-roll bars: what each bar pushes with. It comes from the difference between the left and the right wheel.',
-    "Weight: the share of the car's weight that is on the front tyres now. The thin mark on the bar is the share at rest. Braking moves it to the front, accelerating to the rear.", // round 84
+    "Weight: the share of the car's weight that is on the front tyres. The thin mark on the bar is the share at rest. Braking moves it to the front, accelerating to the rear. In a replay it is the share over the half second around the moment shown, so that bumps do not make it jump.", // round 84, follow-up 1
     'kg is the weight of that many kilograms. Tick kN for kilonewtons.',
     "The dampers' forces are not shown."]);
   for (const s of [...rest, ...drive, ...common]) assert.equal(src.split(s).length, 2, `once: ${s}`);
@@ -2496,7 +2496,7 @@ test('drive round 64: each wheel\'s travel bar lies in its row, in the Suspensio
   assert.ok(r.includes("h('th', {}, name), h('td', {}, h('span', { class: 'tnum' }, travel), bar(c)), h('td', {}, force(c.force)),"),
     'the bar is in the Suspension cell, after the number');
   // the bar's places come from the pure travelBar (derived.js), with the stops of the axle, the travel at rest and now
-  assert.match(src, /^import \{ Axle, frontShare, travelBar \} from '\.\/derived\.js';$/m); // round 84: and the weight bar's share
+  assert.match(src, /^import \{ Axle, WEIGHT_WINDOW_S, frontShare, frontShareAround, travelBar \} from '\.\/derived\.js';$/m); // round 84 and its follow-up 1: and the weight bar's share
   const bar = r.slice(r.indexOf('const bar = c => {'), r.indexOf('\n  };', r.indexOf('const bar = c => {')));
   assert.ok(bar.length > 0, 'a bar for each row');
   assert.match(bar, /const rest = S\.measures\[c\.w\]\.m\.travel;/);
@@ -2833,7 +2833,7 @@ test('drive round 84: the weight bar is built on the anti-roll bars\' line, afte
   assert.match(r, /snap\.push\(\{ w, side, fromRest: 0, force: load, tyre: restTyre\(w\), squash: M\.squash,/);
   const w = r.slice(r.indexOf('const weight = () => {'), r.indexOf('\n  };', r.indexOf('const weight = () => {')));
   assert.ok(w.length > 0, 'a builder for the weight');
-  assert.ok(w.includes("const now = frontShare(snap), rest = frontShare(['front', 'front', 'rear', 'rear'].map(w => ({ w, tyre: restTyre(w) })));"));
+  assert.ok(w.includes("const now = share === undefined ? frontShare(snap) : share, rest = frontShare(['front', 'front', 'rear', 'rear'].map(w => ({ w, tyre: restTyre(w) })));")); // follow-up 1: or the share given
   assert.ok(w.includes('const [rearText, frontText] = shareTexts(now);'));
   // the rear's text ("rear ..."), the bar, the front's text ("... front"), in this order
   const sh = body('shareTexts');
@@ -2856,11 +2856,11 @@ test('drive round 84: the weight bar is built on the anti-roll bars\' line, afte
   assert.ok(r.indexOf('if (!readoutOpen)') < r.indexOf('weight()'), 'built after the collapsed branch returned');
   // the help: right after the anti-roll bars' paragraph (the whole list is in the round 33 test)
   const common = src.match(/const READOUT_HELP_COMMON = \[([^]*?)\n\];/)[1].match(/"([^"]+)"/g).map(s => s.slice(1, -1));
-  const weightHelp = "Weight: the share of the car's weight that is on the front tyres now. The thin mark on the bar is the share at rest. Braking moves it to the front, accelerating to the rear.";
+  const weightHelp = "Weight: the share of the car's weight that is on the front tyres. The thin mark on the bar is the share at rest. Braking moves it to the front, accelerating to the rear. In a replay it is the share over the half second around the moment shown, so that bumps do not make it jump."; // follow-up 1
   assert.equal(common.indexOf(weightHelp), common.findIndex(s => s.startsWith('Anti-roll bars:')) + 1);
   // the README
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
-  assert.ok(readme.includes("in kg, or in kN with **kN** ticked; beside the anti-roll bars, a bar of the share of the car's weight on the front tyres now, with a thin mark at the share at rest) are always"));
+  assert.ok(readme.includes("in kg, or in kN with **kN** ticked; beside the anti-roll bars, a bar of the share of the car's weight on the front tyres now, in a replay taken over the half second around the moment shown, with a thin mark at the share at rest) are always"));
 });
 
 test('drive round 84: the weight bar\'s styles: at the right end of the line, wide, the travel bars\' look, greyed with the line', () => {
@@ -3139,4 +3139,114 @@ test('drive round 84c follow-up 1: the G chart\'s help is its two lines, the axe
   assert.ok(ggXY(-0.5, 0, 200, 200, 1)[0] > cx, 'a right turn: right');
   assert.match(body('drawGG'), /ggXY\(pts\.lat\[p\], pts\.long\[p\], W, H, edge\)/);
   assert.match(body('drawGG'), /const now = gAt\(R\.cols, gg\.index\), \[x, y\] = ggXY\(now\.lat, now\.long, W, H, edge\)/);
+});
+
+// ------------------------------------------------------------------ round 84 follow-up 1: the weight bar averaged in a replay
+
+test('drive round 84 follow-up 1: in a replay the weight bar gets the share averaged around the record drawn; press and lift its own', () => {
+  const d = body('drawMoment');
+  // the corners keep the moment's own loads (the Tyre column), the bar gets the average over WEIGHT_WINDOW_S
+  assert.ok(d.includes('snap.push({ w, side: wh.side, fromRest: wh.travel - M.m.travel, force: F.spring, tyre: wh.load,'), 'the Tyre column: the moment\'s load');
+  assert.ok(d.includes('  renderReadout(snap, arb, frontShareAround(R.cols.t, R.cols.wheelLoad, mo.index, WEIGHT_WINDOW_S));\n'));
+  assert.equal(d.split('renderReadout(').length, 2, 'drawn once');
+  // from the drive and the record only: nothing kept from frame to frame
+  const call = d.match(/frontShareAround\(([^)]*)\)/)[1];
+  assert.doesNotMatch(call, /RP\.|R\.time|lastReadout/);
+  // press and lift, and the car at rest: no share given, so the bar shows the corners' own
+  assert.ok(src.includes('  renderReadout(snap, SIM.sim.arbForce);\n'));
+  for (const name of ['setReadoutOpen']) assert.ok(body(name).includes('renderReadout(...lastReadout);'), name);
+  const r = body('renderReadout');
+  assert.match(r, /^function renderReadout\(snap, arb, share\) \{/m);
+  assert.ok(r.includes('lastReadout = [snap, arb, share];'), 'kept for the redraw in the other unit, and open or collapsed');
+  // the window is the one constant, used in this one place
+  assert.equal(src.replace(/\/\/[^\n]*/g, '').split('WEIGHT_WINDOW_S').length - 1, 2, 'imported and used once (comments aside)');
+  assert.doesNotMatch(src, /frontShareAround\([^)]*\b0\.\d/, 'no window written out');
+});
+
+test('drive round 84 follow-up 1: drawn on a stand-in document, the bar shows the share given and the Tyre column the corners\' loads', async () => {
+  const { frontShare, travelBar } = await import('../js/setups/derived.js');
+  const doc = {
+    createElement: tag => ({ tag, className: '', attrs: {}, kids: [], setAttribute(k, v) { this.attrs[k] = v; }, append(...k) { this.kids.push(...k); } }),
+  };
+  const hSrc = src.slice(src.indexOf('const h = (tag'), src.indexOf('\n};\n', src.indexOf('const h = (tag')) + 3);
+  const box = { hidden: true, kids: [], classList: { toggle() {} }, replaceChildren(...k) { this.kids = k; } };
+  const axle = load => ({ load, unsprungMass: 35, stopTravels: () => ({ droopEnd: -0.1, droop: -0.08, bump: 0.08, bumpEnd: 0.1 }) });
+  const M = { squash: 0.009, m: { travel: 0 } };
+  const S = { measures: { front: M, rear: M }, axles: { front: axle(3100), rear: axle(2300) }, replay: null };
+  const page = new Function('document', '$', 'S', 'travelBar', 'frontShare', 'travelText', 'checkText', 'syncReadoutHelp', 'readoutOpen',
+    `let lastReadout;\n${hSrc}\n${body('shareTexts')}\n${body('renderReadout')}\nreturn { render: renderReadout, last: () => lastReadout };`)(
+    doc, sel => (sel === '#readout' ? box : undefined), S, travelBar, frontShare, v => `${v} mm`, () => '', () => {}, true);
+  const find = (n, cls) => (typeof n !== 'object' ? null
+    : n.className.split(' ').includes(cls) ? n : n.kids.reduce((f, k) => f ?? find(k, cls), null));
+  const shown = () => {
+    const ws = box.kids.map(k => find(k, 'wshare')).find(Boolean);
+    const [rear, bar, front] = ws.kids;
+    const pos = cls => { const k = bar.kids.find(c => c.className === cls); return k && Number(k.attrs.style.match(/(-?[\d.]+)%/)[1]); };
+    const tbody = box.kids.find(k => k.tag === 'table').kids.find(k => k.tag === 'tbody');
+    return { texts: [rear.kids[0], front.kids[0]], now: pos('tnow'), mark: pos('trest'), tyres: tbody.kids.map(tr => tr.kids[3].kids[0]) };
+  };
+  const corner = (w, side, tyre) => ({ w, side, fromRest: 0, force: 1000, tyre, squash: 0.01, stops: { bump: 0, droop: 0 }, airborne: false });
+  const snap = [corner('front', 1, 4000), corner('front', -1, 4000), corner('rear', 1, 1500), corner('rear', -1, 1500)];
+  const tyres = ['408 kg, ', '408 kg, ', '153 kg, ', '153 kg, '];
+  // a replay: the share given, the Tyre column still the record's own loads, the rest mark where it is at rest
+  page.render(snap, { front: 0, rear: 0 }, 0.25);
+  const given = shown();
+  assert.deepEqual(given.texts, ['rear  75%', ' 25% front']);
+  assert.equal(given.now, 25);
+  assert.deepEqual(given.tyres, tyres);
+  page.render();
+  const rest = shown();
+  assert.equal(given.mark, rest.mark, 'the rest mark does not change');
+  // a share of null given: the mark only and dashes, though the corners have their loads
+  page.render(snap, { front: 0, rear: 0 }, null);
+  const none = shown();
+  assert.deepEqual(none.texts, ['rear   —', '  — front']);
+  assert.equal(none.now, undefined);
+  assert.deepEqual(none.tyres, tyres);
+  // no share given (press and lift): the corners' own share
+  page.render(snap, { front: 0, rear: 0 });
+  assert.deepEqual(shown().texts, ['rear  27%', ' 73% front']);
+  // kept for the redraw: in the other unit, or collapsed and opened again, the share stays the one given
+  page.render(snap, { front: 0, rear: 0 }, 0.25);
+  assert.deepEqual(page.last(), [snap, { front: 0, rear: 0 }, 0.25]);
+  page.render(...page.last());
+  assert.deepEqual(shown().texts, ['rear  75%', ' 25% front']);
+});
+
+test('drive round 84 follow-up 1: the share at a moment is the same after playing forward to it, backward to it and jumping to it', async () => {
+  const { WEIGHT_WINDOW_S, frontShareAround, Axle } = await import('../js/setups/derived.js');
+  const { buildReplay } = await import('../js/setups/replay.js');
+  const { columns, playStep } = await import('../js/setups/telemetry.js');
+  const cols = columns(readFileSync(new URL('./fixtures/replay-drive.bin', import.meta.url)));
+  const car = JSON.parse(readFileSync(new URL('../setups-data/lancia-stratos.game.json', import.meta.url), 'utf8')).car;
+  const replay = buildReplay(cols, {
+    car, axles: { front: new Axle(car, 'front'), rear: new Axle(car, 'rear') },
+    setup: { front: { ring: 0.115, k: 35000, rod: 0 }, rear: { ring: 0.118, k: 35000, rod: 0 } },
+    tyres: { front: car.compounds.GravelHard.front.tyre, rear: car.compounds.GravelHard.rear.tyre },
+  });
+  // the page's own expression, run on the moment the replay gives for a time
+  const expr = body('drawMoment').match(/renderReadout\(snap, arb, (frontShareAround\([^)]*\))\);/)[1];
+  const shareAt = new Function('R', 'mo', 'frontShareAround', 'WEIGHT_WINDOW_S', `return ${expr};`);
+  const R = { cols };
+  const at = time => shareAt(R, replay.at(time), frontShareAround, WEIGHT_WINDOW_S);
+  const start = cols.t[0], end = cols.t[cols.n - 1];
+  for (const target of [3.03, 17.5, 30, 41.27, end]) {
+    // played forward at 60 frames a second from the start, and backward from the end, each frame drawn
+    let time = start, seen = [];
+    while (time < target) { seen.push(at(time)); time = Math.min(target, playStep(time, 1 / 60, 1, 1, start, end).time); }
+    const forward = at(time);
+    time = end;
+    while (time > target) { seen.push(at(time)); time = Math.max(target, playStep(time, 1 / 60, -1, 1, start, end).time); }
+    const backward = at(time);
+    const jumped = at(target);
+    assert.ok(seen.length > 0);
+    assert.equal(forward, jumped, `${target}: forward`);
+    assert.equal(backward, jumped, `${target}: backward`);
+    assert.ok(typeof jumped === 'number' && jumped > 0 && jumped < 1, `${target}: ${jumped}`);
+  }
+  // the function holds nothing between calls: its source runs alone, with only its arguments
+  const src2 = readFileSync(new URL('../js/setups/derived.js', import.meta.url), 'utf8');
+  const fn = src2.slice(src2.indexOf('export function frontShareAround('), src2.indexOf('\n}\n', src2.indexOf('export function frontShareAround(')) + 2);
+  const alone = new Function(`${fn.replace('export ', '')}\nreturn frontShareAround;`)();
+  for (const i of [0, 100, 500, cols.n - 1]) assert.equal(alone(cols.t, cols.wheelLoad, i, 0.5), frontShareAround(cols.t, cols.wheelLoad, i, 0.5));
 });

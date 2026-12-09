@@ -12,7 +12,7 @@ import '../theme.js';
 import '../sitefooter.js';
 import { markSeen as markNewsSeen } from '../news.js';
 import { onThemeChange } from '../theme.js';
-import { Axle, frontShare, travelBar } from './derived.js';
+import { Axle, WEIGHT_WINDOW_S, frontShare, frontShareAround, travelBar } from './derived.js';
 import { ORBIT_KEYS, View3D, layout as viewLayout } from './view3d.js';
 import { AxleSim, BodySim } from './dynamics.js';
 import { Corner } from './kinematics.js';
@@ -1240,7 +1240,7 @@ const READOUT_HELP_COMMON = [
   "Tyre: the load on the tyre, and how far that load squashes it.",
   "Stops: the force of a rubber bump stop or droop stop at the wheel. The levers are taken into account as for the spring force.",
   "Anti-roll bars: what each bar pushes with. It comes from the difference between the left and the right wheel.",
-  "Weight: the share of the car's weight that is on the front tyres now. The thin mark on the bar is the share at rest. Braking moves it to the front, accelerating to the rear.",
+  "Weight: the share of the car's weight that is on the front tyres. The thin mark on the bar is the share at rest. Braking moves it to the front, accelerating to the rear. In a replay it is the share over the half second around the moment shown, so that bumps do not make it jump.",
   "kg is the weight of that many kilograms. Tick kN for kilonewtons.",
   "The dampers' forces are not shown.",
 ];
@@ -1271,10 +1271,12 @@ function shareTexts(share) {
   return [`rear ${String(100 - front).padStart(3)}%`, `${String(front).padStart(3)}% front`];
 }
 
-function renderReadout(snap, arb) {
+/** The table of values: snap the four corners and arb the anti-roll bars' forces (none: the car at rest on the selected
+ *  setup); share the weight bar's share when it is not the corners' own (in a replay, frontShareAround's average). */
+function renderReadout(snap, arb, share) {
   const box = $('#readout');
   if (!box) return;
-  lastReadout = [snap, arb];
+  lastReadout = [snap, arb, share];
   if (!S.measures) { box.hidden = true; return; }
   box.hidden = false;
   syncReadoutHelp();
@@ -1309,9 +1311,10 @@ function renderReadout(snap, arb) {
   };
   // where the car's weight is, front to rear (frontShare, shareTexts): the rear's share, a bar from all of it on the rear
   // tyres (left) to all of it on the front tyres (right) with a thin mark at the share at rest and the line of the share
-  // now over it, held 1 px inside each end as in the travel bars, then the front's share. No share now: the mark only
+  // now over it, held 1 px inside each end as in the travel bars, then the front's share. No share now: the mark only.
+  // The share now is the one given (a replay's average over WEIGHT_WINDOW_S), or else the corners' own
   const weight = () => {
-    const now = frontShare(snap), rest = frontShare(['front', 'front', 'rear', 'rear'].map(w => ({ w, tyre: restTyre(w) })));
+    const now = share === undefined ? frontShare(snap) : share, rest = frontShare(['front', 'front', 'rear', 'rear'].map(w => ({ w, tyre: restTyre(w) })));
     const [rearText, frontText] = shareTexts(now);
     const tip = "Share of the car's weight on the front tyres. The thin mark is the share at rest.";
     return h('span', { class: 'wshare' }, h('span', { class: 'wtext wrear' }, rearText),
@@ -2687,7 +2690,9 @@ function drawMoment() {
   // the pedals of the record drawn, as two bars next to the car, while Pedals is ticked
   const pedals = document.getElementById('pedalbox')?.checked ? { gas: R.cols.gas[mo.index], brake: R.cols.brake[mo.index] } : null;
   view.set({ car: S.game, axles, pose: mo.pose, steer, under, ground: ground(R.cols, mo.index, { states: R.states }), travel: motion, accel: g, brake: R.cols.brake[mo.index], pedals, spin });
-  renderReadout(snap, arb);
+  // the weight bar: the share averaged over WEIGHT_WINDOW_S around the record drawn, from the recorded loads (the Tyre
+  // column keeps the moment's own)
+  renderReadout(snap, arb, frontShareAround(R.cols.t, R.cols.wheelLoad, mo.index, WEIGHT_WINDOW_S));
   // gear, speed, revs and the g of the record drawn (the slide angle is drawn by the view, at the arrow); the text is set only when it changed
   const dash = [['gear', gearText(R.cols.gear[mo.index])], ['speed', `${Math.round(R.cols.speedKmh[mo.index])} km/h`],
     ['revs', `${Math.round(R.cols.rpms[mo.index])} rpm`], ['long', longText(g.long)], ['lat', latText(g.lat)]];
