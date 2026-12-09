@@ -1657,7 +1657,7 @@ function stopSim() {
 // their titles are whole keys that name it, and test/replayPage.test.js holds the titles to it
 const REPLAY_SKIP_S = 1;
 const REPLAY_SPEEDS = [0.01, 0.02, 0.05, 0.1, 0.25, 0.5, 1];
-const REPLAY_FIRST_SPEED = 0.05;
+const REPLAY_FIRST_SPEED = 0.1;
 const SPEED_KEY = 'acr-car-lab-replayspeed'; // localStorage: the speed chosen last
 const REPEAT_MS = [400, 60]; // a step button held: the first repeat after, then one every
 const MAPCOL_KEY = 'acr-car-lab-mapcolours'; // localStorage: '0' = the map's line without colours

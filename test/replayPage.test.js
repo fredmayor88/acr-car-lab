@@ -124,7 +124,7 @@ test('a rebuild sets the replay, its marks and its check together, or none of th
 
 test('the speeds, and the one a run starts at', () => {
   assert.match(src, /const REPLAY_SPEEDS = \[0\.01, 0\.02, 0\.05, 0\.1, 0\.25, 0\.5, 1\];/);
-  assert.match(src, /const REPLAY_FIRST_SPEED = 0\.05;/);
+  assert.match(src, /const REPLAY_FIRST_SPEED = 0\.1;/);
   // remembered once chosen; the first speed while nothing is
   const speed = body('replaySpeed');
   assert.match(speed, /REPLAY_SPEEDS\.includes\(/);
