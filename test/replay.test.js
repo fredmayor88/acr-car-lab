@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { columns, FIELDS, join, slice } from '../js/setups/telemetry.js';
 import { Axle } from '../js/setups/derived.js';
-import { buildReplay, checkSetup, levelFrame, springAlong, FIT_MM, HELD_SHARE } from '../js/setups/replay.js';
+import { buildReplay, bumpRoad, checkSetup, fromPlane, groundPlane, levelFrame, planeNormal, restPose, springAlong, FIT_MM, HELD_SHARE } from '../js/setups/replay.js';
 
 const fixture = name => columns(readFileSync(new URL(`./fixtures/${name}`, import.meta.url)));
 const still = fixture('replay-still.bin'), air = fixture('replay-air.bin'), bump = fixture('replay-bump.bin');
@@ -624,5 +624,113 @@ test("a live axle whose springs sit in its middle: each wheel keeps the travel i
     assert.ok(Number.isFinite(t), `wheel ${k}: ${t}`);
     // the axle level at that travel has the recorded spring compression
     assert.ok(Math.abs(ax.forces(t, 0, ring, g.setup.rear.k).x - x) < 0.001, `wheel ${k}`);
+  }
+});
+
+// ------------------------------------------------------------------ round 97: Bumps ×k, the plane and what is drawn bigger
+
+const wheelsAt = pts => pts.map(ground => ({ ground }));
+const CORNERS = [[0.75, 1.2], [-0.75, 1.2], [0.75, -1.1], [-0.75, -1.1]]; // x, z of the four wheels: FL, FR, RL, RR
+const closeTo = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol, `${what}: ${a} vs ${b}`);
+/** The distance of p from the plane P, along its normal (+ above). */
+const fromP = (p, P) => (p[1] - P.a * p[0] - P.b * p[2] - P.c) / Math.hypot(1, P.a, P.b);
+/** rotation(pitch, roll) of replay.js: nose up by pitch, left side down by roll. */
+const rot = (pitch, roll) => {
+  const cp = Math.cos(pitch), sp = Math.sin(pitch), cr = Math.cos(roll), sr = Math.sin(roll);
+  return [[cr, sr, 0], [-sr * cp, cr * cp, sp], [sr * sp, -cr * sp, cp]];
+};
+const anglesOf = R => ({ pitch: Math.atan2(R[1][2], R[2][2]), roll: Math.atan2(R[0][1], R[0][0]) });
+
+test('drive round 97: the plane under the car: level, tilted, with one point missing; none with fewer than three or along a line', () => {
+  const out = { a: 9, b: 9, c: 9 };
+  // level, at 0.1 m: the plane y = 0.1, written into the object given
+  assert.equal(groundPlane(wheelsAt(CORNERS.map(([x, z]) => [x, 0.1, z])), out), out, 'the object given, no other');
+  for (const [k, v] of [['a', 0], ['b', 0], ['c', 0.1]]) closeTo(out[k], v, 1e-12, k);
+  // tilted: y = 0.05 x - 0.1 z + 0.02 (left side up, nose down), every point on it
+  const tilt = (x, z) => 0.05 * x - 0.1 * z + 0.02;
+  groundPlane(wheelsAt(CORNERS.map(([x, z]) => [x, tilt(x, z), z])), out);
+  for (const [k, v] of [['a', 0.05], ['b', -0.1], ['c', 0.02]]) closeTo(out[k], v, 1e-12, `tilted ${k}`);
+  // least squares: one corner 4 cm up leaves a twist of 1 cm at each corner, alternately above and below
+  groundPlane(wheelsAt(CORNERS.map(([x, z], i) => [x, tilt(x, z) + (i === 0 ? 0.04 : 0), z])), out);
+  const res = CORNERS.map(([x, z], i) => tilt(x, z) + (i === 0 ? 0.04 : 0) - (out.a * x + out.b * z + out.c));
+  for (const [i, s] of [[0, 1], [1, -1], [2, -1], [3, 1]]) closeTo(res[i], s * 0.01, 1e-12, `twist ${i}`);
+  // one point missing (none, or not three finite numbers): the plane through the three others
+  for (const gone of [undefined, null, [NaN, 0, 1], [0, Infinity, 1], [0, 0]]) {
+    const w = wheelsAt(CORNERS.map(([x, z]) => [x, tilt(x, z), z]));
+    w[2] = gone === undefined ? {} : { ground: gone };
+    w[0].ground[1] += 0.03; // the three left define the plane: the first point lies on it
+    groundPlane(w, out);
+    for (const p of [w[0], w[1], w[3]].map(x => x.ground)) closeTo(fromP(p, out), 0, 1e-12, `three points, ${gone}`);
+  }
+  // fewer than three, or along one line: none (the moment is then drawn as it is)
+  out.a = 7;
+  assert.equal(groundPlane(wheelsAt([[0, 0, 1], [1, 0, 0]]), out), null);
+  assert.equal(groundPlane(wheelsAt([[0, 0, 1], [1, NaN, 0], [2, 0, 0], [3, 0]]), out), null, 'two usable');
+  assert.equal(groundPlane(wheelsAt([[0, 0, 0], [0, 0.1, 1], [0, 0.2, 2], [0, 0.3, 3]]), out), null, 'along one line');
+  assert.equal(out.a, 7, 'not written');
+});
+
+test('drive round 97: a road that lies in the plane is drawn as it is; a bump of h on a level road is drawn at k h; on a tilted plane only the distance from it is multiplied', () => {
+  const k = 5;
+  // a road in a tilted plane: every point of its lines, cross lines, outer lines and outer ends stays (within rounding)
+  const P = { a: 0.07, b: -0.12, c: 0.03 }, on = (x, z) => [x, P.a * x + P.b * z + P.c, z];
+  const road = {
+    lines: [[on(0.8, -4), on(0.8, 0), on(0.8, 4)], [on(-0.8, -4), on(-0.8, 4)]], cross: [[on(0.8, 1), on(-0.8, 1)]],
+    kinds: null, outer: [[on(1.55, -4), on(1.55, 4)], [on(-1.55, -4)]], crossOuter: [[on(1.55, 1), on(-1.55, 1)]],
+  };
+  const before = JSON.parse(JSON.stringify(road));
+  bumpRoad(road, P, k);
+  for (const key of ['lines', 'cross', 'outer', 'crossOuter']) {
+    road[key].forEach((line, i) => line.forEach((p, j) => p.forEach((v, q) => closeTo(v, before[key][i][j][q], 1e-15, `${key} ${i} ${j}`))));
+  }
+  // a level road (the plane y = 0) with a bump of h 3 m ahead: drawn at k h, straight up, the level points as they were
+  const h = 0.04, level = { a: 0, b: 0, c: 0 };
+  const flat = { lines: [[[0.8, 0, 2], [0.8, h, 3], [0.8, 0, 4]], [[-0.8, 0, 3]]], cross: [[[0.8, h, 3], [-0.8, 0, 3]]] };
+  bumpRoad(flat, level, k);
+  assert.deepEqual(flat.lines[0], [[0.8, 0, 2], [0.8, k * h, 3], [0.8, 0, 4]]);
+  assert.deepEqual(flat.cross[0], [[0.8, k * h, 3], [-0.8, 0, 3]]);
+  // a tilted plane with a bump of h along its normal: k h from the plane, at the same foot on the plane
+  const n = [-P.a, 1, -P.b].map(v => v / Math.hypot(1, P.a, P.b)), foot = on(0.4, 2.5);
+  const p = foot.map((v, q) => v + h * n[q]);
+  closeTo(fromP(p, P), h, 1e-15, 'h before');
+  fromPlane(p, P, k);
+  closeTo(fromP(p, P), k * h, 1e-15, 'k h after');
+  p.forEach((v, q) => closeTo(v - k * h * n[q], foot[q], 1e-15, `the foot ${q}`));
+  // below the plane alike; k = 1 leaves everything
+  const below = foot.map((v, q) => v - h * n[q]);
+  fromPlane(below, P, k);
+  closeTo(fromP(below, P), -k * h, 1e-15, 'below');
+  const same = [0.3, 0.5, 1];
+  fromPlane(same, P, 1);
+  assert.deepEqual(same, [0.3, 0.5, 1]);
+});
+
+
+test('drive round 97: the plane\'s normal; the body at rest on the plane: its up along the normal, its ground in the plane, its origin over or under the moment\'s', () => {
+  for (const P of [{ a: 0, b: 0, c: 0 }, { a: 0, b: 0, c: 0.2 }, { a: 0.06, b: -0.09, c: 0.01 }, { a: -0.3, b: 0.2, c: -0.05 }]) {
+    const L = Math.hypot(1, P.a, P.b), n = planeNormal(P);
+    [-P.a / L, 1 / L, -P.b / L].forEach((v, q) => closeTo(n[q], v, 1e-15, `the normal ${q}`));
+    closeTo(Math.hypot(...n), 1, 1e-15, 'of length 1');
+    // along the normal from a point on the plane: that far from it
+    const foot = [0.4, P.a * 0.4 + P.b * 2.5 + P.c, 2.5];
+    closeTo(fromP(foot.map((v, q) => v + 0.03 * n[q]), P), 0.03, 1e-15, 'the distance along it');
+    const t = [0.05, P.c + 0.3, -0.1], rest = restPose(P, t);
+    // a rotation, made as replay.js makes one: the plane's own pitch and roll
+    const { pitch, roll } = anglesOf(rest.R);
+    rot(pitch, roll).forEach((r, i) => r.forEach((v, j) => closeTo(rest.R[i][j], v, 1e-15, 'rotation(pitch, roll)')));
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) closeTo(rest.R[i].reduce((s, v, q) => s + v * rest.R[j][q], 0), i === j ? 1 : 0, 1e-12, 'orthonormal');
+    // the body's up is the plane's normal
+    rest.R.map(row => row[1]).forEach((v, q) => closeTo(v, n[q], 1e-15, `up ${q}`));
+    // its origin on the plane, straight over or under the moment's; the body's ground (y = 0) lies in the plane
+    closeTo(rest.t[0], t[0], 0, 'x kept');
+    closeTo(rest.t[2], t[2], 0, 'z kept');
+    closeTo(fromP(rest.t, P), 0, 1e-15, 'on the plane');
+    for (const [x, z] of CORNERS) {
+      const p = [0, 1, 2].map(i => rest.R[i][0] * x + rest.R[i][2] * z + rest.t[i]);
+      closeTo(fromP(p, P), 0, 1e-15, `the ground under ${x}, ${z}`);
+    }
+    // the heading kept: the body's forward has no sideways part
+    closeTo(rest.R[0][2], 0, 0, 'forward stays in the x = 0 plane');
+    assert.notEqual(rest.t, t, 'a new origin, the moment\'s kept');
   }
 });

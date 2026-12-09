@@ -220,7 +220,10 @@ export class View3D {
     colours.spoke = colours.chassis; // the spokes are drawn like the rim circle
     colours.groundside = colours.ground; // the ground beside the tracks, fainter (KIND_ALPHA)
     if (!this.scene) return;
-    const segs = buildScene(this.scene);
+    // Bumps (scene.bumps, a replay only): every list of the car's points against the same list of the reference scene
+    const B = this.scene.bumps;
+    const bumped = (list, ref) => (B ? bumpSegs(list, ref(B.ref), B) : list);
+    const segs = bumped(buildScene(this.scene), buildScene);
     const lines = [];
     for (const s of segs) {
       if (s.kind === 'tyre' && !this.showTyres) continue;
@@ -228,11 +231,11 @@ export class View3D {
       const a = this.project(s.a, W, H), b = this.project(s.b, W, H);
       if (a && b) lines.push({ a, b, colour: colours[s.kind], alpha: KIND_ALPHA[s.kind], width: s.width ?? 1, depth: (a[2] + b[2]) / 2, dash: s.dash });
     }
-    for (const s of crewSegs(this.scene, this.showParts)) {
+    for (const s of bumped(crewSegs(this.scene, this.showParts), sc => crewSegs(sc, this.showParts))) {
       const a = this.project(s.a, W, H), b = this.project(s.b, W, H);
       if (a && b) lines.push({ a, b, colour: colours.crew, width: s.width ?? 1.4, depth: (a[2] + b[2]) / 2, dash: s.dash });
     }
-    if (this.showBoxes) for (const s of boxSegs(this.scene)) {
+    if (this.showBoxes) for (const s of bumped(boxSegs(this.scene), boxSegs)) {
       const a = this.project(s.a, W, H), b = this.project(s.b, W, H);
       if (a && b) lines.push({ a, b, colour: colours.box, width: 1.2, depth: (a[2] + b[2]) / 2, dash: [5, 4] });
     }
@@ -256,7 +259,7 @@ export class View3D {
     // background, so the lines behind it do not cut through it
     ctx.save();
     ctx.lineWidth = 1.2; ctx.lineJoin = 'round'; ctx.setLineDash([]);
-    for (const icon of partIcons(this.scene, this.showParts)) {
+    for (const icon of bumpIcons(partIcons(this.scene, this.showParts), B && partIcons(B.ref, this.showParts), B)) {
       const p = this.project(icon.at, W, H);
       if (!p) continue;
       const u = Math.min(16, Math.max(8, icon.size * scaleRef(W, H) / p[2] / 2));
@@ -679,6 +682,34 @@ export function layout(scene) {
 }
 
 /**
+ * Bumps (page.js drawMoment): scene.bumps = { k, n, ref }, ref the same scene with the car at rest on the plane under it
+ * and n that plane's unit normal. A point p of the scene, against the same point q of the reference: moved by
+ * (k - 1) ((p - q) · n) n, so what it moved against its rest on the plane is drawn k times. -> a new point.
+ */
+export function bumpPoint(p, q, k, n) {
+  const d = (k - 1) * ((p[0] - q[0]) * n[0] + (p[1] - q[1]) * n[1] + (p[2] - q[2]) * n[2]);
+  return [p[0] + d * n[0], p[1] + d * n[1], p[2] + d * n[2]];
+}
+
+/**
+ * Segments of the scene (`list`) against the same list built from the reference (`ref`), matched by order: each end by
+ * bumpPoint, the moment's own kind, width and dash kept (a stop is drawn in another colour while it is squashed, which
+ * the reference's need not be). The two are made by the same code from the same inputs but the car's place, so they
+ * match; a list that does not (another length, or another width at a place) is returned as it is, drawn unchanged. New
+ * segments; neither list is changed. The road and the arrows are the same in both, so they stay where they are.
+ */
+export function bumpSegs(list, ref, { k, n }) {
+  if (list.length !== ref.length || list.some((s, i) => s.width !== ref[i].width)) return list;
+  return list.map((s, i) => ({ ...s, a: bumpPoint(s.a, ref[i].a, k, n), b: bumpPoint(s.b, ref[i].b, k, n) }));
+}
+
+/** The parts' pictograms (partIcons) the same way, each at its box's centre; without bumps or not matching: as they are. */
+export function bumpIcons(icons, ref, bumps) {
+  if (!bumps || icons.length !== ref.length || icons.some((c, i) => c.kind !== ref[i].kind)) return icons;
+  return icons.map((c, i) => ({ ...c, at: bumpPoint(c.at, ref[i].at, bumps.k, bumps.n) }));
+}
+
+/**
  * The scene as line segments. Optional, for a moment of a recorded drive:
  *   scene.pose   { R, t }: every part of the car is placed by p -> R·p + t, from the car's frame at
  *                rest into the level frame. Then there is no ground grid, no ride-height marker,
@@ -724,6 +755,7 @@ export function layout(scene) {
  *                drawn in screen space by the view, after everything else, to the right of the car as drawn, at
  *                its middle height (pedalBars, from the projected corners of pedalCorners' box around the car).
  *                No segment of their own.
+ *   scene.bumps  { k, n, ref } | undefined: not used here; View3D.draw moves the car's points by it (bumpSegs).
  */
 export function buildScene(scene) {
   const { car, axles, pose } = scene;

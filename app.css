@@ -532,6 +532,7 @@ a.act{text-decoration:none}
 .viewctl .weld[hidden]{display:none}
 .viewctl #pedalwrap[hidden]{display:none}
 .viewctl #roadwrap[hidden]{display:none}
+.viewctl #bumpswrap[hidden]{display:none}
 .viewctl #dampbox[hidden]{display:none}
 .simtable .air{color:var(--accent-text)}
 /* the tyre's squash: a fixed place 7ch wide ("50.0 mm"), right-aligned, so the loads before it line up */

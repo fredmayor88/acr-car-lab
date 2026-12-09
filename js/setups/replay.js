@@ -446,6 +446,87 @@ export function buildReplay(cols, given) {
   return { duration, n, held, travel, centre, at };
 }
 
+// ------------------------------------------------------------------ Bumps ×k: the small shape drawn bigger
+//
+// page.js drawMoment, while the Bumps box is ticked: what differs from the flat plane under the car is drawn k times
+// bigger. The plane is the one that best fits the four ground points under the wheels (groundPlane), in the level frame
+// of the moment; a steady slope or bank lies in it and is drawn as it is.
+//  - The road (every point of what ground() gives): its distance from the plane times k, along the plane's normal
+//    (bumpRoad, fromPlane); distances along the plane do not change.
+//  - The car: nothing of it is solved again. Next to the moment's scene the page builds a reference scene (restPose):
+//    the same car with the same steering and wheel spin, every wheel at its rest travel, the body standing at rest on
+//    the plane. view3d.js bumpSegs then moves every drawn point of the car by k - 1 times its difference from the same
+//    point of the reference, along the plane's normal (planeNormal): what the car moved against its rest on the plane is
+//    drawn k times. The numbers (the table, the bars, the charts) never see any of it.
+
+/**
+ * The plane that best fits the wheels' ground points (least squares in height: y = a x + b z + c, level frame), into
+ * `out` ({ a, b, c }), which is returned. A wheel without a ground point of three finite numbers is left out; three
+ * points give the plane through them. Fewer than three usable points, or points along one line: null (the caller
+ * then draws the moment as it is). No allocation.
+ */
+export function groundPlane(wheels, out) {
+  let n = 0, sx = 0, sy = 0, sz = 0;
+  for (const w of wheels) {
+    const g = w?.ground;
+    if (!usable(g)) continue;
+    n++; sx += g[0]; sy += g[1]; sz += g[2];
+  }
+  if (n < 3) return null;
+  const mx = sx / n, my = sy / n, mz = sz / n;
+  let xx = 0, xz = 0, zz = 0, xy = 0, zy = 0;
+  for (const w of wheels) {
+    const g = w?.ground;
+    if (!usable(g)) continue;
+    const dx = g[0] - mx, dy = g[1] - my, dz = g[2] - mz;
+    xx += dx * dx; xz += dx * dz; zz += dz * dz; xy += dx * dy; zy += dz * dy;
+  }
+  const det = xx * zz - xz * xz;
+  if (!(det > 1e-9 * (xx + zz) * (xx + zz))) return null; // along one line: no plane
+  out.a = (xy * zz - zy * xz) / det;
+  out.b = (zy * xx - xy * xz) / det;
+  out.c = my - out.a * mx - out.b * mz;
+  return out;
+}
+
+const usable = g => !!g && Number.isFinite(g[0]) && Number.isFinite(g[1]) && Number.isFinite(g[2]);
+
+/** p ([x, y, z], level frame), in place: its distance from the plane P (groundPlane) times k, along the plane's normal. */
+export function fromPlane(p, P, k) {
+  const s = (k - 1) * (p[1] - P.a * p[0] - P.b * p[2] - P.c) / (1 + P.a * P.a + P.b * P.b);
+  p[0] -= s * P.a;
+  p[1] += s;
+  p[2] -= s * P.b;
+}
+
+/** Every point of a road (ground(): lines, cross, outer, crossOuter), in place, by fromPlane. */
+export function bumpRoad(road, P, k) {
+  bumpLines(road.lines, P, k);
+  bumpLines(road.cross, P, k);
+  bumpLines(road.outer, P, k);
+  bumpLines(road.crossOuter, P, k);
+}
+function bumpLines(lines, P, k) {
+  if (!lines) return;
+  for (let i = 0; i < lines.length; i++) for (let j = 0; j < lines[i].length; j++) fromPlane(lines[i][j], P, k);
+}
+
+/** The plane's unit normal, upwards: [-a, 1, -b] / its length. */
+export function planeNormal(P) {
+  const L = Math.sqrt(1 + P.a * P.a + P.b * P.b);
+  return [-P.a / L, 1 / L, -P.b / L];
+}
+
+/**
+ * The body standing at rest on the plane P, for a moment whose pose places its frame's origin at t: { R, t }, R as
+ * rotation() makes it with the plane's own pitch and roll (those that turn the body's up onto planeNormal), so the body's
+ * ground at rest lies in P with the moment's heading; its origin straight over or under t, on P.
+ */
+export function restPose(P, t) {
+  const L = Math.sqrt(1 + P.a * P.a + P.b * P.b);
+  return { R: rotation(Math.atan(P.b), Math.asin(-P.a / L)), t: [t[0], P.a * t[0] + P.b * t[2] + P.c, t[2]] };
+}
+
 // ------------------------------------------------------------------ the setup check
 
 /** The longest stretch of records under STILL_KMH lasting at least STILL_S: [first, last] or null. */
