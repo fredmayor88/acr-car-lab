@@ -58,13 +58,18 @@ const REGEX_WORDS = new Set(['return', 'typeof', 'case', 'do', 'else', 'in', 'of
 const STATEMENT_PARENS = new Set(['if', 'while', 'for', 'with']);
 
 /**
- * The keys one source file uses, in order, the places that break the wrapping rules, and `sites`:
- * how many calls tr( and tags tr` it read (each gave a key or a problem; siteMismatches compares that
- * number with a plain count of the text). -> { keys: [{ key, line }], problems: [string], sites }
+ * The keys one source file uses, in order, the places that break the wrapping rules, `sites`: how
+ * many calls tr( and tags tr` it read (each gave a key or a problem; siteMismatches compares that
+ * number with a plain count of the text), and `literals`: every other string and template literal
+ * of the code, a template as its pieces joined with {0}, {1}… as a key would be (the test for
+ * forgotten texts reads them). -> { keys: [{ key, line }], problems: [string], sites,
+ * literals: [{ text, line }] }
  */
 export function scanSource(src, file = '<source>') {
   const keys = [];
   const problems = [];
+  const literals = [];
+  const joined = pieces => pieces.reduce((all, p, n) => (n ? `${all}{${n - 1}}${p}` : p), '');
   const lineAt = at => src.slice(0, at).split('\n').length;
   const problem = (at, what) => problems.push(`${file}:${lineAt(at)}: ${what}`);
   const parens = [];   // per open `(`: whether it follows if/while/for/with
@@ -141,7 +146,7 @@ export function scanSource(src, file = '<source>') {
           + `{ or } inside \${…}; put it in a const first): \${${e}}`);
       }
     });
-    keys.push({ key: pieces.reduce((all, p, n) => (n ? `${all}{${n - 1}}${p}` : p), ''), line: lineAt(at) });
+    keys.push({ key: joined(pieces), line: lineAt(at) });
   };
 
   // tr(…): the first argument has to be one literal, followed by , or )
@@ -178,8 +183,16 @@ export function scanSource(src, file = '<source>') {
       if (/\s/.test(c)) { i++; continue; }
       if (c === '/' && src[i + 1] === '/') { const n = src.indexOf('\n', i); i = n < 0 ? src.length : n; continue; }
       if (c === '/' && src[i + 1] === '*') { const n = src.indexOf('*/', i + 2); i = n < 0 ? src.length : n + 2; continue; }
-      if (c === "'" || c === '"') { readString(); last = 'str'; word = ''; continue; }
-      if (c === '`') { readTemplate(); last = 'str'; word = ''; continue; }
+      if (c === "'" || c === '"') {
+        const at = i;
+        literals.push({ text: readString(), line: lineAt(at) });
+        last = 'str'; word = ''; continue;
+      }
+      if (c === '`') {
+        const at = i;
+        literals.push({ text: joined(readTemplate().pieces), line: lineAt(at) });
+        last = 'str'; word = ''; continue;
+      }
       if (c === '/') {
         if ((REGEX_AFTER.has(last) || REGEX_WORDS.has(word)) && skipRegex()) last = 're';
         else { i++; last = '/'; }
@@ -198,6 +211,9 @@ export function scanSource(src, file = '<source>') {
           const close = src.indexOf('}', i);
           const list = src.slice(i, close < 0 ? src.length : close);
           if (name === 'import' && /\btr\s+as\b/.test(list)) problem(at, 'tr is imported under another name');
+          if (name === 'import' && /\bas\s+tr\b/.test(list)) {
+            problem(at, 'something else is imported under the name tr, so its calls would be read as keys');
+          }
           i = close < 0 ? src.length : close + 1;
           last = 'word';
           word = '';
@@ -231,15 +247,16 @@ export function scanSource(src, file = '<source>') {
   }
 
   code(false);
-  return { keys, problems, sites };
+  return { keys, problems, sites, literals };
 }
 
 /**
  * A plain count, by regular expression over the raw text (comments and strings included), of the
- * calls tr( and tags tr` that are not preceded by a letter, a digit, _, $, . or #. It does not
- * depend on the tokenizer, so it catches the tokenizer misreading a file.
+ * calls tr( and tags tr` that are not preceded by a letter, a digit, _, $, . or #, with any white
+ * space between the name and its bracket, as the tokenizer allows. It does not depend on the
+ * tokenizer, so it catches the tokenizer misreading a file.
  */
-export const rawSites = src => (src.match(/(?<![\w$.#])tr[(`]/g) ?? []).length;
+export const rawSites = src => (src.match(/(?<![\w$.#])tr\s*[(`]/g) ?? []).length;
 
 /** Every file under js/ where the scanner's count of calls and tags differs from the plain count:
  *  "file: the scanner read N, the text holds M". A tr( in a comment or a string is reworded. */

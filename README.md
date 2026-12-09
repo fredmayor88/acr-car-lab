@@ -672,10 +672,11 @@ Rules for wrapping texts:
   it. Anything longer goes into a `const` first. The key scanner relies on this and the test
   fails when it is broken.
 - The name `tr` is only ever the function: imported by name from `js/i18n.js`, then called or
-  used as a tag. No module has another variable or function named `tr`, and no `tr` is passed
-  around (`.map(tr)`, `tr?.(…)`); the key scanner reports each.
-- In `js/`, `tr` directly followed by a bracket or a backtick is never written in a comment or a
-  string. The test counts those by plain text and compares the count with what the key scanner
+  used as a tag. No module has another variable or function named `tr`, nothing else is imported
+  under that name (`import { x as tr }`), and no `tr` is passed around (`.map(tr)`, `tr?.(…)`);
+  the key scanner reports each.
+- In `js/`, `tr` followed by a bracket or a backtick (white space between them included) is never
+  written in a comment or a string. The test counts those by plain text and compares the count with what the key scanner
   read, file by file, so a misread file cannot lose keys silently; a comment that needs the name
   says "tr" alone.
 - One key is one whole sentence or one whole label, never built from translated pieces. Where
@@ -683,6 +684,34 @@ Rules for wrapping texts:
   key with `<a>`…`</a>` around the linked words; `parts()` splits it for the page.
 - Values go in as `{0}`, `{1}`: `` tr`Length ${km} km` `` is the key `Length {0} km`, and
   `tr('Length {0} km', km)` is the same thing.
+- A sentence built from pieces becomes whole keys: never a translated word put into a sentence.
+  `` `Lower ${noun} by 100 rpm` `` is one key per noun (`Lower rev floor by 100 rpm`, `Lower rev
+  ceiling by 100 rpm`); a sentence with an optional part is one key per form, with the values
+  (counts, names) as `{0}`. A count written as a word (`two cars`) gets the word from a key of its
+  own (`two`), put in as a value.
+- Several sentences in a row are one key each, joined with `sentences()` from `js/i18n.js`: a
+  space between them, none after a sentence that ends in a wide character (Japanese puts no
+  space after 。).
+- A line of facts joined by `·` is not a sentence: each fact is its own key (`{0} speed`,
+  `rev limit {0} rpm`), with `{0}` where its figure goes, so a language can put it first or last.
+  Where English needs two forms (`1 gear set`, `3 gear sets`) there are two keys.
+- The one exception, for a fixed pattern of words from small closed sets that no list of whole
+  keys could cover: each word is a key, and each shape of the pattern is a key whose values are
+  those translated words. It is used only by the engine line (`engineText` in
+  `js/charts/powerTorque.js`) and the Final drive caption's rows sentence (`rowsSentence` in
+  `js/charts/finalDrive.js`), and says so where it is used. Never lower-case a translation: a
+  word English writes in lower case inside a sentence is a key of its own (`front diff`).
+- A text translated at the top of a module is translated once, when the page loads, which is
+  right on the page. A text that a test checks with a table put in force (`_useTable`) is built
+  when it is asked for: in a function, or a getter (`SURFACES[i].label`).
+- A width estimated from a text's length (SVG labels and readout boxes, before they are drawn)
+  counts a character above U+2E7F as two (`charUnits()` in `js/svg.js`): Japanese characters are
+  about twice as wide as Latin ones. A font stack written in JavaScript gets the same Japanese
+  fonts as `app.css` (`"Hiragino Sans","Yu Gothic UI","Meiryo"` before `sans-serif`).
+- `test/i18n.test.js` walks `js/app.js` and every module it imports (not `js/setups/`) and fails
+  on any string or template of two or more English words outside `tr`, unless it is on the test's
+  short list of literals that are not visitor text (CSS classes, the game's setting names, errors
+  and console messages), each with its reason.
 - Stay English, never wrapped: names of cars, stages, tyre compounds, the game's setting names and
   the names of its default setups (they come from the data, and players see them in English in
   the game), units (`km/h`, `rpm`, `Nm`, `hp`, `kg`, `mm`, `°`), `ACR Car Lab`,
@@ -721,6 +750,7 @@ Adding a language:
 | `js/setups/sharelink.js` | The Setups tab's Share setup link: writing and reading a link that holds a setup, and the table of the settings' keys in it, which only grows. Pure. |
 | `js/hover.js` | When a mouse, pen or finger draws or clears a chart readout. Pure. |
 | `js/barSummary.js` | The collapsed bar's one-line summary. Pure. |
+| `js/subtitle.js` | The two lines of facts under a car's name on its gearing page, each fact a key with its figure. Pure. |
 | `js/settingsText.js` | The Copy settings text. Pure. |
 | `js/footer.js` | The footer's notes and links. Pure. |
 | `js/sitefooter.js` | `<site-footer>`: the line that closes every page, from `footer.js`, and the language switcher at its right end. Every page holds only the tag. |

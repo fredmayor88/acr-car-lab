@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative, sep } from 'node:path';
-import { LANGS, LOAD_TIMEOUT, STORAGE_KEY, _useTable, boot, lang, parts, pickLang, setLang, tr, translatePage,
-  withoutLang } from '../js/i18n.js';
+import { LANGS, LOAD_TIMEOUT, STORAGE_KEY, _useTable, boot, isWide, lang, parts, pickLang, sentences, setLang, tr,
+  translatePage, withoutLang } from '../js/i18n.js';
 import { buildLangSwitcher } from '../js/sitefooter.js';
 import { KEEP, ROOT, checkEntries, duplicateKeys, formatEntries, jsFiles, langFiles, main, pageTexts,
   rawSites, scanSource, siteMismatches, sourceProblems, usedKeys } from '../tools/langKeys.mjs';
@@ -780,3 +780,320 @@ test('the frame and the home page go through the language file', () => {
   }
   assert.ok([...used].some(k => k.startsWith('New: every car now has a Setups tab.')));
 });
+
+// --- the scanner's plain count and imports (round 86) ------------------------------------------------
+
+test('scanner: white space between tr and its bracket is a call, for the plain count as for the tokenizer', () => {
+  const src = "tr ('Spaced');\ntr\n('Broken');\ntr `Tag ${x}`;\n";
+  assert.deepEqual(keysOf(src), ['Spaced', 'Broken', 'Tag {0}']);
+  assert.equal(scanSource(src).sites, 3);
+  assert.equal(rawSites(src), 3);
+  const dir = mkdtempSync(join(tmpdir(), 'langkeys-'));
+  mkdirSync(join(dir, 'js'));
+  writeFileSync(join(dir, 'js', 'a.js'), src);
+  assert.deepEqual(siteMismatches(dir), []);
+  // one spaced call and one the tokenizer does not read (in a comment) no longer balance out
+  writeFileSync(join(dir, 'js', 'a.js'), "tr ('One');\n// tr('Two')\n");
+  assert.deepEqual(siteMismatches(dir), ['js/a.js: the scanner read 1 calls and tags, the text holds 2']);
+});
+
+test('scanner: something else imported under the name tr is reported', () => {
+  assert.match(problemsOf("import { say as tr } from './y.js';\ntr('a');")[0],
+    /^x\.js:1: something else is imported under the name tr/);
+  assert.equal(problemsOf("import { a, b as tr, c } from './y.js';").length, 1);
+  assert.deepEqual(problemsOf("import { tr } from './i18n.js';\nimport { tray as t2, astr } from './y.js';"), []);
+});
+
+// --- joining sentences, and widths -------------------------------------------------------------------
+
+test('sentences: a space between English sentences, none after a wide character, empty ones left out', () => {
+  assert.equal(sentences('One.', 'Two.'), 'One. Two.');
+  assert.equal(sentences('', 'One.', null, 'Two.', ''), 'One. Two.');
+  assert.equal(sentences('一。', '二。'), '一。二。');
+  assert.equal(sentences('一）', 'Two.'), '一）Two.');
+  assert.equal(sentences('One.'), 'One.');
+  assert.equal(sentences(), '');
+  assert.ok(isWide('日') && isWide('。') && isWide('（') && !isWide('a') && !isWide('·') && !isWide('—'));
+});
+
+test('the width estimates count a Japanese character as two Latin ones', async () => {
+  const { charUnits, tipWidth } = await import('../js/svg.js');
+  const { floorValueX } = await import('../js/charts/shiftPoints.js');
+  assert.equal(charUnits('abc'), 3);
+  assert.equal(charUnits('日本語'), 6);
+  assert.equal(charUnits('3速 · 6200 rpm'), 14);
+  assert.equal(charUnits(42), 2);
+  assert.equal(tipWidth(['日本語']), tipWidth(['abcdef']));
+  assert.equal(tipWidth(['日本語', 'abc']), 6 * 6.4 + 22);
+  // a label is kept off the plot edge by its estimated width: two wide characters need 4 widths
+  assert.equal(floorValueX(132 + 12 + 4 * 6.4, '日本', 132), 132 + 4 * 6.4);
+  assert.equal(floorValueX(132 + 12 + 3 * 6.4, '日本', 132), null);
+});
+
+// --- the Gearing tab's hard cases, with a made-up table ----------------------------------------------
+
+const GEARING = {
+  'Rev floor': 'FLOOR', 'Lower rev floor by 100 rpm': 'FLOOR DOWN 100 rpm', 'Raise rev floor by 100 rpm': 'FLOOR UP 100 rpm',
+  'Rev ceiling': 'CEILING', 'Lower rev ceiling by 100 rpm': 'CEILING DOWN 100 rpm',
+  'Raise rev ceiling by 100 rpm': 'CEILING UP 100 rpm',
+  'A loaded tyre rolls on a smaller radius than the stored one. This factor was fitted against measured in-game top speeds, and is applied to every car and surface. Edit it and every chart redraws.': '係数。',
+  'A loaded tyre rolls on a smaller radius than the stored one. This factor was fitted against measured in-game top speeds on {0} car ({1}), and is applied to every car and surface. Edit it and every chart redraws.': '{0}台（{1}）の係数。',
+  'A loaded tyre rolls on a smaller radius than the stored one. This factor was fitted against measured in-game top speeds on {0} cars ({1}), and is applied to every car and surface. Edit it and every chart redraws.': '{0}台たち（{1}）の係数。',
+  one: '1', two: '2', ten: '10',
+  'Measured in game with telemetry.': '計測済み。', 'If your limiter differs, edit it here.': '編集できます。',
+  'Read from the ACR {0} game files.': 'ACR {0}から。', 'Generated {0}.': '{0}生成。',
+  '{0} speed': '{0}段', '{0} gear set': 'セット{0}つ', '{0} gear sets': 'セット{0}種',
+  'rev limit {0} rpm': 'リミット {0} rpm', 'engine {0}': 'エンジン {0}', 'peak power {0}': '出力 {0}',
+  'peak torque {0}': 'トルク {0}', '{0} hp at {1} rpm': '{0} hp／{1} rpm', '{0} Nm at {1} rpm': '{0} Nm／{1} rpm',
+  'inline-4': '直4', 'inline-5': '直5', V6: 'V6型', turbo: 'ターボ', 'supercharger and turbo': 'SC＋ターボ', 'mid-mounted': 'ミッド',
+  'front-mounted': 'フロント', '{0}, {1}': '{0}・{1}', '{0} {1}': '{0}{1}', '{0} {1}, {2}': '{0}{1}・{2}',
+  '{0}, {1}, {2}': '{0}・{1}・{2}',
+  'Gear set: {0} ({1}-speed)': 'セット：{0}（{1}段）', 'Gears: {0}': 'ギア：{0}', 'Dry tarmac': 'ドライ',
+  'Top speed per gear ({0}, {1} rpm): {2} km/h': '最高速（{0}、{1} rpm）：{2} km/h',
+  'Rolling radius factor: {0}': '係数：{0}', 'Final drive: fixed': 'ファイナル：固定',
+  'front diff': 'Fデフ', 'rear diff': 'Rデフ', 'centre diff': 'Cデフ', 'Front diff': 'FRONT', '{0} and {1}': '{0}と{1}',
+  'Rows are {0} on the same ratio, with {1} as selected.': '行は{0}が同じ比、{1}はそのまま。',
+  '100% is the shortest.': '100%が最短。', 'Speed is top gear of {0} at the rev limit.': '{0}のトップ。',
+  'Click a row to use that final drive.': 'クリックで選択。',
+  '<a>{0} changelog</a>: what changed in this car’s data with each game release.': '<a>{0}の履歴</a>：変更点。',
+};
+const withGearing = fn => async () => {
+  _useTable('xx', GEARING);
+  try { await fn(); } finally { _useTable(null); }
+};
+const loadCar = slug => JSON.parse(read(`data/${slug}.json`));
+
+test('the − and + names of the rev floor and ceiling are whole keys, never built from a noun', withGearing(async () => {
+  const { rpmControlNames } = await import('../js/state.js');
+  assert.deepEqual(rpmControlNames('floor'), { label: 'FLOOR', lower: 'FLOOR DOWN 100 rpm', raise: 'FLOOR UP 100 rpm' });
+  assert.deepEqual(rpmControlNames('ceil'), { label: 'CEILING', lower: 'CEILING DOWN 100 rpm', raise: 'CEILING UP 100 rpm' });
+}));
+
+test('factorNote: one key without cars, one for one car, one for several, the count a word of its own', withGearing(async () => {
+  const { factorNote } = await import('../js/footer.js');
+  assert.equal(factorNote({}), '係数。');
+  assert.equal(factorNote({ fit: { cars: ['A'] } }), '1台（A）の係数。');
+  assert.equal(factorNote({ fit: { cars: ['A', 'B'] } }), '2台たち（A, B）の係数。');
+  assert.equal(factorNote({ fit: { cars: [...'ABCDEFGHIJ'] } }), `10台たち（${[...'ABCDEFGHIJ'].join(', ')}）の係数。`);
+  // past the words: the number itself
+  assert.equal(factorNote({ fit: { cars: [...'ABCDEFGHIJK'] } }), `11台たち（${[...'ABCDEFGHIJK'].join(', ')}）の係数。`);
+}));
+
+test('revLimitNote and dataLine: each sentence a key, joined without a space after a Japanese one', withGearing(async () => {
+  const { dataLine, revLimitNote } = await import('../js/footer.js');
+  assert.equal(revLimitNote('measured'), '計測済み。編集できます。');
+  assert.equal(revLimitNote('nobody-knows'), '編集できます。');
+  assert.equal(revLimitNote('toString'), '編集できます。');
+  assert.equal(dataLine({ game_version: '0.7', generated: '2026-11-27' }), 'ACR 0.7から。2026-11-27生成。');
+}));
+
+test('the line under the name: each fact a key, the figure where its {0} is; one gear set and several', withGearing(async () => {
+  const { subtitleFacts, subtitleText } = await import('../js/subtitle.js');
+  const audi = loadCar('audi-quattro-gr4-1981');
+  const one = { ...audi, gear_sets: audi.gear_sets.slice(0, 1) };
+  const [first, second] = subtitleFacts(one, 'hp');
+  assert.equal(subtitleText(first), `${one.gear_sets[0].gears.length}段 · セット1つ · リミット ${audi.engine.redline} rpm`);
+  const many = subtitleFacts(audi, 'hp')[0];
+  assert.match(subtitleText(many), new RegExp(`^\\d+(–\\d+)?段 · セット${audi.gear_sets.length}種 · リミット `));
+  assert.ok(audi.gear_sets.length > 1);
+  assert.match(subtitleText(second), /^エンジン \d\.\d L 直5ターボ・フロント · 出力 \d+ hp／\d+ rpm · トルク \d+ Nm／\d+ rpm/);
+}));
+
+test('engineText: the words and the pattern that joins them are both translated, for every shape', withGearing(async () => {
+  const { engineText } = await import('../js/charts/powerTorque.js');
+  const shapes = [
+    [{ type: 'V6', displacementCc: 2418, induction: 'Natural' }, '2.4 L V6型'],
+    [{ type: 'V6', displacementCc: 2418, induction: 'Natural', position: 'mid' }, '2.4 L V6型・ミッド'],
+    [{ type: 'Inline4', displacementCc: 1998, induction: 'Turbo' }, '2.0 L 直4ターボ'],
+    [{ type: 'Inline4', displacementCc: 1998, induction: 'Turbo', position: 'front' }, '2.0 L 直4ターボ・フロント'],
+    [{ type: 'Inline4', displacementCc: 1759, induction: 'Volumetric&Turbo' }, '1.8 L 直4・SC＋ターボ'],
+    [{ type: 'Inline4', displacementCc: 1759, induction: 'Volumetric&Turbo', position: 'mid' }, '1.8 L 直4・SC＋ターボ・ミッド'],
+    [{ induction: 'Turbo' }, 'ターボ'],
+    [{ induction: 'Turbo', position: 'mid' }, 'ターボ・ミッド'],
+    [{ induction: 'Volumetric&Turbo' }, 'SC＋ターボ'],
+    [{ induction: 'Volumetric&Turbo', position: 'front' }, 'SC＋ターボ・フロント'],
+    [{ position: 'mid' }, 'ミッド'],
+    [{ displacementCc: 2418 }, '2.4 L'],
+    [{}, ''],
+    // what it has no words for, as the game spells it: a type in place, an induction after a comma
+    [{ type: 'W12', displacementCc: 2418, induction: 'Electric', position: 'mid' }, '2.4 L W12・Electric・ミッド'],
+    [{ type: 'V6', induction: 'Electric' }, 'V6型・Electric'],
+    [{ induction: 'Electric' }, 'Electric'],
+    [{ type: 'V6', position: 'Front' }, 'V6型'],
+  ];
+  for (const [layout, want] of shapes) assert.equal(engineText(layout), want, JSON.stringify(layout));
+}));
+
+test('Copy settings: every line of the clipboard text in the language in force', withGearing(async () => {
+  const { settingsText } = await import('../js/settingsText.js');
+  const { defaultState } = await import('../js/state.js');
+  const car = loadCar('lancia-stratos');
+  const state = { ...defaultState(car), k: 0.97 };
+  const english = (() => { _useTable(null); try { return settingsText(car, state).split('\n'); } finally { _useTable('xx', GEARING); } })();
+  const lines = settingsText(car, state).split('\n');
+  assert.deepEqual(lines, [
+    'Lancia Stratos HF 1976',
+    'セット：Gear set 1（5段）',
+    english[2], // Primary Gear: the game's own name
+    english[3], // Differential Ratio Rear: the game's own name
+    'ギア：42//15 · 39//19 · 34//21 · 33//25 · 30//26',
+    english[5].replace(/^Top speed per gear \(Dry tarmac, (\d+) rpm\): (.*) km\/h$/, '最高速（ドライ、$1 rpm）：$2 km/h'),
+    '係数：0.97',
+  ]);
+  assert.match(english[2], /^Primary Gear: /);
+  assert.match(english[3], /^Differential Ratio Rear: /);
+  assert.notEqual(lines[5], english[5]);
+  // a car with a fixed final drive
+  const fixed = loadCar('hyundai-i20-rally2-2021');
+  assert.ok(settingsText(fixed, defaultState(fixed)).split('\n').includes('ファイナル：固定'));
+}));
+
+test('the Final drive caption: each sentence a key, the settings named in the language in force', withGearing(async () => {
+  const { caption } = await import('../js/charts/finalDrive.js');
+  const { defaultState } = await import('../js/state.js');
+  const car = loadCar('peugeot-206-wrc-1999');
+  const step = car.final_drive.settings.find(s => s.key === 'cdr').stock;
+  assert.equal(caption(car, defaultState(car)),
+    `行はFデフとRデフが同じ比、Cデフ ${step}はそのまま。100%が最短。gear set 1のトップ。クリックで選択。`);
+}));
+
+test('the changelog line and the names of the surfaces are read in the language in force', withGearing(async () => {
+  const { CHANGELOG } = await import('../js/footer.js');
+  const { SURFACES } = await import('../js/gearing.js');
+  assert.deepEqual(parts(CHANGELOG.text('Mini')), ['', 'Miniの履歴', '：変更点。']);
+  assert.equal(SURFACES.find(s => s.key === 'Tarmac_Dry').label, 'ドライ');
+  assert.equal(SURFACES.find(s => s.key === 'Gravel').label, 'Gravel', 'no translation: the English');
+}));
+
+// --- the net for texts forgotten on the Gearing tab ----------------------------------------------------
+
+/**
+ * Literals of the Gearing tab's modules that are not visitor text, each with why. A text a visitor
+ * reads goes through tr instead of onto this list.
+ */
+const NOT_VISITOR_TEXT = new Map([
+  ['cap borrowed', 'CSS class names'],
+  ['cap formula', 'CSS class names'],
+  ['cap axlewarn', 'CSS class names'],
+  ['unitbox ratiobox', 'CSS class names'],
+  ['ctl fdreadbox', 'CSS class names'],
+  ['rowlbl hit', 'CSS class names'],
+  ['Primary Gear', "game's setting name"],
+  ['Primary Gear × ', "game's setting name"],
+  ['Primary Gear: {0}', "game's setting name"],
+  ['Differential Ratio Front', "game's setting name"],
+  ['Differential Ratio Rear', "game's setting name"],
+  ['Center Differential Ratio', "game's setting name"],
+  ['Center Ratio to Front', "game's setting name"],
+  ['Center Ratio to Rear', "game's setting name"],
+  ['{0}: a final-drive combo is required for this car ', 'thrown programming error'],
+  ['(fixed_final_drive is null, so there is no ratio below the gearbox without one)', 'thrown programming error'],
+  ['no answer in {0} ms', 'console warning text'],
+  ['lang/{0}.json did not load, so the page stays in English:', 'console warning text'],
+  ['The page language could not be set up, so the page stays in English:', 'console warning text'],
+]);
+
+/** js/app.js and every module it imports, by following the import statements; js/setups/ is left out. */
+function gearingModules() {
+  const seen = new Set();
+  const todo = ['js/app.js'];
+  while (todo.length) {
+    const file = todo.shift();
+    if (seen.has(file)) continue;
+    seen.add(file);
+    for (const m of read(file).matchAll(/^\s*(?:import|export)\s+(?:[^'";]*?\s+from\s+)?'(\.[^']+)'/gm)) {
+      const path = new URL(m[1], `file:///root/${file}`).pathname.slice('/root/'.length);
+      if (!path.startsWith('js/setups/')) todo.push(path);
+    }
+  }
+  return [...seen].sort();
+}
+
+// two English words: a capital letter or a lower-case word, a space, another word (a word joined to
+// another by - or /, as in front-mounted or km/h, is not one on its own); markup (an HTML
+// or SVG tag, also one cut off at the literal's end) is not text and is taken out first
+const ENGLISH = /(?<![\w/-])[A-Za-z][a-z]* +[A-Za-z][a-z]*(?![\w/-])/;
+const notMarkup = text => text.replace(/<[^>]*(?:>|$)/g, ' ');
+
+test('the Gearing tab: no string or template of English words outside tr, but the listed ones', () => {
+  const files = gearingModules();
+  // the walk reaches the page's modules and stops at the Setups tab
+  for (const f of ['js/app.js', 'js/footer.js', 'js/gearing.js', 'js/gearSync.js', 'js/settingsText.js',
+    'js/barSummary.js', 'js/hover.js', 'js/svg.js', 'js/state.js', 'js/subtitle.js', 'js/charts/finalDrive.js',
+    'js/charts/ladder.js', 'js/charts/powerTorque.js', 'js/charts/shiftPoints.js', 'js/charts/speedRevs.js']) {
+    assert.ok(files.includes(f), f);
+  }
+  assert.ok(!files.some(f => f.startsWith('js/setups/')));
+  const found = [];
+  const listed = new Set();
+  for (const f of files) {
+    for (const { text, line } of scanSource(read(f), f).literals) {
+      if (!ENGLISH.test(notMarkup(text))) continue;
+      if (NOT_VISITOR_TEXT.has(text)) listed.add(text);
+      else found.push(`${f}:${line}: ${JSON.stringify(text)}`);
+    }
+  }
+  assert.deepEqual(found, [], 'wrap these in tr, or list them with the reason they are not visitor text');
+  // every entry on the list is still in the code, and has a three-word reason
+  assert.deepEqual([...NOT_VISITOR_TEXT.keys()].filter(k => !listed.has(k)), []);
+  for (const reason of NOT_VISITOR_TEXT.values()) assert.equal(reason.split(' ').length, 3, reason);
+});
+
+test('the net: a forgotten text is found, a wrapped one and markup are not', () => {
+  const lits = src => scanSource(src).literals.map(l => l.text).filter(t => ENGLISH.test(notMarkup(t)));
+  assert.deepEqual(lits("h('p', {}, 'Rev limit'); h('p', {}, tr('Known limits'));"), ['Rev limit']);
+  assert.deepEqual(lits("x = `${n} gear sets`; y = tr`${n} gear sets`; z = `${tr('a b')} c`;"), ['{0} gear sets']);
+  assert.deepEqual(lits("tr('A {0}', cond ? 'two words' : 'x')"), ['two words']);
+  assert.deepEqual(lits("s = '<svg class=\"flag\" viewBox=\"0\" '; t = '<rect width=\"6\"/>'; u = 'a-b c-d'; v = 'km/h rpm'"), []);
+  assert.deepEqual(lits("c = 'Primary Gear'"), ['Primary Gear']);
+});
+
+test('Shift points sizes its readout and chips, and Final drive its rows, by the width estimate', withGearing(async () => {
+  _useTable('xx', { ...GEARING, 'gear {0}': '{0}速', '↑ upshift': '↑ シフトアップ', '↓ downshift': '↓ シフトダウン',
+    'over limit': 'リミット超過', selected: '選択中', 'final drive {0}': 'ファイナルギア {0}',
+    'with primary gear {0}': 'プライマリーギア込み {0}' });
+  const { charUnits } = await import('../js/svg.js');
+  const shiftPoints = await import('../js/charts/shiftPoints.js');
+  const finalDrive = await import('../js/charts/finalDrive.js');
+  const { defaultState, setRatio } = await import('../js/state.js');
+  const make = tag => ({
+    tag, attrs: {}, style: {}, children: [], textContent: '',
+    setAttribute(k, v) { this.attrs[k] = String(v); },
+    appendChild(n) { this.children.push(n); return n; },
+    removeChild(n) { this.children.splice(this.children.indexOf(n), 1); return n; },
+    addEventListener() {},
+    get firstChild() { return this.children[0] ?? null; },
+  });
+  globalThis.document = { createElementNS: (_, tag) => make(tag) };
+  try {
+    const stratos = loadCar('lancia-stratos');
+    const svg = make('svg');
+    // third gear at a speed where the downshift is over the limit: a readout and two chips
+    shiftPoints.render(svg, stratos, defaultState(stratos), { gear: 2, speed: 150 });
+    const kids = svg.children;
+    const boxed = kids.filter((n, i) => n.tag === 'text' && kids[i - 1]?.tag === 'rect');
+    assert.equal(boxed.length, 3);
+    for (const t of boxed) {
+      const rect = kids[kids.indexOf(t) - 1];
+      const pad = /km\/h/.test(t.textContent) ? 24 : 18;
+      assert.equal(Number(rect.attrs.width), charUnits(t.textContent) * 6.4 + pad, t.textContent);
+    }
+    assert.ok(boxed.some(t => t.textContent.includes('3速')) && boxed.some(t => t.textContent.includes('リミット超過')),
+      boxed.map(t => t.textContent).join(' | '));
+
+    // the 206 on its longest row, so the selected row's note follows the longest bar
+    const p206 = loadCar('peugeot-206-wrc-1999');
+    let state = defaultState(p206);
+    for (const key of p206.final_drive.rows) {
+      const steps = p206.final_drive.settings.find(s => s.key === key).steps;
+      state = setRatio(p206, state, key, steps.length - 1);
+    }
+    const fd = make('svg');
+    finalDrive.render(fd, p206, state, () => {});
+    const rows = fd.children.filter(n => n.tag === 'text' && /km\/h/.test(n.textContent));
+    assert.ok(rows.some(t => t.textContent.includes('選択中 · ファイナルギア')));
+    for (const t of rows) assert.ok(Number(t.attrs.x) + charUnits(t.textContent) * 6.4 <= 1086, t.textContent);
+  } finally {
+    delete globalThis.document;
+  }
+}));
