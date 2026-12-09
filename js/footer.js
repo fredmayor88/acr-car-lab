@@ -1,6 +1,6 @@
 // Footer copy. Pure: the page wiring in app.js puts it on the page.
 
-import { t } from './i18n.js';
+import { tr } from './i18n.js';
 
 /** The source of the numbers, from data/index.json. Missing parts are left out. */
 export function dataLine(index) {
@@ -49,7 +49,7 @@ export function factorNote(index) {
  *  between <a> and </a> become the link (parts() splits it). The channel by its id, which
  *  survives a handle rename. */
 export const PROMO = Object.freeze({
-  text: t('If this tool helps you, <a>subscribing to my YouTube channel</a> helps me a lot.'),
+  text: tr('If this tool helps you, <a>subscribing to my YouTube channel</a> helps me a lot.'),
   href: 'https://www.youtube.com/channel/UCW7Z1cTgb_oHxie7mMS-EnQ',
 });
 
@@ -65,12 +65,12 @@ export const CHANGELOG = Object.freeze({
  *  (sitefooter.js finds it from its own URL). Each car's own changes are CHANGELOG above. */
 export const SITE_CHANGELOG = Object.freeze({
   before: ' · ',
-  link: t('Changelog'),
+  link: tr('Changelog'),
 });
 
 /** Closes the promo line: where to report a wrong number or ask for something. */
 export const ISSUES = Object.freeze({
   before: ' · ',
-  link: t('Issues and feedback'),
+  link: tr('Issues and feedback'),
   href: 'https://github.com/fredmayor88/acr-car-lab/issues',
 });

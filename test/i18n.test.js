@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
-import { LANGS, STORAGE_KEY, _useTable, lang, parts, pickLang, setLang, t, translatePage, withoutLang }
+import { LANGS, STORAGE_KEY, _useTable, lang, parts, pickLang, setLang, tr, translatePage, withoutLang }
   from '../js/i18n.js';
 import { buildLangSwitcher } from '../js/sitefooter.js';
 import { KEEP, ROOT, checkEntries, formatEntries, jsFiles, langFiles, pageTexts, scanSource, sourceProblems,
@@ -43,14 +43,14 @@ test('withoutLang takes only lang out of the query, every other parameter as it 
   assert.equal(withoutLang(''), '');
 });
 
-test('in Node the language is English and t gives back its argument', () => {
+test('in Node the language is English and tr gives back its argument', () => {
   assert.equal(lang, 'en');
-  assert.equal(t('Loading…'), 'Loading…');
+  assert.equal(tr('Loading…'), 'Loading…');
   const km = 12;
-  assert.equal(t`Length ${km} km`, 'Length 12 km');
+  assert.equal(tr`Length ${km} km`, 'Length 12 km');
 });
 
-// --- t, parts, translatePage, with a made-up table -----------------------------------------------
+// --- tr, parts, translatePage, with a made-up table -----------------------------------------------
 
 const TABLE = {
   'Loading…': 'LOADING',
@@ -73,32 +73,32 @@ const withTable = fn => () => {
   try { fn(); } finally { _useTable(null); }
 };
 
-test('t as a function: found, not found (the English back), values put in in order', withTable(() => {
-  assert.equal(t('Loading…'), 'LOADING');
-  assert.equal(t('Not in the table'), 'Not in the table');
-  assert.equal(t('Length {0} km', 12), 'KM 12 LONG');
-  assert.equal(t('{0} of {1}', 'a', 'b'), 'b HAS a');
-  assert.equal(t('{0} and {0}', 'x'), 'x AND AGAIN x');
-  assert.equal(t('Length {0} km'), 'KM {0} LONG', 'no value given: the {0} stays as written');
-  assert.equal(t('Not here {0}'), 'Not here {0}');
-  assert.equal(t('{0} of {1}', 'a'), '{1} HAS a', 'a value missing: its {1} stays as written');
-  assert.equal(t('Empty'), 'Empty', 'an empty translation counts as none');
+test('tr as a function: found, not found (the English back), values put in in order', withTable(() => {
+  assert.equal(tr('Loading…'), 'LOADING');
+  assert.equal(tr('Not in the table'), 'Not in the table');
+  assert.equal(tr('Length {0} km', 12), 'KM 12 LONG');
+  assert.equal(tr('{0} of {1}', 'a', 'b'), 'b HAS a');
+  assert.equal(tr('{0} and {0}', 'x'), 'x AND AGAIN x');
+  assert.equal(tr('Length {0} km'), 'KM {0} LONG', 'no value given: the {0} stays as written');
+  assert.equal(tr('Not here {0}'), 'Not here {0}');
+  assert.equal(tr('{0} of {1}', 'a'), '{1} HAS a', 'a value missing: its {1} stays as written');
+  assert.equal(tr('Empty'), 'Empty', 'an empty translation counts as none');
 }));
 
-test('t as a template tag: the key has {0}, {1}…, then the values are put in', withTable(() => {
+test('tr as a template tag: the key has {0}, {1}…, then the values are put in', withTable(() => {
   const km = 7.5;
   const a = 'one', b = 'two';
-  assert.equal(t`Length ${km} km`, 'KM 7.5 LONG');
-  assert.equal(t`${a} of ${b}`, 'two HAS one');
-  assert.equal(t`Not ${a} here`, 'Not one here');
+  assert.equal(tr`Length ${km} km`, 'KM 7.5 LONG');
+  assert.equal(tr`${a} of ${b}`, 'two HAS one');
+  assert.equal(tr`Not ${a} here`, 'Not one here');
   // the value is put in as it is, never read as a placeholder itself
-  assert.equal(t('{0} of {1}', '{1}', 'b'), 'b HAS {1}');
+  assert.equal(tr('{0} of {1}', '{1}', 'b'), 'b HAS {1}');
 }));
 
 test('parts: the text around the marked words, and one piece with no markers', withTable(() => {
   assert.deepEqual(parts('If this tool helps you, <a>subscribing to my YouTube channel</a> helps me a lot.'),
     ['If this tool helps you, ', 'subscribing to my YouTube channel', ' helps me a lot.']);
-  assert.deepEqual(parts(t('Hello <a>world</a>.')), ['HOLA ', 'MUNDO', '.']);
+  assert.deepEqual(parts(tr('Hello <a>world</a>.')), ['HOLA ', 'MUNDO', '.']);
   assert.deepEqual(parts('No link here.'), ['No link here.']);
   assert.deepEqual(parts('<a>All</a>'), ['', 'All', '']);
 }));
@@ -175,51 +175,51 @@ test('translatePage does nothing while English is in force', () => {
 const keysOf = src => scanSource(src).keys.map(k => k.key);
 const problemsOf = src => scanSource(src, 'x.js').problems;
 
-test('scanner: t(\'…\') and t`…` with values, in source order', () => {
-  assert.deepEqual(keysOf("const a = t('Loading…');\nconst b = t(\"Dark\");"), ['Loading…', 'Dark']);
-  assert.deepEqual(keysOf('const s = t`Length ${km} km at ${car.speed.toFixed(1)} km/h`;'),
+test('scanner: tr(\'…\') and tr`…` with values, in source order', () => {
+  assert.deepEqual(keysOf("const a = tr('Loading…');\nconst b = tr(\"Dark\");"), ['Loading…', 'Dark']);
+  assert.deepEqual(keysOf('const s = tr`Length ${km} km at ${car.speed.toFixed(1)} km/h`;'),
     ['Length {0} km at {1} km/h']);
-  assert.deepEqual(keysOf("t('{0} of {1}', a, b); t(`No values`)"), ['{0} of {1}', 'No values']);
-  assert.deepEqual(keysOf("h('p', {}, `${t('Inside')} and ${x}`)"), ['Inside']);
-  assert.deepEqual(keysOf("parts(t('Hello <a>world</a>.'))"), ['Hello <a>world</a>.']);
-  assert.deepEqual(scanSource("\n\nt('Third line')").keys, [{ key: 'Third line', line: 3 }]);
+  assert.deepEqual(keysOf("tr('{0} of {1}', a, b); tr(`No values`)"), ['{0} of {1}', 'No values']);
+  assert.deepEqual(keysOf("h('p', {}, `${tr('Inside')} and ${x}`)"), ['Inside']);
+  assert.deepEqual(keysOf("parts(tr('Hello <a>world</a>.'))"), ['Hello <a>world</a>.']);
+  assert.deepEqual(scanSource("\n\ntr('Third line')").keys, [{ key: 'Third line', line: 3 }]);
 });
 
 test('scanner: escapes are read as JavaScript reads them', () => {
-  assert.deepEqual(keysOf("t('The game\\'s physics')"), ["The game's physics"]);
-  assert.deepEqual(keysOf("t('Loading\\u2026'); t('Loading…'); t('a \\u{1F600}')"),
+  assert.deepEqual(keysOf("tr('The game\\'s physics')"), ["The game's physics"]);
+  assert.deepEqual(keysOf("tr('Loading\\u2026'); tr('Loading…'); tr('a \\u{1F600}')"),
     ['Loading…', 'Loading…', 'a \u{1F600}']);
-  assert.deepEqual(keysOf('t`A \\`quote\\` and \\${not a value}`'), ['A `quote` and ${not a value}']);
-  assert.deepEqual(keysOf("t('Say \"hi\"\\n')"), ['Say "hi"\n']);
+  assert.deepEqual(keysOf('tr`A \\`quote\\` and \\${not a value}`'), ['A `quote` and ${not a value}']);
+  assert.deepEqual(keysOf("tr('Say \"hi\"\\n')"), ['Say "hi"\n']);
 });
 
 test('scanner: comments, other strings, regex literals, methods and definitions are not calls', () => {
   assert.deepEqual(keysOf([
-    "// t('in a comment')",
-    "/* t(x) */",
-    "const s = 'what t(x) does';",
-    'const r = /t\\(x\\)/g;',
-    "obj.t(x); a?.t(y);",
-    'export function t(text, ...values) {}',
-    'const t2 = f(t => t + 1);',
+    "// tr('in a comment')",
+    "/* tr(x) */",
+    "const s = 'what tr(x) does';",
+    'const r = /tr\\(x\\)/g;',
+    "obj.tr(x); a?.tr(y);",
+    'export function tr(text, ...values) {}',
+    'const tr2 = f(tr => tr + 1);',
   ].join('\n')), []);
-  assert.deepEqual(problemsOf("obj.t(x); function t(a) {}"), []);
+  assert.deepEqual(problemsOf("obj.tr(x); function tr(a) {}"), []);
 });
 
 test('scanner: a first argument that is not a literal is reported', () => {
-  assert.equal(problemsOf('t(name)').length, 1);
-  assert.match(problemsOf('t(name)')[0], /^x\.js:1: the first argument of t\( is not a literal/);
-  assert.equal(problemsOf("t('a' + b)").length, 1);
-  assert.equal(problemsOf('t(`a ${b}`)').length, 1);
-  assert.equal(problemsOf("\nt(cond ? 'a' : 'b')")[0].startsWith('x.js:2:'), true);
-  assert.deepEqual(problemsOf("t('fine', value); t( 'fine too' )"), []);
+  assert.equal(problemsOf('tr(name)').length, 1);
+  assert.match(problemsOf('tr(name)')[0], /^x\.js:1: the first argument of tr\( is not a literal/);
+  assert.equal(problemsOf("tr('a' + b)").length, 1);
+  assert.equal(problemsOf('tr(`a ${b}`)').length, 1);
+  assert.equal(problemsOf("\ntr(cond ? 'a' : 'b')")[0].startsWith('x.js:2:'), true);
+  assert.deepEqual(problemsOf("tr('fine', value); tr( 'fine too' )"), []);
 });
 
-test('scanner: a value inside t`…` that is not a simple expression is reported', () => {
-  assert.deepEqual(problemsOf('t`${a} and ${b.c(1)}`'), []);
-  assert.equal(problemsOf('t`${a ? `b` : c} km`').length, 1);
-  assert.equal(problemsOf('t`${f({ x: 1 })} km`').length, 1);
-  assert.match(problemsOf('t`one ${ok} two ${{ a }.a}`')[0], /value 1 of t`…` is not a simple expression/);
+test('scanner: a value inside tr`…` that is not a simple expression is reported', () => {
+  assert.deepEqual(problemsOf('tr`${a} and ${b.c(1)}`'), []);
+  assert.equal(problemsOf('tr`${a ? `b` : c} km`').length, 1);
+  assert.equal(problemsOf('tr`${f({ x: 1 })} km`').length, 1);
+  assert.match(problemsOf('tr`one ${ok} two ${{ a }.a}`')[0], /value 1 of tr`…` is not a simple expression/);
 });
 
 test('pageTexts: title, description, texts and attributes, the <h1> as {0}, the kept ones out', () => {
@@ -254,7 +254,7 @@ test('formatEntries: source order, translations kept, missing ones empty, unused
 
 // --- the whole site --------------------------------------------------------------------------------
 
-test('every t( and t`…` in js/ keeps the wrapping rules', () => {
+test('every tr( and tr`…` in js/ keeps the wrapping rules', () => {
   assert.deepEqual(sourceProblems(), []);
 });
 
@@ -485,13 +485,13 @@ test('every entry module imports js/i18n.js before anything else', () => {
     ['js/theme.js', 'js/sitefooter.js', 'js/news.js']);
 });
 
-test('no module that imports t has another variable named t, which would hide it', () => {
+test('no module that imports tr has another variable named tr, which would hide it', () => {
   const importers = jsFiles().map(f => relative(ROOT, f).split(sep).join('/'))
-    .filter(f => /^import \{[^}]*\bt\b[^}]*\} from '\.\.?\/i18n\.js'/m.test(read(f)));
+    .filter(f => /^import \{[^}]*\btr\b[^}]*\} from '\.\.?\/i18n\.js'/m.test(read(f)));
   assert.deepEqual(importers, ['js/footer.js', 'js/news.js', 'js/sitefooter.js', 'js/theme.js']);
   for (const f of importers) {
     const src = read(f).replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, '');
-    assert.doesNotMatch(src, /\b(?:const|let|var)\s+t\b|function\s+t\s*\(|[(,]\s*t\s*[,)=]|\bt\s*=>/, f);
+    assert.doesNotMatch(src, /\b(?:const|let|var)\s+tr\b|function\s+tr\s*\(|[(,]\s*tr\s*[,)=]|\btr\s*=>/, f);
   }
 });
 

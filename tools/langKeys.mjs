@@ -1,4 +1,4 @@
-// The keys of the site's translations: every text the site wraps in t() and every text of the
+// The keys of the site's translations: every text the site wraps in tr() and every text of the
 // generated pages that js/i18n.js translatePage would have to translate, checked against each
 // language file in lang/. test/i18n.test.js runs the check; by hand:
 //
@@ -7,7 +7,7 @@
 //                                      missing keys added with an empty value, unused ones dropped
 //
 // The scanner reads the source as text, so it relies on two rules (README, Languages): the first
-// argument of t( is a literal, and every ${…} inside t`…` is a simple expression (no backtick, no
+// argument of tr( is a literal, and every ${…} inside tr`…` is a simple expression (no backtick, no
 // { or } inside). It reports any place that breaks them.
 
 import { readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs';
@@ -111,19 +111,19 @@ export function scanSource(src, file = '<source>') {
 
   const skipSpace = () => { while (i < src.length && /\s/.test(src[i])) i++; };
 
-  // t`…`: the key, with {0}, {1}… for the values; every ${…} has to be a simple expression
+  // tr`…`: the key, with {0}, {1}… for the values; every ${…} has to be a simple expression
   const tagged = at => {
     const { pieces, exprs } = readTemplate();
     exprs.forEach((e, n) => {
       if (/[`{}]/.test(e)) {
-        problems.push(`${file}:${lineAt(at)}: value ${n} of t\`…\` is not a simple expression (no backtick, `
+        problems.push(`${file}:${lineAt(at)}: value ${n} of tr\`…\` is not a simple expression (no backtick, `
           + `{ or } inside \${…}; put it in a const first): \${${e}}`);
       }
     });
     keys.push({ key: pieces.reduce((all, p, n) => (n ? `${all}{${n - 1}}${p}` : p), ''), line: lineAt(at) });
   };
 
-  // t(…): the first argument has to be one literal, followed by , or )
+  // tr(…): the first argument has to be one literal, followed by , or )
   const call = at => {
     i++; // (
     skipSpace();
@@ -139,7 +139,7 @@ export function scanSource(src, file = '<source>') {
       if (src[i] !== ',' && src[i] !== ')') key = null;
     }
     if (key === null) {
-      problems.push(`${file}:${lineAt(at)}: the first argument of t( is not a literal`);
+      problems.push(`${file}:${lineAt(at)}: the first argument of tr( is not a literal`);
       return;
     }
     keys.push({ key, line: lineAt(at) });
@@ -168,7 +168,7 @@ export function scanSource(src, file = '<source>') {
         const at = i;
         while (i < src.length && /[\w$]/.test(src[i])) i++;
         const name = src.slice(at, i);
-        if (name === 't' && last !== '.' && word !== 'function') {
+        if (name === 'tr' && last !== '.' && word !== 'function') {
           skipSpace();
           if (src[i] === '`') { tagged(at); last = 'str'; word = ''; continue; }
           if (src[i] === '(') { call(at); last = '('; word = ''; continue; }

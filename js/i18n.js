@@ -1,5 +1,5 @@
 // Languages. Every text a visitor reads is written in English where it is used and wrapped in
-// t(); that English is the key into lang/<code>.json, one flat file per language (English text ->
+// tr(); that English is the key into lang/<code>.json, one flat file per language (English text ->
 // translation), so there is no English file and no invented key names. tools/langKeys.mjs lists
 // every key the site uses and checks each file against it (test/i18n.test.js runs it).
 //
@@ -8,9 +8,9 @@
 // each page's head (tools/car-lab/layout.py, LANG_HEAD) works out the language the same way
 // pickLang does and, when it is not English, marks <html data-lang> and app.css hides the body.
 // This module, which every entry module imports first, loads the language's file with a
-// top-level await (so every importer can call t at its own top level), translates the texts that
+// top-level await (so every importer can call tr at its own top level), translates the texts that
 // are already in the page's HTML (translatePage), then marks <html data-lang-ready> to show it.
-// In Node (the tests) there is no document: the language is English and t gives back its key.
+// In Node (the tests) there is no document: the language is English and tr gives back its key.
 
 const SVG_GB = '<clipPath id="flag-gb-red"><path d="M30,15h30v15zv15h-30zh-30v-15zv-15h30z"/></clipPath>'
   + '<rect width="60" height="30" fill="#012169"/>'
@@ -71,13 +71,13 @@ const fill = (text, values) =>
 /**
  * The text in the language in force, or the English when the table has none. Both a function and
  * a template tag:
- *   t('Loading…')
- *   t`Length ${km} km`        looked up under 'Length {0} km', then the value put in
- *   t('Length {0} km', km)    the same thing
+ *   tr('Loading…')
+ *   tr`Length ${km} km`        looked up under 'Length {0} km', then the value put in
+ *   tr('Length {0} km', km)    the same thing
  * The first argument is always a literal and every `${…}` a simple expression (see the README's
  * Languages section): tools/langKeys.mjs reads the keys straight from the source.
  */
-export function t(text, ...values) {
+export function tr(text, ...values) {
   const key = Array.isArray(text) && Array.isArray(text.raw)
     ? text.reduce((all, piece, i) => (i ? `${all}{${i - 1}}${piece}` : piece), '')
     : String(text);
@@ -125,7 +125,7 @@ function translateText(text, h1) {
  * Translates what the page's HTML already holds, for a language that is not English: every text
  * node under <body> whose trimmed text is a key, the attributes in PAGE_ATTRIBUTES, <title> and
  * <meta name="description">; sets <html lang>. Texts built by JavaScript are not its job: they go
- * through t where they are written.
+ * through tr where they are written.
  */
 export function translatePage(doc) {
   if (!table || !doc) return;

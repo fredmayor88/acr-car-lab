@@ -648,8 +648,8 @@ one flat file, `lang/<code>.json`, with the English text on the left and the tra
 right, in the order the texts appear in the source (`lang/README.md` explains the file to a
 translator). `js/i18n.js` decides the language once per page load: the address's `?lang=`, then
 the stored choice, then the browser's languages, otherwise English. For any language but English
-it loads that language's file before any other module runs, so `t()` can be called anywhere, even
-at a module's top level. Texts built by JavaScript go through `t()` where they are written; the
+it loads that language's file before any other module runs, so `tr()` can be called anywhere, even
+at a module's top level. Texts built by JavaScript go through `tr()` where they are written; the
 texts already in the generated HTML are translated once by `translatePage()`. A text with no
 translation, or a file that does not load, stays in English.
 
@@ -666,16 +666,16 @@ Rules for wrapping texts:
 
 - Every text a visitor can read (visible text, `title`, `aria-label`, placeholders, error
   messages that reach the page, text put on the clipboard for people) is wrapped where it is
-  written: `t('…')` or `` t`…` ``. No key is ever computed: the argument is a literal.
-- Inside `` t`…` `` every `${…}` holds a simple expression: no backtick and no `{` or `}` inside
+  written: `tr('…')` or `` tr`…` ``. No key is ever computed: the argument is a literal.
+- Inside `` tr`…` `` every `${…}` holds a simple expression: no backtick and no `{` or `}` inside
   it. Anything longer goes into a `const` first. The key scanner relies on this and the test
   fails when it is broken.
-- A module that imports `t` has no other variable named `t`: a local one would hide it.
+- A module that imports `tr` has no other variable named `tr`: a local one would hide it.
 - One key is one whole sentence or one whole label, never built from translated pieces. Where
   English needs two forms (1 car, 2 cars) there are two keys. A sentence with a link inside is one
   key with `<a>`…`</a>` around the linked words; `parts()` splits it for the page.
-- Values go in as `{0}`, `{1}`: `` t`Length ${km} km` `` is the key `Length {0} km`, and
-  `t('Length {0} km', km)` is the same thing.
+- Values go in as `{0}`, `{1}`: `` tr`Length ${km} km` `` is the key `Length {0} km`, and
+  `tr('Length {0} km', km)` is the same thing.
 - Stay English, never wrapped: names of cars, stages, tyre compounds, the game's setting names and
   the names of its default setups (they come from the data, and players see them in English in
   the game), units (`km/h`, `rpm`, `Nm`, `hp`, `kg`, `mm`, `°`), `ACR Car Lab`,
@@ -711,7 +711,7 @@ Adding a language:
 | `js/settingsText.js` | The Copy settings text. Pure. |
 | `js/footer.js` | The footer's notes and links. Pure. |
 | `js/sitefooter.js` | `<site-footer>`: the line that closes every page, from `footer.js`, and the language switcher at its right end. Every page holds only the tag. |
-| `js/i18n.js` | Languages: the list, the choice, the translation file's loading, `t()` and `translatePage()`. Every entry module imports it first. See *Languages*. |
+| `js/i18n.js` | Languages: the list, the choice, the translation file's loading, `tr()` and `translatePage()`. Every entry module imports it first. See *Languages*. |
 | `lang/` | One translation file per language (`ja.json`), English text to translation, and a README for translators. |
 | `tools/langKeys.mjs` | Lists every key the site uses and checks the language files against it; `--write` brings them in line. |
 | `js/theme.js` | Light and dark theme toggle, shared by every page. |

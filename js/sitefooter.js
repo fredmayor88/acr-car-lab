@@ -3,7 +3,7 @@
 // is changed in one place. Rendered without a shadow root, so app.css styles it like the rest of
 // the page.
 
-import { LANGS, lang, parts, setLang, t } from './i18n.js';
+import { LANGS, lang, parts, setLang, tr } from './i18n.js';
 import { ISSUES, PROMO, SITE_CHANGELOG } from './footer.js';
 import { track } from './tracking.js';
 
@@ -31,7 +31,7 @@ export function buildLangSwitcher(doc, current = lang, choose = setLang) {
   const group = doc.createElement('div');
   group.className = 'langs';
   group.setAttribute('role', 'group');
-  group.setAttribute('aria-label', t('Language'));
+  group.setAttribute('aria-label', tr('Language'));
   for (const { code, name, flag } of LANGS) {
     const b = doc.createElement('button');
     b.type = 'button';
