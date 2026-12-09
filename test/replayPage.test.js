@@ -418,7 +418,7 @@ test('drive round 2: Space and Shift+Space act through playKey with the set dire
   assert.match(k, /togglePlay\(key\.dir\)/);
   assert.match(src, /import \{[^}]*playKey[^}]*\} from '\.\/telemetry\.js'/);
   assert.equal([...src.matchAll(/trackEvent\('setups-replay-play'\)/g)].length, 1);
-  assert.equal([...src.matchAll(/trackEvent\(/g)].length, 20);
+  assert.equal([...src.matchAll(/trackEvent\(/g)].length, 21, "round 99: and the suspension chart's tab");
 });
 
 test('drive round 7: the five titles of the two play buttons, and the direction set is pressed', () => {
@@ -699,7 +699,9 @@ test('drive round 7, round 60: the G chart opens from its tab (no checkbox now),
   }
   assert.match(body('setChartOpen'), /localStorage\.setItem\(key, open \? 'shown' : 'hidden'\);/);
   assert.match(l, /localStorage\.setItem\(GG_WHOLE_KEY/);
-  assert.match(src, /gg: localStorage\.getItem\(GG_KEY\) === 'shown'/);
+  // round 99: open when kept 'shown', for every chart of CHARTS, the G chart's under GG_KEY
+  assert.match(src, /gg: \['ggtab', 'ggstrip', GG_KEY, \(\) => drawGG\(\)\]/);
+  assert.match(src, /const CHART_OPEN = Object\.fromEntries\(Object\.entries\(CHARTS\)\.map\(\(\[name, \[, , key\]\]\) => \[name, localStorage\.getItem\(key\) === 'shown'\]\)\);/);
   assert.match(l, /checked: localStorage\.getItem\(GG_WHOLE_KEY\) !== 'hidden'/);
   const r = body('renderAll');
   assert.match(r, /showCharts\(\);/);
@@ -1048,7 +1050,8 @@ test('drive round 26: the map and the G chart have their own help panels', () =>
   assert.match(ggPanel, /^id: 'gg-help', hidden: true/);
   assert.equal([...ggPanel.matchAll(/h\('p', \{\}/g)].length, 2); // round 84c follow-up 1: the axes' line first
   assert.ok(ggPanel.includes("h('p', {}, 'Double-click the G chart to clear the part you have played.')"));
-  const mapSrc = layoutSrc.slice(layoutSrc.indexOf("id: 'replaymapbox'"), layoutSrc.indexOf("id: 'replayggbox'"));
+  // round 99: up to the suspension chart's tab, which stands under the map in its column
+  const mapSrc = layoutSrc.slice(layoutSrc.indexOf("id: 'replaymapbox'"), layoutSrc.indexOf("id: 'susptab'"));
   assert.ok(mapSrc.includes("id: 'map-helpbtn'") && mapSrc.includes("id: 'map-help'"));
   assert.ok(mapSrc.includes("'aria-controls': 'map-help'") && mapSrc.includes("'aria-label': 'What the map shows'") && mapSrc.includes("'aria-expanded': 'false'"));
   const mapPanel = mapSrc.slice(mapSrc.indexOf("id: 'map-help'"));
@@ -1068,7 +1071,7 @@ test('drive round 26: the map and the G chart have their own help panels', () =>
   // toggles, and closing or loading a drive closes both
   assert.match(body('toggleBoxHelp'), /aria-expanded/);
   const shut = body('closeBoxHelps');
-  for (const id of ['gg-help', 'map-help', 'gg-helpbtn', 'map-helpbtn', 'slide-help', 'slide-helpbtn']) assert.ok(shut.includes(id), id);
+  for (const id of ['gg-help', 'map-help', 'gg-helpbtn', 'map-helpbtn', 'slide-help', 'slide-helpbtn', 'susp-help', 'susp-helpbtn']) assert.ok(shut.includes(id), id);
   assert.match(shut, /hidden = true/);
   assert.match(shut, /'aria-expanded', 'false'/);
   assert.match(body('closeReplay'), /closeBoxHelps\(\)/);
@@ -1565,8 +1568,8 @@ test('drive round 96: the ? stands under the warning however many lines it takes
   assert.equal(sized, 1, 'the replay row does');
   // round 96 fix 1: whatever changed size, the open help panels are fitted again
   assert.equal(fitted, 6, 'at every call');
-  // the one observer, made when the page is laid out, watches both, and (fix 1) the stage and the two chart boxes
-  assert.match(body('layout'), /const resized = new ResizeObserver\(readoutResized\);\s*resized\.observe\(\$\('#readout'\)\);\s*resized\.observe\(\$\('#replaybar'\)\);\s*for \(const box of \['\.viewstage', '#replayggbox', '#replayslidebox'\]\) resized\.observe\(\$\(box\)\);/);
+  // the one observer, made when the page is laid out, watches both, and (fix 1) the stage and the chart boxes (round 99: three)
+  assert.match(body('layout'), /const resized = new ResizeObserver\(readoutResized\);\s*resized\.observe\(\$\('#readout'\)\);\s*resized\.observe\(\$\('#replaybar'\)\);\s*for \(const box of \['\.viewstage', '#replayggbox', '#replayslidebox', '#replaysuspbox'\]\) resized\.observe\(\$\(box\)\);/);
 });
 
 // ---- round 96 fix 1: the table over the charts while the warning shows; the help panels never cut, scrolled when long
@@ -1598,7 +1601,7 @@ test('drive round 96 fix 1: every help panel over the view is listed, and each s
   // the panels the page lays out over the 3D view: each .boxhelp, and the view's own .simhelp; the timeline's is under it
   const lay = body('layout');
   const panels = [...lay.matchAll(/h\('div', \{ class: '(?:boxhelp|simhelp)', id: '([\w-]+)'/g)].map(m => m[1]);
-  assert.deepEqual(panels.sort(), ['gg-help', 'map-help', 'readout-help', 'simhelp', 'slide-help']);
+  assert.deepEqual(panels.sort(), ['gg-help', 'map-help', 'readout-help', 'simhelp', 'slide-help', 'susp-help'], "round 99: and the suspension chart's");
   const list = pageFunction(`${src.match(/\nconst VIEW_HELPS = [^;]*;/)[0]}\nreturn VIEW_HELPS;`)();
   assert.deepEqual(list.map(([id]) => id).sort(), panels.sort());
   // the way each opens and the side it is fixed by are the ones app.css places it by
@@ -2034,12 +2037,14 @@ test('drive round 42, round 60: the sideways chart opens from its tab (no checkb
   assert.ok(!opts.includes("'Sideways chart'") && !src.includes("id: 'slidewrap'") && !src.includes("id: 'slidebox'"), 'round 60: the checkbox is gone');
   assert.match(l, /id: 'slidetab'[^]*h\('span', \{ class: 'sign' \}, '▸'\), ' Sideways chart'/);
   for (const k of ["SLIDE_KEY = 'acr-car-lab-slidechart'", "SLIDE_WHOLE_KEY = 'acr-car-lab-slidewhole'", "SLIDE_SIZE_KEY = 'acr-car-lab-slidesize'"]) assert.ok(src.includes(`const ${k};`), k);
-  // open only when kept as 'shown': collapsed at first
-  assert.match(src, /slide: localStorage\.getItem\(SLIDE_KEY\) === 'shown'/);
+  // open only when kept as 'shown': collapsed at first (round 99: CHART_OPEN reads every chart of CHARTS so)
+  assert.match(src, /slide: \['slidetab', 'slidestrip', SLIDE_KEY, \(\) => drawSlide\(\)\]/);
+  assert.match(src, /const CHART_OPEN = Object\.fromEntries\(Object\.entries\(CHARTS\)\.map\(\(\[name, \[, , key\]\]\) => \[name, localStorage\.getItem\(key\) === 'shown'\]\)\);/);
   const set = body('setChartOpen');
-  assert.match(set, /const \[tab, strip, key\] = name === 'gg' \? \['ggtab', 'ggstrip', GG_KEY\] : \['slidetab', 'slidestrip', SLIDE_KEY\];/);
+  // round 99: the tab, the strip, the key and the drawing from CHARTS, by the chart's name
+  assert.match(set, /const \[tab, strip, key, draw\] = CHARTS\[name\];/);
   assert.match(set, /localStorage\.setItem\(key, open \? 'shown' : 'hidden'\);\s*showCharts\(\);/);
-  assert.match(set, /if \(open && name === 'gg'\) drawGG\(\);\s*if \(open && name === 'slide'\) drawSlide\(\);/);
+  assert.match(set, /if \(open\) draw\(\);/);
   assert.match(body('renderAll'), /showCharts\(\);/);
   assert.match(body('showCharts'), /\$\('#replayslidebox'\)\.hidden = !\(on && CHART_OPEN\.slide\);/);
   assert.doesNotMatch(css, /#slidewrap/);
@@ -2699,10 +2704,13 @@ test('drive round 60: each chart box has a strip along its left side that collap
   const el = id => ({ id, hidden: false, focus() { focused = id; } });
   let focused = null, drawn = [];
   const els = Object.fromEntries(['replayggbox', 'ggtab', 'ggstrip', 'replayslidebox', 'slidetab', 'slidestrip'].map(id => [id, el(id)]));
+  // round 99: the page's own CHARTS and CHART_OPEN; the suspension chart's box and tab stand in, off (suspOn) on this car
+  const susp = { replaysuspbox: el('replaysuspbox'), susptab: el('susptab') };
   const doc = { getElementById: id => els[id] ?? null, activeElement: null };
-  const make = replay => new Function('document', 'localStorage', '$', 'S', 'GG_KEY', 'SLIDE_KEY', 'drawGG', 'drawSlide',
-    `const CHART_OPEN = { gg: localStorage.getItem(GG_KEY) === 'shown', slide: localStorage.getItem(SLIDE_KEY) === 'shown' };\n${body('setChartOpen')}\n${body('showCharts')}\nreturn { setChartOpen, showCharts, CHART_OPEN };`)(
-    doc, ls, sel => els[sel.slice(1)], { replay }, 'acr-car-lab-ggchart', 'acr-car-lab-slidechart', () => drawn.push('gg'), () => drawn.push('slide'));
+  const make = replay => new Function('document', 'localStorage', '$', 'S', 'GG_KEY', 'SLIDE_KEY', 'SUSP_KEY', 'drawGG', 'drawSlide', 'drawSusp', 'suspOn',
+    `${src.match(/\nconst CHARTS = [^;]*;/)[0]}\n${src.match(/\nconst CHART_OPEN = [^\n]*\n/)[0]}\n${body('setChartOpen')}\n${body('showCharts')}\nreturn { setChartOpen, showCharts, CHART_OPEN };`)(
+    doc, ls, sel => els[sel.slice(1)] ?? susp[sel.slice(1)], { replay }, 'acr-car-lab-ggchart', 'acr-car-lab-slidechart', 'acr-car-lab-suspchart',
+    () => drawn.push('gg'), () => drawn.push('slide'), () => drawn.push('susp'), () => false);
   // nothing kept: both collapsed; no drive: neither the boxes nor the tabs
   let f = make(null);
   f.showCharts();
@@ -2730,7 +2738,8 @@ test('drive round 60: each chart box has a strip along its left side that collap
   // kept from before: read with the old values, so each visitor's choice carries over
   assert.equal(make({}).CHART_OPEN.gg, true);
   assert.equal(make({}).CHART_OPEN.slide, false);
-  assert.match(src, /const CHART_OPEN = \{ gg: localStorage\.getItem\(GG_KEY\) === 'shown', slide: localStorage\.getItem\(SLIDE_KEY\) === 'shown' \};/);
+  // round 99: from CHARTS, each chart's key read the same way
+  assert.match(src, /const CHART_OPEN = Object\.fromEntries\(Object\.entries\(CHARTS\)\.map\(\(\[name, \[, , key\]\]\) => \[name, localStorage\.getItem\(key\) === 'shown'\]\)\);/);
   // css: the column at the left edge, bottom 10 px, on top of the table; the strip along the box's left side; the tab
   assert.match(css, /\.replayboxes\{position:absolute;left:10px;bottom:10px;z-index:1;display:flex;flex-direction:column;align-items:flex-start;gap:8px;pointer-events:none\}/);
   assert.match(css, /\.replayggbox,\.replayslidebox\{[^}]*padding-left:15px/);
@@ -3735,7 +3744,7 @@ function boxHelpLines(id, until) {
 }
 
 test('drive round 84c follow-up 1: the map\'s help is its seven lines, the Slides checkbox\'s straight after the orange edge\'s', () => {
-  assert.deepEqual(boxHelpLines('map-help', "class: 'replayboxes'"), [
+  assert.deepEqual(boxHelpLines('map-help', "id: 'susptab'"), [ // round 99: the suspension chart's tab comes next
     'Map colours: red where the car slows down, green where it speeds up.',
     'Orange edge on the line: the best slides of the drive, 7 at most. The stronger the colour, the higher that slide\'s score.',
     'Slides: this checkbox shows or hides the orange edge.',
@@ -3911,16 +3920,16 @@ function callArgs(code, at) {
   return args.map(a => a.replace(/^\s*(?:\/\/[^\n]*\s*)*/, '').trim()).filter(Boolean);
 }
 
-test('drive round 89: the top right of the view holds, in this order, a row of the four view buttons, a row of the checkboxes (round 97: three, Angles ×10 gone), then the map', () => {
+test('drive round 89: the top right of the view holds, in this order, a row of the four view buttons, a row of the checkboxes (round 97: three, Angles ×10 gone), then the map (round 99: then the suspension chart\'s tab and box)', () => {
   const l = body('layout');
   const open = "h('div', { class: 'viewctl' },";
   assert.equal(l.split(open).length, 2, 'one top .viewctl');
   const [tag, props, ...kids] = callArgs(l, l.indexOf(open) + 1);
   assert.deepEqual([tag, props], ["'div'", "{ class: 'viewctl' }"]);
-  assert.equal(kids.length, 3, 'two rows and the map, nothing else');
+  assert.equal(kids.length, 5, 'two rows, the map and (round 99) the suspension chart\'s tab and box, nothing else');
   // a call of h: its tag, its props and its children
   const parts = code => { const [t, p, ...c] = callArgs(code, code.indexOf('(')); return { t, p, c }; };
-  const [buttons, checks, map] = kids.map(parts);
+  const [buttons, checks, map, tab, box] = kids.map(parts);
   // the first row: the four view buttons only
   assert.deepEqual([buttons.t, buttons.p], ["'div'", "{ class: 'viewrow' }"]);
   assert.equal(buttons.c.length, 1);
@@ -3932,4 +3941,322 @@ test('drive round 89: the top right of the view holds, in this order, a row of t
   // then the map's box
   assert.equal(map.t, "'div'");
   assert.match(map.p, /^\{ class: 'replaymapbox', id: 'replaymapbox', hidden: true \}$/);
+  // round 99: under it, the suspension chart's tab and box
+  assert.deepEqual([tab.t, box.t], ["'button'", "'div'"]);
+  assert.match(tab.p, /class: 'charttab', id: 'susptab', hidden: true/);
+  assert.match(box.p, /^\{ class: 'replaysuspbox', id: 'replaysuspbox', hidden: true \}$/);
+});
+
+// ------------------------------------------------------------------ round 99: the suspension chart
+
+test('drive round 99: the suspension chart\'s box is built in layout under the map, with its exact texts, keys and help', () => {
+  const l = shown(body('layout'));
+  // in the map's column (.viewctl), straight after the map's box: its tab, then its box (round 89's test holds the order)
+  const box = l.slice(l.indexOf("id: 'susptab'"), l.indexOf("class: 'replayboxes'"));
+  assert.ok(l.indexOf("id: 'replaymapbox'") < l.indexOf("id: 'susptab'") && l.indexOf("id: 'susptab'") < l.indexOf("class: 'replayboxes'"));
+  // the tab: "▸ Suspension chart", its event from its click only
+  assert.ok(box.startsWith(`id: 'susptab', hidden: true, 'aria-expanded': 'false', 'aria-controls': 'replaysuspbox',
+                  title: 'Show the suspension chart', 'aria-label': 'Show the suspension chart', onclick: () => { setChartOpen('susp', true); trackEvent('setups-suspension-chart-on'); } },
+                  h('span', { class: 'sign' }, '▸'), ' Suspension chart'),`));
+  assert.equal([...src.matchAll(/'setups-suspension-chart-on'/g)].length, 1, 'in the page once');
+  // the box: the strip first, then the bar (Whole drive, ?, size), the canvas, the help
+  assert.match(box, /h\('div', \{ class: 'replaysuspbox', id: 'replaysuspbox', hidden: true \},\s*h\('button', \{ type: 'button', class: 'chartstrip', id: 'suspstrip', 'aria-expanded': 'true', 'aria-controls': 'replaysuspbox',\s*title: 'Hide the suspension chart', 'aria-label': 'Hide the suspension chart', onclick: \(\) => setChartOpen\('susp', false\) \}, '◂'\),\s*h\('div', \{ class: 'ggbar' \}/);
+  const bar = box.slice(box.indexOf("class: 'ggbar'"), box.indexOf("h('canvas'"));
+  assert.ok(bar.indexOf("id: 'suspwhole'") < bar.indexOf("'Whole drive'") && bar.indexOf("'Whole drive'") < bar.indexOf("id: 'susp-helpbtn'") && bar.indexOf("id: 'susp-helpbtn'") < bar.indexOf("id: 'suspsize'"));
+  assert.match(bar, /checked: localStorage\.getItem\(SUSP_WHOLE_KEY\) !== 'hidden',\s*onchange: e => \{\s*localStorage\.setItem\(SUSP_WHOLE_KEY, e\.target\.checked \? 'shown' : 'hidden'\);\s*if \(RP\.susp\) RP\.susp\.cloudStale = true;\s*drawSusp\(\);/);
+  assert.ok(bar.includes("'aria-controls': 'susp-help', 'aria-label': 'What the suspension chart shows', onclick: () => toggleBoxHelp('susp-helpbtn', 'susp-help') }, '?')"));
+  assert.match(bar, /onclick: \(\) => setSuspSize\(!\$\('#replaysuspbox'\)\.classList\.contains\('big'\)\)/);
+  assert.match(box, /h\('canvas', \{ class: 'replaysusp', id: 'replaysusp', role: 'img',\s*title: 'Each wheel\\'s travel, compressed is up\. Double-click to clear\.',\s*'aria-label': 'Chart of the suspension travel used in the part of the drive played so far' \}\)/);
+  assert.deepEqual(boxHelpLines('susp-help', "class: 'replayboxes'"), [
+    'The chart shows how much of its travel each wheel uses.',
+    'Each bar is one wheel, seen from above with the front of the car at the top.',
+    'Up is compressed, down is extended. The shaded ends are the bump stop at the top and the droop stop at the bottom.',
+    'A wide row of dots: the wheel is often at that height. No dots: the wheel is never there.',
+    'The time the car stands still is not counted.',
+    'Double-click the chart to clear the part you have played.',
+  ]);
+  assert.ok(!/average/i.test(box), 'no visible text says average');
+  // the three keys, the open state read with the others' rule (collapsed at first), Whole drive ticked at first
+  for (const k of ["SUSP_KEY = 'acr-car-lab-suspchart'", "SUSP_WHOLE_KEY = 'acr-car-lab-suspwhole'", "SUSP_SIZE_KEY = 'acr-car-lab-suspsize'"]) assert.ok(src.includes(`const ${k};`), k);
+  assert.match(src, /susp: \['susptab', 'suspstrip', SUSP_KEY, \(\) => drawSusp\(\)\]/);
+  assert.match(l, /setSuspSize\(localStorage\.getItem\(SUSP_SIZE_KEY\) === 'big', false\);/);
+  const size = shown(body('setSuspSize'));
+  for (const t of ["'Make the chart bigger'", "'Make the chart smaller'", "'−'", 'SUSP_SIZE_KEY', 'drawSusp()']) assert.ok(size.includes(t), t);
+  // the help panel is fitted like the others, opens down from the box with its right edge level, and closes with a drive
+  const list = pageFunction(`${src.match(/\nconst VIEW_HELPS = [^;]*;/)[0]}\nreturn VIEW_HELPS;`)();
+  assert.deepEqual(list.find(([id]) => id === 'susp-help'), ['susp-help', 'down', 'right']);
+  assert.match(body('closeBoxHelps'), /\['susp-helpbtn', 'susp-help'\]/);
+  // double-click clears; the theme draws it again with every layer stale; the observer fits the helps when it resizes
+  assert.match(l, /\$\('#replaysusp'\)\.addEventListener\('dblclick', clearSusp\);/);
+  assert.match(l, /if \(RP\.susp\) RP\.susp\.baseStale = RP\.susp\.stale = RP\.susp\.cloudStale = true;[^\n]*\n\s*drawSusp\(\);\n\s*\}\);/);
+  // css: the G chart's box and canvas sizes; past `.viewctl button` for the strip and the tab; greyed off the setup
+  assert.equal(cssDecl('.replaysuspbox', 'pointer-events'), 'auto');
+  assert.equal(cssDecl('.replaysuspbox', 'padding-left'), '15px');
+  assert.equal(cssDecl('.replaysuspbox[hidden]', 'display'), 'none');
+  assert.equal(cssDecl('.replaysusp', 'width'), '150px');
+  assert.equal(cssDecl('.replaysusp', 'aspect-ratio'), '1');
+  assert.equal(cssDecl('.replaysuspbox.big .replaysusp', 'width'), cssDecl('.replayggbox.big .replaygg', 'width'));
+  assert.equal(cssDecl('.viewctl .chartstrip', 'padding'), '0');
+  assert.equal(cssDecl('.viewctl .chartstrip', 'border'), '0');
+  assert.equal(cssDecl('.viewctl .chartstrip', 'border-right'), '1px solid var(--line)');
+  assert.equal(cssDecl('.viewctl .chartstrip', 'font'), cssDecl('.chartstrip', 'font'));
+  assert.equal(cssDecl('.viewctl .charttab', 'padding'), cssDecl('.charttab', 'padding'));
+  assert.equal(cssDecl('.replaysuspbox.offsetup .replaysusp', 'opacity'), cssDecl('.readout.offsetup .readsvg', 'opacity'));
+  assert.equal(cssDecl('.replaysuspbox.offsetup .replaysusp', 'filter'), cssDecl('.readout.offsetup .readsvg', 'filter'));
+});
+
+test('drive round 99: the suspension chart is there only with a drive on a car of NEW_PANEL_CARS, collapsed at first, opened from its tab', () => {
+  const store = {}, ls = { setItem: (k, v) => { store[k] = v; }, getItem: k => store[k] ?? null };
+  let focused = null;
+  const el = id => ({ id, hidden: true, focus() { focused = id; } });
+  const ids = ['replayggbox', 'ggtab', 'ggstrip', 'replayslidebox', 'slidetab', 'slidestrip', 'replaysuspbox', 'susptab', 'suspstrip'];
+  const make = (replay, car) => {
+    const els = Object.fromEntries(ids.map(id => [id, el(id)])), drawn = [];
+    const f = new Function('document', 'localStorage', '$', 'S', 'slug', 'GG_KEY', 'SLIDE_KEY', 'SUSP_KEY', 'drawGG', 'drawSlide', 'drawSusp',
+      `${src.match(/\nconst NEW_PANEL_CARS = [^;]*;/)[0]}\n${src.match(/\nconst newPanel = [^;]*;/)[0]}\n${src.match(/\nconst suspOn = [^;]*;/)[0]}\n`
+      + `${src.match(/\nconst CHARTS = [^;]*;/)[0]}\n${src.match(/\nconst CHART_OPEN = [^\n]*\n/)[0]}\n${body('setChartOpen')}\n${body('showCharts')}\n`
+      + 'return { setChartOpen, showCharts, CHART_OPEN };')(
+      { getElementById: id => els[id] ?? null, activeElement: null }, ls, sel => els[sel.slice(1)], { replay }, car,
+      'acr-car-lab-ggchart', 'acr-car-lab-slidechart', 'acr-car-lab-suspchart', () => drawn.push('gg'), () => drawn.push('slide'), () => drawn.push('susp'));
+    f.showCharts();
+    return { ...f, els, drawn, susp: () => [els.replaysuspbox.hidden, els.susptab.hidden] };
+  };
+  // the Stratos with a drive: the tab, collapsed at first; no drive: nothing; another car, drive or not: nothing
+  assert.deepEqual(make({}, 'lancia-stratos').susp(), [true, false], 'the Stratos in a replay: its tab');
+  assert.deepEqual(make(null, 'lancia-stratos').susp(), [true, true], 'no drive: neither');
+  for (const car of ['alfa-romeo-giulia-gta', 'renault-alpine-a110', 'skoda-fabia-rs-rally2']) {
+    const p = make({}, car);
+    assert.deepEqual(p.susp(), [true, true], car);
+    assert.deepEqual([p.els.ggtab.hidden, p.els.slidetab.hidden], [false, false], `${car}: the two other charts are there`);
+  }
+  // opened from its tab: kept 'shown' under its key, drawn, the focus to its strip; collapsed: kept 'hidden', not drawn
+  const p = make({}, 'lancia-stratos');
+  p.els.focusAt = null;
+  p.setChartOpen('susp', true);
+  assert.equal(store['acr-car-lab-suspchart'], 'shown');
+  assert.deepEqual(p.susp(), [false, true]);
+  assert.deepEqual(p.drawn, ['susp']);
+  p.setChartOpen('susp', false);
+  assert.equal(store['acr-car-lab-suspchart'], 'hidden');
+  assert.deepEqual(p.susp(), [true, false]);
+  assert.deepEqual(p.drawn, ['susp'], 'nothing drawn when collapsed');
+  assert.equal(focused, null);
+  // kept open from before: open; anything else: collapsed
+  store['acr-car-lab-suspchart'] = 'shown';
+  assert.equal(make({}, 'lancia-stratos').CHART_OPEN.susp, true);
+  assert.deepEqual(make({}, 'lancia-stratos').susp(), [false, true]);
+  store['acr-car-lab-suspchart'] = 'yes';
+  assert.equal(make({}, 'lancia-stratos').CHART_OPEN.susp, false);
+  // nothing of it is worked out on another car: drawMoment asks suspOn before it makes or marks the chart's state
+  const d = body('drawMoment');
+  assert.ok(d.indexOf('drawSlide();') < d.indexOf('if (!suspOn()) return;') && d.indexOf('if (!suspOn()) return;') < d.indexOf('suspState('));
+  assert.equal([...src.matchAll(/\bsuspState\(/g)].length, 2, 'defined, and called by drawMoment only');
+  assert.match(d, /const \[uFirst, uLast\] = ggSpan\(su\.time \?\? R\.time, R\.time, R\.cols\.t\[0\], su\.step, su\.starts\.length - 1\);\s*for \(let p = uFirst; p <= uLast; p\+\+\) if \(!su\.seen\[p\]\) markSusp\(su, p\);/);
+  // the strip collapses without an event
+  assert.ok(!body('setChartOpen').includes('trackEvent') && !body('showCharts').includes('trackEvent'));
+});
+
+test('drive round 99: suspLayout: the rows one dot high and the dots across a bar, at the small and the big size; the car\'s nose up', async () => {
+  const { WHEELS } = await import('../js/setups/replay.js');
+  const code = src.slice(src.indexOf('const suspLayout = '), src.indexOf('\n};\n', src.indexOf('const suspLayout = ')) + 3);
+  const suspLayout = new Function('WHEELS', `${code}\nreturn suspLayout;`)(WHEELS);
+  const small = suspLayout(150, 150), big = suspLayout(300, 300);
+  assert.deepEqual([small.pitch, small.r, small.rows, small.most, small.barW, small.barH], [3, 1, 18, 19, 57, 54]);
+  assert.deepEqual([big.pitch, big.r, big.rows, big.most, big.barW, big.barH], [4, 1.5, 32, 33, 132, 128]);
+  for (const [L, W] of [[small, 150], [big, 300], [suspLayout(220, 220), 220], [suspLayout(199, 199), 199]]) {
+    assert.equal(L.barH, L.rows * L.pitch, `${W}: whole rows`);
+    // the widest pile fits across the bar, one more does not
+    assert.ok((L.most - 1) * L.pitch + 2 * L.r <= L.barW && L.most * L.pitch + 2 * L.r > L.barW, `${W}: most`);
+    // front left, front right, rear left, rear right: the left wheels on the left, the front on top, all inside
+    const [fl, fr, rl, rr] = L.bars;
+    assert.ok(fl.x < fr.x && rl.x < rr.x && fl.x === rl.x && fr.x === rr.x, `${W}: left on the left`);
+    assert.ok(fl.y === fr.y && rl.y === rr.y && fl.y + L.barH < rl.y, `${W}: front on top, apart`);
+    assert.ok(fl.x >= 12 && fr.x + L.barW <= W - 12 && fl.y >= 14 && rl.y + L.barH <= W - 14, `${W}: room for the words`);
+  }
+  assert.deepEqual(WHEELS.map(([w, s]) => `${w} ${s}`), ['front 1', 'front -1', 'rear 1', 'rear -1']);
+});
+
+/**
+ * Round 99: the suspension chart's code (suspState, markSusp, clearSusp, drawSusp) run on stand-ins: a made-up drive of
+ * 3 s, records 3 ms apart, the car standing in its first 0.3 s; each wheel's travel a slow wave, the front left one
+ * once on its bump stop; bars from -0.1 to 0.1 m. Every 2D context records its calls. -> the page's state and stand-ins
+ */
+async function suspPage() {
+  const derived = await import('../js/setups/derived.js');
+  const tele = await import('../js/setups/telemetry.js');
+  const { WHEELS } = await import('../js/setups/replay.js');
+  const n = 1000, t = new Float64Array(n), speedKmh = new Float32Array(n), travel = new Float32Array(n * 4);
+  for (let i = 0; i < n; i++) {
+    t[i] = i * 0.003;
+    speedKmh[i] = i < 100 ? 0 : 60;
+    for (let k = 0; k < 4; k++) travel[i * 4 + k] = 0.05 * Math.sin(i / (40 + 9 * k));
+  }
+  travel[500 * 4] = 0.2; // one record beyond the bump end
+  const cols = { n, t, speedKmh };
+  const stops = { droopEnd: -0.1, droop: -0.08, bump: 0.08, bumpEnd: 0.1 };
+  const standingBar = () => ({ rest: 0, stops, ends: derived.travelEnds(stops, 0), marks: derived.travelBar(stops, 0, 0, 0) });
+  // a 2D context that records its calls; its canvas
+  const made = [];
+  const canvas = () => {
+    const log = [], state = {};
+    const ctx = new Proxy(state, { get: (s, k) => (k in s ? s[k] : (...a) => log.push([k, ...a])), set: (s, k, v) => { s[k] = v; log.push(['=', k, v]); return true; } });
+    const cv = { width: 0, height: 0, log, getContext: () => ctx };
+    made.push(cv);
+    return cv;
+  };
+  const classes = new Set(), box = { classList: { contains: k => classes.has(k), toggle: (k, on) => (on ? classes.add(k) : classes.delete(k)) } };
+  const c = Object.assign(canvas(), { clientWidth: 150, clientHeight: 150, offsetParent: {}, parentElement: box });
+  const whole = { checked: true }, page = { warn: '' };
+  const S = { replay: { cols, replay: { travel }, check: {} } }, RP = { susp: null };
+  const document = { getElementById: id => ({ replaysusp: c, suspwhole: whole })[id] ?? null, createElement: () => canvas() };
+  const names = ['document', 'window', 'getComputedStyle', 'S', 'RP', 'WHEELS', 'standingBar', 'checkText', 'travelBar',
+    'ggPieceStarts', 'travelTimes', 'travelDotUnit', 'travelDots', 'pileOffsets', 'CANVAS_FONT'];
+  const values = [document, { devicePixelRatio: 1 }, () => ({ getPropertyValue: k => k }), S, RP, WHEELS, standingBar, () => page.warn,
+    derived.travelBar, tele.ggPieceStarts, tele.travelTimes, tele.travelDotUnit, tele.travelDots, tele.pileOffsets, '10px sans-serif'];
+  const layout = src.slice(src.indexOf('const suspLayout = '), src.indexOf('\n};\n', src.indexOf('const suspLayout = ')) + 3);
+  const api = pageFunction(...names, `${layout}\n${body('suspState')}\n${body('markSusp')}\n${body('clearSusp')}\n${body('drawSusp')}\n`
+    + 'return { suspState, markSusp, clearSusp, drawSusp };')(...values);
+  return { ...api, S, RP, c, box, classes, whole, page, made, cols, travel, tele };
+}
+/** Round 99: the calls of a recorded context since `from`, by name. */
+const callsOf = (log, name, from = 0) => log.slice(from).filter(([k]) => k === name);
+
+test('drive round 99: drawSusp: the whole drive counted at the first draw, three images and four lines a frame, the layers drawn again only when they change', async () => {
+  const p = await suspPage();
+  const st = p.suspState(p.S.replay);
+  assert.strictEqual(p.suspState(p.S.replay), st, 'the same replay: the same state');
+  // marked before the first draw: kept, not counted yet
+  for (let q = 0; q < 10; q++) p.markSusp(st, q);
+  assert.equal(st.played, null);
+  st.now = [0, 0.05, -0.2, Number.NaN];
+  p.drawSusp();
+  // counted for the size drawn: 18 rows at 150 px, the whole drive and the marked pieces
+  assert.equal(st.rows, 18);
+  const ends = st.ends, whole = p.tele.travelTimes(p.cols, p.travel, ends, 18);
+  assert.deepEqual(st.whole.map(a => Array.from(a)), whole.map(a => Array.from(a)));
+  const { starts } = p.tele.ggPieceStarts(p.cols);
+  assert.deepEqual(st.played.map(a => Array.from(a)), p.tele.travelTimes(p.cols, p.travel, ends, 18, 0, starts[10] - 1).map(a => Array.from(a)), 'pieces 0 to 9');
+  assert.equal(st.unit, p.tele.travelDotUnit(whole, 19), 'the whole drive\'s busiest row fills its bar');
+  assert.ok(whole[0][17] > 0 && whole[0][17] < 0.01, 'the one record beyond the bump end is in the top row');
+  // the layers: three offscreen canvases, each row's dots as travelDots gives them with the one unit
+  const [base, cloud, off] = [st.base, st.cloud, st.off];
+  assert.ok(base && cloud && off && new Set([base, cloud, off]).size === 3);
+  const dots = times => times.reduce((sum, a) => sum + Array.from(a).reduce((s, v) => s + p.tele.travelDots(v, st.unit, 19), 0), 0);
+  assert.equal(callsOf(cloud.log, 'arc').length, dots(whole));
+  assert.equal(callsOf(off.log, 'arc').length, dots(st.played));
+  assert.ok(dots(whole) > 100 && dots(st.played) > 0);
+  assert.ok(callsOf(cloud.log, 'arc').length > 0 && cloud.log.some(([k, a, b]) => k === '=' && a === 'fillStyle' && b === '--muted-text'));
+  assert.ok(off.log.some(([k, a, b]) => k === '=' && a === 'fillStyle' && b === '--fg-strong'));
+  // the top row of the front left bar: a short hit beyond the bump end is one dot (with the bar's middle at 12 + 28.5)
+  const top = callsOf(cloud.log, 'arc').filter(([, , y]) => y === st.L.bars[0].y + 0.5 * 3);
+  assert.equal(top.filter(([, x]) => x < 75).length, 1, 'one dot');
+  assert.deepEqual(top.filter(([, x]) => x < 75)[0].slice(1, 4), [12 + 57 / 2, st.L.bars[0].y + 1.5, 1], 'on the middle line');
+  // the bars: track, two zones, the rest mark per bar, and the four words
+  assert.deepEqual(callsOf(base.log, 'fillText').map(([, w]) => w), ['Front', 'Rear', 'L', 'R']);
+  assert.equal(callsOf(base.log, 'fillRect').length, 4 * 4);
+  // the frame: the three images, then the line of each wheel now that is a number, in the accent colour
+  const main = p.c.log, at = main.length;
+  p.drawSusp();
+  const again = main.slice(at);
+  assert.deepEqual(callsOf(again, 'drawImage').map(([, im]) => im), [base, cloud, off], 'the bars, the whole drive, the part played');
+  const lines = callsOf(again, 'fillRect');
+  assert.equal(lines.length, 3, 'the fourth wheel\'s travel is not a number: no line');
+  assert.ok(again.some(([k, a, b]) => k === '=' && a === 'fillStyle' && b === '--accent'));
+  // held 1 px inside the bar: -0.2 m is below the droop end
+  const rl = st.L.bars[2];
+  assert.deepEqual(lines[2].slice(1), [rl.x, rl.y + st.L.barH - 2, st.L.barW, 2]);
+  // nothing changed: no offscreen canvas was drawn on
+  const sizes = [base, cloud, off].map(cv => cv.log.length);
+  p.drawSusp();
+  assert.deepEqual([base, cloud, off].map(cv => cv.log.length), sizes, 'the layers are kept');
+  // a piece marked: the part played's rows that changed are cleared and drawn again, nothing else
+  const before = dots(st.played);
+  for (let q = 10; q < 40; q++) p.markSusp(st, q);
+  p.drawSusp();
+  assert.deepEqual([base, cloud].map(cv => cv.log.length), sizes.slice(0, 2));
+  const changed = off.log.slice(sizes[2]);
+  assert.ok(callsOf(changed, 'clearRect').length > 0 && callsOf(changed, 'clearRect').every(([, x, , w, h]) => w === 57 && h === 3 && (x === 12 || x === 81)), 'rows only');
+  assert.ok(dots(st.played) > before);
+  // Whole drive unticked: the faint layer is not drawn; ticked again: drawn from the kept canvas
+  p.whole.checked = false;
+  const at2 = main.length;
+  p.drawSusp();
+  assert.deepEqual(callsOf(main.slice(at2), 'drawImage').map(([, im]) => im), [base, off]);
+  p.whole.checked = true;
+  const at3 = main.length;
+  p.drawSusp();
+  assert.deepEqual(callsOf(main.slice(at3), 'drawImage').map(([, im]) => im), [base, cloud, off]);
+});
+
+test('drive round 99: drawSusp: double-click clears the part played; another size counts again; a drive off the setup is greyed; a rebuilt replay is a new state', async () => {
+  const p = await suspPage();
+  let st = p.suspState(p.S.replay);
+  st.now = [0, 0, 0, 0];
+  p.drawSusp();
+  assert.equal(st.seen.length, 60, '3 s: 60 pieces');
+  for (let q = 0; q < 60; q++) p.markSusp(st, q);
+  p.drawSusp();
+  assert.ok(st.played.some(a => a.some(v => v > 0)));
+  // double-click: the part played cleared, its layer drawn again empty; the whole drive stays
+  const wholeBefore = st.whole.map(a => Array.from(a)), offAt = st.off.log.length;
+  p.clearSusp();
+  assert.ok(st.played.every(a => a.every(v => v === 0)) && st.seen.every(v => v === 0));
+  assert.equal(callsOf(st.off.log, 'arc', offAt).length, 0, 'no dot left');
+  assert.ok(callsOf(st.off.log, 'clearRect', offAt).length > 0);
+  assert.deepEqual(st.whole.map(a => Array.from(a)), wholeBefore);
+  // pieces reached again count again, each once whatever the order: drawMoment marks only the ones not seen
+  assert.match(body('drawMoment'), /if \(!su\.seen\[p\]\) markSusp\(su, p\);/);
+  for (const q of [25, 23, 24, 23, 25]) if (!st.seen[q]) p.markSusp(st, q);
+  const { starts } = p.tele.ggPieceStarts(p.cols);
+  const once = p.tele.travelTimes(p.cols, p.travel, st.ends, 18, starts[23], starts[26] - 1);
+  assert.ok(once[0].some(v => v > 0));
+  for (let k = 0; k < 4; k++) Array.from(once[k]).forEach((v, r) => assert.ok(Math.abs(st.played[k][r] - v) < 1e-12, `wheel ${k}, row ${r}`));
+  // the big size: 32 rows, the whole drive and the marks counted again, every layer drawn again
+  p.clearSusp();
+  for (const q of [10, 11, 12]) p.markSusp(st, q);
+  p.c.clientWidth = p.c.clientHeight = 300;
+  const olds = [st.base, st.cloud, st.off], logs = olds.map(cv => cv.log.length);
+  p.drawSusp();
+  assert.equal(st.rows, 32);
+  assert.deepEqual(st.whole.map(a => Array.from(a)), p.tele.travelTimes(p.cols, p.travel, st.ends, 32).map(a => Array.from(a)));
+  assert.deepEqual(st.played.map(a => Array.from(a)), p.tele.travelTimes(p.cols, p.travel, st.ends, 32, starts[10], starts[13] - 1).map(a => Array.from(a)));
+  assert.equal(st.unit, p.tele.travelDotUnit(st.whole, 33));
+  assert.ok([st.base, st.cloud, st.off].every((cv, k) => cv !== olds[k] && cv.width === 300 && cv.log.length > 0), 'all three drawn again, at the new size');
+  assert.deepEqual(olds.map(cv => cv.log.length), logs, 'the old ones are left');
+  assert.equal(st.base.width, 300);
+  // a drive that does not fit the setup: the box greyed (app.css .offsetup), and back
+  p.page.warn = 'This is most likely not the setup you drove.';
+  p.drawSusp();
+  assert.ok(p.classes.has('offsetup'));
+  p.page.warn = '';
+  p.drawSusp();
+  assert.ok(!p.classes.has('offsetup'));
+  // the replay built again (another setup): a new state, the whole drive counted again, the part played cleared
+  p.S.replay.replay = { travel: p.travel.map(v => v / 2) };
+  const fresh = p.suspState(p.S.replay);
+  assert.notStrictEqual(fresh, st);
+  assert.ok(fresh.seen.every(v => v === 0) && fresh.played === null);
+  p.RP.susp = fresh;
+  fresh.now = [0, 0, 0, 0];
+  p.drawSusp();
+  assert.deepEqual(fresh.whole.map(a => Array.from(a)), p.tele.travelTimes(p.cols, fresh.travel, fresh.ends, 32).map(a => Array.from(a)));
+  assert.ok(fresh.played.every(a => a.every(v => v === 0)));
+  // and rebuildReplay drops the state, as Close and a new drive do
+  assert.match(body('rebuildReplay'), /\n {2}RP\.susp = null;\n\}/);
+  for (const f of ['useReplay', 'closeReplay']) assert.match(body(f), /RP\.susp = null;/, f);
+  // hidden (another car, or collapsed): nothing drawn, nothing counted
+  p.c.offsetParent = null;
+  const quiet = p.c.log.length;
+  p.drawSusp();
+  assert.equal(p.c.log.length, quiet);
+});
+
+test('drive round 99: the chart\'s bars and the main panel\'s share one rule for their ends, zones and rest (standingBar)', () => {
+  const s = body('standingBar');
+  assert.match(s, /return \{ rest, stops, ends: travelEnds\(stops, rest\), marks: travelBar\(stops, rest, rest, rest\) \};/);
+  assert.match(body('drawPanel'), /const \{ rest, stops, ends, marks \} = standingBar\(w\);/);
+  assert.equal([...body('drawPanel').matchAll(/travelEnds\(|travelBar\(stops, rest, rest, rest\)/g)].length, 0, 'the panel no longer works them out itself');
+  assert.match(body('suspState'), /bars = WHEELS\.map\(\(\[w\]\) => standingBar\(w\)\)/);
+  // the line now: travelBar of the bar's own stops and rest, as the panel's updatePanel
+  assert.match(body('drawSusp'), /travelBar\(stops, rest, st\.now\[k\], rest\)\.now/);
 });

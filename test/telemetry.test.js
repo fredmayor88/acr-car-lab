@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { columns, slice, join, staticNames, drives, driveLine, noDriveText, marks, ground, gearText, playStep, playKey, travel, wheelStates, mapLine, mapAround, zoomSpan, followSpan, panSpan, gAt, ggPoints, ggSpan, ggScale, ggClamp, slideAt, slidePoints, slideScale, slideRing, isSlid, sidewaysScore, driveLengthM, distanceText, slides, slideBlock, mapSlides, keyForReplay, typingIn, mapKinds, mapZoom, mapReach, mapPick, mapPan, dragSpan, wheelTurns, speedStep,
-  FIELDS, RECORD_BYTES, PACKET_BYTES } from '../js/setups/telemetry.js';
+  ggPieceStarts, travelTimes, travelDotUnit, travelDots, pileOffsets, FIELDS, RECORD_BYTES, PACKET_BYTES } from '../js/setups/telemetry.js';
 import { levelFrame } from '../js/setups/replay.js';
 
 const still = () => readFileSync(new URL('./fixtures/replay-still.bin', import.meta.url));
@@ -2133,4 +2133,123 @@ test('distanceText: kilometres with one decimal, a space and km; nothing for a v
   assert.equal(distanceText(12449), '12.4 km');
   assert.equal(distanceText(12450.0001), '12.5 km');
   for (const bad of [NaN, Infinity, undefined, null, 'x']) assert.equal(distanceText(bad), '', String(bad));
+});
+
+// ------------------------------------------------------------------ round 99: the suspension chart
+
+/** Round 99: a made-up drive for the suspension chart: the records' times, speeds (km/h) and the four wheels' travels
+ *  per record (m), as buildReplay's `travel` holds them. -> { cols, travel } */
+const suspDrive = (t, kmh, wheels) => ({ cols: { n: t.length, t: Float64Array.from(t), speedKmh: Float32Array.from(kmh) },
+  travel: Float32Array.from(t.flatMap((_, i) => wheels.map(w => w[i]))) });
+const nearly = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-9, `${msg}: ${a} is not ${b}`);
+const nearRows = (got, want, msg) => { assert.equal(got.length, want.length, msg); want.forEach((v, r) => nearly(got[r], v, `${msg}, row ${r}`)); };
+
+test('round 99: ggPieceStarts: the records of each of ggPoints\' pieces, by the same rule', () => {
+  // records at 0, 0.01, 0.06, 0.07, 0.2, 0.21: pieces of 0.05 s, the third (0.1 to 0.15) without a record
+  const c = gCols(6, 1, i => i);
+  c.t = Float64Array.from([0, 0.01, 0.06, 0.07, 0.2, 0.21]);
+  const { step, starts } = ggPieceStarts(c);
+  assert.equal(step, 0.05);
+  assert.ok(starts instanceof Uint32Array);
+  assert.deepEqual(Array.from(starts), [0, 2, 4, 4, 4, 6], 'piece 4 (0.2 to 0.25) holds the last two; the drive ends at 0.21, so 5 pieces');
+  assert.equal(starts.length - 1, ggPoints(c).long.length, 'as many pieces as ggPoints');
+  // on a drive of 0.003 s records: each piece's records are the ones ggPoints averages (long = the record's index)
+  const r = gCols(400, 0.003, i => i), g = ggPoints(r), s = ggPieceStarts(r).starts;
+  assert.equal(s.length - 1, g.long.length);
+  assert.equal(s.at(-1), 400);
+  for (let p = 0; p < g.long.length; p++) {
+    assert.ok(s[p + 1] > s[p], `piece ${p} has records`);
+    nearly(g.long[p], (s[p] + s[p + 1] - 1) / 2, `piece ${p}`);
+  }
+  assert.strictEqual(ggPieceStarts(r), ggPieceStarts(r), 'once per cols');
+  assert.deepEqual(Array.from(ggPieceStarts({ n: 0, t: new Float64Array(0) }).starts), [0], 'no records, no pieces');
+});
+
+test('round 99: travelTimes: the time each wheel spends in each row of its bar, by hand', () => {
+  // 4 rows; wheels 0, 1 and 3 from 0 to 0.4 m (0.1 m a row), wheel 2 from -0.1 to 0.1 (0.05 m a row)
+  const ends = [{ lo: 0, hi: 0.4 }, { lo: 0, hi: 0.4 }, { lo: -0.1, hi: 0.1 }, { lo: 0, hi: 0.4 }];
+  const { cols, travel } = suspDrive(
+    [0, 0.01, 0.03, 0.06, 0.26, 0.27, 0.28],
+    [50, 50, 50, 50, 50, 3, 50],
+    [[0.05, 0.15, -0.2, 0.9, 0.35, 0.25, 0.25], // below lo: row 0; beyond hi: row 3
+      [NaN, Infinity, 0.15, 0.15, 0.15, 0.15, 0.15], // not a number: nothing
+      [0.01, 0.01, 0.1, 0.06, -0.06, 0, 0], // 0.1 is the top end exactly: row 3
+      [0.4, 0, 0.2, 0.3, 0.1, 0.1, 0.1]]);
+  const out = travelTimes(cols, travel, ends, 4);
+  assert.equal(out.length, 4);
+  assert.ok(out.every(a => a instanceof Float64Array && a.length === 4));
+  // record 0 counts 0.01 s, 1 0.02, 2 0.03; 3 nothing (0.2 s to the next: a gap); 4 0.01; 5 nothing (3 km/h); 6 nothing (the last)
+  nearRows(out[0], [0.01 + 0.03, 0.02, 0, 0.01], 'wheel 0');
+  nearRows(out[1], [0, 0.03 + 0.01, 0, 0], 'wheel 1');
+  nearRows(out[2], [0.01, 0, 0.01 + 0.02, 0.03], 'wheel 2');
+  nearRows(out[3], [0.02, 0.01, 0.03, 0.01], 'wheel 3');
+  // exactly 0.1 s to the next record still counts; a step back counts nothing
+  const edge = suspDrive([0, 0.1, 0.05, 0.06], [50, 50, 50, 50], Array(4).fill([0.05, 0.05, 0.05, 0.05]));
+  nearRows(travelTimes(edge.cols, edge.travel, ends, 4)[0], [0.1 + 0.01, 0, 0, 0], 'the 0.1 s step counts, the step back does not');
+  // exactly 5 km/h counts; a speed that is not a number does not
+  const slow = suspDrive([0, 0.01, 0.02, 0.03], [5, NaN, 4.99, 5], Array(4).fill([0.05, 0.05, 0.05, 0.05]));
+  nearRows(travelTimes(slow.cols, slow.travel, ends, 4)[0], [0.01, 0, 0, 0], 'at 5 km/h only');
+  // a span of records only, added to what is given
+  const part = travelTimes(cols, travel, ends, 4, 1, 2);
+  nearRows(part[0], [0.03, 0.02, 0, 0], 'records 1 and 2');
+  assert.strictEqual(travelTimes(cols, travel, ends, 4, 4, 4, part), part, 'added to the arrays given');
+  nearRows(part[0], [0.03, 0.02, 0, 0.01], 'and record 4');
+  nearRows(travelTimes(cols, travel, ends, 4, 6, 6)[0], [0, 0, 0, 0], 'the last record alone');
+  assert.deepEqual(travelTimes({ n: 0, t: new Float64Array(0), speedKmh: new Float32Array(0) }, new Float32Array(0), ends, 3).map(a => Array.from(a)),
+    [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]], 'an empty drive');
+});
+
+test('round 99: travelTimes: the played part added piece by piece, in any order, is the whole drive', () => {
+  // 3 s of records at about 333 a second, irregular, with a gap of 0.3 s and a stop in the middle
+  const t = [], kmh = [], wheels = [[], [], [], []];
+  for (let i = 0, at = 0; i < 1000; i++) {
+    t.push(at);
+    at += i === 400 ? 0.3 : 0.002 + (i % 3) * 0.001;
+    kmh.push(i > 600 && i < 650 ? 0 : 40);
+    for (let k = 0; k < 4; k++) wheels[k].push(0.05 * Math.sin(i / (30 + k * 7)) + (k < 2 ? 0 : 0.01));
+  }
+  const { cols, travel } = suspDrive(t, kmh, wheels);
+  const ends = [0, 1, 2, 3].map(k => ({ lo: -0.04 - k * 0.005, hi: 0.045 }));
+  const whole = travelTimes(cols, travel, ends, 12);
+  const { starts } = ggPieceStarts(cols), pieces = starts.length - 1;
+  const order = Array.from({ length: pieces }, (_, p) => p).sort((a, b) => ((a * 7919) % pieces) - ((b * 7919) % pieces));
+  const played = Array.from({ length: 4 }, () => new Float64Array(12));
+  for (const p of order) travelTimes(cols, travel, ends, 12, starts[p], starts[p + 1] - 1, played);
+  for (let k = 0; k < 4; k++) nearRows(played[k], Array.from(whole[k]), `wheel ${k}`);
+  // and the whole is the drive's moving time less the gap: every record but the gap's, the stop's and the last
+  let moving = 0;
+  for (let i = 0; i < 999; i++) if (i !== 400 && kmh[i] >= 5) moving += t[i + 1] - t[i];
+  for (let k = 0; k < 4; k++) nearly(whole[k].reduce((a, b) => a + b, 0), moving, `wheel ${k}: all of its time`);
+});
+
+test('round 99: the dots: one unit for the four bars, rounded, at least one, never more than fit, piled symmetric', () => {
+  // the unit: the busiest row of the four bars over the dots across a bar
+  const times = [Float64Array.from([0, 2, 1]), Float64Array.from([6, 0, 0]), Float64Array.from([0, 0, 0]), Float64Array.from([3, 3, 0.001])];
+  assert.equal(travelDotUnit(times, 3), 2);
+  assert.equal(travelDotUnit(times, 6), 1);
+  assert.equal(travelDotUnit([new Float64Array(3), new Float64Array(3), new Float64Array(3), new Float64Array(3)], 5), 0, 'no time anywhere');
+  // a row's dots with that unit (2): the busiest fills its bar; rounded; any time at all is one dot; capped
+  const dots = v => travelDots(v, 2, 3);
+  assert.deepEqual([6, 2, 1, 3, 0.001].map(dots), [3, 1, 1, 2, 1], '6/2, 2/2, 1/2 = 0.5 rounds up, 3/2 = 1.5 rounds up, a short hit: 1');
+  assert.equal(dots(2.9), 1, '1.45 rounds down');
+  assert.equal(dots(0), 0, 'no time: no dot');
+  assert.equal(dots(100), 3, 'never more than fit');
+  for (const bad of [NaN, -1, undefined]) assert.equal(dots(bad), 0, String(bad));
+  assert.equal(travelDots(5, 0, 3), 0, 'no unit: no dots');
+  // the same unit for the part played: a row played half its whole time has about half its dots, never more
+  const unit = travelDotUnit(times, 3);
+  for (const k of [0, 1, 3]) for (let r = 0; r < 3; r++) assert.ok(travelDots(times[k][r] / 2, unit, 3) <= travelDots(times[k][r], unit, 3));
+  // piled outward from the middle line, alternating sides
+  assert.deepEqual(pileOffsets(0), []);
+  assert.deepEqual(pileOffsets(1), [0]);
+  assert.deepEqual(pileOffsets(2), [0.5, -0.5]);
+  assert.deepEqual(pileOffsets(3), [0, 1, -1]);
+  assert.deepEqual(pileOffsets(4), [0.5, -0.5, 1.5, -1.5]);
+  for (let c = 1; c <= 33; c++) {
+    const o = pileOffsets(c), sorted = [...o].sort((a, b) => a - b);
+    assert.equal(o.length, c);
+    assert.deepEqual(sorted, sorted.map(v => -v).reverse().map(v => v + 0), `${c}: symmetric`);
+    sorted.slice(1).forEach((v, j) => assert.equal(v - sorted[j], 1, `${c}: one dot apart`));
+    o.slice(1).forEach((v, j) => assert.ok(Math.abs(v) >= Math.abs(o[j]), `${c}: outward`));
+  }
 });

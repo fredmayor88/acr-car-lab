@@ -25,7 +25,8 @@ import { connectFailure, createCompanion, permissionState, refusalText, saveChan
   connectsOnLoad, watchPermission } from './companion.js';
 import * as store from './store.js';
 import { RECORD_BYTES, columns, driveLine, drives, noDriveText, otherCarLine, dragSpan, followSpan, gAt, gearText, ggClamp, ggPoints, ggScale, ggSpan, ground, join, mapAround, mapPick, marks, keyForReplay, typingIn, mapPan, mapReach, mapZoom, panSpan, playKey,
-  playStep, driveLengthM, distanceText, sidewaysScore, slideAt, slidePoints, slideBlock, slideRing, slideScale, slides, speedStep, travel, wheelStates, wheelTurns, zoomSpan } from './telemetry.js';
+  playStep, driveLengthM, distanceText, sidewaysScore, slideAt, slidePoints, slideBlock, slideRing, slideScale, slides, speedStep, travel, wheelStates, wheelTurns, zoomSpan,
+  ggPieceStarts, pileOffsets, travelDotUnit, travelDots, travelTimes } from './telemetry.js';
 import { DRIVE_FILE_EXT, DriveFileError, decodeDrive, driveFileName, encodeDrive, readDriveSetup } from './drivefile.js';
 import { acceptedValues, driveSetupChoice, driveSetupOwn } from './drivesetup.js';
 import { decodeShare, encodeShare } from './sharelink.js';
@@ -1545,6 +1546,17 @@ function readoutParts() {
   return readoutKept = { row, svg, more, details, shape: null, profiles: {}, layout: null };
 }
 
+/**
+ * Round 98, round 99: a standing suspension bar of axle w for the setup on screen, the one rule of the main panel's bars
+ * and the suspension chart's: its stops (Axle.stopTravels()), the travel at rest, the ends and stops travelEnds gives
+ * with a missing stop placed from rest (so they stay put while the wheel moves), and the zones and the mark at rest
+ * travelBar gives (shares of the bar from its droop end). -> { rest, stops, ends, marks }
+ */
+function standingBar(w) {
+  const rest = S.measures[w].m.travel, stops = S.axles[w].stopTravels();
+  return { rest, stops, ends: travelEnds(stops, rest), marks: travelBar(stops, rest, rest, rest) };
+}
+
 /** Round 98: what one axle's suspension bars are drawn from: its ring, spring rate and steering rod (toe), as Axle.measure takes them. */
 function axleKey(w) {
   const a = S.axles[w].values(axleValues(w, S.current.values));
@@ -1569,13 +1581,13 @@ function drawPanel(parts, look, restTyre) {
   if (parts.shape?.key === key && parts.shape.axles === S.axles) return parts.shape;
   const P = PANEL, axle = {};
   for (const w of ['front', 'rear']) {
-    const rest = S.measures[w].m.travel, stops = S.axles[w].stopTravels(), ends = travelEnds(stops, rest);
+    const { rest, stops, ends, marks } = standingBar(w);
     if (parts.profiles[w]?.key !== axleKey(w) || parts.profiles[w].axle !== S.axles[w]) {
       const a = S.axles[w].values(axleValues(w, S.current.values));
       parts.profiles[w] = { key: axleKey(w), axle: S.axles[w], p: stiffnessProfile(S.axles[w], { ring: a.ring, k: a.k, rod: rodOf(w) }, ends) };
     }
     const p = parts.profiles[w].p, zones = stepZones(p.at, ends);
-    axle[w] = { rest, stops, ends, p, zones, added: Array.from(p.rate, (r, i) => (zones[i] ? Math.max(0, r - p.spring[i]) : 0)) };
+    axle[w] = { rest, stops, ends, marks, p, zones, added: Array.from(p.rate, (r, i) => (zones[i] ? Math.max(0, r - p.spring[i]) : 0)) };
   }
   // the scales: the stiffest spring, and the most a bump stop and a droop stop add, anywhere in the four bars
   const all = f => Object.values(axle).flatMap(f);
@@ -1583,7 +1595,7 @@ function drawPanel(parts, look, restTyre) {
   const maxAdded = Object.fromEntries(['droop', 'bump'].map(z => [z, Math.max(0, ...all(a => a.added.filter((_, i) => a.zones[i] === z)))]));
   const bars = {}, groups = [], nums = [];
   for (const [w, side] of WHEELS) {
-    const { rest, stops, ends, p, zones, added } = axle[w];
+    const { rest, stops, ends, marks, p, zones, added } = axle[w];
     // compression up: the bump end at the top of the bar, a share s of its length (travelBar's) at y
     const x = w === 'rear' ? P.rearX : P.frontX, y0 = P.top + (side > 0 ? 0 : P.barH + P.gap), mid = x + P.barW / 2;
     const y = s => y0 + (1 - s) * P.barH, ys = Array.from(p.at, t => fix1(y(Math.max(0, Math.min(1, (t - ends.lo) / (ends.hi - ends.lo))))));
@@ -1598,7 +1610,6 @@ function drawPanel(parts, look, restTyre) {
       return sv('path', { class: cls, d: `${d}Z` });
     };
     const droopSteps = zones.filter(z => z === 'droop').length, bumpFrom = zones.indexOf('bump') < 0 ? zones.length : zones.indexOf('bump');
-    const marks = travelBar(stops, rest, rest, rest);
     const band = (cls, [from, to]) => sv('rect', { class: cls, x, y: fix1(y(to)), width: P.barW, height: fix1(Math.max(0, y(from) - y(to))) });
     const now = sv('rect', { class: 'rnow', x, width: P.barW, height: 2 });
     const name = look.names[w][side > 0 ? 0 : 1];
@@ -1768,7 +1779,7 @@ function readoutResized(entries) {
  * holder) or 'up' (its bottom above it), and the side it is fixed by, 'left' or 'right' (app.css places each so).
  */
 const VIEW_HELPS = [['readout-help', 'down', 'left'], ['map-help', 'down', 'right'], ['gg-help', 'up', 'left'],
-  ['slide-help', 'up', 'left'], ['simhelp', 'up', 'right']];
+  ['slide-help', 'up', 'left'], ['simhelp', 'up', 'right'], ['susp-help', 'down', 'right']];
 const HELP_MARGIN = 8; // room kept between a help panel and the edge of the view stage (px)
 const HELP_FLOOR = 160; // an open help panel shows at least this much of its text, or all of it when it has less (px)
 // each panel's width without a limit, with the text it was measured with: a panel held narrower is not measured again
@@ -2003,8 +2014,16 @@ const SLIDE_KEY = 'acr-car-lab-slidechart'; // 'shown' = the sideways chart open
 const SLIDE_WHOLE_KEY = 'acr-car-lab-slidewhole'; // 'shown' | 'hidden': the whole drive as a cloud in the sideways chart
 const SLIDE_SIZE_KEY = 'acr-car-lab-slidesize'; // 'big' | 'small'
 const SLIDE_LIST_KEY = 'acr-car-lab-slidelist'; // 'open' | 'closed': the list of the slides next to the sideways score
-// the two charts, open or collapsed to their tab (setChartOpen); the kept choices, with the values the checkboxes kept
-const CHART_OPEN = { gg: localStorage.getItem(GG_KEY) === 'shown', slide: localStorage.getItem(SLIDE_KEY) === 'shown' };
+// round 99: the suspension chart's, as the G chart's
+const SUSP_KEY = 'acr-car-lab-suspchart'; // 'shown' = the suspension chart open, anything else = collapsed to its tab
+const SUSP_WHOLE_KEY = 'acr-car-lab-suspwhole'; // 'shown' | 'hidden': the whole drive, faint, in the suspension chart
+const SUSP_SIZE_KEY = 'acr-car-lab-suspsize'; // 'big' | 'small'
+// the charts that open from a tab and collapse to it (setChartOpen), by name: the tab, the strip that collapses the box,
+// the key of the open state, and the drawing done when it opens (round 99: three charts, one table)
+const CHARTS = { gg: ['ggtab', 'ggstrip', GG_KEY, () => drawGG()], slide: ['slidetab', 'slidestrip', SLIDE_KEY, () => drawSlide()],
+  susp: ['susptab', 'suspstrip', SUSP_KEY, () => drawSusp()] };
+// each open or collapsed to its tab; the kept choices, with the values the checkboxes kept: open only when kept 'shown'
+const CHART_OPEN = Object.fromEntries(Object.entries(CHARTS).map(([name, [, , key]]) => [name, localStorage.getItem(key) === 'shown']));
 const MAP_RADIUS_M = 80; // the map: from the car in the middle to the middle of each edge (m), at first
 const MAPRADIUS_KEY = 'acr-car-lab-mapradius'; // localStorage: the map's radius after zooming it with the wheel (m)
 const MAP_RADIUS_KEPT_MAX = 1e6; // a kept radius is read with this upper limit: no drive is loaded yet, useReplay limits it to the drive's
@@ -2028,9 +2047,10 @@ const RL = { state: 'closed', drives: [], stretches: [], keepSeconds: undefined,
 // zoom: the timeline's visible span { from, to } (s of the run's time), null for the whole drive;
 // followed: the time the span was last made to follow; peaks: the run's largest compression per
 // record and per block of records, for the trace; map: the map's line around the moment drawn (mapAround);
-// gg: the g-g chart's state for the run (ggState); slide: the sideways chart's (slideState).
+// gg: the g-g chart's state for the run (ggState); slide: the sideways chart's (slideState); susp: round 99, the
+// suspension chart's (suspState), for the replay built last.
 const RP = { on: false, frame: 0, last: 0, dirty: false, built: '', pending: '', changedAt: 0, corners: null,
-  forces: new Map(), forcesKey: '', trace: null, failed: null, help: false, zoom: null, followed: null, peaks: null, tlDrag: null, mapPan: { x: 0, y: 0 }, mapDrag: null, map: null, mapPointer: null, mapSnap: null, gg: null, slide: null, mapRadius: storedMapRadius() };
+  forces: new Map(), forcesKey: '', trace: null, failed: null, help: false, zoom: null, followed: null, peaks: null, tlDrag: null, mapPan: { x: 0, y: 0 }, mapDrag: null, map: null, mapPointer: null, mapSnap: null, gg: null, slide: null, susp: null, mapRadius: storedMapRadius() };
 // Counts loads, restores and Close: one that finishes after a newer one started applies nothing.
 let replayRun = 0;
 // The same for opening the list.
@@ -2196,9 +2216,12 @@ function rebuildReplay() {
   R.states = states;
   RP.built = RP.pending = replayKey();
   RP.dirty = true;
+  // round 99: the suspension chart's travels are this replay's: its state is made again (the whole drive counted
+  // again, the part played cleared) when the next moment is drawn
+  RP.susp = null;
 }
 
-/** The ? of the map and of the two charts: opens or closes its panel, apart from the other help boxes. */
+/** The ? of the map and of the charts: opens or closes its panel, apart from the other help boxes. */
 function toggleBoxHelp(buttonId, panelId) {
   const panel = document.getElementById(panelId);
   panel.hidden = !panel.hidden;
@@ -2207,7 +2230,7 @@ function toggleBoxHelp(buttonId, panelId) {
 }
 /** All of those panels shut (a drive closed or loaded). */
 function closeBoxHelps() {
-  for (const [button, panel] of [['gg-helpbtn', 'gg-help'], ['slide-helpbtn', 'slide-help'], ['map-helpbtn', 'map-help']]) {
+  for (const [button, panel] of [['gg-helpbtn', 'gg-help'], ['slide-helpbtn', 'slide-help'], ['map-helpbtn', 'map-help'], ['susp-helpbtn', 'susp-help']]) {
     const p = document.getElementById(panel), b = document.getElementById(button);
     if (p) p.hidden = true;
     if (b) b.setAttribute('aria-expanded', 'false');
@@ -2230,6 +2253,7 @@ function useReplay({ cols, drive, setup = null }, { choose = false } = {}) {
   RP.map = null;
   RP.gg = null;
   RP.slide = null;
+  RP.susp = null;
   fillSlideList(cols); // the list of the slides, once per drive
   RP.zoom = null;
   RP.failed = null;
@@ -2299,6 +2323,7 @@ function closeReplay() {
   if (viewCanvas) viewCanvas.style.cursor = '';
   RP.gg = null;
   RP.slide = null;
+  RP.susp = null;
   RP.zoom = null;
   RP.failed = null;
   RP.help = false;
@@ -3258,6 +3283,14 @@ function drawMoment() {
   sl.time = R.time;
   sl.index = mo.index;
   drawSlide();
+  // round 99: the suspension chart, the same way, with each wheel's travel now; on the cars of newPanel only
+  if (!suspOn()) return;
+  const su = suspState(R);
+  const [uFirst, uLast] = ggSpan(su.time ?? R.time, R.time, R.cols.t[0], su.step, su.starts.length - 1);
+  for (let p = uFirst; p <= uLast; p++) if (!su.seen[p]) markSusp(su, p);
+  su.time = R.time;
+  su.now = WHEELS.map(([w, side]) => mo.wheels.find(x => x.w === w && x.side === side).travel);
+  drawSusp();
 }
 
 /** Longitudinal g as shown: two decimals with a sign, a plain 0.00 for zero. */
@@ -3603,25 +3636,27 @@ function setSlideList(open, keep = true) {
 
 /** A chart open (its box) or collapsed (its tab), from a click on the tab or on the strip at the box's left side: the
  *  choice kept, the boxes and tabs shown as it says, the focus moved from the button that went to the one that came,
- *  and the opened chart drawn. Sends no event: the tab's click does. */
+ *  and the opened chart drawn. Sends no event: the tab's click does. Round 99: any chart of CHARTS, by its name. */
 function setChartOpen(name, open) {
-  const [tab, strip, key] = name === 'gg' ? ['ggtab', 'ggstrip', GG_KEY] : ['slidetab', 'slidestrip', SLIDE_KEY];
+  const [tab, strip, key, draw] = CHARTS[name];
   const moveFocus = document.activeElement === document.getElementById(open ? tab : strip);
   CHART_OPEN[name] = open;
   localStorage.setItem(key, open ? 'shown' : 'hidden');
   showCharts();
   if (moveFocus) document.getElementById(open ? strip : tab)?.focus();
-  if (open && name === 'gg') drawGG();
-  if (open && name === 'slide') drawSlide();
+  if (open) draw();
 }
 
-/** Each chart's box when open, its tab when collapsed; neither while no drive is loaded. */
+/** Each chart's box when open, its tab when collapsed; neither while no drive is loaded. Round 99: the suspension
+ *  chart's only on the cars of newPanel (suspOn). */
 function showCharts() {
-  const on = Boolean(S.replay);
+  const on = Boolean(S.replay), susp = suspOn();
   $('#replayggbox').hidden = !(on && CHART_OPEN.gg);
   $('#ggtab').hidden = !(on && !CHART_OPEN.gg);
   $('#replayslidebox').hidden = !(on && CHART_OPEN.slide);
   $('#slidetab').hidden = !(on && !CHART_OPEN.slide);
+  $('#replaysuspbox').hidden = !(susp && CHART_OPEN.susp);
+  $('#susptab').hidden = !(susp && !CHART_OPEN.susp);
 }
 
 /** The texts of the row at place k (0 = the best) for a slide that starts `start` seconds after the drive's
@@ -3651,6 +3686,215 @@ function jumpToSlide(t) {
   R.time = Math.max(R.cols.t[0], Math.min(R.cols.t[R.cols.n - 1], t));
   RP.dirty = true;
   updateReplayControls();
+}
+
+// ------------------------------------------------------------------ round 99: the suspension chart
+//
+// Four bars standing, compression up, laid out as the car seen from above with its nose up: front left and front right
+// in the top row, rear left and rear right under them, the left wheels on the left. Each bar runs from its droop end to
+// its bump end with the stops' zones shaded and a thin mark at rest, as the main panel's standing bars (standingBar). It
+// is cut into rows one dot high, and in each row the dots are piled outward from the bar's middle line, as many as the
+// time the wheel spent at that height (travelTimes, travelDots): one dot is the same time in the four bars and in both
+// layers. Built like the G chart: the whole drive faint, the part played since the last clear bright, the line of each
+// wheel now over them, the same marking of pieces (ggSpan); the bars and their words on a third offscreen canvas, so a
+// frame draws three images and four lines. Only while a drive is loaded on a car of newPanel (suspOn); on any other car
+// its box and tab stay hidden and nothing of it is worked out.
+
+/** Round 99: whether the suspension chart is there: a drive loaded, on a car of newPanel. */
+const suspOn = () => Boolean(S.replay) && newPanel();
+
+/**
+ * Round 99: the suspension chart's drawing on a canvas of W x H px. Room for the words: Front over the top row and Rear
+ * under the bottom row (top), L and R at the sides (side). The dots' pitch and radius, bigger on a chart 200 px wide or
+ * more (the big size). Each bar is half the width the words leave, less a gap, and a whole number of rows high (one dot
+ * pitch each); most: the dots that fit across it. -> { pitch, r, rows, most, barW, barH, bars: in WHEELS' order, each
+ * bar's top left corner { x, y } }
+ */
+const suspLayout = (W, H) => {
+  const side = 12, top = 14, colGap = 12, rowGap = 10, big = W >= 200;
+  const pitch = big ? 4 : 3, r = big ? 1.5 : 1;
+  const barW = Math.floor((W - 2 * side - colGap) / 2);
+  const rows = Math.max(1, Math.floor((H - 2 * top - rowGap) / 2 / pitch)), barH = rows * pitch;
+  const most = Math.max(1, Math.floor((barW - 2 * r) / pitch) + 1);
+  const y0 = Math.round((H - 2 * barH - rowGap) / 2);
+  // the left wheels (side 1) in the left column, the front axle in the top row
+  const bars = WHEELS.map(([w, s]) => ({ x: s > 0 ? side : W - side - barW, y: w === 'front' ? y0 : y0 + barH + rowGap }));
+  return { pitch, r, rows, most, barW, barH, bars };
+};
+
+/** Round 99: the chart's state for the replay built last: each wheel's bar (standingBar, for the setup it was built
+ *  with) and its ends, the pieces (ggPieceStarts) and their marks. The counts (the whole drive's and the part played's),
+ *  the dots' unit and the layers are worked out by drawSusp, for the size it is drawn at. Made when the first moment is
+ *  drawn, and again after rebuildReplay (which drops it). */
+function suspState(R) {
+  if (RP.susp?.replay === R.replay) return RP.susp;
+  const { step, starts } = ggPieceStarts(R.cols), bars = WHEELS.map(([w]) => standingBar(w));
+  return RP.susp = { replay: R.replay, cols: R.cols, travel: R.replay.travel, bars, ends: bars.map(b => b.ends), step, starts,
+    seen: new Uint8Array(starts.length - 1), time: null, now: null, L: null, W: 0, H: 0, rows: 0, whole: null, played: null,
+    unit: 0, drawn: null, base: null, cloud: null, off: null, baseStale: true, cloudStale: true, stale: true, marked: false };
+}
+
+/** Round 99: piece p is shown from now on: marked, and its records counted into the part played once the counts exist
+ *  (drawSusp makes them from the marks, at its first draw and for a size with other rows); drawSusp draws the rows it
+ *  changed. */
+function markSusp(st, p) {
+  st.seen[p] = 1;
+  if (!st.played) return;
+  travelTimes(st.cols, st.travel, st.ends, st.rows, st.starts[p], st.starts[p + 1] - 1, st.played);
+  st.marked = true;
+}
+
+/** Round 99: double-click on the chart: the part played is cleared (the whole drive and the lines now stay). */
+function clearSusp() {
+  const st = RP.susp;
+  if (!st) return;
+  st.seen.fill(0);
+  if (st.played) for (const a of st.played) a.fill(0);
+  st.stale = true;
+  drawSusp();
+}
+
+/** Round 99: the chart, at the moment last drawn. Does nothing while the box is hidden. */
+function drawSusp() {
+  const c = document.getElementById('replaysusp'), st = RP.susp, R = S.replay;
+  if (!c || !st || !R || c.offsetParent === null) return;
+  const dpr = window.devicePixelRatio || 1, W = c.clientWidth, H = c.clientHeight;
+  if (!W || !H) return;
+  if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) {
+    c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
+  }
+  // a drive that does not fit the setup: greyed, as the graphical panel's values are (app.css)
+  const off = Boolean(checkText(R.check)), box = c.parentElement;
+  if (box.classList.contains('offsetup') !== off) box.classList.toggle('offsetup', off);
+  const css = getComputedStyle(c), col = name => css.getPropertyValue(name).trim();
+  // the drawing for the size, worked out again when the size changes; the counts with it when its rows did (the whole
+  // drive, and the part played from the marks); the unit from the whole drive, for both layers
+  if (st.W !== W || st.H !== H) {
+    const L = suspLayout(W, H);
+    if (L.rows !== st.rows) {
+      st.rows = L.rows;
+      st.whole = travelTimes(st.cols, st.travel, st.ends, L.rows);
+      st.played = Array.from({ length: 4 }, () => new Float64Array(L.rows));
+      for (let p = 0; p < st.seen.length; p++) if (st.seen[p]) travelTimes(st.cols, st.travel, st.ends, L.rows, st.starts[p], st.starts[p + 1] - 1, st.played);
+    }
+    st.L = L; st.W = W; st.H = H;
+    st.unit = travelDotUnit(st.whole, L.most);
+    st.baseStale = st.cloudStale = st.stale = true;
+  }
+  const { L } = st;
+  // an offscreen canvas of the chart's size, cleared, drawn on in CSS px
+  const sized = k => st[k] && st[k].width === c.width && st[k].height === c.height;
+  const fresh = k => {
+    const cv = sized(k) ? st[k] : (st[k] = Object.assign(document.createElement('canvas'), { width: c.width, height: c.height }));
+    const x = cv.getContext('2d');
+    x.setTransform(1, 0, 0, 1, 0, 0);
+    x.clearRect(0, 0, cv.width, cv.height);
+    x.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return x;
+  };
+  // the n dots of row r of bar k, piled outward from its middle line; a share s of a bar's length (travelBar's) at y
+  const dots = (x, k, r, n) => {
+    const b = L.bars[k], mid = b.x + L.barW / 2, y = b.y + L.barH - (r + 0.5) * L.pitch;
+    for (const o of pileOffsets(n)) {
+      x.beginPath();
+      x.arc(mid + o * L.pitch, y, L.r, 0, 2 * Math.PI);
+      x.fill();
+    }
+  };
+  const barY = (k, s) => L.bars[k].y + (1 - s) * L.barH;
+  // the bars and their words: when stale (the size, the theme, a new state) or of another size
+  if (st.baseStale || !sized('base')) {
+    const x = fresh('base');
+    st.bars.forEach(({ marks }, k) => {
+      const b = L.bars[k], band = ([from, to]) => x.fillRect(b.x, barY(k, to), L.barW, barY(k, from) - barY(k, to));
+      x.globalAlpha = 1;
+      x.fillStyle = col('--line');
+      x.fillRect(b.x, b.y, L.barW, L.barH);
+      // the stops' zones and the mark at rest in the main panel's colours (app.css .readsvg)
+      x.globalAlpha = 0.18;
+      x.fillStyle = col('--accent-text');
+      band(marks.droopZone);
+      x.fillStyle = col('--warn-text');
+      band(marks.bumpZone);
+      x.globalAlpha = 0.6;
+      x.fillStyle = col('--fg');
+      x.fillRect(b.x, barY(k, marks.rest) - 0.5, L.barW, 1);
+    });
+    x.globalAlpha = 1;
+    x.fillStyle = col('--muted-text');
+    x.font = CANVAS_FONT;
+    x.textAlign = 'center';
+    x.textBaseline = 'alphabetic';
+    x.fillText(tr('Front'), W / 2, L.bars[0].y - 4);
+    x.fillText(tr('Rear'), W / 2, L.bars[2].y + L.barH + 11);
+    x.textBaseline = 'middle';
+    const cy = (L.bars[0].y + L.bars[2].y + L.barH) / 2;
+    x.fillText(tr('L'), 6, cy);
+    x.fillText(tr('R'), W - 6, cy);
+    st.baseStale = false;
+  }
+  // the two layers of dots: the whole drive (only while Whole drive is ticked) and the part played, each row's count kept
+  const layer = (k, colour, alpha, times, kept) => {
+    const x = fresh(k);
+    x.fillStyle = colour;
+    x.globalAlpha = alpha;
+    for (let w = 0; w < 4; w++) for (let r = 0; r < L.rows; r++) {
+      const n = travelDots(times[w][r], st.unit, L.most);
+      if (kept) kept[w * L.rows + r] = n;
+      dots(x, w, r, n);
+    }
+  };
+  const whole = document.getElementById('suspwhole')?.checked;
+  if (whole && (st.cloudStale || !sized('cloud'))) { layer('cloud', col('--muted-text'), 0.35, st.whole); st.cloudStale = false; }
+  if (st.stale || !sized('off')) {
+    st.drawn = new Uint16Array(4 * L.rows);
+    layer('off', col('--fg-strong'), 0.7, st.played, st.drawn);
+    st.stale = st.marked = false;
+  } else if (st.marked) {
+    // pieces marked since: only the rows whose dots changed, each cleared across its bar and drawn again
+    const x = st.off.getContext('2d');
+    x.setTransform(dpr, 0, 0, dpr, 0, 0);
+    x.fillStyle = col('--fg-strong');
+    x.globalAlpha = 0.7;
+    for (let w = 0; w < 4; w++) for (let r = 0; r < L.rows; r++) {
+      const n = travelDots(st.played[w][r], st.unit, L.most), i = w * L.rows + r;
+      if (n === st.drawn[i]) continue;
+      st.drawn[i] = n;
+      x.clearRect(L.bars[w].x, L.bars[w].y + L.barH - (r + 1) * L.pitch, L.barW, L.pitch);
+      dots(x, w, r, n);
+    }
+    st.marked = false;
+  }
+  const ctx = c.getContext('2d');
+  // the layers are in device pixels
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, c.width, c.height);
+  ctx.drawImage(st.base, 0, 0);
+  if (whole && st.cloud) ctx.drawImage(st.cloud, 0, 0);
+  if (st.off) ctx.drawImage(st.off, 0, 0);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // the line of each wheel now, held 1 px inside its bar's ends as the main panel's are
+  if (!st.now) return;
+  ctx.fillStyle = col('--accent');
+  st.bars.forEach(({ stops, rest }, k) => {
+    if (!Number.isFinite(st.now[k])) return;
+    const b = L.bars[k], y = barY(k, travelBar(stops, rest, st.now[k], rest).now);
+    ctx.fillRect(b.x, Math.max(b.y + 1, Math.min(b.y + L.barH - 1, y)) - 1, L.barW, 2);
+  });
+}
+
+/** Round 99: the suspension chart's size, 'big' or 'small' as the G chart's: the box, its button, and the choice kept.
+ *  It stands in another column than the G chart and the sideways chart, so it is big or small on its own. */
+function setSuspSize(big, keep = true) {
+  const box = document.getElementById('replaysuspbox'), btn = document.getElementById('suspsize');
+  if (!box || !btn) return;
+  box.classList.toggle('big', big);
+  const label = big ? tr('Make the chart smaller') : tr('Make the chart bigger');
+  btn.textContent = big ? '−' : '+';
+  btn.title = label;
+  btn.setAttribute('aria-label', label);
+  if (keep) localStorage.setItem(SUSP_SIZE_KEY, big ? 'big' : 'small');
+  drawSusp();
 }
 
 /**
@@ -3806,7 +4050,38 @@ function layout() {
                     h('p', {}, tr('Click the line on the map to jump to that place.')),
                     h('p', {}, tr('Scroll over the map to zoom in and out.')),
                     h('p', {}, tr('Drag with the right mouse button to move the map.')),
-                    h('p', {}, tr('Double-click an empty place on the map to put the car back in the middle.'))))),
+                    h('p', {}, tr('Double-click an empty place on the map to put the car back in the middle.')))),
+                // round 99: the suspension chart, under the map in its column, right edges level: the G chart's kind of
+                // box (its tab, the strip that collapses it, Whole drive, ?, the size button, the canvas), shown only
+                // with a drive on a car of newPanel (showCharts)
+                h('button', { type: 'button', class: 'charttab', id: 'susptab', hidden: true, 'aria-expanded': 'false', 'aria-controls': 'replaysuspbox',
+                  title: tr('Show the suspension chart'), 'aria-label': tr('Show the suspension chart'), onclick: () => { setChartOpen('susp', true); trackEvent('setups-suspension-chart-on'); } },
+                  h('span', { class: 'sign' }, '▸'), ' ' + tr('Suspension chart')),
+                h('div', { class: 'replaysuspbox', id: 'replaysuspbox', hidden: true },
+                  h('button', { type: 'button', class: 'chartstrip', id: 'suspstrip', 'aria-expanded': 'true', 'aria-controls': 'replaysuspbox',
+                    title: tr('Hide the suspension chart'), 'aria-label': tr('Hide the suspension chart'), onclick: () => setChartOpen('susp', false) }, '◂'),
+                  h('div', { class: 'ggbar' },
+                    h('label', {}, h('input', { type: 'checkbox', id: 'suspwhole', checked: localStorage.getItem(SUSP_WHOLE_KEY) !== 'hidden',
+                      onchange: e => {
+                        localStorage.setItem(SUSP_WHOLE_KEY, e.target.checked ? 'shown' : 'hidden');
+                        if (RP.susp) RP.susp.cloudStale = true;
+                        drawSusp();
+                      } }), tr('Whole drive')),
+                    h('span', { class: 'ggright' },
+                      h('button', { type: 'button', class: 'minihelp', id: 'susp-helpbtn', 'aria-expanded': 'false',
+                        'aria-controls': 'susp-help', 'aria-label': tr('What the suspension chart shows'), onclick: () => toggleBoxHelp('susp-helpbtn', 'susp-help') }, '?'),
+                      h('button', { type: 'button', class: 'ggsize', id: 'suspsize', onclick: () => setSuspSize(!$('#replaysuspbox').classList.contains('big')) }))),
+                  h('canvas', { class: 'replaysusp', id: 'replaysusp', role: 'img',
+                    title: sentences(tr("Each wheel's travel, compressed is up."), tr('Double-click to clear.')),
+                    'aria-label': tr('Chart of the suspension travel used in the part of the drive played so far') }),
+                  h('div', { class: 'boxhelp', id: 'susp-help', hidden: true },
+                    h('p', {}, tr('The chart shows how much of its travel each wheel uses.')),
+                    h('p', {}, tr('Each bar is one wheel, seen from above with the front of the car at the top.')),
+                    h('p', {}, sentences(tr('Up is compressed, down is extended.'),
+                      tr('The shaded ends are the bump stop at the top and the droop stop at the bottom.'))),
+                    h('p', {}, sentences(tr('A wide row of dots: the wheel is often at that height.'), tr('No dots: the wheel is never there.'))),
+                    h('p', {}, tr('The time the car stands still is not counted.')),
+                    h('p', {}, tr('Double-click the chart to clear the part you have played.'))))),
               // the display and simulation options, bottom right, in one column with what stands
               // above them: the warnings about the setup, then gear, speed and revs while a run is loaded
               // round 60: the two charts in one column at the left edge, the G chart over the sideways chart. Each box has
@@ -3940,7 +4215,7 @@ function layout() {
   const resized = new ResizeObserver(readoutResized);
   resized.observe($('#readout'));
   resized.observe($('#replaybar'));
-  for (const box of ['.viewstage', '#replayggbox', '#replayslidebox']) resized.observe($(box));
+  for (const box of ['.viewstage', '#replayggbox', '#replayslidebox', '#replaysuspbox']) resized.observe($(box));
   // fix 2: and the options row, which holds the view's help and grows or shrinks as its checkboxes show or hide
   resized.observe($('#simhelp').parentElement);
   // before the 3D view's own wheel handling (the stage is above its canvas, and this is the capture phase)
@@ -3960,8 +4235,10 @@ function layout() {
   // only one chart is big at a time: both kept big from before, the sideways chart opens small
   setSlideSize(localStorage.getItem(SLIDE_SIZE_KEY) === 'big' && !ggBig, false);
   setSlideList(localStorage.getItem(SLIDE_LIST_KEY) === 'open', false);
+  setSuspSize(localStorage.getItem(SUSP_SIZE_KEY) === 'big', false); // round 99: in its own column, big or small on its own
   $('#replaygg').addEventListener('dblclick', clearGG);
   $('#replayslide').addEventListener('dblclick', clearSlide);
+  $('#replaysusp').addEventListener('dblclick', clearSusp);
   // any click or touch on the 3D view: turning it, moving it, or lifting the car by a handle
   $('#view').addEventListener('pointerdown', () => trackEvent('setups-click-wireframe'));
   view.onGrab = (x, z) => SIM.sim?.grab(x, z);
@@ -3976,6 +4253,8 @@ function layout() {
     drawGG();
     if (RP.slide) RP.slide.stale = RP.slide.cloudStale = true;
     drawSlide();
+    if (RP.susp) RP.susp.baseStale = RP.susp.stale = RP.susp.cloudStale = true; // round 99: the bars too
+    drawSusp();
   });
 }
 let view;

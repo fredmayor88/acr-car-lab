@@ -860,6 +860,77 @@ export function ggClamp(lat, long, edge) {
   return d > edge ? [lat * edge / d, long * edge / d] : [lat, long];
 }
 
+// ------------------------------------------------------------------ round 99: the suspension chart
+
+const GG_STARTS = new WeakMap(); // cols -> ggPieceStarts
+const TRAVEL_GAP_S = 0.1; // travelTimes: a record further than this from the next counts nothing (a gap in the recording)
+
+/** Round 99: the records of each of ggPoints' pieces (0.05 s of the drive's time, by the same rule): piece p holds the
+ *  records starts[p] … starts[p + 1] - 1 (none when the two are equal), and the last entry is the drive's record count.
+ *  Worked out once per cols. -> { step, starts: Uint32Array, one more than the pieces } */
+export function ggPieceStarts(cols) {
+  let s = GG_STARTS.get(cols);
+  if (s) return s;
+  const n = cols.n, T = cols.t;
+  const count = n ? Math.max(1, Math.ceil((T[n - 1] - T[0]) / GG_STEP_S - 1e-9)) : 0;
+  const starts = new Uint32Array(count + 1);
+  for (let i = 0; i < n; i++) starts[Math.min(count - 1, Math.floor((T[i] - T[0]) / GG_STEP_S + 1e-9)) + 1]++;
+  for (let p = 0; p < count; p++) starts[p + 1] += starts[p];
+  GG_STARTS.set(cols, s = { step: GG_STEP_S, starts });
+  return s;
+}
+
+/**
+ * Round 99: the suspension chart's count: per wheel (WHEELS' order, as buildReplay's `travel`, 4 values a record, m), the
+ * time spent in each of `rows` equal rows of its bar, from ends[k].lo (row 0) to ends[k].hi (row rows - 1); a travel
+ * beyond an end in that end's row. The records from … to (both included) count, each by the time to the next record,
+ * t[i + 1] - t[i]: the drive's last record counts nothing, and neither does one more than 0.1 s before the next (a gap
+ * in the recording) or after it (a step back), one with the car slower than TRAVEL_KMH (standing), or a travel that is
+ * not a number. Added to `out` (4 Float64Arrays of `rows` s), made when not given, so the part played is counted piece
+ * by piece into the same arrays. -> out
+ */
+export function travelTimes(cols, travel, ends, rows, from = 0, to = cols.n - 1, out = Array.from({ length: 4 }, () => new Float64Array(rows))) {
+  const T = cols.t, V = cols.speedKmh, last = Math.min(to, cols.n - 2);
+  for (let i = Math.max(0, from); i <= last; i++) {
+    const dt = T[i + 1] - T[i];
+    if (!(dt > 0) || dt > TRAVEL_GAP_S + 1e-9 || !(V[i] >= TRAVEL_KMH)) continue;
+    for (let k = 0; k < 4; k++) {
+      const v = travel[i * 4 + k];
+      if (!Number.isFinite(v)) continue;
+      const { lo, hi } = ends[k];
+      out[k][Math.max(0, Math.min(rows - 1, Math.floor((v - lo) / (hi - lo) * rows)))] += dt;
+    }
+  }
+  return out;
+}
+
+/** Round 99: the time one dot stands for, the same in the four bars and in both layers: the busiest row of the whole
+ *  drive (times: travelTimes', the four wheels) over `most`, the dots that fit across a bar, so that row just fills its
+ *  bar. 0 when no row has any time. */
+export function travelDotUnit(times, most) {
+  let top = 0;
+  for (const rows of times) for (const v of rows) if (v > top) top = v;
+  return top / most;
+}
+
+/** Round 99: a row's dots: its time over the unit, rounded, but at least one for any time above 0 (so one short hit on
+ *  a stop shows), and never more than `most`. No time, or no unit: none. */
+export function travelDots(time, unit, most) {
+  if (!(time > 0) || !(unit > 0)) return 0;
+  return Math.min(most, Math.max(1, Math.round(time / unit)));
+}
+
+/** Round 99: where a row's c dots stand across its bar, in dots from the bar's middle line: piled outward from it,
+ *  alternating sides (on the line first for an odd count, half a dot right of it for an even one), so the pile is
+ *  symmetric. -> c offsets, nearest first */
+export function pileOffsets(c) {
+  const odd = c % 2 === 1;
+  return Array.from({ length: c }, (_, j) => {
+    if (odd) return j ? (j % 2 ? 1 : -1) * Math.ceil(j / 2) : 0;
+    return (j % 2 ? -1 : 1) * (Math.floor(j / 2) + 0.5);
+  });
+}
+
 // ------------------------------------------------------------------ the sideways chart
 
 const SLIDE_PIECES = new WeakMap(); // cols -> slidePoints

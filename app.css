@@ -923,6 +923,21 @@ body.vresizing,body.vresizing *{cursor:ns-resize !important;user-select:none}
 .sliderow:hover{color:var(--accent-text);background:var(--accent-wash)}
 .sliderow:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .slidenone{padding:4px 6px;font-size:12px;color:var(--muted-text)}
+/* round 99: the suspension chart (page.js drawSusp, on the cars of newPanel): the G chart's kind of box, under the map in
+   the top right column (.viewctl), right edges level; the column lets the pointer through, the box takes it. Its canvas
+   in the G chart's two sizes. `.viewctl button` (0,1,1) is more specific than .chartstrip and .charttab alone, so what
+   it would change on the strip and the tab is given back here (the ?: .viewctl .minihelp; the size button: .ggbar .ggsize) */
+.replaysuspbox{position:relative;pointer-events:auto;box-sizing:border-box;background:var(--surface);
+  border:1px solid var(--line);border-radius:2px;padding-left:15px}
+.replaysuspbox[hidden]{display:none}
+.viewctl .chartstrip{padding:0;border:0;border-right:1px solid var(--line);border-radius:0;font:17px/1 -apple-system,"Segoe UI","Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif}
+.viewctl .charttab{padding:3px 8px 3px 4px}
+.replaysusp{display:block;width:150px;aspect-ratio:1;touch-action:manipulation}
+.replaysuspbox.big .replaysusp{width:min(300px, max(150px, calc(100cqw - 180px)))}
+/* its help opens down from the box, right edges level, as the map's does */
+#susp-help{right:-1px;top:100%;margin-top:6px}
+/* a drive that does not fit the selected setup: the chart greyed, as the graphical panel's drawing is */
+.replaysuspbox.offsetup .replaysusp{opacity:.55;filter:grayscale(1)}
 @container (max-width:800px){
   .viewctl:not(.viewopts){bottom:10px}
   .replaymapbox{position:absolute;bottom:0;right:calc(100cqw - 172px)}
