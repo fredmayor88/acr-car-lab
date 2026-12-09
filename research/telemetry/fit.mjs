@@ -112,3 +112,28 @@ for (const s of [0, 0.5, 1, 1.5, 2, 3]) { const x = residuals({ ...given, tyres:
 console.log('7. the tyre\'s stiffness (a shallow least somewhere between 0.85 and 1.2 times the data\'s):');
 for (const s of [0.7, 0.85, 1, 1.1, 1.2, 1.4, 1.7]) { const x = residuals({ ...given, tyres: tyres(t => ({ ...t, stiffnessDeflated: t.stiffnessDeflated * s, stiffnessPerPsi: t.stiffnessPerPsi * s })) });
   console.log(`   x${String(s).padEnd(4)} rms ${mm(x.rms)}  95% under ${mm(x.p95)} mm`); }
+
+// the ground's normal (tyreContactNormal): the slope it gives against the slope of the contact points, loaded wheels above 5 km/h
+const unitNormal = (i, w) => { const N = cols.tyreContactNormal, q = i * 12 + w * 3, l = Math.hypot(N[q], N[q + 1], N[q + 2]);
+  return Number.isFinite(l) && l >= 0.5 && N[q + 1] / l >= 0.2 ? [N[q] / l, N[q + 1] / l, N[q + 2] / l] : null; };
+const slopeAlong = (nv, d) => -(nv[0] * d[0] + nv[2] * d[1]) / nv[1]; // d: a level unit direction [x, z]; rise per metre
+const contact = (i, w) => [0, 1, 2].map(j => cols.tyreContactPoint[i * 12 + w * 3 + j]);
+const SPAN = 10; // the slope along a wheel's path: from its contact point SPAN records before to SPAN after
+const pathN = [], pathP = [], crossN = [], crossP = [], sides = [];
+for (let i = SPAN; i < n - SPAN; i += 3) { if (cols.speedKmh[i] < 5 || ![0, 1, 2, 3].every(k => cols.wheelLoad[i * 4 + k] > 0)) continue;
+  for (let w = 0; w < 4; w++) { const a = contact(i - SPAN, w), b = contact(i + SPAN, w), l = Math.hypot(b[0] - a[0], b[2] - a[2]), nv = unitNormal(i, w);
+    if (l < 0.2 || !nv) continue;
+    pathN.push(slopeAlong(nv, [(b[0] - a[0]) / l, (b[2] - a[2]) / l])); pathP.push((b[1] - a[1]) / l); }
+  for (const [lw, rw] of [[0, 1], [2, 3]]) { const L = contact(i, lw), R = contact(i, rw), l = Math.hypot(L[0] - R[0], L[2] - R[2]), nl = unitNormal(i, lw), nr = unitNormal(i, rw);
+    if (l < 0.5 || !nl || !nr) continue;
+    const d = [(L[0] - R[0]) / l, (L[2] - R[2]) / l], sl = slopeAlong(nl, d), sr = slopeAlong(nr, d);
+    crossN.push((sl + sr) / 2); crossP.push((L[1] - R[1]) / l); sides.push(Math.atan(sl) - Math.atan(sr)); } }
+const rmsDeg = xs => (Math.sqrt(xs.reduce((a, x) => a + x * x, 0) / (xs.length || 1)) * 180 / Math.PI).toFixed(1);
+const against = (a, b) => { const F = fitLine(a, b); return `correlation ${F.r.toFixed(2)}, fitted factor ${F.slope.toFixed(2)}, ${rmsDeg(a.map((x, j) => Math.atan(x) - Math.atan(b[j])))} deg rms apart`; };
+if (pathN.length > 100 && crossN.length > 100) {
+  console.log(`\n8. the ground's normal against the contact points (${pathN.length} wheel samples, ${crossN.length} axle samples):`);
+  console.log(`   along each wheel's path, the slope from its normal against the slope of its points: ${against(pathN, pathP)}`);
+  console.log(`   across an axle, the mean side slope of its two normals against the slope between its two points: ${against(crossN, crossP)}`);
+  console.log(`   the side slope under the left wheel against that under the right one: ${rmsDeg(sides)} deg rms apart`);
+  console.log('   (ACR 0.7, five drives of one stage: along the path 0.92 to 0.99, 0.98 to 1.00, 0.4 to 0.9 deg; across 0.97 to 0.99, 0.97 to 1.02, 0.7 to 1.4 deg; left against right 2 to 4.6 deg: the ground is not one plane across the car)');
+} else console.log('\n8. too few records with four loaded wheels above 5 km/h to compare the ground\'s normal');

@@ -607,7 +607,8 @@ test('drive round 6: the ground lines take the marks\' states, built and set wit
   assert.match(b, /const states = wheelStates\(R\.cols, mk\);/);
   assert.match(b, /R\.replay = replay;\s*R\.marks = mk;\s*R\.check = check;\s*R\.states = states;/);
   assert.match(src, /import \{[^}]*wheelStates[^}]*\} from '\.\/telemetry\.js'/);
-  assert.match(body('drawMoment'), /ground: ground\(R\.cols, mo\.index, \{ states: R\.states \}\)/);
+  // round 94: with the ground beside the tracks too
+  assert.match(body('drawMoment'), /ground: ground\(R\.cols, mo\.index, \{ states: R\.states, beside: GROUND_BESIDE_M \}\)/);
   // the help line: round 84c moved it from the timeline's help to the 3D view's, as its own sentence, directly after the
   // tracks line it colours
   const r = shown(body('renderReplayBar'));
@@ -615,7 +616,9 @@ test('drive round 6: the ground lines take the marks\' states, built and set wit
   const sh = shown(body('showHelp'));
   const tracks = "h('p', {}, 'The lines in front of the car are the tracks of the front wheels. The lines behind the car are the tracks of the rear wheels.'),";
   const line = "h('p', {}, 'A track is blue where its wheel is in the air, and red where the wheel is on its bump stop. The timeline marks the same places.'),";
-  assert.ok(sh.includes(tracks + '\n      ' + line), 'directly after the tracks line');
+  // round 94: the line of the ground beside the tracks comes between them
+  const beside = "h('p', {}, 'The fainter lines beside the tracks continue the ground 0.75 m to each side, with the slope under each wheel.'),";
+  assert.ok(sh.includes(tracks + '\n      ' + beside + '\n      ' + line), 'after the tracks line and the line of the ground beside them');
   assert.equal(srcShown.split(line).length, 2, 'once');
   assert.ok(!r.includes('A track is blue'), 'not in the timeline\'s help');
   // its two colours are the timeline's marks' and the view's: --accent in the air, --warn on the bump stop
@@ -3209,6 +3212,7 @@ const VIEW_HELP_REST = [
 const VIEW_HELP_DRIVE = [
   VIEW_HELP_REST[0], VIEW_HELP_REST[1],
   'The lines in front of the car are the tracks of the front wheels. The lines behind the car are the tracks of the rear wheels.',
+  'The fainter lines beside the tracks continue the ground 0.75 m to each side, with the slope under each wheel.',
   'A track is blue where its wheel is in the air, and red where the wheel is on its bump stop. The timeline marks the same places.',
   'The two bars next to the car are the pedals: red is the brake, green is the throttle. A full bar is a pedal pressed all the way.',
   'Yellow arrow: the car\'s total acceleration, from braking or speeding up together with cornering. It points the way the tyres push the car. The number at its tip is its size in g.',
@@ -3232,7 +3236,7 @@ function viewHelpPage() {
   return { ...page, panel, btnAttrs, kept, S, SIM, RP, lines };
 }
 
-test('drive round 84c: the 3D view\'s help, rendered: four lines without a drive, eight with one, in the order and words approved', () => {
+test('drive round 84c: the 3D view\'s help, rendered: four lines without a drive, eight with one (round 94: nine), in the order and words approved', () => {
   const p = viewHelpPage();
   p.showHelp(true);
   assert.deepEqual(p.lines(), VIEW_HELP_REST);
@@ -3316,6 +3320,26 @@ test('drive round 84c: what the new lines say is what the view draws', () => {
 });
 
 // ------------------------------------------------------------------ round 84c follow-up 1
+
+test('drive round 94: the 3D view\'s help says what the ground beside the tracks is, in a replay only, right after the tracks; its 0.75 is GROUND_BESIDE_M', () => {
+  const sentence = 'The fainter lines beside the tracks continue the ground 0.75 m to each side, with the slope under each wheel.';
+  const p = viewHelpPage();
+  p.showHelp(true);
+  assert.ok(!p.lines().includes(sentence), 'not without a drive');
+  p.S.replay = {};
+  p.showHelp(true);
+  const lines = p.lines();
+  assert.equal(lines.filter(l => l === sentence).length, 1, 'once in a replay');
+  assert.equal(lines[lines.indexOf(sentence) - 1], VIEW_HELP_DRIVE[2], 'right after the two sentences of the tracks');
+  // its own key, written out (not put in from the constant), and the number the page draws with
+  assert.ok(body('showHelp').includes(`tr('${sentence}')`));
+  const constant = src.match(/\nconst GROUND_BESIDE_M = ([\d.]+);/);
+  assert.ok(constant, 'GROUND_BESIDE_M');
+  assert.equal(Number(sentence.match(/ ([\d.]+) m to each side/)[1]), Number(constant[1]));
+  // the Japanese says the same number, half width, a half-width space before m
+  const ja = JSON.parse(readFileSync(new URL('../lang/ja.json', import.meta.url), 'utf8'));
+  assert.ok(ja[sentence].includes(`${constant[1]} m`), ja[sentence]);
+});
 
 test('drive round 84c follow-up 1: the anti-roll bar\'s line is the 3D view\'s last line in both modes, the one app.css mutes', () => {
   assert.match(css, /\.simhelp p:last-child\{margin:0;color:var\(--muted-text\)\}/);

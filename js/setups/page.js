@@ -1509,6 +1509,7 @@ function showHelp(on) {
     ...(S.replay ? [
       h('p', {}, sentences(tr('The lines in front of the car are the tracks of the front wheels.'),
         tr('The lines behind the car are the tracks of the rear wheels.'))),
+      h('p', {}, tr('The fainter lines beside the tracks continue the ground 0.75 m to each side, with the slope under each wheel.')),
       h('p', {}, sentences(tr('A track is blue where its wheel is in the air, and red where the wheel is on its bump stop.'),
         tr('The timeline marks the same places.'))),
       h('p', {}, sentences(tr('The two bars next to the car are the pedals: red is the brake, green is the throttle.'),
@@ -1562,6 +1563,8 @@ const MAPSLIDES_KEY = 'acr-car-lab-mapslides'; // localStorage: '1' = the map wi
 const GG_KEY = 'acr-car-lab-ggchart'; // localStorage: 'shown' = the G chart open, anything else = collapsed to its tab
 const GG_WHOLE_KEY = 'acr-car-lab-ggwhole'; // 'shown' | 'hidden': the whole drive as a cloud in the chart
 const GG_SIZE_KEY = 'acr-car-lab-ggsize'; // 'big' | 'small'
+// the 3D view draws the ground this far beside each track (m); the help writes the number out: 0.75 m
+const GROUND_BESIDE_M = 0.75;
 const PEDAL_KEY = 'acr-car-lab-pedals'; // localStorage: 'hidden' = the Pedals checkbox off (ticked otherwise)
 const PARTS_KEY = 'acr-car-lab-parts'; // localStorage: 'hidden' = the Heavy parts checkbox off (ticked otherwise)
 const SLIDE_KEY = 'acr-car-lab-slidechart'; // 'shown' = the sideways chart open, anything else = collapsed to its tab
@@ -2784,7 +2787,7 @@ function drawMoment() {
   const frame = levelFrame(R.cols, mo.index), motion = travel(R.cols, mo.index, frame);
   // the pedals of the record drawn, as two bars next to the car, while Pedals is ticked
   const pedals = document.getElementById('pedalbox')?.checked ? { gas: R.cols.gas[mo.index], brake: R.cols.brake[mo.index] } : null;
-  view.set({ car: S.game, axles, pose: mo.pose, steer, under, ground: ground(R.cols, mo.index, { states: R.states }), travel: motion, accel: g, brake: R.cols.brake[mo.index], pedals, spin });
+  view.set({ car: S.game, axles, pose: mo.pose, steer, under, ground: ground(R.cols, mo.index, { states: R.states, beside: GROUND_BESIDE_M }), travel: motion, accel: g, brake: R.cols.brake[mo.index], pedals, spin });
   // the weight bar: the share averaged over WEIGHT_WINDOW_S around the record drawn, from the recorded loads (the Tyre
   // column keeps the moment's own)
   renderReadout(snap, arb, frontShareAround(R.cols.t, R.cols.wheelLoad, mo.index, WEIGHT_WINDOW_S));

@@ -884,6 +884,33 @@ function scoped(code, given, ret) {
   return new Function('scope', `with (scope) {\n${code}\nreturn (${ret});\n}`)(scope);
 }
 
+/**
+ * Drive round 94: drawMoment run on stand-ins, a drive of one record loaded. checked: the checkboxes the page looks up
+ * by id, { id: ticked } (any other id is not on the page). -> { scenes: what the view was given, grounds: the
+ * arguments of each ground() call }
+ */
+function momentRun(checked = {}) {
+  const scenes = [], grounds = [];
+  const R = { time: 0, states: ['states'], replay: { at: () => ({ index: 0, pose: 'pose', wheels: [] }) },
+    cols: { n: 1, t: [0], gas: [0.3], brake: [0.1], gear: [2], speedKmh: [50], rpms: [5000] } };
+  scoped(`${constant('GROUND_BESIDE_M')}${body('drawMoment')}`, {
+    S: { replay: R, measures: { front: {}, rear: {} }, axles: {}, current: { values: {} }, game: 'game' },
+    RP: { corners: {} }, view: { set: sc => scenes.push(sc) },
+    ground: (...args) => { grounds.push(args); return { lines: 'the ground' }; },
+    document: { getElementById: id => (id in checked ? { checked: checked[id] } : null) },
+  }, 'drawMoment()');
+  return { scenes, grounds, R };
+}
+
+test('drive round 94: the moment drawn asks ground() for the ground beside the tracks, GROUND_BESIDE_M (0.75 m), and hands it to the view', () => {
+  const { scenes, grounds, R } = momentRun();
+  assert.equal(scenes.length, 1);
+  assert.deepEqual(grounds, [[R.cols, 0, { states: R.states, beside: 0.75 }]]);
+  assert.equal(grounds[0][0], R.cols);
+  assert.deepEqual(scenes[0].ground, { lines: 'the ground' });
+  assert.equal(scenes[0].pose, 'pose', 'the moment\'s scene');
+});
+
 const TABLE_WORDS = {
   'Front left': 'フロント左', 'Front right': 'フロント右', 'Rear left': 'リア左', 'Rear right': 'リア右',
   Suspension: 'サスペンション', Spring: 'スプリング', 'Tyre: load, squash': 'タイヤ：荷重、つぶれ量', Stops: 'ストッパー',

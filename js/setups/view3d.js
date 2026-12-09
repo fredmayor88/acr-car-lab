@@ -219,6 +219,7 @@ export class View3D {
       mark: col('--accent-text'), ground: col('--fg'), travel: col('--accent'), accel: col('--gforce'), brake: col('--brake'),
       throttle: col('--throttle'), air: col('--accent'), bump: col('--warn'), backdrop: backdropColour(col('--surface'), col('--bg')) };
     colours.spoke = colours.chassis; // the spokes are drawn like the rim circle
+    colours.groundside = colours.ground; // the ground beside the tracks, fainter (KIND_ALPHA)
     if (!this.scene) return;
     const segs = buildScene(this.scene, this.exaggerate);
     const lines = [];
@@ -226,7 +227,7 @@ export class View3D {
       if (s.kind === 'tyre' && !this.showTyres) continue;
       if (s.kind === 'box' && !this.showBoxes) continue;
       const a = this.project(s.a, W, H), b = this.project(s.b, W, H);
-      if (a && b) lines.push({ a, b, colour: colours[s.kind], width: s.width ?? 1, depth: (a[2] + b[2]) / 2, dash: s.dash });
+      if (a && b) lines.push({ a, b, colour: colours[s.kind], alpha: KIND_ALPHA[s.kind], width: s.width ?? 1, depth: (a[2] + b[2]) / 2, dash: s.dash });
     }
     for (const s of crewSegs(this.scene, this.showParts)) {
       const a = this.project(s.a, W, H), b = this.project(s.b, W, H);
@@ -240,6 +241,7 @@ export class View3D {
     ctx.lineCap = 'round';
     for (const l of lines) {
       ctx.strokeStyle = l.colour;
+      ctx.globalAlpha = l.alpha ?? 1;
       ctx.lineWidth = l.width;
       ctx.setLineDash(l.dash || []);
       ctx.beginPath();
@@ -247,6 +249,7 @@ export class View3D {
       ctx.lineTo(l.b[0], l.b[1]);
       ctx.stroke();
     }
+    ctx.globalAlpha = 1;
     ctx.setLineDash([]);
     // the parts' pictograms (partIcons, PART_ICONS), over every line of the scene and under the
     // texts, flat on the screen at their boxes' centres: the unit is half the part's size at the
@@ -698,7 +701,13 @@ export function layout(scene) {
  *                car and the cross lines between them, in the level frame, drawn as they are (the pose
  *                does not move them). kinds (optional): per line one value per point, 0 plain, 1 a
  *                wheel in the air (accent), 2 on its bump stop (warn); a segment takes its second
- *                point's, and a coloured one is drawn 2 wide.
+ *                point's, and a coloured one is drawn 2 wide. outer: [left, right] (optional, what
+ *                ground() gives with `beside`): the ground beside each line, a polyline each, drawn in the
+ *                ground's colour, thinner and fainter (kind 'groundside', GROUNDSIDE_WIDTH wide at
+ *                KIND_ALPHA.groundside), never in the air or bump stop colours. crossOuter: [[left, right],
+ *                ...] (optional, one per cross line): each cross line continued from its two ends to these,
+ *                drawn as the cross lines are. With outer, also the middle line: the polyline through the
+ *                midpoints of the cross lines, drawn as they are. Without outer and crossOuter, nothing more.
  *   scene.brake  0 to 1, the brake pedal: with a pose, two bars on the rear face of the rearmost collision
  *                box (x from 0.45 to 0.85 of its half width each side, at 0.2 of its half height above its
  *                middle), placed with the body, `--brake` coloured, 2 + 3 brake px wide; none under 0.02,
@@ -922,6 +931,17 @@ export function buildScene(scene, k = 1) {
       }
     });
     for (const [a, b] of scene.ground.cross) segs.push({ a, b, kind: 'grid', width: 0.6 });
+    // the ground beside the tracks: a continuation, fainter than the tracks, and the cross lines carried out to it
+    const { outer, crossOuter, cross } = scene.ground;
+    if (outer) {
+      for (const pts of outer) for (let i = 1; i < pts.length; i++) segs.push({ a: pts[i - 1], b: pts[i], kind: 'groundside', width: GROUNDSIDE_WIDTH });
+      // the middle of the strip: through the midpoints of the cross lines
+      const mid = ([a, b]) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
+      for (let i = 1; i < cross.length; i++) segs.push({ a: mid(cross[i - 1]), b: mid(cross[i]), kind: 'grid', width: 0.6 });
+    }
+    if (crossOuter) {
+      crossOuter.forEach((ends, i) => ends.forEach((b, side) => segs.push({ a: cross[i][side], b, kind: 'grid', width: 0.6 })));
+    }
   }
   // the direction of travel: an arrow flat on the ground from the middle of the car (with a pose only)
   if (pose && scene.travel) {
@@ -956,6 +976,9 @@ export function buildScene(scene, k = 1) {
   }
   return segs;
 }
+// the ground beside the tracks (scene.ground.outer): about half a track's strength, a track being 1.4 wide and opaque
+const GROUNDSIDE_WIDTH = 0.8;
+const KIND_ALPHA = { groundside: 0.5 }; // segment kinds drawn fainter (opacity); every other kind is opaque
 const BRAKE_MIN = 0.02; // the brake pedal (0 to 1) from which the brake lights show
 const ACCEL_M_PER_G = 1.5, ACCEL_MIN_G = 0.05, ACCEL_HEAD = 0.2; // m per g, g, m
 const TRAVEL_ARROW = 1.5, TRAVEL_HEAD = 0.25, TRAVEL_HEAD_ANGLE = 25 * Math.PI / 180; // m, m, rad

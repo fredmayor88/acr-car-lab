@@ -925,7 +925,7 @@ function recordingContext() {
     get(t, k) {
       if (k in t) return t[k];
       if (k === 'measureText') return () => ({ width: 30 });
-      return (...args) => { calls.push({ fn: k, args, strokeStyle: t.strokeStyle, fillStyle: t.fillStyle }); };
+      return (...args) => { calls.push({ fn: k, args, strokeStyle: t.strokeStyle, fillStyle: t.fillStyle, globalAlpha: t.globalAlpha, lineWidth: t.lineWidth }); };
     },
     set(t, k, v) { t[k] = v; return true; },
   });
@@ -962,6 +962,91 @@ test('drive round 84b: the view\'s draw with showParts false fills no pictogram 
     assert.equal(off.crewStrokes, 90, 'the two figures');
     // on again: as at first
     assert.deepEqual(drawn(true), on);
+  } finally {
+    if (hadStyle) globalThis.getComputedStyle = style; else delete globalThis.getComputedStyle;
+  }
+});
+
+// ------------------------------------------------------------------ drive round 94: the ground beside the tracks
+
+/** A ground as ground() gives it with `beside`: two straight lines 1.4 m apart, cross lines every 0.5 m between them,
+ *  the outer lines and cross line ends 0.75 m outside, the left side 5 cm lower. */
+function besideGround() {
+  const line = x => Array.from({ length: 9 }, (_, i) => [x, 0.01 * i, -2 + 0.5 * i]);
+  const lines = [line(0.7), line(-0.7)];
+  const out = (p, sign) => [p[0] + sign * 0.75, p[1] + (sign > 0 ? -0.05 : 0.02), p[2]];
+  const cross = [0, 2, 4, 6, 8].map(k => [lines[0][k], lines[1][k]]);
+  return { lines, cross, kinds: null, outer: lines.map((pts, side) => pts.map(p => out(p, side ? -1 : 1))), crossOuter: cross.map(([a, b]) => [out(a, 1), out(b, -1)]) };
+}
+
+test('drive round 94: with outer and crossOuter, the outer lines of their own kind, each cross line carried out to both, and the middle line; without, as before', () => {
+  const g = besideGround();
+  const copy = JSON.parse(JSON.stringify(g));
+  const plain = buildScene({ ...scene, pose: IDENTITY, ground: { lines: g.lines, cross: g.cross, kinds: null } });
+  const segs = buildScene({ ...scene, pose: IDENTITY, ground: g });
+  // the outer lines: one polyline per side, in the new kind, thinner than a track (0.8 against 1.4)
+  assert.deepEqual(segs.filter(s => s.kind === 'groundside'), g.outer.flatMap(pts => pts.slice(1).map((b, i) => ({ a: pts[i], b, kind: 'groundside', width: 0.8 }))));
+  // the cross lines as before, then (after the tracks) the middle line and the two pieces of each cross line out to the outer lines
+  const grid = segs.filter(s => s.kind === 'grid');
+  const mid = ([a, b]) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
+  assert.deepEqual(grid, [
+    ...g.cross.map(([a, b]) => ({ a, b, kind: 'grid', width: 0.6 })),
+    ...g.cross.slice(1).map((c, i) => ({ a: mid(g.cross[i]), b: mid(c), kind: 'grid', width: 0.6 })),
+    ...g.cross.flatMap((c, i) => [0, 1].map(side => ({ a: c[side], b: g.crossOuter[i][side], kind: 'grid', width: 0.6 }))),
+  ]);
+  assert.equal(grid.length, 5 + 4 + 2 * 5, 'the cross lines, the middle line, two pieces per cross line');
+  // the tracks and everything else exactly as without them
+  const added = new Set(['groundside']);
+  const rest = segs.filter(s => !added.has(s.kind) && !(s.kind === 'grid'));
+  assert.deepEqual(rest, plain.filter(s => s.kind !== 'grid'));
+  assert.deepEqual(g, copy, 'the given ground is not changed');
+  // without outer and crossOuter (undefined or null): no new segment, the same segments as before
+  for (const without of [{ lines: g.lines, cross: g.cross }, { lines: g.lines, cross: g.cross, kinds: null, outer: null, crossOuter: null }]) {
+    const s = buildScene({ ...scene, pose: IDENTITY, ground: without });
+    assert.deepEqual(s, plain);
+    assert.ok(!s.some(x => x.kind === 'groundside'));
+    assert.equal(s.filter(x => x.kind === 'grid').length, g.cross.length);
+  }
+  // the doc comment says what scene.ground takes
+  const src = readFileSync(new URL('../js/setups/view3d.js', import.meta.url), 'utf8');
+  const doc = src.slice(src.indexOf('The scene as line segments'), src.indexOf('export function buildScene'));
+  assert.match(doc, /outer: \[left, right\]/);
+  assert.match(doc, /crossOuter: \[\[left, right\]/);
+  assert.match(doc, /middle line/);
+});
+
+test('drive round 94: the view strokes the outer lines in the ground\'s colour at half strength; every other line stays opaque', () => {
+  globalThis.window ??= {};
+  globalThis.ResizeObserver ??= class { observe() {} };
+  const hadStyle = 'getComputedStyle' in globalThis, style = globalThis.getComputedStyle;
+  globalThis.getComputedStyle = () => ({ getPropertyValue: name => `colour${name}` });
+  try {
+    const { ctx, calls } = recordingContext();
+    const canvas = { getContext: () => ctx, addEventListener() {}, clientWidth: 800, clientHeight: 500 };
+    const view = new View3D(canvas);
+    const g = besideGround();
+    const strokes = ground => {
+      view.set({ ...scene, pose: IDENTITY, ground });
+      calls.length = 0;
+      view.draw();
+      return calls.filter(c => c.fn === 'stroke');
+    };
+    const all = strokes(g);
+    const faint = all.filter(c => c.globalAlpha !== 1);
+    assert.equal(faint.length, 2 * 8, 'the two outer lines, 8 segments each');
+    for (const c of faint) {
+      assert.equal(c.globalAlpha, 0.5);
+      assert.equal(c.strokeStyle, 'colour--fg', 'the ground\'s colour');
+      assert.equal(c.lineWidth, 0.8);
+    }
+    assert.equal(ctx.globalAlpha, 1, 'opaque again after the lines');
+    // the tracks themselves: the same colour, opaque and 1.4 wide (the tyres share the colour: counted against no ground lines)
+    const tracks = list => list.filter(c => c.strokeStyle === 'colour--fg' && c.globalAlpha === 1 && c.lineWidth === 1.4).length;
+    assert.equal(tracks(all) - tracks(strokes({ lines: [[], []], cross: [] })), 2 * 8);
+    // without outer: no faint stroke at all
+    assert.equal(strokes({ lines: g.lines, cross: g.cross }).filter(c => c.globalAlpha !== 1).length, 0);
+    const src = readFileSync(new URL('../js/setups/view3d.js', import.meta.url), 'utf8');
+    assert.match(src, /colours\.groundside = colours\.ground;/);
   } finally {
     if (hadStyle) globalThis.getComputedStyle = style; else delete globalThis.getComputedStyle;
   }

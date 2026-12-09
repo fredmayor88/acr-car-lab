@@ -272,6 +272,7 @@
   "Grab a dot over a wheel, or anywhere on the dashed centre line, and drag to move the suspension.": "ホイールの上の点か、破線のセンターライン上のどこかをつかんでドラッグすると、サスペンションが動きます。",
   "The lines in front of the car are the tracks of the front wheels.": "車の前の線は、フロントホイールの軌跡です。",
   "The lines behind the car are the tracks of the rear wheels.": "車の後ろの線は、リアホイールの軌跡です。",
+  "The fainter lines beside the tracks continue the ground 0.75 m to each side, with the slope under each wheel.": "軌跡の横の薄い線は、各ホイールの下の傾きのまま、地面を左右に0.75 mずつ延ばしたものです。",
   "A track is blue where its wheel is in the air, and red where the wheel is on its bump stop.": "軌跡は、ホイールが浮いている所で青、バンプストップに当たっている所で赤になります。",
   "The timeline marks the same places.": "タイムラインにも同じ所に印が付きます。",
   "The two bars next to the car are the pedals: red is the brake, green is the throttle.": "車の横の2本のバーはペダルです：赤がブレーキ、緑がアクセルです。",

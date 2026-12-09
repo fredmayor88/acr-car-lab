@@ -106,7 +106,9 @@ checked against the running game; what differs on the other cars is listed under
   listed with a link to that car's page). A loaded drive plays, forward or backwards, in the 3D view in
   slow motion (0.02× to 1×, 0.25× at first): each wheel's travel, the front wheels' steering, the
   body's pitch and roll, the ground each wheel ran on (coloured where a wheel was in the air or on
-  its bump stop), an arrow for the direction of travel with the slide angle at its tip, a second
+  its bump stop) with a line along the middle between the two tracks, and the ground beside the
+  tracks, 0.75 m to each side, continued with the slope the game recorded under each wheel and
+  drawn fainter, an arrow for the direction of travel with the slide angle at its tip, a second
   arrow for the g on the car, with its size at the tip (backwards when braking, forwards when
   accelerating, into the corner when turning), red brake lights on the rear of the body that get thicker with the
   brake pedal, and the
