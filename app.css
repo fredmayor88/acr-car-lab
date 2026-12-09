@@ -91,7 +91,7 @@ a.brand:focus-visible,.crumb:focus-visible{outline:2px solid var(--accent);outli
 .theme{font-family:inherit;font-size:12.5px;line-height:1.2;color:var(--muted-text);background:none;
   border:1px solid var(--line);border-radius:2px;padding:1px 8px;cursor:pointer;margin-left:auto}
 .headpromo{font-size:12px;color:var(--muted-text);margin:0 0 0 auto;align-self:center}
-.headpromo + .theme{margin-left:0}
+.headpromo + .theme{margin-left:10px}
 .headpromo a{color:var(--link-text);text-decoration:underline;text-decoration-color:var(--link-line);
   text-underline-offset:2px}
 .headpromo a:hover{text-decoration-color:currentColor}
