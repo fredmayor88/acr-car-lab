@@ -856,6 +856,9 @@ body.vresizing,body.vresizing *{cursor:ns-resize !important;user-select:none}
 .boxhelp,.simhelp{overflow-y:auto;overscroll-behavior:contain;pointer-events:auto}
 #replay-help{max-height:50vh}
 #gg-help,#slide-help{left:-1px;bottom:100%;margin-bottom:6px}
+/* round 96 fix 2: page.js (fitHelps) may lay a chart's help over the table of values when it has no room beside its box;
+   while one is open the chart column lies over the table, also while the setup warning shows (.readoutwrap, z-index 2) */
+.replayboxes:has(.boxhelp:not([hidden])){z-index:3}
 #map-help{right:0;top:100%;margin-top:6px;pointer-events:auto}
 .replaygg{display:block;width:150px;aspect-ratio:1;touch-action:manipulation}
 .replayggbox.big .replaygg{width:min(300px, max(150px, calc(100cqw - 180px)))}

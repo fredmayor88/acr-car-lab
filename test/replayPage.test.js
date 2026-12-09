@@ -1626,56 +1626,196 @@ test('drive round 96 fix 1: every help panel over the view is listed, and each s
   assert.match(body('readoutResized'), /fitHelps\(\);/);
 });
 
-/** fitHelps run on stand-ins: a stage 600 x 380 at (100, 50); each panel a box whose height is its text's lines (24 chars
- *  of 6 px a line, 18 px each) at its width, plus 2 x (8 + 1) px; border-box unless said. -> { panel, run } */
-function fitPage(panels) {
-  const stage = { getBoundingClientRect: () => ({ left: 100, top: 50, right: 700, bottom: 430 }) };
+/**
+ * fitHelps run on stand-ins: a stage 600 x 380 at (100, 50). Each panel: its fixed edge's x (`at`, by its `side`), its
+ * natural width (with `fit`, no wider than its text on one line), `chars` of text (6 px each, 18 px a line) wrapped at
+ * its width less 2 x (8 + 1) px of padding and border, which its height counts too; border-box unless `content`. Its holder's padding box from `holder.top` to `holder.bottom`
+ * (a 1 px border round it); app.css's 6 px gap on the side it opens to; placed by style.top (from the holder's padding box,
+ * plus its top margin) when that is set. Every style write is counted. -> { els, run, writes(), looked() }
+ */
+function fitPage(panels, { stage = { left: 100, top: 50, right: 700, bottom: 430 } } = {}) {
+  let writes = 0, looked = 0;
   const els = {};
+  const px = v => Number.parseFloat(v) || 0;
   for (const [id, p] of Object.entries(panels)) {
-    const el = els[id] = { hidden: false, style: { maxWidth: '', maxHeight: '' }, ...p };
+    const style = new Proxy({ maxWidth: '', maxHeight: '', top: '', bottom: '', ...p.style }, {
+      set(t, k, v) { writes++; t[k] = v; return true; },
+    });
+    const margin = { top: p.way === 'down' ? 6 : 0, bottom: p.way === 'up' ? 6 : 0 };
+    const el = els[id] = { hidden: !!p.hidden, style, textContent: p.text ?? 'x'.repeat(p.chars) };
+    const pad = 18, extra = p.content ? pad : 0;
     el.box = () => {
-      const pad = 2 * 9;
-      const width = Math.min(p.width, el.style.maxWidth ? Number.parseFloat(el.style.maxWidth) + (p.content ? pad : 0) : Infinity);
-      const textH = Math.ceil(p.chars * 6 / (width - pad)) * 18;
-      const height = Math.min(textH + pad, el.style.maxHeight ? Number.parseFloat(el.style.maxHeight) + (p.content ? pad : 0) : Infinity);
-      const left = p.side === 'left' ? p.at : p.at - width, top = p.way === 'down' ? p.from : p.from - height;
-      return { left, top, right: left + width, bottom: top + height, width, height };
+      if (p.none) return { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 };
+      const chars = el.textContent.length;
+      const natural = p.fit ? Math.min(p.width, chars * 6 + pad) : p.width; // fit: as wide as its text, up to its width
+      const width = Math.min(natural, style.maxWidth ? px(style.maxWidth) + extra : Infinity);
+      const full = Math.ceil(chars * 6 / (width - pad)) * 18 + pad;
+      const height = Math.min(full, style.maxHeight ? px(style.maxHeight) + extra : Infinity);
+      const top = style.top ? p.holder.top + px(style.top) + margin.top
+        : p.way === 'down' ? p.holder.bottom + margin.top : p.holder.top - margin.bottom - height;
+      const left = p.side === 'left' ? p.at : p.at - width;
+      return { left, top, right: left + width, bottom: top + height, width, height, full };
     };
-    el.getBoundingClientRect = () => el.box();
+    el.getBoundingClientRect = () => { looked++; return el.box(); };
+    Object.defineProperty(el, 'scrollHeight', { get: () => el.box().full - 2 });
+    el.offsetParent = { clientTop: 1, clientHeight: p.holder.bottom - p.holder.top,
+      getBoundingClientRect: () => ({ left: 0, right: 0, top: p.holder.top - 1, bottom: p.holder.bottom + 1 }) };
+    el.cs = { get boxSizing() { return p.content ? 'content-box' : 'border-box'; },
+      get width() { return `${el.box().width - pad}px`; }, get height() { return `${el.box().height - pad}px`; },
+      paddingTop: '8px', paddingBottom: '8px', borderTopWidth: '1px', borderBottomWidth: '1px',
+      marginTop: `${margin.top}px`, marginBottom: `${margin.bottom}px` };
   }
-  const getComputedStyle = el => ({ boxSizing: el.content ? 'content-box' : 'border-box',
-    get width() { return `${el.box().width - 18}px`; }, get height() { return `${el.box().height - 18}px`; } });
+  const stageEl = { getBoundingClientRect: () => { looked++; return stage; } };
   const run = pageFunction('document', 'getComputedStyle',
-    `${src.match(/\nconst VIEW_HELPS = [^;]*;/)[0]}\n${src.match(/\nconst HELP_MARGIN = [^;]*;/)[0]}\n${body('fitHelps')}\nreturn fitHelps;`)(
-    { querySelector: sel => (sel === '.viewstage' ? stage : null), getElementById: id => els[id] ?? null }, getComputedStyle);
-  return { els, run };
+    `${src.match(/\nconst VIEW_HELPS = [^;]*;/)[0]}\n${src.match(/\nconst HELP_MARGIN = [^;]*;/)[0]}\n${src.match(/\nconst HELP_FLOOR = [^;]*;/)[0]}\n`
+    + `${src.match(/\nconst helpWidths = [^;]*;/)[0]}\n${body('fitHelps')}\n${body('fitHelp')}\nreturn fitHelps;`)(
+    { querySelector: sel => { looked++; return sel === '.viewstage' ? stageEl : null; }, getElementById: id => els[id] ?? null }, el => el.cs);
+  return { els, run, writes: () => writes, looked: () => looked, rect: id => els[id].box() };
 }
+const styleOf = el => ({ maxWidth: el.style.maxWidth, maxHeight: el.style.maxHeight, top: el.style.top, bottom: el.style.bottom });
+const AS_IS = { maxWidth: '', maxHeight: '', top: '', bottom: '' };
 
-test('drive round 96 fix 1: fitHelps holds each open panel inside the view stage, and leaves one that fits as it is', () => {
-  // the table's help: opens down from y 300 at x 110, 360 wide; 60 chars fit (3 lines), 600 do not (the stage ends at 430)
-  const short = fitPage({ 'readout-help': { width: 360, chars: 60, at: 110, from: 300, way: 'down', side: 'left' } });
+test('drive round 96 fix 1 and fix 2: a panel that fits where it opens is left as it is; one with at least 160 px of room there is held to it, as before', () => {
+  // the table's help: opens down under a table that ends at y 294 (its top at 300), 360 wide; 60 chars fit (3 lines)
+  const short = fitPage({ 'readout-help': { width: 360, chars: 60, at: 110, holder: { top: 20, bottom: 294 }, way: 'down', side: 'left' } });
   short.run();
-  assert.deepEqual(short.els['readout-help'].style, { maxWidth: '', maxHeight: '' }, 'it fits: no limit, as before');
-  const long = fitPage({ 'readout-help': { width: 360, chars: 600, at: 110, from: 300, way: 'down', side: 'left' } });
+  assert.deepEqual(styleOf(short.els['readout-help']), AS_IS, 'it fits: no limit, as before');
+  assert.equal(short.writes(), 0, 'nothing written');
+  // 1200 chars under a table ending at 194: 422 - 200 = 222 px down there, at least the 160 px of text it must show
+  const long = fitPage({ 'readout-help': { width: 360, chars: 1200, at: 110, holder: { top: 20, bottom: 194 }, way: 'down', side: 'left' } });
   long.run();
-  assert.deepEqual(long.els['readout-help'].style, { maxWidth: '', maxHeight: `${430 - 8 - 300}px` });
-  // the view's help: opens up from y 380 at the right; its padding left out of the limits (content-box)
-  const up = fitPage({ simhelp: { width: 360, chars: 1200, at: 690, from: 380, way: 'up', side: 'right', content: true } });
+  assert.deepEqual(styleOf(long.els['readout-help']), { ...AS_IS, maxHeight: `${430 - 8 - 200}px` });
+  // the view's help: opens up from the options row at y 386 at the right; its padding left out of the limits (content-box)
+  const up = fitPage({ simhelp: { width: 360, chars: 1200, at: 690, holder: { top: 386, bottom: 412 }, way: 'up', side: 'right', content: true } });
   up.run();
-  assert.equal(up.els.simhelp.style.maxHeight, `${380 - (50 + 8) - 18}px`);
+  assert.deepEqual(styleOf(up.els.simhelp), { ...AS_IS, maxHeight: `${380 - (50 + 8) - 18}px` });
   // a chart's help at x 600, 240 wide on a stage that ends at 700: narrowed to 92 px, then as tall as its room
-  const narrow = fitPage({ 'gg-help': { width: 240, chars: 300, at: 600, from: 400, way: 'up', side: 'left' } });
+  const narrow = fitPage({ 'gg-help': { width: 240, chars: 300, at: 600, holder: { top: 406, bottom: 420 }, way: 'up', side: 'left' } });
   narrow.run();
   assert.equal(narrow.els['gg-help'].style.maxWidth, `${700 - 8 - 600}px`);
   assert.equal(narrow.els['gg-help'].style.maxHeight, `${400 - 58}px`, 'its many lines at that width do not fit either');
-  // hidden, or not shown: untouched; and a panel fitted before is measured afresh
-  const hidden = fitPage({ 'map-help': { width: 240, chars: 9000, at: 690, from: 100, way: 'down', side: 'right', hidden: true } });
-  hidden.run();
-  assert.deepEqual(hidden.els['map-help'].style, { maxWidth: '', maxHeight: '' });
-  const again = fitPage({ 'map-help': { width: 240, chars: 30, at: 690, from: 100, way: 'down', side: 'right' } });
-  again.els['map-help'].style.maxHeight = '20px';
-  again.run();
-  assert.equal(again.els['map-help'].style.maxHeight, '', 'the old limit taken off: it fits now');
+  assert.equal(narrow.els['gg-help'].style.top, '');
+});
+
+test('drive round 96 fix 2: with less than 160 px of room on its side a panel opens to the other side of what holds it', () => {
+  // the map's help, down from a map box at the bottom (y 270 to 420): 2 px of room under it, 200 over it
+  const map = fitPage({ 'map-help': { width: 240, chars: 296, at: 690, holder: { top: 270, bottom: 420 }, way: 'down', side: 'right' } });
+  map.run();
+  const r = map.rect('map-help');
+  assert.equal(r.full, 162, 'all its text: 8 lines');
+  assert.deepEqual(styleOf(map.els['map-help']), { ...AS_IS, top: `${270 - 6 - 162 - 270 - 6}px`, bottom: 'auto' }, 'above, its top margin counted');
+  assert.deepEqual([r.top, r.bottom], [270 - 6 - 162, 270 - 6], 'its bottom 6 px over the map box, as it would be 6 px under it');
+  // a chart's help, up from a chart box whose top is at y 90 (32 px over it): 274 px under its bottom (140)
+  const gg = fitPage({ 'gg-help': { width: 240, chars: 600, at: 110, holder: { top: 90, bottom: 140 }, way: 'up', side: 'left' } });
+  gg.run();
+  assert.deepEqual(styleOf(gg.els['gg-help']), { ...AS_IS, maxHeight: `${430 - 8 - 146}px`, top: `${146 - 90}px`, bottom: 'auto' });
+  assert.equal(gg.rect('gg-help').top, 146, '6 px under the box');
+  // just 160 px of text on its own side is enough: it stays (178 px with padding and border, the room 178)
+  const edge = fitPage({ 'map-help': { width: 240, chars: 2000, at: 690, holder: { top: 100, bottom: 238 }, way: 'down', side: 'right' } });
+  edge.run();
+  assert.deepEqual(styleOf(edge.els['map-help']), { ...AS_IS, maxHeight: '178px' });
+  // one pixel less (177 px), and 36 px over it: neither side; inside the stage, from under it (more room), pushed up
+  const less = fitPage({ 'map-help': { width: 240, chars: 2000, at: 690, holder: { top: 100, bottom: 239 }, way: 'down', side: 'right' } });
+  less.run();
+  assert.deepEqual(styleOf(less.els['map-help']), { ...AS_IS, maxHeight: '364px', top: `${58 - 100 - 6}px`, bottom: 'auto' });
+});
+
+test('drive round 96 fix 2: with that room on neither side a panel lies inside the stage over what holds it, from the side with more room, 8 px from the stage\'s edges', () => {
+  // the G chart big, the view at its least height: the box from y 120 to 420; 56 px over it, none under it
+  const gg = fitPage({ 'gg-help': { width: 240, chars: 210, at: 110, holder: { top: 120, bottom: 420 }, way: 'up', side: 'left' } });
+  gg.run();
+  // all of its text (6 lines, 126 px): from over the box, pushed down to 8 px under the stage's top
+  assert.deepEqual(styleOf(gg.els['gg-help']), { ...AS_IS, top: `${58 - 120}px`, bottom: 'auto' });
+  assert.deepEqual([gg.rect('gg-help').top, gg.rect('gg-help').bottom], [58, 58 + 126]);
+  // more text than the stage holds: the stage less its margins, scrolled
+  const long = fitPage({ 'gg-help': { width: 240, chars: 9000, at: 110, holder: { top: 120, bottom: 420 }, way: 'up', side: 'left' } });
+  long.run();
+  assert.deepEqual(styleOf(long.els['gg-help']), { ...AS_IS, maxHeight: `${380 - 16}px`, top: `${58 - 120}px`, bottom: 'auto' });
+  // more room under: from under its holder, pushed up to 8 px over the stage's bottom (content-box: its padding off)
+  const down = fitPage({ 'readout-help': { width: 360, chars: 600, at: 110, holder: { top: 140, bottom: 300 }, way: 'down', side: 'left', content: true } });
+  down.run();
+  const r = down.rect('readout-help');
+  assert.equal(r.full, 216);
+  assert.deepEqual([r.top, r.bottom], [430 - 8 - 216, 430 - 8]);
+  assert.deepEqual(styleOf(down.els['readout-help']), { ...AS_IS, top: `${430 - 8 - 216 - 140 - 6}px`, bottom: 'auto' });
+});
+
+test('drive round 96 fix 2: fitHelps does nothing with no panel open, writes nothing unchanged, and measures a narrowed panel\'s width again only when its text changes', () => {
+  const closed = fitPage({ 'map-help': { width: 240, chars: 9000, at: 690, holder: { top: 100, bottom: 200 }, way: 'down', side: 'right', hidden: true },
+    simhelp: { width: 360, chars: 9000, at: 690, holder: { top: 386, bottom: 412 }, way: 'up', side: 'right', hidden: true } });
+  closed.run();
+  assert.deepEqual([closed.looked(), closed.writes()], [0, 0], 'nothing looked at, nothing written');
+  // every case above, run again: not one write
+  const cases = [
+    { 'readout-help': { width: 360, chars: 1200, at: 110, holder: { top: 20, bottom: 194 }, way: 'down', side: 'left' } },
+    { 'map-help': { width: 240, chars: 296, at: 690, holder: { top: 270, bottom: 420 }, way: 'down', side: 'right' } },
+    { 'gg-help': { width: 240, chars: 9000, at: 110, holder: { top: 120, bottom: 420 }, way: 'up', side: 'left' } },
+    { 'gg-help': { width: 240, chars: 300, at: 600, holder: { top: 406, bottom: 420 }, way: 'up', side: 'left' } },
+  ];
+  for (const panels of cases) {
+    const p = fitPage(panels);
+    p.run();
+    const [id] = Object.keys(panels), first = styleOf(p.els[id]), n = p.writes();
+    assert.ok(n > 0, `${id}: written the first time`);
+    p.run();
+    assert.equal(p.writes(), n, `${id}: nothing written again`);
+    assert.deepEqual(styleOf(p.els[id]), first);
+  }
+  // narrowed: the text changes (another language): measured again without the limit, then narrowed as before
+  const narrow = fitPage({ 'gg-help': { width: 240, chars: 300, at: 600, holder: { top: 406, bottom: 420 }, way: 'up', side: 'left' } });
+  narrow.run();
+  narrow.els['gg-help'].textContent = 'y'.repeat(100);
+  narrow.run();
+  assert.equal(narrow.els['gg-help'].style.maxWidth, '92px');
+  assert.equal(narrow.els['gg-help'].style.maxHeight, '', '100 chars at 92 px: 9 lines, 180 px, fit');
+  // the view's help, as wide as its text: held to 192 px, then a short text that fits there takes the limit off
+  const short = fitPage({ simhelp: { width: 360, fit: true, chars: 600, at: 300, holder: { top: 386, bottom: 412 }, way: 'up', side: 'right' } });
+  short.run();
+  assert.equal(short.els.simhelp.style.maxWidth, `${300 - 108}px`);
+  short.els.simhelp.textContent = 'z'.repeat(20);
+  short.run();
+  assert.deepEqual(styleOf(short.els.simhelp), AS_IS, 'its own 138 px fit');
+  // and a panel placed before goes back where app.css places it once its own side has the room
+  const back = fitPage({ 'map-help': { width: 240, chars: 30, at: 690, holder: { top: 100, bottom: 200 }, way: 'down', side: 'right',
+    style: { maxHeight: '20px', top: '-90px', bottom: 'auto' } } });
+  back.run();
+  assert.deepEqual(styleOf(back.els['map-help']), AS_IS, 'the old limit and place taken off: it fits now');
+  // hidden, or not shown (a folded table hides its panel): untouched
+  const none = fitPage({ 'readout-help': { width: 360, chars: 9000, at: 110, holder: { top: 20, bottom: 300 }, way: 'down', side: 'left', none: true } });
+  none.run();
+  assert.equal(none.writes(), 0);
+});
+
+test('drive round 96 fix 2: a press on any open help panel is not the map\'s; a closed one takes nothing', () => {
+  const rect = (left, top, right, bottom) => ({ getBoundingClientRect: () => ({ left, top, right, bottom }) });
+  const els = { replaymapbox: { hidden: false, ...rect(500, 200, 650, 350) } };
+  const ids = ['readout-help', 'map-help', 'gg-help', 'slide-help', 'simhelp'];
+  const pointInMap = pageFunction('document', 'S',
+    `${src.match(/\nconst VIEW_HELPS = [^;]*;/)[0]}\n${body('pointInMap')}\nreturn pointInMap;`)({ getElementById: id => els[id] ?? null }, { replay: {} });
+  const at = { clientX: 560, clientY: 260 };
+  assert.equal(pointInMap(at), true, 'the map, nothing over it');
+  for (const id of ids) {
+    els[id] = { hidden: false, ...rect(540, 240, 600, 300) };
+    assert.equal(pointInMap(at), false, `${id} open over the map: the panel's`);
+    assert.equal(pointInMap({ clientX: 620, clientY: 330 }), true, `${id}: beside it, the map's`);
+    els[id].hidden = true;
+    assert.equal(pointInMap(at), true, `${id} closed: the map's`);
+    delete els[id];
+  }
+  // the map's press, drag, double-click and snap all ask pointInMap first (the timeline moves only through them)
+  for (const f of ['mapPointerMove', 'mapPointerDown', 'mapDragDown', 'mapDoubleClick']) assert.match(body(f), /pointInMap\(e\)/, f);
+});
+
+test('drive round 96 fix 2: the options row is watched too, so the view\'s help is fitted again when checkboxes show or hide; an open chart help lies over the table', () => {
+  assert.match(body('layout'), /resized\.observe\(\$\(box\)\);\s*\/\/[^\n]*\n\s*resized\.observe\(\$\('#simhelp'\)\.parentElement\);/);
+  // the row is the positioned box that holds the panel
+  assert.equal(cssDecl('.viewopts .viewrow', 'position'), 'relative');
+  // readoutResized fits every open panel whatever was resized
+  assert.match(body('readoutResized'), /\n {2}fitHelps\(\);\n\}/);
+  // the chart column over the table while one of its panels is open, over the warning's 2 too
+  assert.equal(cssDecl('.replayboxes:has(.boxhelp:not([hidden]))', 'z-index'), '3');
+  assert.equal(cssDecl('.readoutwrap:has(> .readout.offsetup)', 'z-index'), '2');
+  assert.equal(cssDecl('.replayboxes', 'z-index'), '1');
 });
 
 test('drive round 96 fix 1: the wheel over a help panel scrolls the panel, never the map under it', () => {
@@ -1750,7 +1890,7 @@ test('drive round 37: the 3D view\'s help is there in a replay too, without the 
   // closing a drive: the sim starts again and shows the help as the stored choice says (as before)
   assert.match(body('startSim'), /showHelp\(localStorage\.getItem\('acr-car-lab-pushhelp'\) === 'shown'\)/);
   // a press on the button or the panel is not the map's
-  assert.match(body('pointInMap'), /\['mapcolwrap', 'mapslidewrap', 'map-helpbtn', 'helpbtn', 'simhelp'\]/);
+  assert.match(body('pointInMap'), /\['mapcolwrap', 'mapslidewrap', 'map-helpbtn', 'helpbtn', \.\.\.VIEW_HELPS\.map\(\(\[id\]\) => id\)\]/);
   assert.match(css, /#simhelp\{[^}]*z-index:6/);
 });
 
@@ -2088,7 +2228,7 @@ test('drive round 43: the best slides are an orange band under the line of the m
   assert.equal([...css.matchAll(/--slide:#FF8A1F;/g)].length, 2, 'dark, twice');
   assert.match(css.slice(0, css.indexOf('@media')), /--slide:#D9580B/);
   // the pointer rules leave the label out as they do Colours
-  assert.match(body('pointInMap'), /\['mapcolwrap', 'mapslidewrap', 'map-helpbtn', 'helpbtn', 'simhelp'\]/);
+  assert.match(body('pointInMap'), /\['mapcolwrap', 'mapslidewrap', 'map-helpbtn', 'helpbtn', \.\.\.VIEW_HELPS\.map\(\(\[id\]\) => id\)\]/);
   // the css: the two labels in one row on the map's bottom edge, the row lets the pointer through, the ? stays right
   assert.match(css, /\.mapchecks\{[^}]*position:absolute[^}]*left:1px[^}]*bottom:1px[^}]*display:flex[^}]*pointer-events:none/);
   assert.match(css, /#map-helpbtn\{position:absolute;right:1px;bottom:1px/);

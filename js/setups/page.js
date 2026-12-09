@@ -1442,34 +1442,76 @@ function readoutResized(entries) {
 const VIEW_HELPS = [['readout-help', 'down', 'left'], ['map-help', 'down', 'right'], ['gg-help', 'up', 'left'],
   ['slide-help', 'up', 'left'], ['simhelp', 'up', 'right']];
 const HELP_MARGIN = 8; // room kept between a help panel and the edge of the view stage (px)
+const HELP_FLOOR = 160; // an open help panel shows at least this much of its text, or all of it when it has less (px)
+// each panel's width without a limit, with the text it was measured with: a panel held narrower is not measured again
+// (that would take its limit off and put it back) until its text changes
+const helpWidths = new WeakMap();
 
 /**
  * Round 96 fix 1: every open help panel over the 3D view held inside the view stage, HELP_MARGIN from its edges: no wider
- * than the room from the side it is fixed by to the stage's other side, and no taller than the room from where it starts
- * to the stage's edge it opens towards; app.css lets its text scroll then. Measured afresh each time, its own limits taken
- * off first; a panel whose text fits gets no limit, so it looks as before. The limits count its padding and border.
+ * than the room from the side it is fixed by to the stage's other side, and no taller than its room; app.css lets its
+ * text scroll then. A panel whose text fits gets no limit, so it looks as before. The limits count its padding and border.
+ * Fix 2: a panel always shows at least HELP_FLOOR of its text (all of it when it has less). It opens the way app.css opens
+ * it when that side has that room; otherwise to the other side of what holds it, when that side has it; otherwise inside
+ * the stage, towards the side with more room, pushed back inside the stage's margins so it lies over what holds it (and
+ * over the charts, the table and the map). Worked out from where things are now, each time. Nothing open: nothing done;
+ * a style is written only when it changes.
  */
 function fitHelps() {
+  const open = VIEW_HELPS.map(([id, way, side]) => [document.getElementById(id), way, side]).filter(([p]) => p && !p.hidden);
+  if (!open.length) return;
   const stage = document.querySelector('.viewstage');
   if (!stage) return;
   const s = stage.getBoundingClientRect();
-  for (const [id, way, side] of VIEW_HELPS) {
-    const p = document.getElementById(id);
-    if (!p || p.hidden) continue;
-    p.style.maxWidth = '';
-    p.style.maxHeight = '';
-    const cs = getComputedStyle(p);
-    const inner = cs.boxSizing === 'border-box';
-    let r = p.getBoundingClientRect();
-    if (!r.width && !r.height) continue; // not shown (a folded table hides its panel)
-    const wide = side === 'left' ? s.right - HELP_MARGIN - r.left : r.right - (s.left + HELP_MARGIN);
-    if (r.width > wide) {
-      p.style.maxWidth = `${Math.max(0, Math.floor(wide - (inner ? 0 : r.width - Number.parseFloat(cs.width))))}px`;
-      r = p.getBoundingClientRect(); // narrower, so its text takes more lines
-    }
-    const tall = way === 'down' ? s.bottom - HELP_MARGIN - r.top : r.bottom - (s.top + HELP_MARGIN);
-    if (r.height > tall) p.style.maxHeight = `${Math.max(0, Math.floor(tall - (inner ? 0 : r.height - Number.parseFloat(cs.height))))}px`;
+  for (const [p, way, side] of open) fitHelp(p, way, side, s);
+}
+
+/** fitHelps for one open panel `p` that opens `way` and is fixed by `side`, the stage's rectangle `s`. */
+function fitHelp(p, way, side, s) {
+  const set = (prop, v) => { if (p.style[prop] !== v) p.style[prop] = v; };
+  const px = v => Number.parseFloat(v) || 0;
+  let r = p.getBoundingClientRect();
+  if (!r.width && !r.height) return; // not shown (a folded table hides its panel)
+  const cs = getComputedStyle(p);
+  const inner = cs.boxSizing === 'border-box';
+  // the width: its own, unless that runs past the stage's other side
+  const text = p.textContent;
+  let known = helpWidths.get(p);
+  if (p.style.maxWidth && known?.text !== text) {
+    p.style.maxWidth = ''; // other text, held narrower: measured without the limit again
+    r = p.getBoundingClientRect();
   }
+  if (!p.style.maxWidth) helpWidths.set(p, known = { text, width: r.width });
+  const wide = side === 'left' ? s.right - HELP_MARGIN - r.left : r.right - (s.left + HELP_MARGIN);
+  set('maxWidth', known.width > wide ? `${Math.max(0, Math.floor(wide - (inner ? 0 : r.width - px(cs.width))))}px` : '');
+  // the height: the whole box at that width (scrollHeight: its text and padding, however it is held), its padding and
+  // border, and the least it shows
+  const border = px(cs.borderTopWidth) + px(cs.borderBottomWidth), chrome = border + px(cs.paddingTop) + px(cs.paddingBottom);
+  const full = p.scrollHeight + border, least = Math.min(full, chrome + HELP_FLOOR);
+  // what holds it (its containing block: the offsets are from its padding box) and the gap app.css leaves to it
+  const hold = p.offsetParent, h = hold.getBoundingClientRect();
+  const top = h.top + hold.clientTop, bottom = top + hold.clientHeight;
+  const gap = px(way === 'down' ? cs.marginTop : cs.marginBottom);
+  const room = { down: s.bottom - HELP_MARGIN - (bottom + gap), up: top - gap - (s.top + HELP_MARGIN) };
+  const other = way === 'down' ? 'up' : 'down';
+  let opens = way, tall = room[way], y = null;
+  if (room[way] < least) {
+    if (room[other] >= least) opens = other, tall = room[other];
+    else {
+      // neither side: inside the stage, from the side with more room, pushed back within the margins
+      opens = room.down >= room.up ? 'down' : 'up';
+      tall = s.bottom - s.top - 2 * HELP_MARGIN;
+      const height = Math.min(full, tall);
+      y = opens === 'down' ? bottom + gap : top - gap - height;
+      y = Math.max(s.top + HELP_MARGIN, Math.min(s.bottom - HELP_MARGIN - height, y));
+    }
+  }
+  const height = Math.min(full, tall);
+  set('maxHeight', full > tall ? `${Math.max(0, Math.floor(tall - (inner ? 0 : chrome)))}px` : '');
+  // where: app.css's own place when it opens its own way; else its top, from the holder's padding box, less its top margin
+  if (y === null && opens !== way) y = opens === 'down' ? bottom + gap : top - gap - height;
+  set('top', y === null ? '' : `${Math.round(y - top - px(cs.marginTop))}px`);
+  set('bottom', y === null ? '' : 'auto');
 }
 
 /** Pin the 3D view to the top of the window while the page scrolls under it. */
@@ -1714,8 +1756,9 @@ function pointInMap(e) {
   const box = document.getElementById('replaymapbox');
   if (!S.replay || !box || box.hidden) return false;
   const inside = r => e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
-  const out = ['mapcolwrap', 'mapslidewrap', 'map-helpbtn', 'helpbtn', 'simhelp'].map(id => document.getElementById(id)); // the label and the ? take the pointer
-  return inside(box.getBoundingClientRect()) && !out.some(el => el && inside(el.getBoundingClientRect()));
+  // the labels and the ? take the pointer, and so does every open help panel (fix 2: one may lie over the map)
+  const out = ['mapcolwrap', 'mapslidewrap', 'map-helpbtn', 'helpbtn', ...VIEW_HELPS.map(([id]) => id)].map(id => document.getElementById(id));
+  return inside(box.getBoundingClientRect()) && !out.some(el => el && !el.hidden && inside(el.getBoundingClientRect()));
 }
 
 /** The pointer's place over the map, kept for the next draw, which finds the snap point. Not stopped: the
@@ -3624,6 +3667,8 @@ function layout() {
   resized.observe($('#readout'));
   resized.observe($('#replaybar'));
   for (const box of ['.viewstage', '#replayggbox', '#replayslidebox']) resized.observe($(box));
+  // fix 2: and the options row, which holds the view's help and grows or shrinks as its checkboxes show or hide
+  resized.observe($('#simhelp').parentElement);
   // before the 3D view's own wheel handling (the stage is above its canvas, and this is the capture phase)
   $('.viewstage').addEventListener('wheel', mapWheel, { passive: false, capture: true });
   // the click on the map's line: seen before the view's own pointer handlers, which it stops when it takes the press
