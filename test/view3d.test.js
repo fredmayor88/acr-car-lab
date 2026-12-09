@@ -25,7 +25,8 @@ function stratosScene() {
   game.floor = hasFloor ? { y0: floor0, slope } : null;
   game.rideRef = body.pickup ? { front: body.pickup.front[1] - game.baseY.front, rear: body.pickup.rear[1] - game.baseY.rear } : null;
   game.boxes = body.boxes;
-  game.crew = { driverEye: body.driverEye, coDriverEye: body.coDriverEye, fuelTank: body.fuelTank, floorY: hasFloor ? floor0 : null };
+  game.crew = { driverEye: body.driverEye, coDriverEye: body.coDriverEye, fuelTank: body.fuelTank, engine: body.engine, gearbox: body.gearbox,
+    floorY: hasFloor ? floor0 : null };
   const v = data.setups.find(s => s.surface === 'Tarmac').values;
   const comp = game.compounds[data.defaultCompound.Tarmac];
   const axles = {};
@@ -92,8 +93,9 @@ const turnAbout = (axis, angle, p) => {
 const BEFORE = {
   count: 1426,
   samples: [[0,"link",1.4,[0.39149998903274535,0.2975080815558775,1.3743400382137299],[0.5915254077384755,0.3111064081237205,1.396860415345377]],[75,"stop",1.3,[0.4483646037467086,0.31382386161987597,1.2640071160842659],[0.4419979810506171,0.308679448590301,1.2585371321719914]],[150,"spring",1.2,[0.44945584181455434,0.3075591346064602,1.251215505242056],[0.46012656874231717,0.3131752621364368,1.2606506650215972]],[225,"tyre",1.4,[0.8404483483908016,0.00200354738605657,1.347766938688224],[0.839641454313016,0.02388092950242615,1.4103301969112172]],[300,"disc",1.6,[0.6381340410788567,0.37786893125529375,1.3762659528042063],[0.6373667074423615,0.3990705190453168,1.348617070985209]],[375,"stop",1.3,[-0.37152762417008106,0.34816441365157574,1.2818420822777397],[-0.37273270116987073,0.34913756828264264,1.2740575786873198]],[450,"spring",1.2,[-0.3544992028781523,0.37813781423301035,1.2512077499169094],[-0.346766009424728,0.3688840916229733,1.2606414066063234]],[525,"spring",1.2,[-0.464709493428274,0.2417279987307412,1.3124826342642495],[-0.47765341236181547,0.24918040110817707,1.315850749926161]],[600,"tyre",1.4,[-0.603627112271085,0,1.2159952809132994],[-0.603886213316289,0,1.2818615220733907]],[675,"disc",1.6,[-0.6089053369394467,0.4113796320876536,1.3164146958371798],[-0.6087455562898222,0.4159255221381404,1.2818623276786656]],[750,"chassis",1.4,[0.5519007374728954,0.6607766502954442,-0.8749665787575798],[0.5589557430656752,0.6616617073763598,-0.8856078984062451]],[825,"spring",1.2,[0.5143974022494662,0.6548798718153961,-0.8675272575335082],[0.5031448736312583,0.6495357283595511,-0.8769615514195251]],[900,"tyre",1.4,[0.8787265657366801,0.3557169977587999,-0.6095826192753926],[0.876648878850767,0.4182458817732807,-0.6314744918975104]],[975,"chassis",1,[0.8745870014534405,0.480282058124912,-0.8981612755037481],[0.8748024490576741,0.47379450824495206,-0.9474663040902032]],[1050,"stop",1.3,[-0.5229371111916358,0.7828938031906701,-0.9214707694313964],[-0.5310590819807063,0.7839126933551701,-0.9160013044385509]],[1125,"stop",1.3,[-0.5620031209633927,0.5811877750035115,-0.8885046664535214],[-0.5565761935843312,0.5805069618643457,-0.8803190359545481]],[1200,"spring",1.2,[-0.5572713572963038,0.5501475124289416,-0.8675273680742587],[-0.5694952656944732,0.5477484726824554,-0.8769616588518383]],[1275,"tyre",1.4,[-0.5639003077859521,0.34525631890018654,-0.6095818969789211],[-0.5618226209000391,0.40778520291466736,-0.6314737696010388]],[1350,"disc",1.6,[-0.651321768567149,0.34904537568312854,-1.0137751502392802],[-0.6523909739834335,0.3168654782026016,-1.02711185858464]],[1425,"grid",0.6,[-1.5,0,2.4],[1.5,0,2.4]]],
-  // the crew and the collision boxes, sampled the same way, 5 each
-  crew: { count: 102, samples: [[0,[0.34903,0.914781843290403,-0.09269],[0.34141795325112867,0.953050186526912,-0.09269]],[27,[0.24903,0.822374784500008,-0.13095834323650904],[0.24903,0.814781843290403,-0.09269000000000001]],[48,[-0.210761656763491,1.0071697965415316,-0.09269],[-0.24903,1.014781843290403,-0.09269]],[80,[-0.05903,0.6747468956643616,-0.16269],[-0.12903,0.21529200789427305,-0.31269]],[101,[0.3,0.7300026666217672,-0.732],[0.3,0.7302273299320332,-0.28200000000000003]]] },
+  // the crew and the collision boxes, sampled the same way, 5 each (drive round 82: the crew's list
+  // ends with the engine's and the gearbox's boxes, 12 edges each, after the samples: 102 + 24)
+  crew: { count: 126, samples: [[0,[0.34903,0.914781843290403,-0.09269],[0.34141795325112867,0.953050186526912,-0.09269]],[27,[0.24903,0.822374784500008,-0.13095834323650904],[0.24903,0.814781843290403,-0.09269000000000001]],[48,[-0.210761656763491,1.0071697965415316,-0.09269],[-0.24903,1.014781843290403,-0.09269]],[80,[-0.05903,0.6747468956643616,-0.16269],[-0.12903,0.21529200789427305,-0.31269]],[101,[0.3,0.7300026666217672,-0.732],[0.3,0.7302273299320332,-0.28200000000000003]]] },
   box: { count: 36, samples: [[0,[-0.83728,0.09477176255546732,-1.35474],[-0.83728,0.09590686144929073,0.91886]],[9,[0.83728,0.09477176255546732,-1.35474],[0.83728,1.2554517625554673,-1.35474]],[18,[-0.84604,0.8801968664418087,0.91887],[0.84604,0.8801968664418087,0.91887]],[26,[-0.79529,0.21781207171174033,-1.91496],[0.79529,0.21781207171174033,-1.91496]],[35,[0.79529,0.8483120717117403,-1.91496],[0.79529,0.8485917625554673,-1.3547399999999998]]] },
 };
 
@@ -748,4 +750,43 @@ test('drive round 62: the view\'s turnByKeys moves its camera by such a step, wi
   close(v.cam.yaw, reset.yaw - KEY_TURN * 0.1, 'from the reset view');
   assert.equal(v.cam.pitch, reset.pitch);
   assert.equal(v.cam.dist, 5.6);
+});
+
+// Drive round 82: the engine and the gearbox, boxes at the places the game plays their sounds from,
+// after the fuel tank's 12 edges: the engine's 12, then the gearbox's 12, solid, width 1.2.
+test('drive round 82: the engine (0.5 m) and the gearbox (0.3 m) are solid boxes after the dashed fuel tank, only the parts the car has', () => {
+  const crew = scene.car.crew;
+  const withCrew = c => crewSegs({ ...scene, car: { ...scene.car, crew: c } });
+  const { engine, gearbox, ...rest } = crew;
+  assert.ok(engine && gearbox, 'the Stratos has both');
+  const before = withCrew(rest);
+  const both = withCrew(crew);
+  assert.equal(both.length, before.length + 24);
+  samePoints(both.slice(0, before.length), before, 0, 'what was there keeps its place');
+  // the tank's 12, the last before: still dashed, 1.2
+  assert.ok(before.slice(-12).every(s => s.dash && s.width === 1.2), 'the tank stays dashed');
+  for (const [segs, at, half] of [[both.slice(-24, -12), engine, 0.25], [both.slice(-12), gearbox, 0.15]]) {
+    assert.equal(segs.length, 12);
+    assert.ok(segs.every(s => !s.dash && s.width === 1.2), 'solid, 1.2');
+    // the box centred on the part's point, half sizes `half` in the body's frame, placed on the body
+    // the way the collision boxes are (the same corners and edges as boxSegs draws for such a box)
+    const want = boxSegs({ ...scene, car: { ...scene.car, boxes: [{ centre: at, half: [half, half, half] }] } });
+    samePoints(segs, want, 1e-12, `the box at ${JSON.stringify(at)}`);
+    // across and along the car the view keeps the body's axes: there each corner is `half` from the point
+    for (const k of [0, 2]) {
+      const dev = segs.flatMap(s => [s.a, s.b]).map(q => Math.abs(q[k] - at[k]));
+      assert.ok(Math.max(...dev) <= half + 1e-9 && Math.min(...dev) >= half - 1e-9, `axis ${k}: ${Math.min(...dev)}..${Math.max(...dev)} against ${half}`);
+    }
+  }
+  // only one of the two: only its 12; neither: as before
+  samePoints(withCrew({ ...rest, engine }), both.slice(0, -12), 0, 'engine only');
+  samePoints(withCrew({ ...rest, gearbox }), [...before, ...both.slice(-12)], 0, 'gearbox only');
+  assert.ok(withCrew({ ...rest, gearbox }).slice(-12).every(s => !s.dash));
+  samePoints(withCrew(rest), before, 0, 'neither');
+});
+
+test('drive round 82: the page hands the engine and the gearbox of the car\'s data to the crew the view draws', () => {
+  const src = readFileSync(new URL('../js/setups/page.js', import.meta.url), 'utf8');
+  const crew = src.slice(src.indexOf('game.crew = {'), src.indexOf('};', src.indexOf('game.crew = {')));
+  assert.match(crew, /engine: body\.engine, gearbox: body\.gearbox/);
 });

@@ -491,7 +491,8 @@ function placer(pose) {
 
 /**
  * The driver and co-driver as schematic seated figures, heads at their eyes (the game's first-person
- * camera, mirrored for the co-driver), and the fuel tank as a box of its capacity at its position.
+ * camera, mirrored for the co-driver), the fuel tank as a box of its capacity at its position (dashed),
+ * then, solid, the engine's box and the gearbox's (crew.engine, crew.gearbox), each only when given.
  */
 export function crewSegs(scene) {
   const crew = scene?.car?.crew;
@@ -531,12 +532,17 @@ export function crewSegs(scene) {
       line(shoulder(s), elbow, 1.2); line(elbow, hand, 1.2);
     }
   }
-  if (crew.fuelTank) {
-    const [cx, cy, cz] = crew.fuelTank, h = [0.3, 0.15, 0.225]; // 0.6 x 0.3 x 0.45 m: about its 80 litres
+  // a box of half sizes h centred on a body-frame point: 12 edges, corners indexed by bits (x, y, z)
+  const box = ([cx, cy, cz], h, dash) => {
     const c = [];
     for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) c.push([cx + sx * h[0], cy + sy * h[1], cz + sz * h[2]]);
-    for (let i = 0; i < 8; i++) for (const bit of [1, 2, 4]) if (!(i & bit)) segs.push({ a: P(...c[i]), b: P(...c[i | bit]), width: 1.2, dash: [2, 3] });
-  }
+    for (let i = 0; i < 8; i++) for (const bit of [1, 2, 4]) if (!(i & bit)) segs.push({ a: P(...c[i]), b: P(...c[i | bit]), width: 1.2, ...(dash ? { dash } : {}) });
+  };
+  if (crew.fuelTank) box(crew.fuelTank, [0.3, 0.15, 0.225], [2, 3]); // 0.6 x 0.3 x 0.45 m: about its 80 litres
+  // the engine and the gearbox, solid, at the places the game plays their sounds from; the game has
+  // no size for either: 0.5 m and 0.3 m on each side
+  if (crew.engine) box(crew.engine, [0.25, 0.25, 0.25]);
+  if (crew.gearbox) box(crew.gearbox, [0.15, 0.15, 0.15]);
   return segs;
 }
 

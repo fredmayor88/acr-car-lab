@@ -266,7 +266,8 @@ function useGame(game) {
   game.rideRef = body.pickup ? Object.fromEntries(['front', 'rear'].map(w => [w, body.pickup[w][1] - game.baseY[w]])) : null;
   game.floorSlope = slope;
   game.boxes = body.boxes;
-  game.crew = { driverEye: body.driverEye, coDriverEye: body.coDriverEye, fuelTank: body.fuelTank, floorY: hasFloor ? floor0 : null };
+  game.crew = { driverEye: body.driverEye, coDriverEye: body.coDriverEye, fuelTank: body.fuelTank, engine: body.engine, gearbox: body.gearbox,
+    floorY: hasFloor ? floor0 : null };
   S.axles = { front: new Axle(game, 'front'), rear: new Axle(game, 'rear') };
   const def = S.data.setups.find(s => s.surface === 'Tarmac') ?? S.data.setups[0];
   for (const w of ['front', 'rear']) S.axles[w].setDefault(axleValues(w, def.values));

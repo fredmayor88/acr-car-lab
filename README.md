@@ -48,8 +48,10 @@ checked against the running game; what differs on the other cars is listed under
   there (the button in their top left corner collapses them to one line, and opens them again); the ride heights sit outboard of the tyres on the side facing the camera; the help is
   behind the **?** at the right end of the row of options in the bottom right. **Tyres** (on at first) shows or hides the tyres, leaving
   the rims and discs. The driver, co-driver (heads at the game's first-person camera, mirrored for
-  the co-driver) and the fuel tank (at its position, sized to its 80 litres) are drawn
-  schematically. **Collision boxes** (off at first) shows the boxes the game uses for the body
+  the co-driver), the fuel tank (dashed, at its position, sized to its 80 litres), the engine and
+  the gearbox (solid boxes, 0.5 m and 0.3 m on each side, at the places the game plays their sounds
+  from: the car's skeleton sockets `Socket_Audio_Engine` and `Socket_Audio_Transmission`; their
+  sizes are not in the game files) are drawn schematically. **Collision boxes** (off at first) shows the boxes the game uses for the body
   hitting things (from the car's Blueprint); their flat bottom is the floor, which stops the body
   when it reaches the ground. **Dampers off** leaves the suspension dampers out (the tyres keep
   their own damping), to see the springs alone. **Float on top** (on at first) pins the 3D view to
@@ -283,7 +285,8 @@ shares nothing. Values applied from the other tab are not counted as events.
 Both data files are built on a machine with the game installed, in this order:
 
 1. `python tools/build_setups_data.py`: `setups-data/<slug>.json` for every car (ranges, steps,
-   options, the game's defaults, the body from the Blueprint); `--car <slug>` for one. Needs an
+   options, the game's defaults, the body from the Blueprint, with `body.engine` and
+   `body.gearbox` from the car's skeletons); `--car <slug>` for one. Needs an
    acr-setup-engineer checkout next to this one (only imported, never changed).
 2. `node tools/build_setups_game.mjs`: `setups-data/<slug>.game.json` (the car itself), with the
    same reader the tests check against the Python decode. `test/setupsGame.test.js` fails when
