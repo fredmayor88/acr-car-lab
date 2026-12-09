@@ -28,8 +28,7 @@ import { RECORD_BYTES, columns, driveLine, drives, noDriveText, otherCarLine, dr
 import { DRIVE_FILE_EXT, DriveFileError, decodeDrive, driveFileName, encodeDrive, readDriveSetup } from './drivefile.js';
 import { acceptedValues, driveSetupChoice, driveSetupOwn } from './drivesetup.js';
 import { decodeShare, encodeShare } from './sharelink.js';
-import { WHEELS, buildReplay, bumpRoad, bumpStopTravel, checkSetup, groundPlane, levelFrame, planeNormal, restPose, wheelForces,
-  wheelState } from './replay.js';
+import { WHEELS, buildReplay, bumpStopTravel, checkSetup, levelFrame, wheelForces, wheelState } from './replay.js';
 import { applyToSetups, compoundForSurface, isGearingParam, keptInSaveOnly, onChange as onSharedGearing,
   publish as publishGearing, read as readSharedGearing, readCurrent, recordFromSetups,
   sameGearing, writeCurrent } from '../gearSync.js';
@@ -1610,7 +1609,6 @@ function showHelp(on) {
       h('p', {}, sentences(tr('The lines in front of the car are the tracks of the front wheels.'),
         tr('The lines behind the car are the tracks of the rear wheels.'))),
       h('p', {}, tr('The fainter lines beside the tracks continue the ground 0.75 m to each side, with the slope under each wheel.')),
-      h('p', {}, tr('Bumps ×{0}: what differs from the flat plane under the car is drawn {0} times bigger: the road\'s bumps, each wheel\'s travel and the body\'s roll and pitch. A steady slope is drawn as it is.', RP.bumpsK)),
       h('p', {}, sentences(tr('A track is blue where its wheel is in the air, and red where the wheel is on its bump stop.'),
         tr('The timeline marks the same places.'))),
       h('p', {}, sentences(tr('The two bars next to the car are the pedals: red is the brake, green is the throttle.'),
@@ -1671,13 +1669,6 @@ const GG_SIZE_KEY = 'acr-car-lab-ggsize'; // 'big' | 'small'
 const GROUND_BESIDE_M = 0.75;
 const PEDAL_KEY = 'acr-car-lab-pedals'; // localStorage: 'hidden' = the Pedals checkbox off (ticked otherwise)
 const ROAD_KEY = 'acr-car-lab-road'; // localStorage: 'hidden' = the Road checkbox off (ticked otherwise)
-// Bumps ×k: in a replay, while its checkbox is ticked, the 3D view draws what differs from the flat plane under the car
-// this many times bigger (replay.js groundPlane and what follows it); the label and the help carry the factor (RP.bumpsK)
-const BUMPS_K = 5;
-const BUMPS_KEY = 'acr-car-lab-bumps'; // localStorage: 'shown' = the Bumps checkbox ticked (off otherwise)
-// A trial aid, to be removed when the factor is settled: a number from 1 to 20 kept under this key is used in place of
-// BUMPS_K, by the drawing, the label and the help alike (bumpsFactor)
-const BUMPS_K_KEY = 'acr-car-lab-bumps-k';
 const PARTS_KEY = 'acr-car-lab-parts'; // localStorage: 'hidden' = the Heavy parts checkbox off (ticked otherwise)
 const SLIDE_KEY = 'acr-car-lab-slidechart'; // 'shown' = the sideways chart open, anything else = collapsed to its tab
 const SLIDE_WHOLE_KEY = 'acr-car-lab-slidewhole'; // 'shown' | 'hidden': the whole drive as a cloud in the sideways chart
@@ -1710,18 +1701,11 @@ const RL = { state: 'closed', drives: [], stretches: [], keepSeconds: undefined,
 // record and per block of records, for the trace; map: the map's line around the moment drawn (mapAround);
 // gg: the g-g chart's state for the run (ggState); slide: the sideways chart's (slideState).
 const RP = { on: false, frame: 0, last: 0, dirty: false, built: '', pending: '', changedAt: 0, corners: null,
-  forces: new Map(), forcesKey: '', trace: null, failed: null, help: false, zoom: null, followed: null, peaks: null, tlDrag: null, mapPan: { x: 0, y: 0 }, mapDrag: null, map: null, mapPointer: null, mapSnap: null, gg: null, slide: null, mapRadius: storedMapRadius(),
-  bumpsK: bumpsFactor(), plane: { a: 0, b: 0, c: 0 } };
+  forces: new Map(), forcesKey: '', trace: null, failed: null, help: false, zoom: null, followed: null, peaks: null, tlDrag: null, mapPan: { x: 0, y: 0 }, mapDrag: null, map: null, mapPointer: null, mapSnap: null, gg: null, slide: null, mapRadius: storedMapRadius() };
 // Counts loads, restores and Close: one that finishes after a newer one started applies nothing.
 let replayRun = 0;
 // The same for opening the list.
 let listRun = 0;
-
-/** The factor Bumps draws with: BUMPS_K, or the number from 1 to 20 kept under BUMPS_K_KEY (a trial aid, see there). */
-function bumpsFactor() {
-  const v = Number(localStorage.getItem(BUMPS_K_KEY));
-  return v >= 1 && v <= 20 ? v : BUMPS_K;
-}
 
 /** The map's radius kept from an earlier visit, within its range (the upper limit is the drive's, applied by
  *  useReplay); MAP_RADIUS_M when there is none. */
@@ -2878,19 +2862,7 @@ function drawMoment() {
   }
   const deg = r => r * 180 / Math.PI;
   const g = gAt(R.cols, mo.index); // the g felt over a tenth of a second around the record
-  // Bumps ticked: the flat plane under the car, from the ground points as recorded (replay.js groundPlane), and the car at
-  // rest on it (rest: each axle with its wheels at their rest travel); unticked, at a factor of 1, or with fewer than three
-  // usable ground points, none, and nothing below is drawn bigger nor worked out
-  const k = RP.bumpsK, plane = k !== 1 && document.getElementById('bumpsbox')?.checked ? groundPlane(mo.wheels, RP.plane) : null;
-  if (plane && !RP.restCorners) {
-    RP.restCorners = Object.fromEntries(['front', 'rear'].map(w => [w, { 1: new Corner(S.axles[w].susp), [-1]: new Corner(S.axles[w].susp) }]));
-  }
-  // a wheel's toe and camber as the view draws them, from its state
-  const anglesOf = (w, ax, st) => ({
-    toeOut: -deg(st.toeIn - ax.design.toeIn),
-    camber: (S.current.values[`Wheels.${cap(w)}.Camber`] ?? ax.hub.StaticCamber ?? 0) + deg(st.camber - ax.design.camber),
-  });
-  const axles = {}, snap = [], arb = {}, rest = plane ? {} : null;
+  const axles = {}, snap = [], arb = {};
   for (const w of ['front', 'rear']) {
     const M = S.measures[w], ax = S.axles[w], rod = rodOf(w);
     const states = {}, heights = {}, angles = {}, wheelTravel = {};
@@ -2903,21 +2875,15 @@ function drawMoment() {
       wheelTravel[wh.side] = wh.travel;
       // the body frame at rest: the pose places it
       heights[wh.side] = M.loadedRadius - M.m.travel;
-      angles[wh.side] = anglesOf(w, ax, st);
+      angles[wh.side] = {
+        toeOut: -deg(st.toeIn - ax.design.toeIn),
+        camber: (S.current.values[`Wheels.${cap(w)}.Camber`] ?? ax.hub.StaticCamber ?? 0) + deg(st.camber - ax.design.camber),
+      };
       const F = forcesAt(w, wh.travel, other);
       snap.push({ w, side: wh.side, fromRest: wh.travel - M.m.travel, force: F.spring, tyre: wh.load,
         squash: M.tyre.radius - wh.radius, airborne: wh.airborne, stops: { bump: F.bump, droop: F.droop } });
     }
     axles[w] = { axle: ax, m: M.m, tyre: M.tyre, disc: M.disc, loadedRadius: M.loadedRadius, states, heights, angles };
-    if (rest) {
-      // Bumps' reference: both wheels at the rest travel (always solved), drawn the same way
-      const st0 = {}, angles0 = {};
-      for (const side of [1, -1]) {
-        st0[side] = wheelState(RP.restCorners[w][side], ax, M.m.travel, M.m.travel, rod);
-        angles0[side] = anglesOf(w, ax, st0[side]);
-      }
-      rest[w] = { ...axles[w], states: st0, angles: angles0 };
-    }
     // the anti-roll bar, as press and lift works it out: its rate times the two sides' difference
     arb[w] = setupFor(w).arb * (wheelTravel[1] - wheelTravel[-1]);
   }
@@ -2934,21 +2900,7 @@ function drawMoment() {
   const pedals = document.getElementById('pedalbox')?.checked ? { gas: R.cols.gas[mo.index], brake: R.cols.brake[mo.index] } : null;
   // the road (the tracks, the cross lines, the ground beside them and the middle line) while Road is ticked; else none
   const road = document.getElementById('roadbox')?.checked ? ground(R.cols, mo.index, { states: R.states, beside: GROUND_BESIDE_M }) : null;
-  if (road && plane) bumpRoad(road, plane, k); // Bumps: every point's distance from the plane times k
-  const scene = { car: S.game, axles, pose: mo.pose, steer, under, ground: road, travel: motion, accel: g, brake: R.cols.brake[mo.index], pedals, spin };
-  if (plane) {
-    // Bumps: the reference, the same scene with the car at rest on the plane (each loaded wheel's tyre flattened where
-    // the plane is under it: its point on the body's ground at rest, placed by the rest pose; a wheel in the air round,
-    // as in the moment); the view moves each drawn point of the car by k - 1 times its difference from it, along the
-    // plane's normal (view3d.js bumpSegs)
-    const pose0 = restPose(plane, mo.pose.t), L = viewLayout(scene), under0 = { front: {}, rear: {} };
-    for (const wh of mo.wheels) {
-      const x = wh.side * S.game.track[wh.w] / 2, z = wh.w === 'front' ? L.zf : L.zr;
-      under0[wh.w][wh.side] = wh.airborne ? null : pose0.R[1][0] * x + pose0.R[1][2] * z + pose0.t[1];
-    }
-    scene.bumps = { k, n: planeNormal(plane), ref: { ...scene, axles: rest, pose: pose0, under: under0 } };
-  }
-  view.set(scene);
+  view.set({ car: S.game, axles, pose: mo.pose, steer, under, ground: road, travel: motion, accel: g, brake: R.cols.brake[mo.index], pedals, spin });
   // the weight bar: the share averaged over WEIGHT_WINDOW_S around the record drawn, from the recorded loads (the Tyre
   // column keeps the moment's own)
   renderReadout(snap, arb, frontShareAround(R.cols.t, R.cols.wheelLoad, mo.index, WEIGHT_WINDOW_S));
@@ -3614,14 +3566,6 @@ function layout() {
                         localStorage.setItem(ROAD_KEY, e.target.checked ? 'shown' : 'hidden');
                         RP.dirty = true; // the next frame draws the moment again, also while paused
                       } }), tr('Road')),
-                  // the road's bumps and the car's reactions drawn bigger (Bumps ×k), while a drive is played; off at first
-                  h('label', { class: 'exag', id: 'bumpswrap', hidden: true,
-                    title: tr("Draws the road's bumps and the car's reactions bigger. The numbers stay real.") },
-                    h('input', { type: 'checkbox', id: 'bumpsbox', checked: localStorage.getItem(BUMPS_KEY) === 'shown',
-                      onchange: e => {
-                        localStorage.setItem(BUMPS_KEY, e.target.checked ? 'shown' : 'hidden');
-                        RP.dirty = true; // the next frame draws the moment again, also while paused
-                      } }), tr('Bumps ×{0}', RP.bumpsK)),
                   h('label', { class: 'exag weld', id: 'weldbox', hidden: true },
                     h('input', { type: 'checkbox', id: 'weld' }), tr('Wheels welded')),
                   h('label', { class: 'exag' },
@@ -3717,7 +3661,6 @@ function renderAll() {
     $('#replaymapbox').hidden = !S.replay;
     $('#pedalwrap').hidden = !S.replay;
     $('#roadwrap').hidden = !S.replay;
-    $('#bumpswrap').hidden = !S.replay;
     showCharts();
     if (S.replay) startReplay();
     else startSim();

@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { Axle } from '../js/setups/derived.js';
 import { Corner, rotation } from '../js/setups/kinematics.js';
 import { View3D, boxSegs, buildScene, crewSegs, layout, travelLabel, accelLabel, pedalCorners, pedalBars,
-  ORBIT_KEYS, KEY_TURN, KEY_ZOOM, KEY_TAP_TURN, KEY_TAP_ZOOM, orbitKeys, PART_ICONS, partIcons, backdropColour, bumpPoint, bumpSegs, bumpIcons } from '../js/setups/view3d.js';
+  ORBIT_KEYS, KEY_TURN, KEY_ZOOM, KEY_TAP_TURN, KEY_TAP_ZOOM, orbitKeys, PART_ICONS, partIcons, backdropColour } from '../js/setups/view3d.js';
 
 const json = p => JSON.parse(readFileSync(new URL(`../${p}`, import.meta.url), 'utf8'));
 
@@ -216,7 +216,7 @@ test('the page hands over the ground height of a loaded wheel and none for a whe
   const src = readFileSync(new URL('../js/setups/page.js', import.meta.url), 'utf8');
   const draw = src.slice(src.indexOf('function drawMoment('), src.indexOf('\n}\n', src.indexOf('function drawMoment(')));
   assert.match(draw, /wh\.airborne \? null : wh\.ground\[1\]/);
-  assert.match(draw, /const scene = \{[^}]*\bunder\b/);
+  assert.match(draw, /view\.set\(\{[^}]*\bunder\b/);
 });
 
 test('steer 0.3 rad on the front left turns that wheel\'s forward by 0.3 about the steering axis and leaves the other three alone; the steering rod ends on the turned hub point', () => {
@@ -1060,113 +1060,4 @@ test('drive round 97: Angles ×10 is gone: toe and camber are drawn at their rea
     const src = readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
     assert.ok(!/exaggerat|id: 'exag'|Angles ×10/.test(src), f);
   }
-});
-
-// ------------------------------------------------------------------ round 97: Bumps, the car's points against the reference
-
-const N_TILT = unit([-0.06, 1, 0.09]); // a tilted plane's normal
-const along = (p, n, d) => p.map((v, i) => v + d * n[i]);
-
-test('drive round 97: bumpPoint: what a point moved against its reference along n is drawn k times; along the plane as it is; k 1 as it is', () => {
-  const q = [0.3, 0.4, -1.2], s = [1, 0.06, 0];
-  // a direction in the tilted plane: s less its part along the normal
-  const sn = s[0] * N_TILT[0] + s[1] * N_TILT[1] + s[2] * N_TILT[2], inPlane = unit(s.map((v, i) => v - sn * N_TILT[i]));
-  assert.ok(Math.abs(inPlane[0] * N_TILT[0] + inPlane[1] * N_TILT[1] + inPlane[2] * N_TILT[2]) < 1e-15);
-  for (const n of [[0, 1, 0], N_TILT]) {
-    const t = n === N_TILT ? inPlane : [1, 0, 0];
-    for (const k of [3, 5, 10]) {
-      const p = along(along(q, n, 0.012), t, 0.05); // 12 mm up from the reference, 5 cm along the plane
-      const got = bumpPoint(p, q, k, n);
-      near(got, along(along(q, n, k * 0.012), t, 0.05), 1e-15, `k ${k}`);
-      near(bumpPoint(along(q, n, -0.004), q, k, n), along(q, n, -k * 0.004), 1e-15, 'below alike');
-      assert.deepEqual(bumpPoint(q, q, k, n), q, 'at its reference: as it is');
-    }
-    assert.deepEqual(bumpPoint([1, 2, 3], q, 1, n), [1, 2, 3], 'k 1');
-  }
-  const p = [1, 2, 3];
-  assert.notEqual(bumpPoint(p, p, 5, N_TILT), p, 'a new point');
-  assert.deepEqual(p, [1, 2, 3], 'the point given unchanged');
-});
-
-test('drive round 97: a wheel moved only up by d against the reference is drawn up by k d, its rim a circle of the same size; the rest of the car as it is', () => {
-  const ref = buildScene({ ...scene, pose: IDENTITY });
-  // the front left tyre's two rings: the first 56 of them, in one run
-  const ringStart = ref.findIndex(x => x.kind === 'tyre' && x.width === 1.4);
-  assert.ok(ringStart >= 0 && ref.slice(ringStart, ringStart + 56).every(x => x.kind === 'tyre' && x.width === 1.4));
-  for (const n of [[0, 1, 0], N_TILT]) {
-    for (const k of [3, 5, 10]) {
-      const d = 0.02;
-      const moment = ref.map((s, i) => (i >= ringStart && i < ringStart + 56 ? { ...s, a: along(s.a, n, d), b: along(s.b, n, d) } : s));
-      const drawn = bumpSegs(moment, ref, { k, n });
-      drawn.forEach((s, i) => {
-        const lift = i >= ringStart && i < ringStart + 56 ? k * d : 0;
-        near(s.a, along(ref[i].a, n, lift), 1e-12, `segment ${i} a`);
-        near(s.b, along(ref[i].b, n, lift), 1e-12, `segment ${i} b`);
-      });
-      // the rim: its 28 points at the same distances from its centre as at rest
-      const [w0] = wheels(ref), [w1] = wheels(drawn);
-      near(w1.centre, along(w0.centre, n, k * d), 1e-12, 'its centre k d up');
-      w1.segs.forEach((s, i) => assert.ok(Math.abs(Math.hypot(...sub(s.a, w1.centre)) - Math.hypot(...sub(w0.segs[i].a, w0.centre))) < 1e-12, `rim point ${i}`));
-    }
-  }
-});
-
-test('drive round 97: a point of the body e above its reference is drawn k e above it; every list built from a reference matched point for point', () => {
-  const ref = { ...scene, pose: IDENTITY };
-  for (const [f, name] of [[buildScene, 'scene'], [crewSegs, 'crew'], [boxSegs, 'boxes']]) {
-    const r = f(ref);
-    assert.ok(r.length > 0, name);
-    for (const e of [0.01, -0.007]) {
-      const moment = r.map(s => ({ ...s, a: along(s.a, N_TILT, e), b: along(s.b, N_TILT, e) }));
-      bumpSegs(moment, r, { k: 5, n: N_TILT }).forEach((s, i) => {
-        near(s.a, along(r[i].a, N_TILT, 5 * e), 1e-12, `${name} ${i}`);
-        near(s.b, along(r[i].b, N_TILT, 5 * e), 1e-12, `${name} ${i}`);
-      });
-    }
-  }
-  const icons = partIcons(ref), moved = icons.map(c => ({ ...c, at: along(c.at, N_TILT, 0.01) }));
-  assert.ok(icons.length > 0);
-  bumpIcons(moved, icons, { k: 5, n: N_TILT }).forEach((c, i) => {
-    near(c.at, along(icons[i].at, N_TILT, 0.05), 1e-12, `icon ${i}`);
-    assert.equal(c.kind, icons[i].kind);
-    assert.equal(c.size, icons[i].size);
-  });
-});
-
-test('drive round 97: bumpSegs and bumpIcons: the moment\'s kind, width and dash kept; another length or width, or another icon, drawn as it is; nothing given is changed', () => {
-  const ref = [{ a: [0, 0, 0], b: [0, 1, 0], kind: 'stop', width: 2 }, { a: [1, 0, 0], b: [1, 1, 0], kind: 'link', width: 1, dash: [2, 2] }];
-  const list = [{ a: [0, 0.1, 0], b: [0, 1.1, 0], kind: 'disc', width: 2 }, { a: [1, 0, 0], b: [1, 1.2, 0], kind: 'link', width: 1, dash: [2, 2] }];
-  const before = JSON.stringify([ref, list]);
-  const got = bumpSegs(list, ref, { k: 3, n: [0, 1, 0] });
-  assert.deepEqual(got.map(({ a, b, ...rest }) => rest), [{ kind: 'disc', width: 2 }, { kind: 'link', width: 1, dash: [2, 2] }]);
-  near(got[0].a, [0, 0.3, 0], 1e-15, 'a stop pressed in the moment (another kind): matched, drawn as the moment\'s');
-  near(got[1].b, [1, 1.6, 0], 1e-15, 'k times its 0.2');
-  assert.equal(got[0].kind, 'disc');
-  assert.equal(JSON.stringify([ref, list]), before, 'nothing given changed');
-  assert.notEqual(got[0], list[0]);
-  assert.equal(bumpSegs(list, ref.slice(1), { k: 3, n: [0, 1, 0] }), list, 'another length: as it is');
-  assert.equal(bumpSegs(list, ref.slice(0, 1), { k: 3, n: [0, 1, 0] }), list, 'shorter, the same width where both have one');
-  assert.equal(bumpSegs(list.slice(0, 1), ref, { k: 3, n: [0, 1, 0] })[0].a[1], 0.1, 'longer: as it is');
-  assert.equal(bumpSegs(list, [ref[0], { ...ref[1], width: 1.4 }], { k: 3, n: [0, 1, 0] }), list, 'another width: as it is');
-  const icons = [{ kind: 'fuel', at: [0, 0.2, 0], size: 0.3 }], refIcons = [{ kind: 'fuel', at: [0, 0.1, 0], size: 0.3 }];
-  near(bumpIcons(icons, refIcons, { k: 5, n: [0, 1, 0] })[0].at, [0, 0.6, 0], 1e-15, 'an icon');
-  assert.equal(bumpIcons(icons, refIcons, undefined), icons, 'no Bumps');
-  assert.equal(bumpIcons(icons, refIcons, null), icons);
-  assert.equal(bumpIcons(icons, [], { k: 5, n: [0, 1, 0] }), icons, 'another length');
-  assert.equal(bumpIcons(icons, [{ ...refIcons[0], kind: 'engine' }], { k: 5, n: [0, 1, 0] }), icons, 'another icon');
-  assert.deepEqual(icons, [{ kind: 'fuel', at: [0, 0.2, 0], size: 0.3 }]);
-});
-
-test('drive round 97: View3D.draw: without scene.bumps no reference is built and no point is moved; the boxes\' reference only while they are shown', () => {
-  const src = readFileSync(new URL('../js/setups/view3d.js', import.meta.url), 'utf8');
-  const draw = src.slice(src.indexOf('\n  draw() {'), src.indexOf('\n  }\n', src.indexOf('\n  draw() {')));
-  assert.ok(draw.includes('    const B = this.scene.bumps;\n    const bumped = (list, ref) => (B ? bumpSegs(list, ref(B.ref), B) : list);\n'));
-  assert.ok(draw.includes('const segs = bumped(buildScene(this.scene), buildScene);'));
-  assert.ok(draw.includes('for (const s of bumped(crewSegs(this.scene, this.showParts), sc => crewSegs(sc, this.showParts))) {'));
-  assert.ok(draw.includes('if (this.showBoxes) for (const s of bumped(boxSegs(this.scene), boxSegs)) {'));
-  assert.ok(draw.includes('for (const icon of bumpIcons(partIcons(this.scene, this.showParts), B && partIcons(B.ref, this.showParts), B)) {'));
-  assert.equal(draw.split('B.ref').length, 3, 'the reference read in these two places only');
-  // the labels and the pedal bars are not moved: they are drawn from the scene's level-frame data
-  assert.equal(draw.split('bumpSegs(').length, 2);
-  assert.equal(draw.split('bumpIcons(').length, 2);
 });

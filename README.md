@@ -119,12 +119,7 @@ checked against the running game; what differs on the other cars is listed under
   turns that off). A click on the line jumps there; a point on the line shows where. The wheels turn with each wheel's own recorded speed, so a spinning or a locked
   wheel shows. Two bars to the right of the car as drawn show the pedals: red the brake, green the throttle, and a full bar is a pedal pressed all the way (untick **Pedals** to hide them). **Road**, next to
   **Pedals** (on at first, the choice kept), shows or hides the ground drawn under and beside the car: unticked, there
-  are no tracks, cross lines or lines beside them; the timeline's marks and the numbers stay. **Bumps ×5**, next to
-  **Road** (off at first, the choice kept), draws bigger what differs from the flat plane under the car: each point
-  of the road 5 times as far from that plane, and each point of the car 5 times as far from where it is with the car
-  standing at rest on the plane, its wheels at their rest travel. A steady slope is drawn as it is, and the numbers stay
-  real. On a big hit parts of the car are drawn through each other, and links and dampers at lengths they do not have.
-  The recording holds how far each spring is
+  are no tracks, cross lines or lines beside them; the timeline's marks and the numbers stay. The recording holds how far each spring is
   compressed, not the setup, so the drive is drawn with the setup and tyres selected on the page,
   and a line under it warns when that is most likely not the setup that was driven (the check sees
   the adjuster ring, the spring rate and the anti-roll bars only), judged from the springs at the settled end of a standstill; the table of values says it too and greys the values worked out from the setup. The warning also says that the replay may not be exact and to select the setup that was driven in the list on the left, and it is always shown whole: where it does not fit on one line it wraps onto more. A changed setup draws the same recorded motion with
