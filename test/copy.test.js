@@ -102,7 +102,7 @@ test('the strings the gears page builds, for every car and each of its gear sets
     }
   }
   clean([factorNote(JSON.parse(readFileSync(new URL('../data/index.json', import.meta.url), 'utf8'))), dataLine({ generated: '2026-09-13', game_version: '0.6' }),
-    PROMO.before, PROMO.link, PROMO.after, ISSUES.before, ISSUES.link].join('\n'), 'footer');
+    PROMO.text, ISSUES.before, ISSUES.link].join('\n'), 'footer');
   clean([NEWS.text, NEWS.link, NEWS.close].join('\n'), 'news bar');
 });
 

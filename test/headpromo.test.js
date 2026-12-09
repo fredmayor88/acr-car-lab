@@ -6,6 +6,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildHeadPromo, showHeadPromo } from '../js/headpromo.js';
 import { PROMO } from '../js/footer.js';
+import { parts } from '../js/i18n.js';
 import { _queue, resetTracking } from '../js/tracking.js';
 
 // a small fake document: a brand row that holds children in order, as showHeadPromo uses it
@@ -42,7 +43,7 @@ test('the head line is the promo sentence with one link to the channel', () => {
   assert.equal(links.length, 1);
   assert.equal(links[0].tag, 'a');
   assert.equal(links[0].href, PROMO.href);
-  assert.equal(links[0].textContent, PROMO.link);
+  assert.equal(links[0].textContent, parts(PROMO.text)[1]);
 });
 
 test('a click on the link counts click-youtube-top once', () => {

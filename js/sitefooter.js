@@ -3,7 +3,7 @@
 // is changed in one place. Rendered without a shadow root, so app.css styles it like the rest of
 // the page.
 
-import { LANGS, lang, setLang, t } from './i18n.js';
+import { LANGS, lang, parts, setLang, t } from './i18n.js';
 import { ISSUES, PROMO, SITE_CHANGELOG } from './footer.js';
 import { track } from './tracking.js';
 
@@ -53,7 +53,8 @@ if (globalThis.customElements && !customElements.get('site-footer')) {
       if (this.firstChild) return;
       const p = document.createElement('p');
       p.className = 'promo';
-      p.append(PROMO.before, link(PROMO.href, PROMO.link, 'click-youtube'), PROMO.after,
+      const [before, linked = '', after = ''] = parts(PROMO.text);
+      p.append(before, link(PROMO.href, linked, 'click-youtube'), after,
         ISSUES.before, link(ISSUES.href, ISSUES.link, 'click-issues'));
       // no link to the changelog from the changelog itself
       if (location.pathname !== CHANGELOG_URL.pathname) {

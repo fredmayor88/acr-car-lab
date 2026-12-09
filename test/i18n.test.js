@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { LANGS, STORAGE_KEY, _useTable, lang, parts, pickLang, setLang, t, translatePage, withoutLang }
   from '../js/i18n.js';
 import { buildLangSwitcher } from '../js/sitefooter.js';
-import { KEEP, ROOT, checkEntries, formatEntries, langFiles, pageTexts, scanSource, sourceProblems,
+import { KEEP, ROOT, checkEntries, formatEntries, jsFiles, langFiles, pageTexts, scanSource, sourceProblems,
   usedKeys } from '../tools/langKeys.mjs';
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -469,4 +469,42 @@ test('css: every proportional font stack has the Japanese fonts before sans-seri
     if (/monospace/.test(s)) assert.match(s, /,monospace$/, s);
     else assert.match(s, /,"Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif$/, s);
   }
+});
+
+// --- the frame of every page and the home page ---------------------------------------------------------
+
+test('every entry module imports js/i18n.js before anything else', () => {
+  for (const m of ['js/app.js', 'js/setups/page.js', 'js/drivetrain.js', 'js/theme.js', 'js/sitefooter.js',
+    'js/news.js']) {
+    const first = read(m).match(/^import\s+(?:[^'";]*?\s+from\s+)?'([^']+)'/m);
+    assert.ok(first && /^\.\.?\/i18n\.js$/.test(first[1]), `${m}: ${first?.[1]}`);
+  }
+  // and the home page loads only such modules
+  const home = read('index.html');
+  assert.deepEqual([...home.matchAll(/<script type="module" src="([^"]+)">/g)].map(m => m[1]),
+    ['js/theme.js', 'js/sitefooter.js', 'js/news.js']);
+});
+
+test('no module that imports t has another variable named t, which would hide it', () => {
+  const importers = jsFiles().map(f => relative(ROOT, f).split(sep).join('/'))
+    .filter(f => /^import \{[^}]*\bt\b[^}]*\} from '\.\.?\/i18n\.js'/m.test(read(f)));
+  assert.deepEqual(importers, ['js/footer.js', 'js/news.js', 'js/sitefooter.js', 'js/theme.js']);
+  for (const f of importers) {
+    const src = read(f).replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, '');
+    assert.doesNotMatch(src, /\b(?:const|let|var)\s+t\b|function\s+t\s*\(|[(,]\s*t\s*[,)=]|\bt\s*=>/, f);
+  }
+});
+
+test('the frame and the home page go through the language file', () => {
+  const used = new Set(usedKeys());
+  for (const key of ['All cars', 'Dark', 'Light', 'Switch to light theme', 'Switch to dark theme',
+    'Gearing', 'Setups', 'Pages of this car', 'Gearing calculator for Assetto Corsa Rally',
+    'Setups for Assetto Corsa Rally', "This is an approximation of the game's physics, not the game itself.",
+    'Loading…', '{0} gearing — Assetto Corsa Rally', '{0} setups — Assetto Corsa Rally', '{0} — ACR Car Lab',
+    'Gearing and setups for Assetto Corsa Rally', 'Gearing, power and setups, read from the game files.',
+    'If this tool helps you, <a>subscribing to my YouTube channel</a> helps me a lot.', 'Changelog',
+    'Issues and feedback', 'Language', 'Open Setups', 'Close', 'News']) {
+    assert.ok(used.has(key), key);
+  }
+  assert.ok([...used].some(k => k.startsWith('New: every car now has a Setups tab.')));
 });

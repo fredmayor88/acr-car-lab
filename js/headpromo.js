@@ -2,6 +2,7 @@
 // link are footer.js's PROMO, the same as the footer's line. Added at load (theme.js, which every
 // page loads, calls showHeadPromo), so the generated pages hold no copy of it.
 
+import { parts } from './i18n.js';
 import { PROMO } from './footer.js';
 import { track } from './tracking.js';
 
@@ -10,11 +11,12 @@ import { track } from './tracking.js';
 export function buildHeadPromo(doc, count = track) {
   const p = doc.createElement('p');
   p.className = 'headpromo';
+  const [before, linked = '', after = ''] = parts(PROMO.text);
   const a = doc.createElement('a');
   a.href = PROMO.href;
-  a.textContent = PROMO.link;
+  a.textContent = linked;
   a.addEventListener('click', () => count('click-youtube-top'));
-  p.append(PROMO.before, a, PROMO.after);
+  p.append(before, a, after);
   return p;
 }
 

@@ -1,5 +1,7 @@
 // Footer copy. Pure: the page wiring in app.js puts it on the page.
 
+import { t } from './i18n.js';
+
 /** The source of the numbers, from data/index.json. Missing parts are left out. */
 export function dataLine(index) {
   const version = index?.game_version;
@@ -43,11 +45,11 @@ export function factorNote(index) {
     + 'Edit it and every chart redraws.';
 }
 
-/** Opens the footer line on every page. The channel by its id, which survives a handle rename. */
+/** Opens the footer line on every page, and the header's line. One sentence, one key: the words
+ *  between <a> and </a> become the link (parts() splits it). The channel by its id, which
+ *  survives a handle rename. */
 export const PROMO = Object.freeze({
-  before: 'If this tool helps you, ',
-  link: 'subscribing to my YouTube channel',
-  after: ' helps me a lot.',
+  text: t('If this tool helps you, <a>subscribing to my YouTube channel</a> helps me a lot.'),
   href: 'https://www.youtube.com/channel/UCW7Z1cTgb_oHxie7mMS-EnQ',
 });
 
@@ -63,12 +65,12 @@ export const CHANGELOG = Object.freeze({
  *  (sitefooter.js finds it from its own URL). Each car's own changes are CHANGELOG above. */
 export const SITE_CHANGELOG = Object.freeze({
   before: ' · ',
-  link: 'Changelog',
+  link: t('Changelog'),
 });
 
 /** Closes the promo line: where to report a wrong number or ask for something. */
 export const ISSUES = Object.freeze({
   before: ' · ',
-  link: 'Issues and feedback',
+  link: t('Issues and feedback'),
   href: 'https://github.com/fredmayor88/acr-car-lab/issues',
 });

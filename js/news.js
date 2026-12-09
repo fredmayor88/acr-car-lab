@@ -3,12 +3,13 @@
 // link or opens a Setups page. Runs itself when imported in a browser (like theme.js) and does
 // nothing where there is no document.
 
+import { t } from './i18n.js';
 import { track } from './tracking.js';
 
 export const NEWS = {
-  text: 'New: every car now has a Setups tab. See the suspension in 3D, edit your setups and replay a drive.',
-  link: 'Open Setups',
-  close: 'Close',
+  text: t('New: every car now has a Setups tab. See the suspension in 3D, edit your setups and replay a drive.'),
+  link: t('Open Setups'),
+  close: t('Close'),
 };
 
 export const SEEN_KEY = 'acr-car-lab-news-setups';
@@ -71,7 +72,7 @@ export function markSeen(storage) {
 export function buildBar(doc, href, storage, count = track) {
   const bar = doc.createElement('aside');
   bar.className = 'news';
-  bar.setAttribute('aria-label', 'News');
+  bar.setAttribute('aria-label', t('News'));
   const text = doc.createElement('span');
   text.className = 'newstext';
   text.textContent = NEWS.text;

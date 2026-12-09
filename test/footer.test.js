@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ISSUES, SITE_CHANGELOG, PROMO, dataLine } from '../js/footer.js';
+import { parts } from '../js/i18n.js';
 
 test('the data line names the game version and the build date', () => {
   assert.equal(dataLine({ game_version: '0.6', generated: '2026-09-12' }),
@@ -18,9 +19,12 @@ test('a missing version or date drops that part and never prints undefined', () 
 });
 
 test('the promo line is the approved copy, linking the channel by its id', () => {
-  assert.equal(PROMO.before + PROMO.link + PROMO.after,
+  // one sentence, one key: the linked words marked inside it
+  assert.equal(PROMO.text,
+    'If this tool helps you, <a>subscribing to my YouTube channel</a> helps me a lot.');
+  assert.equal(parts(PROMO.text).join(''),
     'If this tool helps you, subscribing to my YouTube channel helps me a lot.');
-  assert.equal(PROMO.link, 'subscribing to my YouTube channel');
+  assert.equal(parts(PROMO.text)[1], 'subscribing to my YouTube channel');
   assert.equal(PROMO.href, 'https://www.youtube.com/channel/UCW7Z1cTgb_oHxie7mMS-EnQ');
 });
 
