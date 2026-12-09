@@ -291,6 +291,8 @@
   "The drive could not be saved to that file.": "そのファイルに走行を保存できませんでした。",
   "Loading… {0}%": "読み込み中… {0}%",
   "This is most likely not the setup you drove.": "これはおそらく、走ったときのセットアップではありません。",
+  "The replay may not be exact.": "リプレイは正確でない可能性があります。",
+  "Select the setup you drove in the list on the left.": "左のリストから、走ったときのセットアップを選んでください。",
   "Drawn with the setup and tyres selected here: \"{0}\", {1}.": "ここで選んだセットアップとタイヤで描いています：「{0}」、{1}。",
   "Select what you drove in this run.": "この走行で使ったものを選んでください。",
   "This is the recorded motion drawn with your edited setup, not a prediction of how the car would drive.": "これは、記録された動きを編集後のセットアップで描いたもので、車がどう走るかの予測ではありません。",

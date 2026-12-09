@@ -1414,6 +1414,22 @@ function renderReadout(snap, arb, share) {
     h('p', { class: 'arbline' }, h('span', {}, tr('Anti-roll bars: front {0}, rear {1}', kn(arb.front), kn(arb.rear))), weight()));
 }
 
+/**
+ * Called by a ResizeObserver (layout) when the table of values or the replay row under the view changes size. The warning
+ * over the open table wraps to as many lines as it needs (app.css), and the table's ? stands under it, on the head row's
+ * empty first cell: the warning's height goes to app.css as --readwarn-h on the wrapper (none without a warning). The
+ * replay row, which shows the warning too, can grow with it, and floating the view has to fit with the row: sized again.
+ */
+function readoutResized(entries) {
+  const wrap = document.getElementById('readoutwrap');
+  const warn = document.querySelector('#readout > .readwarn');
+  if (wrap) {
+    if (warn) wrap.style.setProperty('--readwarn-h', `${Math.ceil(warn.getBoundingClientRect().height)}px`);
+    else wrap.style.removeProperty('--readwarn-h');
+  }
+  if (entries?.some(e => e.target?.id === 'replaybar')) sizeView();
+}
+
 /** Pin the 3D view to the top of the window while the page scrolls under it. */
 function setFloat(on) {
   $('.viewer').classList.toggle('floating', on);
@@ -2097,11 +2113,13 @@ function lengthText(s) {
   return `${Math.floor(r / 60)}:${String(r % 60).padStart(2, '0')}`;
 }
 
-/** The setup check's sentence. */
+/** The setup check's warning: what the check found, what follows from it and what to do; the same three sentences in
+ *  the table of values (open or folded) and in the line under the timeline. Always shown whole: it wraps (app.css). */
 function checkText(c) {
   // said only when it does not fit (the springs off at standstill, or held at an end too often);
   // a setup that fits, or a run with nothing to check it against, says nothing
-  return c?.state === 'off' ? tr('This is most likely not the setup you drove.') : '';
+  return c?.state === 'off' ? sentences(tr('This is most likely not the setup you drove.'), tr('The replay may not be exact.'),
+    tr('Select the setup you drove in the list on the left.')) : '';
 }
 
 /** The two lines under the timeline: what the run is drawn with and the check; an edited setup. */
@@ -2110,7 +2128,9 @@ function replayLines() {
   const tyres = S.data.compounds.find(c => c.id === S.compound)?.label ?? S.compound;
   const edited = changed(P(), S.current.values, S.current.base).size > 0;
   const check = checkText(R.check);
-  const drawn = sentences(tr('Drawn with the setup and tyres selected here: "{0}", {1}.', S.current.name, tyres), tr('Select what you drove in this run.'));
+  // with the warning, which says what to select, the older instruction is left out: it is never said twice
+  const drawnWith = tr('Drawn with the setup and tyres selected here: "{0}", {1}.', S.current.name, tyres);
+  const drawn = check ? drawnWith : sentences(drawnWith, tr('Select what you drove in this run.'));
   return [
     // the check's sentence after it, a space between them as sentences puts it (none after a wide character)
     h('p', { class: 'replayline' }, drawn,
@@ -3498,6 +3518,10 @@ function layout() {
   $('#grid').classList.toggle('collapsed', !listOpen);
   view = new View3D($('#view'));
   view.showParts = $('#parts').checked; // the heavy parts as the checkbox starts (PARTS_KEY)
+  // the table's ? under the warning however many lines it wraps to, and the view sized again with the replay row
+  const resized = new ResizeObserver(readoutResized);
+  resized.observe($('#readout'));
+  resized.observe($('#replaybar'));
   // before the 3D view's own wheel handling (the stage is above its canvas, and this is the capture phase)
   $('.viewstage').addEventListener('wheel', mapWheel, { passive: false, capture: true });
   // the click on the map's line: seen before the view's own pointer handlers, which it stops when it takes the press

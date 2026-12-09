@@ -551,20 +551,26 @@ a.act{text-decoration:none}
    (travel and its bar, spring force, stops, the tyre's load and squash, anti-roll bars); only the row names, the head
    and the warning line stay. Each selector has three classes and a pseudo-class or more, so it wins over
    `.simtable td.onstop` / `td.dim` (0,2,1), `.simtable .air` (0,2,0) and `.readout .arbline` (0,2,0) */
-.readout .readwarn{margin:0;font-size:11.5px}
+/* round 96: the warning is three sentences and is always shown whole, in both states: it wraps onto as many lines as it
+   needs, and nothing cuts it */
+.readout .readwarn{margin:0;font-size:11.5px;white-space:normal}
 /* round 60: open, the warning line starts after the collapse button, which stays in the box's top left corner. Fix 1: its
-   text on an 18 px line, the button's height, and 6 px under it, as under the head row's text; the head row is under it,
-   at 7 + 24 px */
-.readout > .readwarn{padding-left:22px;line-height:18px;padding-bottom:6px}
+   text on 18 px lines, the button's height, and 6 px under it, as under the head row's text; the head row is under it,
+   at 7 + 18 x lines + 6 px. Round 96: like the anti-roll bars' line, width 0 and at least the box's whole width, so it
+   adds nothing to the box's width (the table alone decides it) and wraps inside it; never wider than the view shows
+   (the box starts 20 px in: 20 px kept at the right too), so on a narrow view, where the table runs out of the view, the
+   warning still wraps inside what is seen */
+.readout > .readwarn{box-sizing:border-box;width:0;min-width:min(100%, calc(100cqw - 40px));padding-left:22px;line-height:18px;padding-bottom:6px}
 .readout.offsetup .simtable td:nth-child(2),.readout.offsetup .simtable td:nth-child(3),.readout.offsetup .simtable td:nth-child(4),.readout.offsetup .simtable td:nth-child(5),
 .readout.offsetup .arbline{color:var(--muted-text);opacity:.55}
 .readout.offsetup .simtable .air{color:var(--muted-text)}
 .readout.offsetup .simtable td.onstop{color:var(--muted-text);font-weight:400}
 /* the ? of the table of values: over the empty first head cell (lower when the warning line is above the table), and
    its panel under the box. The wrapper lets the pointer through, so both ask for it. No older rule reaches them: they
-   are not inside .readout, .simtable or .viewctl; .minihelp has the look */
+   are not inside .readout, .simtable or .viewctl; .minihelp has the look. Round 96: under the warning however many
+   lines it takes; page.js (readoutResized) hands its height over as --readwarn-h, one line (24 px) until it has */
 #readout-helpbtn{position:absolute;left:32px;top:7px;pointer-events:auto}
-.readout.offsetup ~ #readout-helpbtn{top:31px}
+.readout.offsetup ~ #readout-helpbtn{top:calc(7px + var(--readwarn-h, 24px))}
 #readout-help{left:0;top:100%;margin-top:6px;width:360px;pointer-events:auto}
 .readout[hidden] ~ .minihelp,.readout[hidden] ~ .boxhelp{display:none}
 /* round 60: the button that collapses the table to a short bar and opens it again: in the box's top left corner, on the
@@ -580,8 +586,10 @@ a.act{text-decoration:none}
 .readout[hidden] ~ #readout-fold{display:none}
 .readoutwrap.folded #readout-helpbtn,.readoutwrap.folded #readout-help{display:none}
 /* collapsed: one line, the word after the button's room, then the warning; a warning that does not fit goes on the next
-   line, never cut off. Fix 1: an 18 px line, so the box is 1 + 6 + 18 + 6 + 1 = 32 px tall */
-.readbar{display:flex;flex-wrap:wrap;column-gap:10px;padding-left:22px;line-height:18px}
+   line, never cut off. Fix 1: an 18 px line, so the box is 1 + 6 + 18 + 6 + 1 = 32 px tall. Round 96: the warning wraps
+   on lines of its own under the word, each 18 px more; the bar at most 74ch wide (about the open table's width, which
+   the map's place counts on) and never wider than the view shows (20 px kept at each side), so it grows downwards */
+.readbar{display:flex;flex-wrap:wrap;column-gap:10px;padding-left:22px;line-height:18px;max-width:min(74ch, calc(100cqw - 62px))}
 /* the look of the two help panels with lines: the 3D view's (#simhelp) and the timeline's (.replaybar .simhelp); each
    is placed by its own rule */
 .simhelp{max-width:360px;font-size:12px;color:var(--fg);

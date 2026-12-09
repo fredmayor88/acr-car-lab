@@ -1105,16 +1105,54 @@ test('in another language: the replay\'s line with the check\'s span after it, n
   const lines = check => scoped(`${body('checkText')}\n${body('replayLines')}`, {
     S: { replay: { check: { state: check } }, data: { compounds: [{ id: 'G', label: 'Gravel Hard' }] }, compound: 'G', current: { name: 'N', values: {}, base: {} } },
     DF: { saveError: '' }, P: () => [], changed: () => new Set() }, 'replayLines()')[0];
+  // round 96: with the warning, which says what to select, the older sentence is left out; without it, the line as before
   const english = lines('off');
   assert.deepEqual(english.kids.map(k => (typeof k === 'object' ? ser(k) : k)),
-    ['Drawn with the setup and tyres selected here: "N", Gravel Hard. Select what you drove in this run.', ' ', '<span.bad>This is most likely not the setup you drove.</span>']);
+    ['Drawn with the setup and tyres selected here: "N", Gravel Hard.', ' ',
+      '<span.bad>This is most likely not the setup you drove. The replay may not be exact. Select the setup you drove in the list on the left.</span>']);
+  assert.deepEqual(lines('fits').kids, ['Drawn with the setup and tyres selected here: "N", Gravel Hard. Select what you drove in this run.']);
+  assert.deepEqual(lines('unchecked').kids, ['Drawn with the setup and tyres selected here: "N", Gravel Hard. Select what you drove in this run.']);
   return withTable({
     'Drawn with the setup and tyres selected here: "{0}", {1}.': '「{0}」、{1}で描画。',
     'Select what you drove in this run.': '走ったものを選択。',
     'This is most likely not the setup you drove.': 'おそらく違うセットアップ。',
+    'The replay may not be exact.': '不正確かも。',
+    'Select the setup you drove in the list on the left.': '左で選択。',
   }, () => {
-    assert.deepEqual(lines('off').kids.map(k => (typeof k === 'object' ? ser(k) : k)), ['「N」、Gravel Hardで描画。走ったものを選択。', '<span.bad>おそらく違うセットアップ。</span>']);
+    assert.deepEqual(lines('off').kids.map(k => (typeof k === 'object' ? ser(k) : k)), ['「N」、Gravel Hardで描画。', '<span.bad>おそらく違うセットアップ。不正確かも。左で選択。</span>']);
     assert.deepEqual(lines('fits').kids, ['「N」、Gravel Hardで描画。走ったものを選択。']);
+  });
+});
+
+test('drive round 96: the table\'s warning, open and folded, is the three sentences, in English and in Japanese; the columns\' widths stay', async () => {
+  // the page's own checkText, and the table drawn with what it says
+  const checkText = c => scoped(body('checkText'), {}, 'checkText')(c);
+  const air = [corner('front', 1), corner('front', -1), corner('rear', 1), corner('rear', -1)];
+  const S = readoutS({ replay: { check: { state: 'off' } } });
+  const draw = async () => {
+    const page = await readoutPage();
+    const warn = checkText({ state: 'off' });
+    return { warn, open: readoutView(page(S, [air, { front: 0, rear: 0 }, 0.5], { warn })),
+      plain: readoutView(page(S, [air, { front: 0, rear: 0 }, 0.5])),
+      folded: readoutView(page(S, [air, {}, 0.5], { open: false, warn })) };
+  };
+  const en = await draw();
+  const EN = 'This is most likely not the setup you drove. The replay may not be exact. Select the setup you drove in the list on the left.';
+  assert.equal(en.warn, EN);
+  assert.equal(checkText({ state: 'fits' }), '');
+  assert.deepEqual(en.open.warn, [EN]);
+  assert.deepEqual(en.plain.warn, []);
+  assert.deepEqual(en.folded, { bar: [['readbar', 'Suspension', EN]] });
+  assert.deepEqual([en.open.widths, en.plain.widths], [WIDTHS, WIDTHS], 'the warning is not part of the width estimate');
+  // in Japanese (the language file, wide characters): the same, with the sentences joined without spaces
+  const ja = JSON.parse(readFileSync(new URL('../lang/ja.json', import.meta.url), 'utf8'));
+  await withTable(ja, async () => {
+    const j = await draw();
+    const JA = 'これはおそらく、走ったときのセットアップではありません。リプレイは正確でない可能性があります。左のリストから、走ったときのセットアップを選んでください。';
+    assert.equal(j.warn, JA);
+    assert.deepEqual(j.open.warn, [JA]);
+    assert.deepEqual(j.folded, { bar: [['readbar', ja.Suspension, JA]] });
+    assert.deepEqual(j.open.widths, j.plain.widths, 'the warning is not part of the width estimate');
   });
 });
 

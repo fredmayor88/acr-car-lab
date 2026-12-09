@@ -123,7 +123,7 @@ checked against the running game; what differs on the other cars is listed under
   are no tracks, cross lines or lines beside them; the timeline's marks and the numbers stay. The recording holds how far each spring is
   compressed, not the setup, so the drive is drawn with the setup and tyres selected on the page,
   and a line under it warns when that is most likely not the setup that was driven (the check sees
-  the adjuster ring, the spring rate and the anti-roll bars only), judged from the springs at the settled end of a standstill; the table of values says it too and greys the values worked out from the setup. A changed setup draws the same recorded motion with
+  the adjuster ring, the spring rate and the anti-roll bars only), judged from the springs at the settled end of a standstill; the table of values says it too and greys the values worked out from the setup. The warning also says that the replay may not be exact and to select the setup that was driven in the list on the left, and it is always shown whole: where it does not fit on one line it wraps onto more. A changed setup draws the same recorded motion with
   other geometry; it is not a prediction. Step one sample (3 ms) back or forward (held, it repeats),
   or click or drag on the timeline: a trace of the largest spring compression of the four wheels,
   with marks where a wheel was in the air (top) and where a bump stop was touched (bottom); scroll

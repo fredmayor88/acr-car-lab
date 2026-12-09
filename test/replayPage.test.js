@@ -59,7 +59,8 @@ test('every text of the replay is the approved wording, exactly', () => {
     'Replay a drive from the game: needs the companion app connected.',
     'This companion app is too old for replays. Get the current one.',
     'Replay is not available for this car yet.',
-    'This is most likely not the setup you drove.',
+    // round 96: the check's warning, three keys joined by sentences
+    'This is most likely not the setup you drove. The replay may not be exact. Select the setup you drove in the list on the left.',
     'This is the recorded motion drawn with your edited setup, not a prediction of how the car would drive.',
     'The companion app could not hand over the drives. Try again, or restart the app.',
     'Close this drive',
@@ -69,8 +70,9 @@ test('every text of the replay is the approved wording, exactly', () => {
   // the ones with a value in them
   // the line of another car's drive: its fallback sentence lives with the function that builds the line
   assert.ok(tele.includes("tr('{0}: replay is not available for this car yet.', carModel)"));
-  // round 88: two keys, the first with the setup's name and the tyres
-  assert.match(src, /sentences\(tr\('Drawn with the setup and tyres selected here: "\{0\}", \{1\}\.', [^)]+\), tr\('Select what you drove in this run\.'\)\)/);
+  // round 88: two keys, the first with the setup's name and the tyres; round 96: the second only without the warning
+  assert.match(src, /const drawnWith = tr\('Drawn with the setup and tyres selected here: "\{0\}", \{1\}\.', S\.current\.name, tyres\);/);
+  assert.match(src, /const drawn = check \? drawnWith : sentences\(drawnWith, tr\('Select what you drove in this run\.'\)\);/);
   // the wording the owner replaced does not come back
   for (const gone of ['It fits this recording', 'the springs sit', 'no standstill to check', 'It does not fit this recording']) {
     assert.ok(!src.includes(gone), gone);
@@ -83,6 +85,8 @@ test('the README says the check line warns, not whether the setup fits', () => {
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
   assert.ok(readme.includes('and a line under it warns when that is most likely not the setup that was driven (the check sees the adjuster ring, the spring rate and the anti-roll bars only)'));
   assert.ok(!readme.includes('says whether that setup fits'));
+  // round 96: what the warning also says, and that it is shown whole
+  assert.ok(readme.includes('The warning also says that the replay may not be exact and to select the setup that was driven in the list on the left, and it is always shown whole: where it does not fit on one line it wraps onto more.'));
 });
 
 test('a list or a load that fails shows one fixed line; the detail goes to the console', () => {
@@ -231,9 +235,9 @@ test('a moment that cannot be built or drawn pauses the replay once, until the s
   assert.match(body('closeReplay'), /RP\.failed = null;/);
 });
 
-test('the setup check line: one plain sentence when it does not fit, nothing otherwise', () => {
+test('the setup check line: the three sentences when it does not fit, nothing otherwise', () => {
   const checkText = pageFunction(`${body('checkText')}; return checkText;`)();
-  const off = 'This is most likely not the setup you drove.';
+  const off = 'This is most likely not the setup you drove. The replay may not be exact. Select the setup you drove in the list on the left.';
   for (const mm of [null, 0.5, 3, 3.4, 20.2]) assert.equal(checkText({ state: 'off', mm }), off, `off, mm ${mm}`);
   assert.equal(checkText({ state: 'fits', mm: 0.5 }), '');
   assert.equal(checkText({ state: 'unchecked', mm: null }), '');
@@ -1200,7 +1204,11 @@ test('drive round 31: a double-click on an empty place of the map centres the ca
 });
 
 test('drive round 32: the table of values says when the setup is not the one driven, and greys what depends on it', () => {
-  assert.equal(src.split('This is most likely not the setup you drove.').length, 2, 'the sentence is written once');
+  // round 96: the warning's three sentences, each written once (in checkText), so every place shows the same three
+  for (const s of ['This is most likely not the setup you drove.', 'The replay may not be exact.', 'Select the setup you drove in the list on the left.']) {
+    assert.equal(src.split(s).length, 2, `written once: ${s}`);
+    assert.ok(body('checkText').includes(`tr('${s}')`), `in checkText: ${s}`);
+  }
   const b = body('renderReadout');
   assert.match(b, /const warn = S\.replay \? checkText\(S\.replay\.check\) : '';/);
   assert.match(b, /box\.classList\.toggle\('offsetup', Boolean\(warn\)\);/);
@@ -1279,7 +1287,8 @@ test('drive round 33: the table of values has its own help, kept apart from the 
   assert.match(css, /#readout-helpbtn\{[^}]*pointer-events:auto/);
   // centred on the head row (measured: head cell centre 15 px, or 36.8 px under the warning line; the button is 18 px high)
   assert.match(css, /#readout-helpbtn\{[^}]*top:7px/); // round 60 fix 1: on the head row's text line, 7 px down
-  assert.match(css, /\.readout\.offsetup ~ #readout-helpbtn\{top:31px\}/); // round 60 fix 1: under a warning line of 24 px
+  // round 60 fix 1: under a warning line of 24 px; round 96: under the warning's height however many lines (one: 24 px)
+  assert.match(css, /\.readout\.offsetup ~ #readout-helpbtn\{top:calc\(7px \+ var\(--readwarn-h, 24px\)\)\}/);
   assert.match(css, /#readout-help\{[^}]*pointer-events:auto/);
   assert.match(css, /#readout-help\{[^}]*width:360px/);
   assert.match(css, /#readout-help\{[^}]*top:100%/);
@@ -1470,13 +1479,92 @@ test('drive round 35: room around the table\'s ?', () => {
   assert.equal(decl('.readout .readwarn', 'margin'), '0');
   const warnLine = 18 + Number.parseFloat(decl('.readout > .readwarn', 'padding-bottom'));
   assert.equal(warnLine, 24);
-  assert.equal(Number.parseFloat(decl('.readout.offsetup ~ #readout-helpbtn', 'top')), 7 + warnLine);
+  // round 96: under the warning's height, which page.js hands over (readoutResized); until it has, one line's
+  const top = decl('.readout.offsetup ~ #readout-helpbtn', 'top').match(/^calc\(7px \+ var\(--readwarn-h, (\d+)px\)\)$/);
+  assert.ok(top, 'the ? under the warning\'s height');
+  assert.equal(7 + Number(top[1]), 7 + warnLine);
   // the heights the controller measured at round 60 (open: 129 px, 159 px with the warning; head row 30, warning line 30),
-  // and what these give: open no taller than 129, with the warning at most 151
+  // and what these give: open no taller than 129, with a warning of one line at most 151 (round 96: 18 px more a line)
   const open = 129 - (30 - head), warned = open + warnLine;
   assert.ok(open <= 129, `open: ${open} px`);
   assert.ok(warned <= 151, `with the warning: ${warned} px`);
   // round 64: the travel bars are in the rows now, so there is no room before them (was 24 px, .readrow)
+});
+
+// Round 96: the warning is always shown whole. The browser lays it out, so these hold the rules that let it wrap and grow,
+// and work out with an estimate how many lines it takes at a width: charUnits (a wide character is two units), one unit
+// of the 11.5 px text taken as 5.75 px; a line breaks at a space, or anywhere between two wide characters.
+const WARN_EN = 'This is most likely not the setup you drove. The replay may not be exact. Select the setup you drove in the list on the left.';
+const WARN_JA = 'これはおそらく、走ったときのセットアップではありません。リプレイは正確でない可能性があります。左のリストから、走ったときのセットアップを選んでください。';
+function warnLines(text, room, unit = 5.75) {
+  let lines = 1, used = 0;
+  for (const piece of text.match(/[⺀-￿]|[^\s⺀-￿]+\s*/g)) {
+    const w = charUnits(piece.trimEnd()) * unit;
+    if (used > 0 && used + w > room) { lines++; used = 0; }
+    used += charUnits(piece) * unit;
+  }
+  return lines;
+}
+
+test('drive round 96: the warning never makes the table wider; it wraps, and each line it needs makes the box 18 px taller', () => {
+  const rules = [...css.replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{}]+)\{([^}]*)\}/g)].map(m => [m[1].trim(), m[2]]);
+  const decl = (sel, prop) => {
+    const m = rules.filter(([s]) => s.split(',').map(x => x.trim()).includes(sel)).map(([, b]) => b.match(new RegExp(`(?:^|;)${prop}:([^;]+)`))).find(Boolean);
+    return m && m[1].trim();
+  };
+  // open: width 0 and at least the box's whole width, as the anti-roll bars' line: it adds nothing to the box's width, which
+  // the table's columns decide (readoutWords, which knows nothing of the warning), and it wraps inside it; on a view narrower
+  // than the table it is held to what the view shows (the box starts 20 px in, and 20 px are kept at the right)
+  assert.equal(decl('.readout > .readwarn', 'width'), '0');
+  assert.equal(decl('.readout > .readwarn', 'min-width'), 'min(100%, calc(100cqw - 40px))');
+  assert.equal(decl('.readout > .readwarn', 'box-sizing'), 'border-box', 'the button\'s room inside that width');
+  assert.equal(decl('.readout .readwarn', 'white-space'), 'normal');
+  assert.doesNotMatch(body('readoutWords'), /warn|checkText/);
+  // folded: the warning on lines of its own under the word; the bar at most 74ch, and never wider than the view shows
+  assert.equal(decl('.readbar', 'max-width'), 'min(74ch, calc(100cqw - 62px))');
+  assert.equal(decl('.readbar', 'flex-wrap'), 'wrap');
+  // nothing holds the height or cuts the text, in either state
+  assert.ok(!rules.some(([s, b]) => /readout|readwarn|readbar/.test(s) && !/simtable|wbar|tbar|wnum|wtext|wshare|arbline|helpbtn|readout-help|readout-fold|readoutwrap/.test(s)
+    && /(^|;)(height|max-height|overflow|text-overflow|white-space:nowrap)/.test(b)), 'no height and no overflow on the box, the warning or the bar');
+  // the sizes: the table's width in English (66ch of Consolas at 11.5 px, 6.3 px each, and the bar's 90 px), the text after
+  // the button's 22 px; a view 360 px wide (the warning held to 320 px); folded, 74ch of the sans text (about 6.4 px each)
+  const t = readoutLook().widths.join(' ').match(/^(\d+)ch calc\((\d+)ch \+ (\d+)px\) (\d+)ch (\d+)ch (\d+)ch$/);
+  const table = [1, 2, 4, 5, 6].reduce((a, i) => a + Number(t[i]), 0) * 6.3 + Number(t[3]);
+  const line = Number.parseFloat(decl('.readout > .readwarn', 'line-height'));
+  const under = Number.parseFloat(decl('.readout > .readwarn', 'padding-bottom'));
+  const barLine = Number.parseFloat(decl('.readbar', 'line-height'));
+  for (const [text, open, folded, want] of [[WARN_EN, table, 74 * 6.4, [2, 2]], [WARN_JA, table, 74 * 6.4, [2, 2]],
+    [WARN_EN, 320, 360 - 62, [3, 3]], [WARN_JA, 320, 360 - 62, [4, 4]]]) {
+    const n = [warnLines(text, open - 22), warnLines(text, folded)];
+    assert.deepEqual(n, want, `${text.slice(0, 10)}… at ${Math.round(open)} px`);
+    // open: the warning is 18 px a line and 6 under it; the box is that much taller than with no warning, the head row
+    // and everything under it move down by it, and the ? stands at 7 px plus it (readoutResized hands it over)
+    assert.equal(n[0] * line + under, 18 * n[0] + 6);
+    // folded: the word's line, then the warning's lines: 32 px and 18 px a line
+    assert.equal(1 + 6 + barLine * (1 + n[1]) + 6 + 1, 32 + 18 * n[1]);
+  }
+});
+
+test('drive round 96: the ? stands under the warning however many lines it takes; the replay row sizes the view again', () => {
+  const props = {};
+  const wrap = { style: { setProperty: (k, v) => { props[k] = v; }, removeProperty: k => { delete props[k]; } } };
+  let warnEl = null, sized = 0;
+  const f = pageFunction('document', 'sizeView', `${body('readoutResized')}\nreturn readoutResized;`)(
+    { getElementById: id => (id === 'readoutwrap' ? wrap : null), querySelector: sel => (sel === '#readout > .readwarn' ? warnEl : null) },
+    () => { sized++; });
+  for (const n of [1, 2, 3, 4]) {
+    warnEl = { getBoundingClientRect: () => ({ height: 18 * n + 6 }) };
+    f([{ target: { id: 'readout' } }]);
+    assert.equal(props['--readwarn-h'], `${18 * n + 6}px`, `${n} lines: the ? at ${7 + 18 * n + 6} px, on the head row`);
+  }
+  warnEl = null;
+  f([{ target: { id: 'readout' } }]);
+  assert.ok(!('--readwarn-h' in props), 'no warning: nothing handed over');
+  assert.equal(sized, 0, 'the table alone does not size the view');
+  f([{ target: { id: 'replaybar' } }]);
+  assert.equal(sized, 1, 'the replay row does');
+  // the one observer, made when the page is laid out, watches both
+  assert.match(body('layout'), /const resized = new ResizeObserver\(readoutResized\);\s*resized\.observe\(\$\('#readout'\)\);\s*resized\.observe\(\$\('#replaybar'\)\);/);
 });
 
 test('drive round 36: the tyre\'s load and squash each line up, inside the one cell', () => {
