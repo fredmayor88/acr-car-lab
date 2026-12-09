@@ -1474,6 +1474,7 @@ const GG_KEY = 'acr-car-lab-ggchart'; // localStorage: 'shown' = the G chart ope
 const GG_WHOLE_KEY = 'acr-car-lab-ggwhole'; // 'shown' | 'hidden': the whole drive as a cloud in the chart
 const GG_SIZE_KEY = 'acr-car-lab-ggsize'; // 'big' | 'small'
 const PEDAL_KEY = 'acr-car-lab-pedals'; // localStorage: 'hidden' = the Pedals checkbox off (ticked otherwise)
+const PARTS_KEY = 'acr-car-lab-parts'; // localStorage: 'hidden' = the Heavy parts checkbox off (ticked otherwise)
 const SLIDE_KEY = 'acr-car-lab-slidechart'; // 'shown' = the sideways chart open, anything else = collapsed to its tab
 const SLIDE_WHOLE_KEY = 'acr-car-lab-slidewhole'; // 'shown' | 'hidden': the whole drive as a cloud in the sideways chart
 const SLIDE_SIZE_KEY = 'acr-car-lab-slidesize'; // 'big' | 'small'
@@ -3198,7 +3199,10 @@ function layout() {
                 h('div', { class: 'viewrow' },
                   ...['three', 'front', 'side', 'top'].map(v => h('button', { type: 'button', onclick: () => view.setView(v) },
                     { three: '3D', front: 'Front', side: 'Side', top: 'Top' }[v])),
-                  h('label', { class: 'exag' }, h('input', { type: 'checkbox', id: 'exag', onchange: e => { view.exaggerate = e.target.checked ? 10 : 1; view.draw(); } }), 'Angles ×10')),
+                  h('label', { class: 'exag' }, h('input', { type: 'checkbox', id: 'exag', onchange: e => { view.exaggerate = e.target.checked ? 10 : 1; view.draw(); } }), 'Angles ×10'),
+                  h('label', { class: 'exag' },
+                    h('input', { type: 'checkbox', id: 'float', checked: true,
+                      onchange: e => setFloat(e.target.checked) }), 'Float on top')),
                 // the map of the line driven around the car, while a run is loaded
                 h('div', { class: 'replaymapbox', id: 'replaymapbox', hidden: true },
                   h('canvas', { class: 'replaymap', id: 'replaymap', role: 'img', 'aria-label': 'Map of the driven line around the car' }),
@@ -3297,13 +3301,19 @@ function layout() {
                     h('input', { type: 'checkbox', id: 'units', onchange: () => renderReadout(...lastReadout) }), 'kN'),
                   h('label', { class: 'exag' },
                     h('input', { type: 'checkbox', id: 'tyres', checked: true, onchange: e => { view.showTyres = e.target.checked; view.draw(); } }), 'Tyres'),
+                  // the tank, engine and gearbox boxes and their pictograms; kept; view.draw() redraws the scene it holds,
+                  // so the picture is right at once in press and lift and in a replay, playing or paused
+                  h('label', { class: 'exag', title: 'The engine, the gearbox and the fuel tank' },
+                    h('input', { type: 'checkbox', id: 'parts', checked: localStorage.getItem(PARTS_KEY) !== 'hidden',
+                      onchange: e => {
+                        localStorage.setItem(PARTS_KEY, e.target.checked ? 'shown' : 'hidden');
+                        view.showParts = e.target.checked;
+                        view.draw();
+                      } }), 'Heavy parts'),
                   h('label', { class: 'exag', id: 'dampbox', hidden: true },
                     h('input', { type: 'checkbox', id: 'nodamp', onchange: e => {
                       if (SIM.sim) { SIM.sim.dampers = !e.target.checked; SIM.dirty = true; }
                     } }), 'Dampers off'),
-                  h('label', { class: 'exag' },
-                    h('input', { type: 'checkbox', id: 'float', checked: true,
-                      onchange: e => setFloat(e.target.checked) }), 'Float on top'),
                   // round 60: the 3D view's help at the end of the row; its panel above the row, right edges level
                   h('div', { class: 'simhelp', id: 'simhelp', hidden: true }),
                   h('button', { type: 'button', class: 'helpbtn', id: 'helpbtn', hidden: true, 'aria-expanded': 'false',
@@ -3327,6 +3337,7 @@ function layout() {
   const listOpen = localStorage.getItem('acr-car-lab-setlist') !== 'closed';
   $('#grid').classList.toggle('collapsed', !listOpen);
   view = new View3D($('#view'));
+  view.showParts = $('#parts').checked; // the heavy parts as the checkbox starts (PARTS_KEY)
   // before the 3D view's own wheel handling (the stage is above its canvas, and this is the capture phase)
   $('.viewstage').addEventListener('wheel', mapWheel, { passive: false, capture: true });
   // the click on the map's line: seen before the view's own pointer handlers, which it stops when it takes the press

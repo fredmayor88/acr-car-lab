@@ -842,11 +842,13 @@ test('drive round 82 follow-up 1: partIcons, the parts the car has, at their box
 test('drive round 82 follow-ups 1 and 2: the view strokes each pictogram over the scene\'s lines and under the texts, on a disc of its background, in the crew\'s colour at 1.2, its unit 8 to 16 px, no words', () => {
   const src = readFileSync(new URL('../js/setups/view3d.js', import.meta.url), 'utf8');
   const draw = src.slice(src.indexOf('  draw() {'), src.indexOf('\n  }\n', src.indexOf('  draw() {')));
-  const at = draw.indexOf('partIcons(this.scene)');
+  // round 84b: both called with the view's showParts (the Heavy parts checkbox)
+  const at = draw.indexOf('partIcons(this.scene, this.showParts)');
   // follow-up 2: after every line of the scene (the one loop that strokes them, after the boxes are
   // added) and before the first text the view draws
   const strokeLines = draw.indexOf('for (const l of lines)');
-  assert.ok(strokeLines > draw.indexOf('boxSegs(this.scene)') && strokeLines > draw.indexOf('crewSegs(this.scene)'), 'every line in the one list');
+  assert.ok(strokeLines > draw.indexOf('boxSegs(this.scene)') && strokeLines > draw.indexOf('crewSegs(this.scene, this.showParts)'), 'every line in the one list');
+  assert.ok(at > 0 && draw.indexOf('crewSegs(this.scene, this.showParts)') > 0, 'both calls found');
   assert.ok(at > strokeLines, 'after the lines');
   assert.ok(at < draw.indexOf('fillText') && at < draw.indexOf('strokeText'), 'before the texts');
   const block = draw.slice(draw.lastIndexOf('ctx.save();', at), draw.indexOf('ctx.restore();', at) + 'ctx.restore();'.length);
@@ -887,4 +889,80 @@ test('drive round 82 follow-up 2: the background behind the view, its panel\'s s
   const css = readFileSync(new URL('../app.css', import.meta.url), 'utf8');
   assert.match(css, /--surface:rgba\(255,255,255,\.62\);/);
   assert.match(css, /--bg:#F5F2EB;/);
+});
+
+// ------------------------------------------------------------------ drive round 84b: the Heavy parts checkbox
+
+test('drive round 84b: with the parts off, the crew\'s lines are the figures only (3 boxes of 12 edges fewer) and no pictogram; on, as before', () => {
+  const rolled = { R: [[Math.cos(0.2), -Math.sin(0.2), 0], [Math.sin(0.2), Math.cos(0.2), 0], [0, 0, 1]], t: [0.1, 0.2, -0.3] };
+  for (const sc of [scene, { ...scene, pose: IDENTITY }, { ...scene, pose: rolled }]) {
+    const on = crewSegs(sc), off = crewSegs(sc, false);
+    assert.equal(on.length, 126, 'the Stratos has all three parts');
+    assert.equal(off.length, on.length - 3 * 12, 'the tank\'s, the engine\'s and the gearbox\'s 12 edges each fewer');
+    // the figures' lines are the same in both states; what is left out is the last 36 (the three boxes)
+    assert.deepEqual(off, on.slice(0, -36));
+    assert.ok(off.every(s => !s.dash), 'no dashed edge of the tank left');
+    // on, given or not, exactly what was drawn before the checkbox
+    assert.deepEqual(crewSegs(sc, true), on);
+    assert.deepEqual(partIcons(sc, true), partIcons(sc));
+    assert.equal(partIcons(sc).length, 3);
+    assert.deepEqual(partIcons(sc, false), [], 'no pictogram');
+  }
+  // a car with the tank only: 12 fewer; no crew: nothing either way
+  const { engine, gearbox, ...rest } = scene.car.crew;
+  const tankOnly = { ...scene, car: { ...scene.car, crew: rest } };
+  assert.equal(crewSegs(tankOnly).length - crewSegs(tankOnly, false).length, 12);
+  assert.deepEqual(crewSegs(tankOnly, false), crewSegs(scene, false), 'the figures alike');
+  assert.deepEqual(crewSegs(null, false), []);
+  assert.deepEqual(partIcons(null, false), []);
+});
+
+/** A drawing context that records every call it gets, with the stroke colour at that moment. */
+function recordingContext() {
+  const calls = [];
+  const state = {};
+  const ctx = new Proxy(state, {
+    get(t, k) {
+      if (k in t) return t[k];
+      if (k === 'measureText') return () => ({ width: 30 });
+      return (...args) => { calls.push({ fn: k, args, strokeStyle: t.strokeStyle, fillStyle: t.fillStyle }); };
+    },
+    set(t, k, v) { t[k] = v; return true; },
+  });
+  return { ctx, calls };
+}
+
+test('drive round 84b: the view\'s draw with showParts false fills no pictogram disc and strokes no pictogram line, nor the parts\' boxes', () => {
+  globalThis.window ??= {};
+  globalThis.ResizeObserver ??= class { observe() {} };
+  const hadStyle = 'getComputedStyle' in globalThis, style = globalThis.getComputedStyle;
+  globalThis.getComputedStyle = () => ({ getPropertyValue: name => `colour${name}` });
+  try {
+    const { ctx, calls } = recordingContext();
+    const canvas = { getContext: () => ctx, addEventListener() {}, clientWidth: 800, clientHeight: 500 };
+    const view = new View3D(canvas);
+    assert.equal(view.showParts, true, 'on at first');
+    view.set(scene);
+    const drawn = parts => {
+      view.showParts = parts;
+      calls.length = 0;
+      view.draw();
+      const crewStrokes = calls.filter(c => c.fn === 'stroke' && c.strokeStyle === 'colour--muted-text').length;
+      return { discs: calls.filter(c => c.fn === 'arc').length, closed: calls.filter(c => c.fn === 'closePath').length, crewStrokes, all: calls.length };
+    };
+    const on = drawn(true), off = drawn(false);
+    // on: the three discs, the four closed polylines (drop, engine, cog and its hole)
+    assert.equal(on.discs, 3);
+    assert.equal(on.closed, 4);
+    // off: none of either
+    assert.equal(off.discs, 0, 'no pictogram disc filled');
+    assert.equal(off.closed, 0, 'no pictogram line stroked');
+    // the crew's colour: the 36 box edges and the 4 pictogram lines fewer; the figures stay
+    assert.equal(on.crewStrokes - off.crewStrokes, 36 + 4);
+    assert.equal(off.crewStrokes, 90, 'the two figures');
+    // on again: as at first
+    assert.deepEqual(drawn(true), on);
+  } finally {
+    if (hadStyle) globalThis.getComputedStyle = style; else delete globalThis.getComputedStyle;
+  }
 });

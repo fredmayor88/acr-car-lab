@@ -69,6 +69,7 @@ export class View3D {
     this.exaggerate = 1;
     this.showTyres = true; // false: the tyres are left out (rims, discs and the rest stay)
     this.showBoxes = false; // true: the game's collision boxes are drawn
+    this.showParts = true; // false: the fuel tank, the engine and the gearbox are left out (boxes and pictograms; the crew stays)
     this.cgZ = 0; // where the whole car's centre of mass is along it (m, forward +)
     this.onChange = onChange;
     this.pointers = new Map();
@@ -223,7 +224,7 @@ export class View3D {
       const a = this.project(s.a, W, H), b = this.project(s.b, W, H);
       if (a && b) lines.push({ a, b, colour: colours[s.kind], width: s.width ?? 1, depth: (a[2] + b[2]) / 2, dash: s.dash });
     }
-    for (const s of crewSegs(this.scene)) {
+    for (const s of crewSegs(this.scene, this.showParts)) {
       const a = this.project(s.a, W, H), b = this.project(s.b, W, H);
       if (a && b) lines.push({ a, b, colour: colours.crew, width: s.width ?? 1.4, depth: (a[2] + b[2]) / 2, dash: s.dash });
     }
@@ -249,7 +250,7 @@ export class View3D {
     // background, so the lines behind it do not cut through it
     ctx.save();
     ctx.lineWidth = 1.2; ctx.lineJoin = 'round'; ctx.setLineDash([]);
-    for (const icon of partIcons(this.scene)) {
+    for (const icon of partIcons(this.scene, this.showParts)) {
       const p = this.project(icon.at, W, H);
       if (!p) continue;
       const u = Math.min(16, Math.max(8, icon.size * scaleRef(W, H) / p[2] / 2));
@@ -538,8 +539,9 @@ function placer(pose) {
  * The driver and co-driver as schematic seated figures, heads at their eyes (the game's first-person
  * camera, mirrored for the co-driver), the fuel tank as a box of its capacity at its position (dashed),
  * then, solid, the engine's box and the gearbox's (crew.engine, crew.gearbox), each only when given.
+ * `parts` false: the figures only, none of the three boxes (the Heavy parts checkbox unticked).
  */
-export function crewSegs(scene) {
+export function crewSegs(scene, parts = true) {
   const crew = scene?.car?.crew;
   if (!crew) return [];
   const P = bodyPoint(scene);
@@ -583,6 +585,7 @@ export function crewSegs(scene) {
     for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) c.push([cx + sx * h[0], cy + sy * h[1], cz + sz * h[2]]);
     for (let i = 0; i < 8; i++) for (const bit of [1, 2, 4]) if (!(i & bit)) segs.push({ a: P(...c[i]), b: P(...c[i | bit]), width: 1.2, ...(dash ? { dash } : {}) });
   };
+  if (!parts) return segs;
   if (crew.fuelTank) box(crew.fuelTank, PART_HALF.fuel, [2, 3]);
   // the engine and the gearbox, solid, at the places the game plays their sounds from
   if (crew.engine) box(crew.engine, PART_HALF.engine);
@@ -613,10 +616,11 @@ export const PART_ICONS = Object.freeze({ fuel: frozen([drop]), engine: frozen([
  * Where the view draws the parts' pictograms: [{ kind: 'fuel' | 'engine' | 'gearbox', at, size }], in
  * that order, only the parts the car has (crew.fuelTank, crew.engine, crew.gearbox). `at` is the box's
  * centre placed as crewSegs places its points (the pose included); `size` the box's smallest half size, m.
+ * `parts` false: none (the Heavy parts checkbox unticked).
  */
-export function partIcons(scene) {
+export function partIcons(scene, parts = true) {
   const crew = scene?.car?.crew;
-  if (!crew) return [];
+  if (!crew || !parts) return [];
   const P = bodyPoint(scene);
   return Object.entries(PART_KEY).filter(([, key]) => crew[key])
     .map(([kind, key]) => ({ kind, at: P(...crew[key]), size: Math.min(...PART_HALF[kind]) }));

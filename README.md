@@ -54,7 +54,8 @@ checked against the running game; what differs on the other cars is listed under
   from: the car's skeleton sockets `Socket_Audio_Engine` and `Socket_Audio_Transmission`; their
   sizes are not in the game files; the gearbox only where the body's skeleton has its point, 18 of
   the 20 cars on game 0.7) are drawn schematically; each of the three parts carries a small
-  pictogram at its centre, flat on the screen (a drop, an engine symbol, a cog). **Collision boxes** (off at first) shows the boxes the game uses for the body
+  pictogram at its centre, flat on the screen (a drop, an engine symbol, a cog); **Heavy parts** (on at first, the choice kept)
+  shows or hides the three parts, boxes and pictograms, the driver and co-driver staying. **Collision boxes** (off at first) shows the boxes the game uses for the body
   hitting things (from the car's Blueprint); their flat bottom is the floor, which stops the body
   when it reaches the ground. **Dampers off** leaves the suspension dampers out (the tyres keep
   their own damping), to see the springs alone. **Float on top** (on at first) pins the 3D view to
