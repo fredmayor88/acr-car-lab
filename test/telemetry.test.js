@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { columns, slice, join, staticNames, drives, driveLine, noDriveText, marks, ground, gearText, playStep, playKey, travel, wheelStates, mapLine, mapAround, zoomSpan, followSpan, panSpan, gAt, ggPoints, ggSpan, ggScale, ggClamp, slideAt, slidePoints, slideScale, slideRing, isSlid, sidewaysScore, slides, slideBlock, mapSlides, keyForReplay, typingIn, mapKinds, mapZoom, mapReach, mapPick, mapPan, dragSpan, wheelTurns, speedStep,
+import { columns, slice, join, staticNames, drives, driveLine, noDriveText, marks, ground, gearText, playStep, playKey, travel, wheelStates, mapLine, mapAround, zoomSpan, followSpan, panSpan, gAt, ggPoints, ggSpan, ggScale, ggClamp, slideAt, slidePoints, slideScale, slideRing, isSlid, sidewaysScore, driveLengthM, lengthText, slides, slideBlock, mapSlides, keyForReplay, typingIn, mapKinds, mapZoom, mapReach, mapPick, mapPan, dragSpan, wheelTurns, speedStep,
   FIELDS, RECORD_BYTES, PACKET_BYTES } from '../js/setups/telemetry.js';
 import { levelFrame } from '../js/setups/replay.js';
 
@@ -1923,4 +1923,38 @@ test('round 80: a drive whose only slide failed lists none and scores 0, not nul
   assert.deepEqual(slides(c), []);
   const m = mapSlides(c);
   assert.ok(m.length > 0 && [...m].every(v => v === 0));
+});
+
+// ------------------------------------------------------------------ the length of a drive
+
+const lengthCols = (t, speedKmh) => ({ n: t.length, t: Float64Array.from(t), speedKmh: Float64Array.from(speedKmh) });
+
+test('driveLengthM: a straight drive at 36 km/h for 100 s at 0.05 s steps is 1000 m', () => {
+  const t = Array.from({ length: 2001 }, (_, i) => i * 0.05);
+  assert.ok(Math.abs(driveLengthM(lengthCols(t, t.map(() => 36))) - 1000) < 1e-6);
+});
+
+test('driveLengthM: no distance is counted across a hole, a backwards step or a value that is not a number', () => {
+  // records at 0, 0.05, 0.10, then a hole of 5 s, then 5.10, 5.15; all at 36 km/h (10 m/s)
+  const t = [0, 0.05, 0.10, 5.10, 5.15];
+  assert.ok(Math.abs(driveLengthM(lengthCols(t, [36, 36, 36, 36, 36])) - 0.5 * 3) < 1e-9); // 0.05 s x 3 steps; the 5 s hole is out
+  assert.ok(Math.abs(driveLengthM(lengthCols([0, 0.05, 0.10], [36, NaN, 36])) - 0.5) < 1e-9);
+  assert.ok(Math.abs(driveLengthM(lengthCols([0, 0.05, 0.04, 0.09], [36, 36, 36, 36])) - 1.0) < 1e-9); // the step back is out, the one after it is not
+});
+
+test('driveLengthM: an empty drive and a single record are 0', () => {
+  assert.equal(driveLengthM(lengthCols([], [])), 0);
+  assert.equal(driveLengthM(lengthCols([1], [50])), 0);
+});
+
+test('sidewaysScore reports the distance driveLengthM gives', () => {
+  const cols = slideDriven({ h: 0, n: 1201, kmh: 60, travel: [0, 0, 1] });
+  assert.equal(sidewaysScore(cols).distance, driveLengthM(cols));
+});
+
+test('lengthText: kilometres with one decimal, a space and km; nothing for a value that is not a number', () => {
+  assert.equal(lengthText(0), '0.0 km');
+  assert.equal(lengthText(12449), '12.4 km');
+  assert.equal(lengthText(12450.0001), '12.5 km');
+  for (const bad of [NaN, Infinity, undefined, null, 'x']) assert.equal(lengthText(bad), '', String(bad));
 });

@@ -21,7 +21,7 @@ import { connectFailure, createCompanion, permissionState, refusalText, saveChan
   connectsOnLoad, watchPermission } from './companion.js';
 import * as store from './store.js';
 import { RECORD_BYTES, columns, driveLine, drives, noDriveText, otherCarLine, dragSpan, followSpan, gAt, gearText, ggClamp, ggPoints, ggScale, ggSpan, ground, join, mapAround, mapPick, marks, keyForReplay, typingIn, mapPan, mapReach, mapZoom, panSpan, playKey,
-  playStep, sidewaysScore, slideAt, slidePoints, slideBlock, slideRing, slideScale, slides, speedStep, travel, wheelStates, wheelTurns, zoomSpan } from './telemetry.js';
+  playStep, driveLengthM, lengthText, sidewaysScore, slideAt, slidePoints, slideBlock, slideRing, slideScale, slides, speedStep, travel, wheelStates, wheelTurns, zoomSpan } from './telemetry.js';
 import { DRIVE_FILE_EXT, DriveFileError, decodeDrive, driveFileName, encodeDrive, readDriveSetup } from './drivefile.js';
 import { acceptedValues, driveSetupChoice, driveSetupOwn } from './drivesetup.js';
 import { decodeShare, encodeShare } from './sharelink.js';
@@ -1663,6 +1663,7 @@ function useReplay({ cols, drive, setup = null }, { choose = false } = {}) {
   DF.saveError = '';
   DF.loading = 0;
   S.replay = { cols, drive, setup, replay: null, marks: [], check: null, states: null, time: cols.t[0] ?? 0, playing: false, dir: 1, speed: replaySpeed() };
+  S.replay.lengthM = driveLengthM(cols); // the length shown in the player's row, once per drive
   S.errors = {}; // the setup is locked now: a field's unfinished text is dropped, and the field shows the setup's value
   RL.state = 'closed';
   RL.progress = null;
@@ -2106,6 +2107,7 @@ function renderReplayBar() {
             ? h('button', { type: 'button', class: 'linkbtn', id: 'replay-stage', 'aria-expanded': String(RL.state !== 'closed'),
               title: 'Replay another drive', onclick: toggleReplayList }, `${R.drive.track} ▾`)
             : h('span', { class: 'replaystage' }, R.drive.track),
+          ...(lengthText(R.lengthM) ? [h('span', { class: 'replaylen', id: 'replay-length', title: 'Length of this drive' }, lengthText(R.lengthM))] : []),
           h('button', { type: 'button', class: 'linkbtn', id: 'replay-save', title: 'Save this drive to a file', onclick: saveDrive }, 'Save to a file…'),
           h('button', { type: 'button', class: 'linkbtn', id: 'replay-close', title: 'Close this drive',
             onclick: closeReplay }, 'Close')),

@@ -117,7 +117,7 @@ checked against the running game; what differs on the other cars is listed under
   with marks where a wheel was in the air (top) and where a bump stop was touched (bottom); scroll
   over it to zoom, with Shift to move it left and right, or drag it with the right mouse button; the ? in the panel's corner says what it shows. Keys
   anywhere on the page, except in a field or on a control reached with Tab: Space pauses and plays in the direction set, Shift+Space turns the direction around and plays,
-  Left and Right step, with Shift 0.1 s, - and + make it slower and faster. The -2 s and +2 s buttons jump 2 seconds back and forward, and so do Ctrl+Left and Ctrl+Right. Press and lift is off while a drive is loaded; **Close** forgets the drive
+  Left and Right step, with Shift 0.1 s, - and + make it slower and faster. The -2 s and +2 s buttons jump 2 seconds back and forward, and so do Ctrl+Left and Ctrl+Right. Next to the stage's name the row shows how long the drive is, in km. Press and lift is off while a drive is loaded; **Close** forgets the drive
   and brings it back. The page keeps the drive loaded last in the browser (IndexedDB,
   `js/setups/store.js`), so it is there after a reload and without the app. **Save to a file…** writes the drive to a file
   you choose (`.acrdrive`; the browser's Save as dialog where it has one, else a download), and **Open a drive file…**

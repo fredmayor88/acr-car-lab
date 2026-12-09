@@ -823,6 +823,26 @@ export function slideScale(points, aspect = 0) {
   return Math.max(20, Math.ceil(top / step - 1e-9) * step);
 }
 
+/** The distance the car drove, in metres: over the records after the first, with dt from 0 to 0.1 s
+ *  (a larger one is a hole in the recording, a negative one is out too) and a speed that is a number,
+ *  the sum of speed / 3.6 * dt. Nothing is counted across a hole. The one distance of sidewaysScore
+ *  and of the length the player shows. */
+export function driveLengthM(cols) {
+  let distance = 0;
+  for (let i = 1; i < cols.n; i++) {
+    const dt = cols.t[i] - cols.t[i - 1], speed = cols.speedKmh[i];
+    if (!(dt >= 0 && dt <= SLIDE_HOLE_S) || !Number.isFinite(speed)) continue;
+    distance += speed / 3.6 * dt;
+  }
+  return distance;
+}
+
+/** A length in metres as the player shows it: kilometres, one decimal, then km ('12.4 km').
+ *  A value that is not a finite number gives '' (no length is shown). */
+export function lengthText(metres) {
+  return typeof metres === 'number' && Number.isFinite(metres) ? `${(metres / 1000).toFixed(1)} km` : '';
+}
+
 /** One number for the whole drive: the sum of the scores of every slide of the drive (see slides: all
  *  of them, also those the list leaves out; a slide that ends with the car stopped scores 0), so a bigger angle, a higher speed and a longer slide score
  *  more, and a slide whose angle goes up and down more than once scores less. A moment over 5 degrees
@@ -832,12 +852,7 @@ export function slideScale(points, aspect = 0) {
  *  3.6 * dt. null when under 100 m were driven. Worked out once per cols. -> { score, total, distance (m) } | null */
 export function sidewaysScore(cols) {
   if (SLIDE_SCORES.has(cols)) return SLIDE_SCORES.get(cols);
-  let distance = 0;
-  for (let i = 1; i < cols.n; i++) {
-    const dt = cols.t[i] - cols.t[i - 1], speed = cols.speedKmh[i];
-    if (!(dt >= 0 && dt <= SLIDE_HOLE_S) || !Number.isFinite(speed)) continue;
-    distance += speed / 3.6 * dt;
-  }
+  const distance = driveLengthM(cols);
   let r = null;
   if (distance >= SLIDE_MIN_M) {
     let total = 0;
