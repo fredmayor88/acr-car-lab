@@ -890,25 +890,99 @@ function scoped(code, given, ret) {
  * arguments of each ground() call }
  */
 function momentRun(checked = {}) {
-  const scenes = [], grounds = [];
+  const scenes = [], grounds = [], readouts = [];
   const R = { time: 0, states: ['states'], replay: { at: () => ({ index: 0, pose: 'pose', wheels: [] }) },
     cols: { n: 1, t: [0], gas: [0.3], brake: [0.1], gear: [2], speedKmh: [50], rpms: [5000] } };
   scoped(`${constant('GROUND_BESIDE_M')}${body('drawMoment')}`, {
     S: { replay: R, measures: { front: {}, rear: {} }, axles: {}, current: { values: {} }, game: 'game' },
     RP: { corners: {} }, view: { set: sc => scenes.push(sc) },
     ground: (...args) => { grounds.push(args); return { lines: 'the ground' }; },
+    renderReadout: (...args) => { readouts.push(args); }, frontShareAround: () => 0.57,
     document: { getElementById: id => (id in checked ? { checked: checked[id] } : null) },
   }, 'drawMoment()');
-  return { scenes, grounds, R };
+  return { scenes, grounds, readouts, R };
 }
 
 test('drive round 94: the moment drawn asks ground() for the ground beside the tracks, GROUND_BESIDE_M (0.75 m), and hands it to the view', () => {
-  const { scenes, grounds, R } = momentRun();
+  const { scenes, grounds, R } = momentRun({ roadbox: true });
   assert.equal(scenes.length, 1);
   assert.deepEqual(grounds, [[R.cols, 0, { states: R.states, beside: 0.75 }]]);
   assert.equal(grounds[0][0], R.cols);
   assert.deepEqual(scenes[0].ground, { lines: 'the ground' });
   assert.equal(scenes[0].pose, 'pose', 'the moment\'s scene');
+});
+
+/** layout run on stand-ins with this storage: the Road label and its checkbox, and RP. */
+function roadLayout(kept) {
+  const root = keeper(), RP = {};
+  const localStorage = { getItem: k => kept[k] ?? null, setItem: (k, v) => { kept[k] = String(v); } };
+  scoped(`${src.match(/\nconst ROAD_KEY = [^\n]*\n/)[0]}${body('layout')}`, { root, h: hListening, localStorage, RP }, 'layout()');
+  const [label] = find({ kids: root.kids }, n => n.attrs?.id === 'roadwrap');
+  assert.ok(label, 'the Road label is built');
+  const [box] = find(label, n => n.tag === 'input');
+  return { label, box, RP };
+}
+
+test('drive round 94: a Road checkbox right after Pedals, hidden outside a replay, ticked at first, its choice kept, a change drawn at once', () => {
+  const kept = {};
+  const { label, box, RP } = roadLayout(kept);
+  assert.equal(label.tag, 'label');
+  assert.deepEqual(label.attrs, { class: 'exag', id: 'roadwrap', hidden: true }, 'like Pedals, hidden at first, no title');
+  assert.equal(text(label), 'Road');
+  assert.equal(box.attrs.type, 'checkbox');
+  assert.equal(box.attrs.id, 'roadbox');
+  assert.equal(box.attrs.checked, true, 'ticked by default');
+  // right after Pedals in the row
+  const root = keeper();
+  scoped(body('layout'), { root, h: hListening, localStorage: { getItem: () => null, setItem() {} }, RP: {} }, 'layout()');
+  const [row] = find({ kids: root.kids }, n => n.attrs?.class === 'viewrow' && find(n, k => k.attrs?.id === 'roadwrap').length);
+  const ids = row.kids.filter(k => k.tag === 'label').map(k => k.attrs.id ?? text(k));
+  assert.deepEqual(ids.slice(0, 3), ['pedalwrap', 'roadwrap', 'weldbox']);
+  // unticked: stored under its own key, and the moment marked to be drawn again (also while paused)
+  box.attrs.onchange({ target: { checked: false } });
+  assert.deepEqual(kept, { 'acr-car-lab-road': 'hidden' });
+  assert.equal(RP.dirty, true);
+  // a reload: the checkbox comes back unticked; ticked again, it comes back ticked
+  const again = roadLayout(kept);
+  assert.equal(again.box.attrs.checked, false);
+  again.box.attrs.onchange({ target: { checked: true } });
+  assert.equal(kept['acr-car-lab-road'], 'shown');
+  assert.equal(again.RP.dirty, true);
+  assert.equal(roadLayout(kept).box.attrs.checked, true);
+  // anything but 'hidden' kept is ticked, as Pedals
+  assert.equal(roadLayout({ 'acr-car-lab-road': 'x' }).box.attrs.checked, true);
+});
+
+test('drive round 94: Road is shown only while a drive is loaded, by renderAll as Pedals, and app.css lets `hidden` hide it', () => {
+  const shownWith = replay => {
+    const p = keepers();
+    scoped(body('renderAll'), { S: { data: {}, measures: {}, replay }, $: sel => p.get(sel.slice(1)) }, 'renderAll()');
+    return { road: p.els.roadwrap.hidden, pedals: p.els.pedalwrap.hidden };
+  };
+  assert.deepEqual(shownWith(null), { road: true, pedals: true });
+  assert.deepEqual(shownWith({}), { road: false, pedals: false });
+  // .viewctl .exag{display:flex} would win over the browser's own [hidden] rule
+  assert.deepEqual(decls('.viewctl #roadwrap[hidden]', 'display'), ['none']);
+  assert.ok(css.indexOf('.viewctl #roadwrap[hidden]{display:none}') === css.indexOf('.viewctl #pedalwrap[hidden]{display:none}') + '.viewctl #pedalwrap[hidden]{display:none}\n'.length, 'next to Pedals\' rule');
+});
+
+test('drive round 94: Road unticked, the view gets no ground at all and ground() is not asked; ticked, it gets one; the numbers table alike', () => {
+  const on = momentRun({ roadbox: true }), off = momentRun({ roadbox: false }), none = momentRun({});
+  assert.deepEqual(on.scenes[0].ground, { lines: 'the ground' });
+  assert.equal(on.grounds.length, 1);
+  for (const run of [off, none]) {
+    assert.equal(run.scenes.length, 1, 'the moment is drawn');
+    assert.equal(run.scenes[0].ground, null, 'no road');
+    assert.equal(run.grounds.length, 0, 'not worked out');
+  }
+  // everything else in the scene, and the numbers table, as with the road
+  const { ground: _g, ...rest } = on.scenes[0], { ground: _o, ...restOff } = off.scenes[0];
+  assert.deepEqual(Object.keys(restOff), Object.keys(rest));
+  assert.equal(off.readouts.length, 1);
+  assert.deepEqual(off.readouts, on.readouts);
+  // the timeline's marks are built without it
+  assert.ok(!body('rebuildReplay').includes('roadbox'));
+  assert.equal(src.split("'roadbox'").length, 3, 'the checkbox and drawMoment only');
 });
 
 const TABLE_WORDS = {

@@ -1566,6 +1566,7 @@ const GG_SIZE_KEY = 'acr-car-lab-ggsize'; // 'big' | 'small'
 // the 3D view draws the ground this far beside each track (m); the help writes the number out: 0.75 m
 const GROUND_BESIDE_M = 0.75;
 const PEDAL_KEY = 'acr-car-lab-pedals'; // localStorage: 'hidden' = the Pedals checkbox off (ticked otherwise)
+const ROAD_KEY = 'acr-car-lab-road'; // localStorage: 'hidden' = the Road checkbox off (ticked otherwise)
 const PARTS_KEY = 'acr-car-lab-parts'; // localStorage: 'hidden' = the Heavy parts checkbox off (ticked otherwise)
 const SLIDE_KEY = 'acr-car-lab-slidechart'; // 'shown' = the sideways chart open, anything else = collapsed to its tab
 const SLIDE_WHOLE_KEY = 'acr-car-lab-slidewhole'; // 'shown' | 'hidden': the whole drive as a cloud in the sideways chart
@@ -2787,7 +2788,9 @@ function drawMoment() {
   const frame = levelFrame(R.cols, mo.index), motion = travel(R.cols, mo.index, frame);
   // the pedals of the record drawn, as two bars next to the car, while Pedals is ticked
   const pedals = document.getElementById('pedalbox')?.checked ? { gas: R.cols.gas[mo.index], brake: R.cols.brake[mo.index] } : null;
-  view.set({ car: S.game, axles, pose: mo.pose, steer, under, ground: ground(R.cols, mo.index, { states: R.states, beside: GROUND_BESIDE_M }), travel: motion, accel: g, brake: R.cols.brake[mo.index], pedals, spin });
+  // the road (the tracks, the cross lines, the ground beside them and the middle line) while Road is ticked; else none
+  const road = document.getElementById('roadbox')?.checked ? ground(R.cols, mo.index, { states: R.states, beside: GROUND_BESIDE_M }) : null;
+  view.set({ car: S.game, axles, pose: mo.pose, steer, under, ground: road, travel: motion, accel: g, brake: R.cols.brake[mo.index], pedals, spin });
   // the weight bar: the share averaged over WEIGHT_WINDOW_S around the record drawn, from the recorded loads (the Tyre
   // column keeps the moment's own)
   renderReadout(snap, arb, frontShareAround(R.cols.t, R.cols.wheelLoad, mo.index, WEIGHT_WINDOW_S));
@@ -3447,6 +3450,13 @@ function layout() {
                         localStorage.setItem(PEDAL_KEY, e.target.checked ? 'shown' : 'hidden');
                         RP.dirty = true; // the next frame draws the moment again, also while paused
                       } }), tr('Pedals')),
+                  // the road under and beside the car (the ground lines), while a drive is played
+                  h('label', { class: 'exag', id: 'roadwrap', hidden: true },
+                    h('input', { type: 'checkbox', id: 'roadbox', checked: localStorage.getItem(ROAD_KEY) !== 'hidden',
+                      onchange: e => {
+                        localStorage.setItem(ROAD_KEY, e.target.checked ? 'shown' : 'hidden');
+                        RP.dirty = true; // the next frame draws the moment again, also while paused
+                      } }), tr('Road')),
                   h('label', { class: 'exag weld', id: 'weldbox', hidden: true },
                     h('input', { type: 'checkbox', id: 'weld' }), tr('Wheels welded')),
                   h('label', { class: 'exag' },
@@ -3533,6 +3543,7 @@ function renderAll() {
     $('#replaydash').hidden = !S.replay;
     $('#replaymapbox').hidden = !S.replay;
     $('#pedalwrap').hidden = !S.replay;
+    $('#roadwrap').hidden = !S.replay;
     showCharts();
     if (S.replay) startReplay();
     else startSim();

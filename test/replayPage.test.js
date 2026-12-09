@@ -608,7 +608,9 @@ test('drive round 6: the ground lines take the marks\' states, built and set wit
   assert.match(b, /R\.replay = replay;\s*R\.marks = mk;\s*R\.check = check;\s*R\.states = states;/);
   assert.match(src, /import \{[^}]*wheelStates[^}]*\} from '\.\/telemetry\.js'/);
   // round 94: with the ground beside the tracks too
-  assert.match(body('drawMoment'), /ground: ground\(R\.cols, mo\.index, \{ states: R\.states, beside: GROUND_BESIDE_M \}\)/);
+  // (round 94: while Road is ticked)
+  assert.match(body('drawMoment'), /const road = document\.getElementById\('roadbox'\)\?\.checked \? ground\(R\.cols, mo\.index, \{ states: R\.states, beside: GROUND_BESIDE_M \}\) : null;/);
+  assert.match(body('drawMoment'), /view\.set\(\{[^;]*ground: road, /);
   // the help line: round 84c moved it from the timeline's help to the 3D view's, as its own sentence, directly after the
   // tracks line it colours
   const r = shown(body('renderReplayBar'));
@@ -1878,19 +1880,20 @@ test('drive round 48: the map zooms out to the drive\'s own size: the wheel and 
   assert.equal([...src.matchAll(/mapZoom\(/g)].length, 3, 'storedMapRadius, mapWheel, useReplay');
 });
 
-test('drive round 48, round 52, round 60, round 84b: the options row, from the left: Pedals, Wheels welded, Collision boxes, Tyres, Heavy parts, then the view\'s ?', () => {
+test('drive round 48, round 52, round 60, round 84b, round 94: the options row, from the left: Pedals, Road, Wheels welded, Collision boxes, Tyres, Heavy parts, then the view\'s ?', () => {
   const l = shown(body('layout'));
   const opts = l.slice(l.indexOf("class: 'viewctl viewopts'"), l.indexOf("id: 'viewempty'"));
   const row = opts.slice(opts.indexOf("h('div', { class: 'viewrow' }"));
   // round 84b: Float moved to the top row (after Angles ×10), Heavy parts added after Tyres;
-  // its follow-up 1: kN and Dampers off moved to the top row too
-  const names = ['Pedals', 'Wheels welded', 'Collision boxes', 'Tyres', 'Heavy parts'];
+  // its follow-up 1: kN and Dampers off moved to the top row too; round 94: Road right after Pedals
+  const names = ['Pedals', 'Road', 'Wheels welded', 'Collision boxes', 'Tyres', 'Heavy parts'];
   const seen = [...row.matchAll(/\}\), '([^']+)'\)/g)].map(m => m[1]);
   assert.deepEqual(seen, names, 'round 60: the two chart checkboxes are gone, nothing else in between');
   const labels = [...row.matchAll(/h\('label', \{ class: 'exag[^']*'[^}]*\}/g)].map(m => m[0]);
-  assert.equal(labels.length, 5);
+  assert.equal(labels.length, 6);
   assert.match(labels[0], /id: 'pedalwrap'/, 'round 60: the first label of the row');
-  assert.match(labels[1], /id: 'weldbox'/);
+  assert.match(labels[1], /id: 'roadwrap'/);
+  assert.match(labels[2], /id: 'weldbox'/);
   // round 88 fix 1: read as it shows in English, so a label wrapped in tr is seen too
   assert.ok(!srcShown.includes("'Sideways chart'),") && !srcShown.includes("'G chart'),"), 'no label G chart or Sideways chart anywhere');
   for (const id of ['slidewrap', 'ggwrap', 'slidebox', 'ggbox']) assert.ok(!src.includes(`'${id}'`) && !src.includes(`#${id}`) && !css.includes(`#${id}`), id);
@@ -2118,7 +2121,7 @@ test('drive round 84b follow-up 2: every label of the 3D view\'s rows hidden thr
   const ctl = l.slice(l.indexOf("h('div', { class: 'viewctl' }"), l.indexOf("id: 'viewempty'"));
   // the labels of both rows that start hidden, with their classes (taken from the page, not listed by hand)
   const hidden = [...ctl.matchAll(/h\('label', \{ class: '([^']*)', id: '([^']+)', hidden: true/g)].map(m => ({ id: m[2], classes: m[1].split(' ') }));
-  assert.deepEqual(hidden.map(h => h.id).sort(), ['dampbox', 'pedalwrap', 'weldbox']);
+  assert.deepEqual(hidden.map(h => h.id).sort(), ['dampbox', 'pedalwrap', 'roadwrap', 'weldbox']);
   const rules = [...css.replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{}]+)\{([^}]*)\}/g)].map((m, at) => ({ sels: m[1].split(',').map(s => s.trim()), decl: m[2], at }));
   // specificity [ids, classes + attributes]; no element selectors in these rules
   const spec = sel => [(sel.match(/#[\w-]+/g) || []).length, (sel.match(/\.[\w-]+/g) || []).length + (sel.match(/\[[^\]]*\]/g) || []).length];
@@ -2143,7 +2146,8 @@ test('drive round 52: a Pedals checkbox right after G chart (round 60: first in 
   assert.match(opts, /h\('div', \{ class: 'viewrow' \},\s*h\('label', \{ class: 'exag', id: 'pedalwrap', hidden: true,\s*title: 'The brake and throttle pedals as two bars next to the car, while a drive is played' \},\s*h\('input', \{ type: 'checkbox', id: 'pedalbox', checked: localStorage\.getItem\(PEDAL_KEY\) !== 'hidden',/);
   assert.ok(src.includes("const PEDAL_KEY = 'acr-car-lab-pedals';"));
   const label = opts.slice(opts.indexOf("id: 'pedalwrap'"), opts.indexOf("id: 'weldbox'"));
-  assert.match(label, /\}\), 'Pedals'\),\s*h\('label', \{ class: 'exag weld', $/, 'the text Pedals, then the next label');
+  // (round 94: the next label is Road's)
+  assert.match(label, /\}\), 'Pedals'\),\s*(?:\/\/[^\n]*\s*)?h\('label', \{ class: 'exag', id: 'roadwrap', /, 'the text Pedals, then the next label');
   // ticking or unticking: kept, and the moment drawn again at the next frame, also while paused
   assert.match(label, /onchange: e => \{\s*localStorage\.setItem\(PEDAL_KEY, e\.target\.checked \? 'shown' : 'hidden'\);\s*RP\.dirty = true;[^\n]*\s*\}/);
   assert.equal([...src.matchAll(/localStorage\.setItem\(PEDAL_KEY/g)].length, 1);
