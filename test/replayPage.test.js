@@ -1927,6 +1927,30 @@ test('drive round 84b: Heavy parts directly after Tyres, its title, ticked unles
   assert.match(l, /\n {2}view = new View3D\(\$\('#view'\)\);\n {2}view\.showParts = \$\('#parts'\)\.checked;/);
 });
 
+// Follow-up 2: `.viewctl .exag{display:flex}` is an author rule, so it beats the browser's own
+// [hidden]{display:none}; a label of the view's rows that the page hides through `hidden` needs its own rule.
+test('drive round 84b follow-up 2: every label of the 3D view\'s rows hidden through `hidden` has a [hidden]{display:none} rule that beats .viewctl .exag{display:flex}', () => {
+  const l = body('layout');
+  const ctl = l.slice(l.indexOf("h('div', { class: 'viewctl' }"), l.indexOf("id: 'viewempty'"));
+  // the labels of both rows that start hidden, with their classes (taken from the page, not listed by hand)
+  const hidden = [...ctl.matchAll(/h\('label', \{ class: '([^']*)', id: '([^']+)', hidden: true/g)].map(m => ({ id: m[2], classes: m[1].split(' ') }));
+  assert.deepEqual(hidden.map(h => h.id).sort(), ['dampbox', 'pedalwrap', 'weldbox']);
+  const rules = [...css.replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{}]+)\{([^}]*)\}/g)].map((m, at) => ({ sels: m[1].split(',').map(s => s.trim()), decl: m[2], at }));
+  // specificity [ids, classes + attributes]; no element selectors in these rules
+  const spec = sel => [(sel.match(/#[\w-]+/g) || []).length, (sel.match(/\.[\w-]+/g) || []).length + (sel.match(/\[[^\]]*\]/g) || []).length];
+  const flex = rules.find(r => r.sels.includes('.viewctl .exag') && /display:flex/.test(r.decl));
+  assert.ok(flex, 'the rule that shows the labels');
+  const beats = (s, at) => { const [a, b] = spec(s), [fa, fb] = spec('.viewctl .exag'); return a > fa || (a === fa && (b > fb || (b === fb && at > flex.at))); };
+  for (const { id, classes } of hidden) {
+    const hits = rules.filter(r => /(^|;)\s*display:none\s*(;|$)/.test(r.decl)).flatMap(r => r.sels.map(s => ({ s, at: r.at })))
+      .filter(({ s }) => s.startsWith('.viewctl ') && s.endsWith('[hidden]'))
+      .filter(({ s }) => { const last = s.slice('.viewctl '.length, -'[hidden]'.length); return last === `#${id}` || classes.some(c => last === `.${c}`); })
+      .filter(({ s, at }) => beats(s, at));
+    assert.ok(hits.length > 0, `#${id}: no [hidden]{display:none} rule that beats .viewctl .exag`);
+  }
+  assert.match(css, /\.viewctl #dampbox\[hidden\]\{display:none\}/);
+});
+
 // ------------------------------------------------------------------ round 52: the pedals next to the car
 
 test('drive round 52: a Pedals checkbox right after G chart (round 60: first in the row), ticked at first, kept, shown with a drive', () => {
