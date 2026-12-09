@@ -524,8 +524,9 @@ class Sitemap(unittest.TestCase):
     CARS = [{'slug': 'lancia-stratos', 'name': 'Lancia Stratos HF'},
             {'slug': 'audi-quattro-gr4-1981', 'name': 'Audi Quattro Gr.4 1981'}]
 
+    # The page list is the same in every language, so these read it with English alone.
     def test_it_lists_the_picker_and_every_car_gearing_page(self):
-        xml = render_sitemap(self.CARS)
+        xml = render_sitemap(self.CARS, lang_files=())
         base = 'https://acr-car-lab.fredmayor.me/'
         self.assertIn(f'<loc>{base}</loc>', xml)
         for c in self.CARS:
@@ -534,13 +535,14 @@ class Sitemap(unittest.TestCase):
 
     def test_it_leaves_out_the_forward_and_the_drivetrain_pages(self):
         # <slug>/ canonicals to gears/, and a drivetrain page is noindex
-        xml = render_sitemap(self.CARS)
-        self.assertNotIn('acr-car-lab/lancia-stratos/</loc>', xml)
-        self.assertNotIn('drivetrain', xml)
+        for xml in (render_sitemap(self.CARS, lang_files=()), render_sitemap(self.CARS)):
+            self.assertNotIn('acr-car-lab/lancia-stratos/</loc>', xml)
+            self.assertNotIn('acr-car-lab/lancia-stratos/?lang=ja</loc>', xml)
+            self.assertNotIn('drivetrain', xml)
 
     def test_it_lists_a_setups_page_after_its_car_gearing_page(self):
         base = 'https://acr-car-lab.fredmayor.me/'
-        xml = render_sitemap(self.CARS, {'lancia-stratos'})
+        xml = render_sitemap(self.CARS, {'lancia-stratos'}, lang_files=())
         self.assertIn(f'<loc>{base}lancia-stratos/gears/</loc></url>\n'
                       f'  <url><loc>{base}lancia-stratos/setups/</loc>', xml)
         self.assertNotIn('audi-quattro-gr4-1981/setups/', xml)
@@ -548,13 +550,69 @@ class Sitemap(unittest.TestCase):
 
     def test_the_cars_are_in_slug_order(self):
         # the site's own test reads its directories, and that is the order it gets
-        xml = render_sitemap(self.CARS)
+        xml = render_sitemap(self.CARS, lang_files=())
         self.assertLess(xml.index('audi-quattro'), xml.index('lancia-stratos'))
 
     def test_it_is_built_against_the_base_the_car_templates_link_to(self):
         # one base for both, so a move cannot leave the templates pointing somewhere else
         import extract_car_catalog as E
+        self.assertIn(f'<loc>{E.CAR_LAB_BASE}</loc>', render_sitemap([], lang_files=()))
         self.assertIn(f'<loc>{E.CAR_LAB_BASE}</loc>', render_sitemap([]))
+
+    # --- one entry per language -------------------------------------------------------------
+
+    def test_with_english_alone_it_is_one_line_per_page_and_no_alternates(self):
+        # what the file was before there was a second language, byte for byte
+        base = 'https://acr-car-lab.fredmayor.me/'
+        self.assertEqual(render_sitemap(self.CARS, {'lancia-stratos'}, lang_files=()),
+                         '<?xml version="1.0" encoding="UTF-8"?>\n'
+                         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+                         f'  <url><loc>{base}</loc></url>\n'
+                         f'  <url><loc>{base}audi-quattro-gr4-1981/gears/</loc></url>\n'
+                         f'  <url><loc>{base}lancia-stratos/gears/</loc></url>\n'
+                         f'  <url><loc>{base}lancia-stratos/setups/</loc></url>\n'
+                         '</urlset>\n')
+
+    def test_by_default_the_languages_are_those_with_a_file(self):
+        self.assertEqual(render_sitemap(self.CARS, {'lancia-stratos'}),
+                         render_sitemap(self.CARS, {'lancia-stratos'}, lang_files=L.LANG_FILES))
+
+    def test_each_page_once_per_language_with_the_same_alternates(self):
+        base = 'https://acr-car-lab.fredmayor.me/'
+        page = f'{base}lancia-stratos/gears/'
+        links = (f'    <xhtml:link rel="alternate" hreflang="en" href="{page}"/>\n'
+                 f'    <xhtml:link rel="alternate" hreflang="ja" href="{page}?lang=ja"/>\n'
+                 f'    <xhtml:link rel="alternate" hreflang="x-default" href="{page}"/>\n')
+        xml = render_sitemap([self.CARS[0]], lang_files=('ja',))
+        self.assertIn('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" '
+                      'xmlns:xhtml="http://www.w3.org/1999/xhtml">\n', xml)
+        self.assertIn(f'  <url>\n    <loc>{page}</loc>\n{links}  </url>\n'
+                      f'  <url>\n    <loc>{page}?lang=ja</loc>\n{links}  </url>\n</urlset>\n', xml)
+        self.assertEqual(xml.count('<url>'), 4)
+
+    def test_the_order_is_by_page_then_by_language_english_first(self):
+        base = 'https://acr-car-lab.fredmayor.me/'
+        xml = render_sitemap(self.CARS, {'lancia-stratos'}, lang_files=('ja', 'fr'))
+        pages = [base, f'{base}audi-quattro-gr4-1981/gears/', f'{base}lancia-stratos/gears/',
+                 f'{base}lancia-stratos/setups/']
+        self.assertEqual(re.findall(r'<loc>([^<]+)</loc>', xml),
+                         [u for p in pages for u in (p, f'{p}?lang=ja', f'{p}?lang=fr')])
+        blocks = re.findall(r'<url>(.*?)</url>', xml, re.S)
+        self.assertEqual(len(blocks), 12)
+        for i, block in enumerate(blocks):
+            page = pages[i // 3]
+            self.assertEqual(re.findall(r'<xhtml:link rel="alternate" hreflang="([^"]+)" '
+                                        r'href="([^"]+)"/>', block),
+                             [('en', page), ('ja', f'{page}?lang=ja'), ('fr', f'{page}?lang=fr'),
+                              ('x-default', page)])
+
+    def test_an_ampersand_in_an_address_is_escaped_everywhere(self):
+        from unittest import mock
+        with mock.patch.object(E, 'SITE', 'https://a.test/x&y/'):
+            xml = render_sitemap([], lang_files=('ja',))
+        self.assertNotRegex(xml, r'&(?!amp;)')
+        self.assertIn('<loc>https://a.test/x&amp;y/?lang=ja</loc>', xml)
+        self.assertIn('hreflang="x-default" href="https://a.test/x&amp;y/"/>', xml)
 
 
 class RedirectStub(unittest.TestCase):

@@ -271,7 +271,7 @@ def averaged_below(formula, values):
                + formula['fixed_rear'] * prod(formula['rear'])) / 2)
 
 
-from layout import ANALYTICS, THEME_BUTTON, THEME_HEAD, THEME_KEY  # noqa: E402,F401
+from layout import ANALYTICS, LANG_FILES, THEME_BUTTON, THEME_HEAD, THEME_KEY  # noqa: E402,F401
 
 # A car's gearing page lives at <slug>/gears/, leaving <slug>/ free for more pages about the
 # same car. CAR_ROOT is the way back to the site root from there: every shared asset and the
@@ -397,11 +397,14 @@ Rally: gear ratios, power, suspension and a replay of your drive, read from the 
 # The picker, then per car its gearing page and its Setups page, and nothing else: the
 # forward at <slug>/ canonicals to gears/, and a drivetrain page is noindex. Crawlers ignore
 # the order, so it is by slug, which is the order the site's own test reads the directories in.
+# With a language besides English, each page is listed once per language (see render_sitemap) and
+# {xhtml} declares the namespace of the alternates; with English alone it is empty.
 SITEMAP = """<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"{xhtml}>
 {urls}
 </urlset>
 """
+SITEMAP_XHTML = ' xmlns:xhtml="http://www.w3.org/1999/xhtml"'
 
 DRIVETRAIN_SECTION = """  <section class="dtlist">
     <h2>Drivetrain notes</h2>
@@ -687,17 +690,40 @@ def render_index_page(cars, publish_drivetrain=None):
                              theme_button=THEME_BUTTON)
 
 
-def render_sitemap(cars, setups=()):
+def lang_address(page, code):
+    """A page's address in one language: English at the plain address, any other with
+    ?lang=<code>, which js/i18n.js reads (and then names as the page's canonical)."""
+    return page if code == 'en' else f'{page}?lang={code}'
+
+
+def render_sitemap(cars, setups=(), lang_files=LANG_FILES):
     """sitemap.xml: the picker, then every car's gearing page and, for the slugs in `setups`,
     its Setups page, as absolute URLs. A car added to the export is added here in the same
-    run, so the two cannot drift."""
-    urls = [SITE]
+    run, so the two cannot drift.
+
+    `lang_files` are the languages besides English (layout.LANG_FILES). With any, each page is
+    listed once per language, English first, every block carrying the same alternates: one
+    hreflang per language, then x-default at the plain address. With none, one line per page."""
+    pages = [SITE]
     for slug in sorted(c['slug'] for c in cars):
-        urls.append(f'{SITE}{slug}/{CAR_PAGE_DIR}/')
+        pages.append(f'{SITE}{slug}/{CAR_PAGE_DIR}/')
         if slug in setups:
-            urls.append(f'{SITE}{slug}/{SETUPS_PAGE_DIR}/')
-    return SITEMAP.format(
-        urls='\n'.join(f'  <url><loc>{_html.escape(u)}</loc></url>' for u in urls))
+            pages.append(f'{SITE}{slug}/{SETUPS_PAGE_DIR}/')
+    if not lang_files:
+        return SITEMAP.format(
+            xhtml='',
+            urls='\n'.join(f'  <url><loc>{_html.escape(u)}</loc></url>' for u in pages))
+    langs = ('en',) + tuple(lang_files)
+    blocks = []
+    for page in pages:
+        links = [(code, lang_address(page, code)) for code in langs] + [('x-default', page)]
+        alternates = ''.join(
+            f'    <xhtml:link rel="alternate" hreflang="{code}" href="{_html.escape(u)}"/>\n'
+            for code, u in links)
+        for code in langs:
+            blocks.append(f'  <url>\n    <loc>{_html.escape(lang_address(page, code))}</loc>\n'
+                          f'{alternates}  </url>')
+    return SITEMAP.format(xhtml=SITEMAP_XHTML, urls='\n'.join(blocks))
 
 
 def car_record(paks, slug, tmp):

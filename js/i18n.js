@@ -240,9 +240,12 @@ export const LOAD_TIMEOUT = 4000;
  * The language of this page load. The head script's <html data-lang> when it set one (the two
  * agree: same inputs, same rule); otherwise pickLang. A `?lang=` in the address is stored when it
  * names a language, and taken out of the address bar, every other parameter and the hash kept.
+ * -> { lang, fromAddress }: `fromAddress` is the language the address's `?lang=` named, as read
+ * before it was taken out ('ja' for ?lang=JA-jp), or null when it named none.
  */
 function pageLang({ document: doc, location: loc, history: hist, storage, navigator: nav }) {
   const query = new URLSearchParams(loc.search).get('lang');
+  const fromAddress = query !== null && known(base(query)) ? base(query) : null;
   let stored = null;
   try {
     stored = storage.getItem(STORAGE_KEY);
@@ -250,8 +253,8 @@ function pageLang({ document: doc, location: loc, history: hist, storage, naviga
     // storage blocked: the browser's languages decide
   }
   if (query !== null) {
-    if (known(base(query))) {
-      try { storage.setItem(STORAGE_KEY, base(query)); } catch { /* blocked: this page only */ }
+    if (fromAddress) {
+      try { storage.setItem(STORAGE_KEY, fromAddress); } catch { /* blocked: this page only */ }
     }
     try {
       hist.replaceState(hist.state, '', loc.pathname + withoutLang(loc.search) + loc.hash);
@@ -260,7 +263,21 @@ function pageLang({ document: doc, location: loc, history: hist, storage, naviga
     }
   }
   const marked = doc.documentElement.getAttribute('data-lang');
-  return known(marked) ? marked : pickLang({ query, stored, browser: nav?.languages });
+  return { lang: known(marked) ? marked : pickLang({ query, stored, browser: nav?.languages }), fromAddress };
+}
+
+/**
+ * A page opened at `?lang=<code>` names that address as its canonical: the served <link
+ * rel="canonical"> folds every query into the plain address, and the script takes `?lang=` out
+ * of the address bar, so without this a search engine that runs the script would file the
+ * language's address under the English page (sitemap.xml lists both, with their hreflang).
+ * `?lang=<code>` is appended to the link's href when it holds no `?`; otherwise, or with no such
+ * link, nothing changes.
+ */
+function nameCanonical(doc, code) {
+  const link = doc.querySelector('link[rel="canonical"]');
+  const href = link?.getAttribute('href');
+  if (typeof href === 'string' && !href.includes('?')) link.setAttribute('href', `${href}?lang=${code}`);
 }
 
 /** The language's table, or null (one console.warn) when it fails or takes longer than `timeout`. */
@@ -290,6 +307,8 @@ async function loadTable(code, get, timeout) {
  * What runs once when a page loads (the browser's own objects are passed in, so tests can give
  * small fakes): works out the language, cleans a `?lang=` out of the address, loads the language's
  * file (for English, nothing), puts its table in force, translates the page and sets <html lang>.
+ * When the address's `?lang=` named a language other than English and that is the page's language,
+ * loaded, the canonical names the `?lang=` address (nameCanonical).
  * Whatever happens, a page that the head script marked with data-lang gets data-lang-ready, so it
  * never stays hidden. Never throws. -> the language in force ('en' when the file failed)
  */
@@ -299,11 +318,15 @@ export async function boot({ document: doc, location: loc, history: hist, storag
   let wanted = 'en';
   let loaded = null;
   try {
-    wanted = pageLang({ document: doc, location: loc, history: hist, storage, navigator: nav });
+    const page = pageLang({ document: doc, location: loc, history: hist, storage, navigator: nav });
+    wanted = page.lang;
     if (wanted !== 'en') loaded = await loadTable(wanted, get, timeout);
     if (loaded) {
       _useTable(wanted, loaded);
       translatePage(doc);
+      if (wanted !== 'en' && wanted === page.fromAddress) {
+        try { nameCanonical(doc, wanted); } catch { /* the canonical stays as served */ }
+      }
     }
     if (wanted !== 'en') root.lang = loaded ? wanted : 'en';
   } catch (e) {

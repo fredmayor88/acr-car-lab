@@ -22,6 +22,10 @@ Every line is one pair: the English text on the left, the translation on the rig
   and `YouTube`; file names and file formats.
 - Keep the quotation marks, and the comma at the end of every line but the last one. A `"`
   inside a translation is written `\"`.
+- **The first two lines are what a search engine shows** for the site in your language, so they
+  should read well on their own: `{0} — ACR Car Lab` is the home page's title (`{0}` is its
+  heading, `Gearing and setups for Assetto Corsa Rally`, a few lines further down), and
+  `Gearing calculator and setup editor for Assetto Corsa Rally: …` is its description.
 
 ## Lines with few or no words
 

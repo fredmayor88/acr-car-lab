@@ -584,14 +584,24 @@ them on the path) and never writes there.
 Every page that may be indexed says what the site is in the HTML it serves: the picker's h1,
 and a line under the car's name on each gearing page. The line the app draws under that name
 is the car's own numbers, and a crawler does not run the app, so it never sees that line. The
-purpose has to be in the markup the server sends. Each page canonicals to `./`, so `?pw=kW`
-and the state hash do not read as pages of their own.
+purpose has to be in the markup the server sends. Each page canonicals to `./` in the HTML it
+serves, so `?pw=kW` and the state hash do not read as pages of their own. A page opened at
+`?lang=<code>` is the one exception: its script adds that to the canonical (below).
 
 `sitemap.xml` is written by the exporter from the same car list as the picker, in the same
 run, so a car cannot be exported without being listed or pruned without leaving. It lists the
 picker and, per car, the gearing page and the Setups page. The forward at `<slug>/` and the
 drivetrain pages are left out: one canonicals to `gears/` and the other is noindex.
 `test/sitemap.test.js` holds all of that in place.
+
+The HTML that is served is English; another language is put in by the page's script when it
+loads (see *Languages*). So the sitemap lists every page once per language: English at the
+plain address, every other language at the plain address with `?lang=<code>`. Each of these
+entries carries the same `hreflang` alternates, one per language, and an `x-default` at the plain
+address. A page opened at such an address names it as its canonical (the script adds
+`?lang=<code>` to the canonical link), because the script also takes `?lang=` out of the address
+bar. This works only for a search engine that runs the page's script, so it is a best effort,
+not separate pages per language.
 
 **The site has its own domain, `acr-car-lab.fredmayor.me`** (a CNAME in the fredmayor.me
 Route 53 zone to `fredmayor88.github.io`, and the `CNAME` file GitHub keeps in the live repo).
@@ -653,7 +663,8 @@ The site is written in English, and English is the key to every translation: eac
 one flat file, `lang/<code>.json`, with the English text on the left and the translation on the
 right, in the order the texts appear in the source (`lang/README.md` explains the file to a
 translator). `js/i18n.js` decides the language once per page load: the address's `?lang=`, then
-the stored choice, then the browser's languages, otherwise English. For any language but English
+the stored choice, then the browser's languages, otherwise English. A search engine finds each
+language at its `?lang=` address (see *Search*). For any language but English
 it loads that language's file before any module that imports it runs, so `tr()` can be called
 anywhere in such a module, even at its top level. Texts built by JavaScript go through `tr()`
 where they are written; the texts already in the generated HTML are translated once by
@@ -775,10 +786,13 @@ Adding a language:
 2. Translate the right side of every line.
 3. Add the language, with its own name and its flag, to `LANGS` in `js/i18n.js`.
 4. Add its code to `LANG_FILES` in `tools/car-lab/layout.py`.
-5. Run `python tools/car-lab/export_car_data.py --pages`. Then copy the new language script line
-   from any generated page into the head of the hand-written `changelog/index.html`, in place of
-   the old one.
+5. Run `python tools/car-lab/export_car_data.py --pages`. This also rewrites `sitemap.xml` with
+   the new language's addresses. Then copy the new language script line from any generated page
+   into the head of the hand-written `changelog/index.html`, in place of the old one.
 6. Run the tests: `npm test` and `npm run test:build`.
+
+Nothing more is needed for search engines: `test/sitemap.test.js` fails while the sitemap lacks
+a language of `LANGS`.
 
 ## Layout
 
@@ -811,7 +825,7 @@ Adding a language:
 | `tools/build_setups_data.py` | The Setups tab's data, `setups-data/<slug>.json`. |
 | `data/` | Generated. Never edit by hand. |
 | `index.html` | The car picker. Generated. Never edit by hand. |
-| `sitemap.xml` | The picker and every car's gearing and Setups pages, absolute. Generated. Never edit by hand. |
+| `sitemap.xml` | The picker and every car's gearing and Setups pages, absolute, once per language (the others at `?lang=<code>`) with their `hreflang` alternates. Generated. Never edit by hand. |
 | `robots.txt` | Hand-written: allow everything, and where the sitemap is. |
 | `google8024ca1d43961260.html` | Search Console's verification token. Deleting it un-verifies the property. |
 | `<slug>/gears/index.html` | A car's gearing page. Generated. Never edit by hand. |

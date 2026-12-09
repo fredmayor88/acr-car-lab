@@ -444,13 +444,20 @@ test('setLang stores the choice and reloads; with storage blocked it puts ?lang=
 // --- boot: the page load -----------------------------------------------------------------------------
 
 /** One page load's worth of fakes: a page with one 'Loading…' text, the address, the history, the
- *  storage, the browser's languages and a fetch; what boot did to them is read back from `seen`. */
+ *  storage, the browser's languages and a fetch; what boot did to them is read back from `seen`.
+ *  With `canonical` (an href) the page has a <link rel="canonical">, read back as seen.canonical(). */
 function fakeLoad({ search = '', hash = '', marked = null, stored = null, browser = ['en-GB'],
   answer = { ok: true, status: 200, json: async () => ({ 'Loading…': 'LOADING' }) },
-  replaceState = null } = {}) {
+  replaceState = null, canonical = null } = {}) {
   const seen = { fetched: [], replaced: [], stored: {}, warned: [] };
   const loading = text('Loading…');
   const doc = fakePage({ title: 'x', description: 'y', h1: 'z', body: [el('p', {}, loading)] });
+  if (canonical !== null) {
+    const link = el('link', { rel: 'canonical', href: canonical });
+    const others = doc.querySelector;
+    doc.querySelector = sel => (sel === 'link[rel="canonical"]' ? link : others(sel));
+    seen.canonical = () => link.getAttribute('href');
+  }
   const attrs = marked ? { 'data-lang': marked } : {};
   // as the head script leaves it: a page it marked already has <html lang> in that language
   doc.documentElement = { lang: marked ?? 'en', attrs,
@@ -596,6 +603,57 @@ test('boot: a page marked data-lang is made ready even when something unexpected
   assert.equal(seen.root.lang, 'en');
   assert.equal(seen.root.getAttribute('data-lang-ready'), '');
   assert.equal(warned.length, 1);
+});
+
+// A page opened at ?lang=<code> names that address as its canonical (sitemap.xml lists it with its
+// hreflang); in every other case the canonical stays as served. `marked` is what the head script
+// would set for the same address, storage and browser.
+const canonicalAfter = async opts => {
+  const { env, seen } = fakeLoad({ canonical: './', ...opts });
+  await booted(env);
+  return seen.canonical?.() ?? null;
+};
+const FAILS = { ok: false, status: 404, json: async () => ({}) };
+
+test('canonical: ?lang=ja and the file loads: ./?lang=ja', async () => {
+  assert.equal(await canonicalAfter({ search: '?lang=ja', marked: 'ja' }), './?lang=ja');
+});
+
+test('canonical: ?lang=JA-jp is read as ja: ./?lang=ja', async () => {
+  assert.equal(await canonicalAfter({ search: '?x=1&lang=JA-jp', marked: 'ja' }), './?lang=ja');
+});
+
+test('canonical: the stored choice ja at a plain address leaves it alone', async () => {
+  assert.equal(await canonicalAfter({ stored: 'ja', marked: 'ja' }), './');
+});
+
+test('canonical: the browser\'s language ja at a plain address leaves it alone', async () => {
+  assert.equal(await canonicalAfter({ browser: ['ja-JP'], marked: 'ja' }), './');
+});
+
+test('canonical: ?lang=en leaves it alone, even with ja stored', async () => {
+  assert.equal(await canonicalAfter({ search: '?lang=en', stored: 'ja' }), './');
+});
+
+test('canonical: ?lang=xx leaves it alone, even when the stored ja makes the page Japanese', async () => {
+  assert.equal(await canonicalAfter({ search: '?lang=xx', stored: 'ja', marked: 'ja' }), './');
+});
+
+test('canonical: ?lang=ja with a file that fails leaves it alone, the page English', async () => {
+  assert.equal(await canonicalAfter({ search: '?lang=ja', marked: 'ja', answer: FAILS }), './');
+});
+
+test('canonical: a page with no canonical link loads in the language all the same', async () => {
+  const { env, seen } = fakeLoad({ search: '?lang=ja', marked: 'ja' });
+  assert.deepEqual([(await booted(env)).result, seen.loading.nodeValue, seen.canonical], ['ja', 'LOADING', undefined]);
+});
+
+test('canonical: gears/ becomes gears/?lang=ja', async () => {
+  assert.equal(await canonicalAfter({ search: '?lang=ja', marked: 'ja', canonical: 'gears/' }), 'gears/?lang=ja');
+});
+
+test('canonical: one that already holds a ? is left as it is', async () => {
+  assert.equal(await canonicalAfter({ search: '?lang=ja', marked: 'ja', canonical: './?x=1' }), './?x=1');
 });
 
 // --- the head script that runs before first paint --------------------------------------------------
