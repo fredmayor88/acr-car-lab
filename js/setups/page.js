@@ -1421,11 +1421,26 @@ function setFloat(on) {
   requestAnimationFrame(() => view?.draw());
 }
 
-let viewHeight = null; // the height dragged with the bar under the view (px); null: the default
+// the height dragged with the bar under the view (px); null: the default. Kept as dragged: the least height for the
+// present state (viewMinHeight) is applied when the view is sized, so it comes back when a drive is closed
+let viewHeight = null;
 const defaultViewHeight = () => Math.min(innerWidth * 0.62, 540);
+const VIEW_MIN_HEIGHT = 300; // the least height the view can be dragged to (px)
+const VIEW_MIN_HEIGHT_REPLAY = 380; // the same while a drive is loaded: the charts at the left and the boxes at the right need it
+
+/** The least height of the view now: lower than the default, but never above it (a narrow window). */
+function viewMinHeight() {
+  return Math.min(defaultViewHeight(), S.replay ? VIEW_MIN_HEIGHT_REPLAY : VIEW_MIN_HEIGHT);
+}
+
+/** The height a drag of the bar under the view gives: not under the least height now, not over twice the window's. */
+function draggedViewHeight(height) {
+  return Math.max(viewMinHeight(), Math.min(innerHeight * 2, height));
+}
 
 /**
- * The view's height: the default, or taller if dragged. Floating, it also has to fit what is on
+ * The view's height: the default, or the height dragged, never under the least height for the present state
+ * (viewMinHeight: lower while no drive is loaded). Floating, it also has to fit what is on
  * screen: sticky positioning pins it to the top of the page's layout, but when the page is zoomed
  * in (pinch or touch) the visible part can sit lower and be smaller, so the view follows the
  * visible area's top, and gets shorter only if it would not fit.
@@ -1436,7 +1451,7 @@ function sizeView() {
   const vv = window.visualViewport;
   const floating = viewer.classList.contains('floating');
   viewer.style.top = floating && vv ? `${Math.max(0, Math.round(vv.offsetTop))}px` : '';
-  let height = Math.max(defaultViewHeight(), viewHeight ?? 0);
+  let height = viewHeight === null ? defaultViewHeight() : Math.max(viewMinHeight(), viewHeight);
   // floating, the replay row under the canvas (its controls and the list of drives) has to fit too
   const bar = floating ? $('#replaybar')?.getBoundingClientRect().height ?? 0 : 0;
   if (floating) height = Math.min(height, Math.max(120, (vv?.height ?? innerHeight) * 0.75 - bar));
@@ -1456,7 +1471,7 @@ window.visualViewport?.addEventListener('resize', sizeView);
 window.visualViewport?.addEventListener('scroll', sizeView);
 window.addEventListener('resize', sizeView);
 
-/** The bar under the view: drag to make the view taller (never shorter than the default). */
+/** The bar under the view: drag to make the view taller or shorter (draggedViewHeight); double-click for the default. */
 function resizeBar() {
   const bar = h('div', { class: 'vresize', role: 'separator', 'aria-orientation': 'horizontal',
     title: sentences(tr('Drag to resize the view.'), tr('Double-click: back to the default size.')) });
@@ -1466,7 +1481,7 @@ function resizeBar() {
     bar.setPointerCapture(e.pointerId);
     const y0 = e.clientY, h0 = $('#view').getBoundingClientRect().height;
     document.body.classList.add('vresizing');
-    const move = ev => { viewHeight = Math.max(defaultViewHeight(), Math.min(innerHeight * 2, h0 + ev.clientY - y0)); sizeView(); };
+    const move = ev => { viewHeight = draggedViewHeight(h0 + ev.clientY - y0); sizeView(); };
     const up = () => {
       bar.removeEventListener('pointermove', move);
       document.body.classList.remove('vresizing');

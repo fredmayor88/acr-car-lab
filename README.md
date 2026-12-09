@@ -61,8 +61,9 @@ checked against the running game; what differs on the other cars is listed under
   when it reaches the ground. **Dampers off** leaves the suspension dampers out (the tyres keep
   their own damping), to see the springs alone. **Float** (on at first) pins the 3D view to
   the top of the window (and to the visible part when zoomed) while the editor scrolls under it, at
-  the same size unless it would not fit. The bar under the view drags it taller (never shorter than
-  the default); double-click the bar for the default size.
+  the same size unless it would not fit. The bar under the view drags it taller or shorter: down to
+  300 px, or 380 px while a drive is loaded (on a narrow window, where the default is smaller, down
+  to the default); double-click the bar for the default size.
   Warnings sit in the bottom right: an axle resting on its bump or droop stop, and values that are
   not legal.
 - **Number fields:** a bar under each number shows where it sits in the allowed range, with a tick

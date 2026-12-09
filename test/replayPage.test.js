@@ -259,6 +259,117 @@ test('floating, the view leaves room for the replay row and its list on a short 
   assert.match(body('renderReplayBar'), /sizeView\(\);/);
 });
 
+/**
+ * Round 89: the view's height as the page sizes it, run with stand-ins: sizeView, the least height and the bar under
+ * the view (resizeBar) with its real drag, on a window of `width` × `height`. `drag(to)` drags the bar from the view's
+ * present height to `to`; `load()` and `close()` load and close a drive (S.replay); `float(on, visible, bar)` pins the
+ * view, with the visible part of the window that high and the replay row under the canvas that high.
+ */
+function viewSizing({ width = 1280, height = 900 } = {}) {
+  const decl = name => src.match(new RegExp(`\\n((?:let|const) ${name} = [^\\n]*)\\n`))[1];
+  const make = pageFunction('$', 'h', 'document', 'window', 'innerWidth', 'innerHeight', 'S',
+    `${['viewHeight', 'defaultViewHeight', 'VIEW_MIN_HEIGHT', 'VIEW_MIN_HEIGHT_REPLAY'].map(decl).join('\n')}
+${body('viewMinHeight')}${body('draggedViewHeight')}${body('sizeView')}${body('resizeBar')}
+return { sizeView, resizeBar };`);
+  const canvas = { style: {}, getBoundingClientRect: () => ({ height: parseFloat(canvas.style.height) }) };
+  let floating = false, replaybar = 0;
+  const viewer = { style: {}, classList: { contains: c => c === 'floating' && floating }, getBoundingClientRect: () => ({ height: 0 }) };
+  const els = { '.viewer': viewer, '#view': canvas, '#replaybar': { getBoundingClientRect: () => ({ height: replaybar }) } };
+  const listeners = {};
+  const el = () => ({ addEventListener: (type, f) => { listeners[type] = f; }, removeEventListener: () => {}, setPointerCapture: () => {} });
+  const win = { visualViewport: { offsetTop: 0, height } };
+  const S = { replay: null };
+  const page = make(sel => els[sel] ?? null, el, { body: { classList: { add: () => {}, remove: () => {} } } }, win, width, height, S);
+  page.resizeBar();
+  const shown = () => { page.sizeView(); return parseFloat(canvas.style.height); };
+  shown();
+  return {
+    shown,
+    drag(to) {
+      const from = parseFloat(canvas.style.height);
+      listeners.pointerdown({ button: 0, clientY: 1000, pointerId: 1, preventDefault: () => {} });
+      listeners.pointermove({ clientY: 1000 + to - from });
+      listeners.pointerup();
+      return shown();
+    },
+    reset() { listeners.dblclick(); return shown(); },
+    load() { S.replay = {}; return shown(); },
+    close() { S.replay = null; return shown(); },
+    float(on, visible = height, bar = 0) { floating = on; win.visualViewport.height = visible; replaybar = bar; return shown(); },
+  };
+}
+
+test('drive round 89: with nothing dragged, and after a double-click on the bar, the view has its default height, drive or no drive', () => {
+  const v = viewSizing({ width: 1280 }); // default: 540
+  assert.equal(v.shown(), 540);
+  assert.equal(v.load(), 540);
+  assert.equal(v.close(), 540);
+  const narrow = viewSizing({ width: 700 }); // default: 434
+  assert.equal(narrow.shown(), 434);
+  assert.equal(narrow.load(), 434);
+  // dragged, then double-clicked: the default again
+  assert.equal(v.drag(320), 320);
+  assert.equal(v.reset(), 540);
+  v.load();
+  assert.equal(v.drag(800), 800);
+  assert.equal(v.reset(), 540);
+});
+
+test('drive round 89: the bar drags the view down to 300 px, 380 px while a drive is loaded; the dragged height comes back when the drive is closed', () => {
+  // dragged to 100 px: 300 with no drive, 380 with one
+  const v = viewSizing();
+  assert.equal(v.drag(100), 300);
+  assert.equal(v.load(), 380);
+  const d = viewSizing();
+  d.load();
+  assert.equal(d.drag(100), 380);
+  // dragged to 320 px: 320 with no drive; 380 while a drive is loaded; 320 again once it is closed
+  const w = viewSizing();
+  assert.equal(w.drag(320), 320);
+  assert.equal(w.load(), 380);
+  assert.equal(w.close(), 320);
+  // dragged to 900 px: 900, drive or no drive (not floating); the upper limit, twice the window's height, stays
+  const t = viewSizing({ height: 900 });
+  assert.equal(t.drag(900), 900);
+  assert.equal(t.load(), 900);
+  assert.equal(t.drag(5000), 1800);
+});
+
+test('drive round 89: on a narrow window, where the default is lower than the least height, the view is never above the default', () => {
+  const v = viewSizing({ width: 400 }); // default: 248
+  assert.equal(v.shown(), 248);
+  assert.equal(v.load(), 248);
+  assert.equal(v.drag(100), 248);
+  assert.equal(v.close(), 248);
+  assert.equal(v.drag(100), 248);
+  assert.equal(v.load(), 248);
+});
+
+test('drive round 89: floating on a short window, the cap of the visible part still wins over the least height', () => {
+  // visible part 400 px high, replay row 60 px: the cap is 400 * 0.75 - 60 = 240
+  const v = viewSizing({ width: 1280, height: 900 });
+  assert.equal(v.float(true, 400, 60), 240);
+  assert.equal(v.load(), 240);
+  assert.equal(v.drag(900), 240);
+  assert.equal(v.float(false), 900);
+  // not under 120 however short the window
+  assert.equal(v.float(true, 100, 60), 120);
+  // and with room enough, the least height as without floating
+  const w = viewSizing();
+  w.drag(100);
+  assert.equal(w.float(true, 900, 60), 300);
+  assert.equal(w.load(), 380);
+});
+
+test('drive round 89: the view is sized again when a drive is loaded and when it is closed (through renderAll and the replay row)', () => {
+  // the least height reads whether a drive is loaded from S.replay, as renderAll and renderReplayBar do
+  assert.match(body('viewMinHeight'), /S\.replay \? VIEW_MIN_HEIGHT_REPLAY : VIEW_MIN_HEIGHT/);
+  for (const f of ['useReplay', 'closeReplay']) assert.match(body(f), /\n {2}renderAll\(\);\n\}$/, `${f} ends with renderAll`);
+  assert.match(body('renderAll'), /renderReplayBar\(\);/);
+  // the replay row sizes the view at its end, a drive loaded or not
+  assert.match(body('renderReplayBar'), /\n {2}sizeView\(\); \/\/ the panel's height changed with the row\n\}$/);
+});
+
 test('Close lets go of the run, its trace included', () => {
   assert.match(body('closeReplay'), /RP\.trace = null;/);
 });
