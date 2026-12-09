@@ -3,7 +3,7 @@
 // footer and the tracking: links marked data-track, and one event when the reader scrolls to
 // "How we worked it out". The changelog pages load it too.
 
-import './i18n.js'; // first: the language is in force before any other module runs
+import './i18n.js'; // first: the language is in force before any module that imports it runs
 import './theme.js';
 import './sitefooter.js';
 import './news.js';

@@ -36,6 +36,7 @@ export function buildLangSwitcher(doc, current = lang, choose = setLang) {
     const b = doc.createElement('button');
     b.type = 'button';
     b.setAttribute('aria-label', name);
+    b.setAttribute('lang', code); // the name is read in its own language
     b.setAttribute('title', name);
     b.setAttribute('aria-pressed', String(code === current));
     b.innerHTML = flagSvg(flag);

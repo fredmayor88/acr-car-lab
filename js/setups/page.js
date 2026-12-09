@@ -7,7 +7,7 @@
 // setups-data/<slug>.game.json (geometry, tyres, discs: tools/build_setups_game.mjs, which runs the
 // game-file reader in js/game/ on the local install). The page needs no game files of its own.
 
-import '../i18n.js'; // first: the language is in force before any other module runs
+import '../i18n.js'; // first: the language is in force before any module that imports it runs
 import '../theme.js';
 import '../sitefooter.js';
 import { markSeen as markNewsSeen } from '../news.js';

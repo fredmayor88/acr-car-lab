@@ -1,12 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, relative, sep } from 'node:path';
-import { LANGS, STORAGE_KEY, _useTable, lang, parts, pickLang, setLang, tr, translatePage, withoutLang }
-  from '../js/i18n.js';
+import { LANGS, LOAD_TIMEOUT, STORAGE_KEY, _useTable, boot, lang, parts, pickLang, setLang, tr, translatePage,
+  withoutLang } from '../js/i18n.js';
 import { buildLangSwitcher } from '../js/sitefooter.js';
-import { KEEP, ROOT, checkEntries, formatEntries, jsFiles, langFiles, pageTexts, scanSource, sourceProblems,
-  usedKeys } from '../tools/langKeys.mjs';
+import { KEEP, ROOT, checkEntries, duplicateKeys, formatEntries, jsFiles, langFiles, main, pageTexts,
+  rawSites, scanSource, siteMismatches, sourceProblems, usedKeys } from '../tools/langKeys.mjs';
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
@@ -162,6 +163,20 @@ test('translatePage: the title and the description are found with the <h1> text 
   assert.equal(home.meta.attrs.content, 'Nothing known');
 }));
 
+test('translatePage leaves out an element marked translate="no": its own attributes, all inside it', withTable(() => {
+  const inner = text('Loading…');
+  const nested = el('button', { title: 'Close' }, 'Close');
+  const kept = el('span', { translate: 'no', title: 'Close', 'aria-label': 'Close' }, inner, el('b', {}, nested));
+  const after = text('Loading…');
+  const other = el('i', { translate: 'yes', title: 'Close' }, 'Close');
+  const doc = fakePage({ title: 'x', description: 'y', h1: 'z', body: [kept, el('p', {}, after), other] });
+  translatePage(doc);
+  assert.deepEqual([kept.attrs.title, kept.attrs['aria-label'], inner.nodeValue], ['Close', 'Close', 'Loading…']);
+  assert.deepEqual([nested.attrs.title, nested.textContent], ['Close', 'Close'], 'unmarked, but inside a marked one');
+  assert.equal(after.nodeValue, 'LOADING', 'the rest of the page is translated');
+  assert.deepEqual([other.attrs.title, other.textContent], ['CLOSE', 'CLOSE']);
+}));
+
 test('translatePage does nothing while English is in force', () => {
   const loading = text('Loading…');
   const doc = fakePage({ title: 'x', description: 'y', h1: 'z', body: [el('p', {}, loading)] });
@@ -193,17 +208,62 @@ test('scanner: escapes are read as JavaScript reads them', () => {
   assert.deepEqual(keysOf("tr('Say \"hi\"\\n')"), ['Say "hi"\n']);
 });
 
-test('scanner: comments, other strings, regex literals, methods and definitions are not calls', () => {
-  assert.deepEqual(keysOf([
+test('scanner: comments, other strings, regex literals, methods, imports and exports are not calls', () => {
+  const src = [
     "// tr('in a comment')",
     "/* tr(x) */",
     "const s = 'what tr(x) does';",
     'const r = /tr\\(x\\)/g;',
-    "obj.tr(x); a?.tr(y);",
-    'export function tr(text, ...values) {}',
-    'const tr2 = f(tr => tr + 1);',
-  ].join('\n')), []);
-  assert.deepEqual(problemsOf("obj.tr(x); function tr(a) {}"), []);
+    "obj.tr(x); a?.tr(y); this.#tr(z);",
+    "import { parts, tr } from './i18n.js';",
+    'export { translate as tr };',
+    'const tr2 = 1;',
+  ].join('\n');
+  assert.deepEqual(keysOf(src), []);
+  assert.deepEqual(problemsOf(src), []);
+});
+
+test('scanner: the name tr used any other way than a call or a tag is reported', () => {
+  for (const src of ["tr?.('a')", 'const f = tr;', "tr.call(null, 'b')", 'list.map(tr)', 'const tr = 1;',
+    'function tr(a) {}', 'f(tr => tr + 1)', "import { tr as say } from './i18n.js';",
+    "import * as i18n from './i18n.js';"]) {
+    assert.ok(problemsOf(src).length >= 1, src);
+  }
+  assert.match(problemsOf('list.map(tr)')[0], /^x\.js:1: tr is used other than as a call/);
+  assert.match(problemsOf('function tr(a) {}')[0], /a function named tr hides the one from i18n\.js/);
+  assert.equal(problemsOf('f(tr => tr + 1)').length, 2);
+});
+
+test('scanner: a misread regex or string never swallows the lines after it', () => {
+  // the reviewer's two lines: a division after i++, and a regex after the ) of an if
+  assert.deepEqual(keysOf("let n = i++ / 2; tr('A')\ntr('B')"), ['A', 'B']);
+  assert.deepEqual(keysOf("if (a) /'/.test(b); tr('E')\ntr('F')"), ['E', 'F']);
+  assert.deepEqual(problemsOf("let n = i++ / 2; tr('A')\ntr('B')"), []);
+  // a / taken for a regex with no closing / on its line is a division after all
+  assert.deepEqual(keysOf("x = a, / 2; tr('C')\ntr('D')"), ['C', 'D']);
+  assert.deepEqual(keysOf("x = a, / 2; tr('C')\ny = tr('D') / 3"), ['C', 'D'], 'not ended by a / on a later line');
+  // flags are only the regex flags, right after the closing /
+  assert.deepEqual(keysOf("const r = /a/gu; tr('G')"), ['G']);
+  assert.deepEqual(keysOf("const r = (/a/)\ntr('H')"), ['H']);
+  assert.deepEqual(keysOf("x = /b/\ntr('L')"), ['L']);
+  // a string ends at its line's end at the latest
+  assert.deepEqual(keysOf("const s = 'unclosed\ntr('I')"), ['I']);
+  assert.deepEqual(keysOf("n-- / 2; tr('J')"), ['J']);
+  // and with a second / on the same line, which a regex would end at
+  assert.deepEqual(keysOf("a = i++ / 2, b = tr('A2') / 3"), ['A2']);
+  assert.deepEqual(keysOf("a = n-- / 2, b = tr('J2') / 3"), ['J2']);
+  assert.deepEqual(keysOf("while (x) /a'/.exec(y); tr('K')"), ['K']);
+});
+
+test('scanner: its count of calls and tags is checked against a plain count of the text', () => {
+  assert.equal(rawSites("tr('a'); x.tr('b'); #tr(1); str('c'); tr`d ${e}`; // tr(f)"), 3);
+  assert.equal(scanSource("tr('a'); x.tr('b'); tr`d ${e}`; // tr(f)").sites, 2);
+  assert.deepEqual(siteMismatches(), [], 'every file under js/');
+  // a file where the two differ is named, with both numbers
+  const dir = mkdtempSync(join(tmpdir(), 'langkeys-'));
+  mkdirSync(join(dir, 'js'));
+  writeFileSync(join(dir, 'js', 'a.js'), "tr('One');\n// a comment that says tr('Two')\n");
+  assert.deepEqual(siteMismatches(dir), ['js/a.js: the scanner read 1 calls and tags, the text holds 2']);
 });
 
 test('scanner: a first argument that is not a literal is reported', () => {
@@ -237,6 +297,13 @@ test('pageTexts: title, description, texts and attributes, the <h1> as {0}, the 
     'A picture']);
 });
 
+test('pageTexts leaves out an element marked translate="no": its attributes, its texts, all inside it', () => {
+  const html = `<body><p>Gearing</p>
+<span translate="no" title="Setups">Close <b>Open Setups</b> <img alt="News"> <i><span>Language</span></i> All cars</span>
+<a translate="no" aria-label="Dark">Light</a><img translate="no" alt="Gearing"><p title="Loading…">Changelog</p></body>`;
+  assert.deepEqual(pageTexts(html), ['Gearing', 'Loading…', 'Changelog']);
+});
+
 test('checkEntries names what is missing, unused, empty, and a {n} or link marker that differs', () => {
   const used = ['A', 'B {0}', 'C <a>link</a>', 'D', 'E {0} {1}'];
   const entries = { A: 'a', 'B {0}': 'b', 'C <a>link</a>': 'c link', D: ' ', 'E {0} {1}': 'e {1} {0}', Old: 'o' };
@@ -244,6 +311,35 @@ test('checkEntries names what is missing, unused, empty, and a {n} or link marke
     missing: [], unused: ['Old'], empty: ['D'], placeholders: ['B {0}'], markers: ['C <a>link</a>'],
   });
   assert.deepEqual(checkEntries({}, ['A']).missing, ['A']);
+});
+
+test('duplicateKeys finds a key written twice, with every value it has, which JSON.parse hides', () => {
+  const text = '{\n  "A": "one",\n  "B \\"q\\"": "b",\n  "A": "two",\n  "C": "c",\n  "B \\"q\\"": "b2"\n}\n';
+  assert.deepEqual(duplicateKeys(text), [{ key: 'A', values: ['one', 'two'] }, { key: 'B "q"', values: ['b', 'b2'] }]);
+  assert.deepEqual(duplicateKeys('{\n  "A": "one",\n  "B": "two"\n}\n'), []);
+});
+
+test('--write prints every pair it drops and every value of a key written twice, before writing', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'langkeys-'));
+  for (const d of ['js', 'data', 'lang']) mkdirSync(join(dir, d));
+  writeFileSync(join(dir, 'data', 'index.json'), '{"cars": []}');
+  writeFileSync(join(dir, 'js', 'a.js'), "import { tr } from './i18n.js';\ntr('Hello');\ntr('New');\n");
+  writeFileSync(join(dir, 'lang', 'ja.json'),
+    '{\n  "Hello": "こんにちは",\n  "Helo": "やあ",\n  "Hello": "こんにちは！"\n}\n');
+  const lines = [];
+  assert.equal(main([], dir, l => lines.push(l)), 1);
+  assert.ok(lines.includes('  unused: "Helo": "やあ"'), lines.join('\n'));
+  assert.ok(lines.includes('  twice:   "Hello": "こんにちは"') && lines.includes('  twice:   "Hello": "こんにちは！"'));
+  lines.length = 0;
+  assert.equal(main(['--write'], dir, l => lines.push(l)), 0);
+  const dropped = lines.indexOf('  dropped: "Helo": "やあ"');
+  assert.ok(dropped >= 0 && dropped < lines.indexOf('  written: lang/ja.json'), lines.join('\n'));
+  assert.equal(readFileSync(join(dir, 'lang', 'ja.json'), 'utf8'), '{\n  "Hello": "こんにちは！",\n  "New": ""\n}\n');
+  // a key written twice is reported on its own, nothing else wrong
+  writeFileSync(join(dir, 'lang', 'ja.json'), '{\n  "Hello": "a",\n  "New": "b",\n  "Hello": "c"\n}\n');
+  lines.length = 0;
+  assert.equal(main([], dir, l => lines.push(l)), 1);
+  assert.equal(lines[0], 'lang/ja.json: 2 keys, 0 missing, 0 unused, 0 empty, 1 written twice');
 });
 
 test('formatEntries: source order, translations kept, missing ones empty, unused dropped; stable', () => {
@@ -269,6 +365,7 @@ test('the language files hold every used key and nothing else, all translated, {
     for (const [what, keys] of Object.entries(r)) assert.deepEqual(keys, [], `${file}: ${what}`);
     // --write would change nothing: source order, UTF-8 as itself, LF, final newline
     assert.equal(formatEntries(JSON.parse(textOf), used), textOf, `${file} is not in source order`);
+    assert.deepEqual(duplicateKeys(textOf), [], `${file}: a key written twice`);
     assert.doesNotMatch(textOf, /\\u[0-9a-f]{4}|\r/i, file);
   }
 });
@@ -292,16 +389,178 @@ function withGlobal(name, value, fn) {
 
 test('setLang stores the choice and reloads; with storage blocked it puts ?lang= in the address', () => {
   const done = [];
-  const loc = { href: 'https://x.test/a/setups/?dev#setup=1', reload: () => done.push('reload'),
-    assign: url => done.push(url) };
+  const at = (search, hash) => ({ pathname: '/a/setups/', search, hash,
+    reload: () => done.push('reload'), assign: url => done.push(url) });
   const stored = {};
-  withGlobal('location', loc, () => {
+  const blocked = { setItem: () => { throw new Error('blocked'); } };
+  withGlobal('location', at('?dev&a=%7E&b=1%202', '#setup=1&n=a%20b'), () => {
     withGlobal('localStorage', { setItem: (k, v) => { stored[k] = v; } }, () => setLang('ja'));
     assert.deepEqual(stored, { [STORAGE_KEY]: 'ja' });
     assert.deepEqual(done, ['reload']);
-    withGlobal('localStorage', { setItem: () => { throw new Error('blocked'); } }, () => setLang('ja'));
-    assert.deepEqual(done, ['reload', 'https://x.test/a/setups/?dev=&lang=ja#setup=1']);
+    // the other parameters and the hash come through byte for byte
+    withGlobal('localStorage', blocked, () => setLang('ja'));
+    assert.equal(done[1], '/a/setups/?dev&a=%7E&b=1%202&lang=ja#setup=1&n=a%20b');
   });
+  withGlobal('location', at('', ''), () => withGlobal('localStorage', blocked, () => setLang('ja')));
+  withGlobal('location', at('?lang=en&x=1', '#h'), () => withGlobal('localStorage', blocked, () => setLang('ja')));
+  assert.deepEqual(done.slice(2), ['/a/setups/?lang=ja', '/a/setups/?x=1&lang=ja#h']);
+});
+
+// --- boot: the page load -----------------------------------------------------------------------------
+
+/** One page load's worth of fakes: a page with one 'Loading…' text, the address, the history, the
+ *  storage, the browser's languages and a fetch; what boot did to them is read back from `seen`. */
+function fakeLoad({ search = '', hash = '', marked = null, stored = null, browser = ['en-GB'],
+  answer = { ok: true, status: 200, json: async () => ({ 'Loading…': 'LOADING' }) },
+  replaceState = null } = {}) {
+  const seen = { fetched: [], replaced: [], stored: {}, warned: [] };
+  const loading = text('Loading…');
+  const doc = fakePage({ title: 'x', description: 'y', h1: 'z', body: [el('p', {}, loading)] });
+  const attrs = marked ? { 'data-lang': marked } : {};
+  // as the head script leaves it: a page it marked already has <html lang> in that language
+  doc.documentElement = { lang: marked ?? 'en', attrs,
+    getAttribute: k => (Object.hasOwn(attrs, k) ? attrs[k] : null),
+    setAttribute: (k, v) => { attrs[k] = String(v); } };
+  const env = {
+    document: doc,
+    location: { pathname: '/a/setups/', search, hash },
+    history: { state: { kept: 1 }, replaceState: replaceState ?? ((state, _, url) => seen.replaced.push([state, url])) },
+    storage: { getItem: k => (k === STORAGE_KEY ? stored : null), setItem: (k, v) => { seen.stored[k] = v; } },
+    navigator: { languages: browser },
+    fetch: (url, opts) => { seen.fetched.push([String(url), opts]); return typeof answer === 'function' ? answer() : Promise.resolve(answer); },
+  };
+  seen.loading = loading;
+  seen.root = doc.documentElement;
+  return { env, seen };
+}
+
+/** Runs boot with console.warn caught; the table it puts in force is taken out again after. */
+async function booted(env, extra = {}) {
+  const warned = [];
+  const old = console.warn;
+  console.warn = (...a) => warned.push(a);
+  try {
+    const result = await boot({ ...env, ...extra });
+    return { result, warned, tr: tr('Loading…') };
+  } finally {
+    console.warn = old;
+    _useTable(null);
+  }
+}
+
+test('boot: a share link with ?lang=ja keeps every other parameter and the hash byte for byte', async () => {
+  const { env, seen } = fakeLoad({ search: '?dev&a=%7E&lang=ja&b=1%202', hash: '#setup=1&n=a%20b%C3%A9', marked: 'ja' });
+  const { result, warned, tr: said } = await booted(env);
+  assert.deepEqual(seen.replaced, [[{ kept: 1 }, '/a/setups/?dev&a=%7E&b=1%202#setup=1&n=a%20b%C3%A9']]);
+  assert.deepEqual(seen.stored, { [STORAGE_KEY]: 'ja' });
+  assert.equal(result, 'ja');
+  assert.equal(said, 'LOADING');
+  assert.equal(seen.loading.nodeValue, 'LOADING');
+  assert.equal(seen.root.lang, 'ja');
+  assert.equal(seen.root.getAttribute('data-lang-ready'), '');
+  assert.equal(seen.fetched.length, 1);
+  assert.match(seen.fetched[0][0], /\/lang\/ja\.json$/);
+  assert.deepEqual(warned, []);
+});
+
+test('boot: a missing lang/ja.json leaves the page in English, ready, with one warning', async () => {
+  const { env, seen } = fakeLoad({ marked: 'ja', answer: { ok: false, status: 404, json: async () => ({}) } });
+  const { result, warned, tr: said } = await booted(env);
+  assert.equal(result, 'en');
+  assert.equal(said, 'Loading…');
+  assert.equal(seen.loading.nodeValue, 'Loading…');
+  assert.equal(seen.root.lang, 'en');
+  assert.equal(seen.root.getAttribute('data-lang-ready'), '');
+  assert.equal(warned.length, 1);
+  assert.match(warned[0][0], /lang\/ja\.json did not load/);
+  assert.match(String(warned[0][1]), /HTTP 404/);
+});
+
+test('boot: the head script\'s data-lang wins over what pickLang would pick', async () => {
+  // stored and browser both say English, the page was marked Japanese: Japanese it is
+  const { env, seen } = fakeLoad({ marked: 'ja', stored: 'en', browser: ['en-US'] });
+  const { result } = await booted(env);
+  assert.equal(result, 'ja');
+  assert.equal(seen.fetched.length, 1);
+  // with no mark, the same inputs give English: nothing loaded, nothing marked
+  const plain = fakeLoad({ stored: 'en', browser: ['ja-JP'] });
+  assert.equal((await booted(plain.env)).result, 'en');
+  assert.deepEqual([plain.seen.fetched, plain.seen.root.attrs, plain.seen.root.lang], [[], {}, 'en']);
+});
+
+test('boot: a replaceState that throws still leaves the page translated and ready', async () => {
+  const { env, seen } = fakeLoad({ search: '?lang=ja', marked: 'ja', replaceState: () => { throw new Error('denied'); } });
+  const { result, warned } = await booted(env);
+  assert.equal(result, 'ja');
+  assert.equal(seen.loading.nodeValue, 'LOADING');
+  assert.equal(seen.root.getAttribute('data-lang-ready'), '');
+  assert.deepEqual(warned, []);
+});
+
+test('boot: a fetch that never answers gives up after the time limit, English and ready', async () => {
+  const { env, seen } = fakeLoad({ marked: 'ja', answer: () => new Promise(() => {}) });
+  const started = Date.now();
+  const { result, warned, tr: said } = await booted(env, { timeout: 20 });
+  assert.ok(Date.now() - started < 2000);
+  assert.equal(result, 'en');
+  assert.equal(said, 'Loading…');
+  assert.equal(seen.root.lang, 'en');
+  assert.equal(seen.root.getAttribute('data-lang-ready'), '');
+  assert.equal(warned.length, 1);
+  assert.match(String(warned[0][1]), /no answer in 20 ms/);
+  if (typeof AbortSignal.timeout === 'function') assert.ok(seen.fetched[0][1].signal instanceof AbortSignal);
+  assert.equal(LOAD_TIMEOUT, 4000);
+});
+
+test('boot: by default the limit is LOAD_TIMEOUT, 4 s', async () => {
+  const delays = [];
+  const real = globalThis.setTimeout;
+  globalThis.setTimeout = (fn, ms, ...rest) => { delays.push(ms); return real(fn, 0, ...rest); };
+  try {
+    const { env } = fakeLoad({ marked: 'ja', answer: () => new Promise(() => {}) });
+    assert.equal((await booted(env)).result, 'en');
+  } finally {
+    globalThis.setTimeout = real;
+  }
+  assert.deepEqual(delays, [4000]);
+  assert.equal(LOAD_TIMEOUT, 4000);
+});
+
+test('boot: a load that fails after the time limit has won is not reported again', async () => {
+  const { env } = fakeLoad({ marked: 'ja', answer: () => new Promise((_, no) => setTimeout(() => no(new Error('late')), 40)) });
+  const seenAfter = [];
+  const onLate = e => seenAfter.push(e);
+  process.on('unhandledRejection', onLate);
+  try {
+    const { result, warned } = await booted(env, { timeout: 10 });
+    await new Promise(done => setTimeout(done, 80));
+    assert.equal(result, 'en');
+    assert.equal(warned.length, 1);
+    assert.deepEqual(seenAfter, []);
+  } finally {
+    process.off('unhandledRejection', onLate);
+  }
+});
+
+test('boot: when the address cannot be read, a page marked data-lang is still made ready', async () => {
+  const { env, seen } = fakeLoad({ marked: 'ja' });
+  env.location = { pathname: '/', get search() { throw new Error('odd address'); }, hash: '' };
+  const { result, warned } = await booted(env);
+  assert.equal(result, 'en');
+  assert.equal(seen.root.lang, 'en');
+  assert.equal(seen.root.getAttribute('data-lang-ready'), '');
+  assert.equal(warned.length, 1);
+});
+
+test('boot: a page marked data-lang is made ready even when something unexpected throws', async () => {
+  const { env, seen } = fakeLoad({ marked: 'ja' });
+  env.document.querySelector = () => { throw new Error('odd page'); };
+  const { result, warned, tr: said } = await booted(env);
+  assert.equal(result, 'en');
+  assert.equal(said, 'Loading…');
+  assert.equal(seen.root.lang, 'en');
+  assert.equal(seen.root.getAttribute('data-lang-ready'), '');
+  assert.equal(warned.length, 1);
 });
 
 // --- the head script that runs before first paint --------------------------------------------------
@@ -411,6 +670,12 @@ test('the switcher: one named button per language, the one in force pressed', ()
   assert.deepEqual(ja.children.map(b => b.attrs['aria-pressed']), ['false', 'true']);
 });
 
+test('the switcher: each button carries lang, so its name is read in its own language', () => {
+  for (const inForce of ['en', 'ja']) {
+    assert.deepEqual(buildLangSwitcher(fakeDoc(), inForce, () => {}).children.map(b => b.attrs.lang), ['en', 'ja']);
+  }
+});
+
 test('the switcher: a click on another language calls the reload path, on the one in force nothing', () => {
   const chosen = [];
   const [en, ja] = buildLangSwitcher(fakeDoc(), 'en', code => chosen.push(code)).children;
@@ -453,6 +718,10 @@ test('css: the footer is a row, the switcher at its right end; flags bordered; t
   assert.match(css, /\.langs button\{[^}]*opacity:\.6\}/);
   assert.match(css, /\.langs button:hover,\.langs button:focus-visible\{opacity:1\}/);
   assert.match(css, /\.langs button\[aria-pressed="true"\]\{opacity:1;box-shadow:0 0 0 2px var\(--accent\)/);
+});
+
+test('css: with forced colours the pressed language keeps a ring, drawn as an outline', () => {
+  assert.match(css, /@media \(forced-colors:active\)\{\.langs button\[aria-pressed="true"\]\{outline:2px solid CanvasText;outline-offset:1px\}\}/);
 });
 
 test('css: a page marked data-lang stays hidden until data-lang-ready, at most 1.5 s', () => {

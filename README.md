@@ -648,15 +648,16 @@ one flat file, `lang/<code>.json`, with the English text on the left and the tra
 right, in the order the texts appear in the source (`lang/README.md` explains the file to a
 translator). `js/i18n.js` decides the language once per page load: the address's `?lang=`, then
 the stored choice, then the browser's languages, otherwise English. For any language but English
-it loads that language's file before any other module runs, so `tr()` can be called anywhere, even
-at a module's top level. Texts built by JavaScript go through `tr()` where they are written; the
-texts already in the generated HTML are translated once by `translatePage()`. A text with no
-translation, or a file that does not load, stays in English.
+it loads that language's file before any module that imports it runs, so `tr()` can be called
+anywhere in such a module, even at its top level. Texts built by JavaScript go through `tr()`
+where they are written; the texts already in the generated HTML are translated once by
+`translatePage()`. A text with no translation, or a file that does not load within 4 s, stays in
+English.
 
 The switcher is a row of small flags at the right end of the footer (`<site-footer>`). A click
 stores the choice and reloads the page, so nothing has to redraw itself. So that a visitor in
-another language never sees the English page first, every page carries a second inline script in its
-head, after the theme script (`LANG_HEAD` in `tools/car-lab/layout.py`; the hand-written
+another language never sees the English page first, every page carries a second inline script
+in its head, after the theme script (`LANG_HEAD` in `tools/car-lab/layout.py`; the hand-written
 `changelog/index.html` carries it itself). It makes the same choice as `js/i18n.js` and, for a
 language other than English, sets `<html lang data-lang>`; `app.css` keeps the body hidden
 until `js/i18n.js` has translated the page and set `data-lang-ready`, or for 1.5 s at most. An
@@ -670,7 +671,13 @@ Rules for wrapping texts:
 - Inside `` tr`…` `` every `${…}` holds a simple expression: no backtick and no `{` or `}` inside
   it. Anything longer goes into a `const` first. The key scanner relies on this and the test
   fails when it is broken.
-- A module that imports `tr` has no other variable named `tr`: a local one would hide it.
+- The name `tr` is only ever the function: imported by name from `js/i18n.js`, then called or
+  used as a tag. No module has another variable or function named `tr`, and no `tr` is passed
+  around (`.map(tr)`, `tr?.(…)`); the key scanner reports each.
+- In `js/`, `tr` directly followed by a bracket or a backtick is never written in a comment or a
+  string. The test counts those by plain text and compares the count with what the key scanner
+  read, file by file, so a misread file cannot lose keys silently; a comment that needs the name
+  says "tr" alone.
 - One key is one whole sentence or one whole label, never built from translated pieces. Where
   English needs two forms (1 car, 2 cars) there are two keys. A sentence with a link inside is one
   key with `<a>`…`</a>` around the linked words; `parts()` splits it for the page.
@@ -682,11 +689,17 @@ Rules for wrapping texts:
   `Assetto Corsa Rally`, `YouTube`, file names and formats.
 - Not wrapped: anything a program reads (drive files, share links, storage keys, tracking event
   names, CSS classes, `console` messages).
+- A name that must stay as it is, written in a page's HTML, carries `translate="no"` (on the
+  element that holds it): `translatePage()` and the key scanner leave that element, its
+  attributes and everything inside it alone.
 
 `node tools/langKeys.mjs` lists, per language file, the keys it lacks and the keys nothing uses
-any more. `node tools/langKeys.mjs --write` rewrites each file in source order: translations kept,
-missing keys added with an empty value (which the test reports until they are translated), unused
-ones dropped. `test/i18n.test.js` runs the same check.
+any more (with their translation, in full), and any key written twice. `node tools/langKeys.mjs
+--write` rewrites each file in source order: translations kept, missing keys added with an empty
+value (which the test reports until they are translated), unused ones dropped. Every dropped pair
+is printed in full first, so a translation whose English changed can be copied back by hand; of a
+key written twice only the last value is kept, and every value is printed. `test/i18n.test.js`
+runs the same check.
 
 Adding a language:
 

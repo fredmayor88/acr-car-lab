@@ -317,7 +317,7 @@ const mul = (R, p) => [R[0][0] * p[0] + R[0][1] * p[1] + R[0][2] * p[2], R[1][0]
  */
 export function buildReplay(cols, given) {
   const { car } = given, n = cols.n;
-  const { geo, travel: tr, held } = travels(cols, given);
+  const { geo, travel: travelCols, held } = travels(cols, given);
 
   // the body frame at rest, as the 3D view lays it out for this setup: the tyres squashed by the
   // corner's static load at the setup's pressure (`given.pressure`, psi; without it the tyre's
@@ -364,7 +364,7 @@ export function buildReplay(cols, given) {
     const R = rotation(pitch[i], roll[i]);
     let sx = 0, sz = 0, sy = 0, m = 0;
     for (let k = 0; k < 4; k++) {
-      const [w, side] = WHEELS[k], q = i * 12 + k * 3, travel = tr[i * 4 + k];
+      const [w, side] = WHEELS[k], q = i * 12 + k * 3, travel = travelCols[i * 4 + k];
       const d = [P[q] - f.origin[0], P[q + 1] - f.origin[1], P[q + 2] - f.origin[2]];
       const g = [d[0] * f.left[0] + d[2] * f.left[2], d[1], d[0] * f.forward[0] + d[2] * f.forward[2]];
       ground.set(g, q);
@@ -413,7 +413,7 @@ export function buildReplay(cols, given) {
     i = j;
   }
 
-  const travel = Float32Array.from(tr);
+  const travel = Float32Array.from(travelCols);
   const duration = n ? T[n - 1] - T[0] : 0;
 
   function at(time) {
@@ -429,7 +429,7 @@ export function buildReplay(cols, given) {
       const load = lerp(cols.wheelLoad[a], cols.wheelLoad[b], f);
       const wheel = {
         w, side,
-        travel: lerp(tr[a], tr[b], f),
+        travel: lerp(travelCols[a], travelCols[b], f),
         springX: lerp(cols.suspensionTravel[a], cols.suspensionTravel[b], f),
         load, airborne: load <= 0,
         steer: w === 'front' ? lerpAngle(steer[a], steer[b], f) : 0,

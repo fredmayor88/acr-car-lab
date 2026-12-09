@@ -2,13 +2,17 @@
 // generated pages that js/i18n.js translatePage would have to translate, checked against each
 // language file in lang/. test/i18n.test.js runs the check; by hand:
 //
-//   node tools/langKeys.mjs            per language file, the keys it lacks and the ones nothing uses
+//   node tools/langKeys.mjs            per language file, the keys it lacks, the ones nothing uses
+//                                      (with their translation) and any key written twice
 //   node tools/langKeys.mjs --write    rewrites each file in source order: translations kept,
 //                                      missing keys added with an empty value, unused ones dropped
+//                                      (each dropped pair printed in full first)
 //
-// The scanner reads the source as text, so it relies on two rules (README, Languages): the first
-// argument of tr( is a literal, and every ${…} inside tr`…` is a simple expression (no backtick, no
-// { or } inside). It reports any place that breaks them.
+// The scanner reads the source as text, so it relies on the rules in the README (Languages): the
+// first argument of tr( is a literal, every ${…} inside tr`…` is a simple expression (no backtick,
+// no { or } inside), and the name tr is only ever the imported function, called or used as a tag.
+// It reports any place that breaks them. A plain count of tr( and tr` in each file's text checks
+// that the scanner read every call (siteMismatches).
 
 import { readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -50,25 +54,37 @@ const REGEX_AFTER = new Set([...'(,=:[!&|?{};+-*%<>~^', '', '...']);
 const REGEX_WORDS = new Set(['return', 'typeof', 'case', 'do', 'else', 'in', 'of', 'new', 'delete',
   'void', 'throw', 'yield', 'await']);
 
+// a `(` after one of these words closes onto a statement, so a regex may follow its `)`
+const STATEMENT_PARENS = new Set(['if', 'while', 'for', 'with']);
+
 /**
- * The keys one source file uses, in order, and the places that break the wrapping rules.
- * -> { keys: [{ key, line }], problems: [string] }
+ * The keys one source file uses, in order, the places that break the wrapping rules, and `sites`:
+ * how many calls tr( and tags tr` it read (each gave a key or a problem; siteMismatches compares that
+ * number with a plain count of the text). -> { keys: [{ key, line }], problems: [string], sites }
  */
 export function scanSource(src, file = '<source>') {
   const keys = [];
   const problems = [];
   const lineAt = at => src.slice(0, at).split('\n').length;
+  const problem = (at, what) => problems.push(`${file}:${lineAt(at)}: ${what}`);
+  const parens = [];   // per open `(`: whether it follows if/while/for/with
+  let sites = 0;
   let i = 0;
 
-  // a quoted string starting at i -> its value; i moves past it
+  // a quoted string starting at i -> its value; i moves past it. A string ends at its line's end
+  // at the latest, so a misread quote cannot swallow the lines after it.
   const readString = () => {
     const q = src[i];
     let j = i + 1;
-    while (j < src.length && src[j] !== q) j += src[j] === '\\' ? 2 : 1;
+    while (j < src.length && src[j] !== q && src[j] !== '\n') j += src[j] === '\\' ? 2 : 1;
     const value = unescapeJs(src.slice(i + 1, j));
-    i = j + 1;
+    i = src[j] === q ? j + 1 : j;
     return value;
   };
+
+  if (/\bimport\s*\*\s*as\s+[\w$]+\s+from\s*['"][^'"]*i18n\.js['"]/.test(src)) {
+    problem(src.search(/\bimport\s*\*/), 'import tr by its name from i18n.js, not the whole module');
+  }
 
   // a template starting at i (the backtick) -> its cooked pieces and the source of each ${…};
   // the code inside each ${…} is scanned like the rest
@@ -96,27 +112,32 @@ export function scanSource(src, file = '<source>') {
     return { pieces, exprs };
   };
 
+  // a regex literal starting at i: true and i past it and its flags; false (i unchanged) when no
+  // closing / comes before the line ends, which means the / was a division after all
   const skipRegex = () => {
     let j = i + 1;
     let cls = false;
-    while (j < src.length && (src[j] !== '/' || cls) && src[j] !== '\n') {
-      if (src[j] === '\\') j++;
+    while (j < src.length && src[j] !== '\n' && (src[j] !== '/' || cls)) {
+      if (src[j] === '\\' && src[j + 1] !== '\n') j++;
       else if (src[j] === '[') cls = true;
       else if (src[j] === ']') cls = false;
       j++;
     }
+    if (src[j] !== '/') return false;
     i = j + 1;
-    while (/[a-z]/.test(src[i] ?? '')) i++;
+    while (/[dgimsuyv]/.test(src[i] ?? '')) i++;
+    return true;
   };
 
   const skipSpace = () => { while (i < src.length && /\s/.test(src[i])) i++; };
 
   // tr`…`: the key, with {0}, {1}… for the values; every ${…} has to be a simple expression
   const tagged = at => {
+    sites++;
     const { pieces, exprs } = readTemplate();
     exprs.forEach((e, n) => {
       if (/[`{}]/.test(e)) {
-        problems.push(`${file}:${lineAt(at)}: value ${n} of tr\`…\` is not a simple expression (no backtick, `
+        problem(at, `value ${n} of tr\`…\` is not a simple expression (no backtick, `
           + `{ or } inside \${…}; put it in a const first): \${${e}}`);
       }
     });
@@ -125,7 +146,9 @@ export function scanSource(src, file = '<source>') {
 
   // tr(…): the first argument has to be one literal, followed by , or )
   const call = at => {
+    sites++;
     i++; // (
+    parens.push(false);
     skipSpace();
     const q = src[i];
     let key = null;
@@ -139,7 +162,7 @@ export function scanSource(src, file = '<source>') {
       if (src[i] !== ',' && src[i] !== ')') key = null;
     }
     if (key === null) {
-      problems.push(`${file}:${lineAt(at)}: the first argument of tr( is not a literal`);
+      problem(at, 'the first argument of tr( is not a literal');
       return;
     }
     keys.push({ key, line: lineAt(at) });
@@ -158,26 +181,44 @@ export function scanSource(src, file = '<source>') {
       if (c === "'" || c === '"') { readString(); last = 'str'; word = ''; continue; }
       if (c === '`') { readTemplate(); last = 'str'; word = ''; continue; }
       if (c === '/') {
-        if (REGEX_AFTER.has(last) || REGEX_WORDS.has(word)) { skipRegex(); last = 're'; }
+        if ((REGEX_AFTER.has(last) || REGEX_WORDS.has(word)) && skipRegex()) last = 're';
         else { i++; last = '/'; }
         word = '';
         continue;
       }
+      // i++ and i-- end an operand: a / after them divides
+      if ((c === '+' || c === '-') && src[i + 1] === c) { i += 2; last = 'num'; word = ''; continue; }
       if (c === '.' && src.startsWith('...', i)) { i += 3; last = '...'; word = ''; continue; }
       if (/[A-Za-z_$]/.test(c)) {
         const at = i;
         while (i < src.length && /[\w$]/.test(src[i])) i++;
         const name = src.slice(at, i);
-        if (name === 'tr' && last !== '.' && word !== 'function') {
+        if ((name === 'import' || name === 'export') && /^\s*\{/.test(src.slice(i, i + 200))) {
+          // an import or export list names tr without using it; an alias would hide the calls
+          const close = src.indexOf('}', i);
+          const list = src.slice(i, close < 0 ? src.length : close);
+          if (name === 'import' && /\btr\s+as\b/.test(list)) problem(at, 'tr is imported under another name');
+          i = close < 0 ? src.length : close + 1;
+          last = 'word';
+          word = '';
+          continue;
+        }
+        if (name === 'tr' && last !== '.' && last !== '#') {
+          const declared = word === 'function';
           skipSpace();
-          if (src[i] === '`') { tagged(at); last = 'str'; word = ''; continue; }
-          if (src[i] === '(') { call(at); last = '('; word = ''; continue; }
+          if (!declared && src[i] === '`') { tagged(at); last = 'str'; word = ''; continue; }
+          if (!declared && src[i] === '(') { call(at); last = '('; word = ''; continue; }
+          problem(at, declared ? 'a function named tr hides the one from i18n.js'
+            : 'tr is used other than as a call tr(…) or a tag tr`…`');
+          if (declared && src[i] === '(') sites++;
         }
         last = 'word';
         word = name;
         continue;
       }
       if (/[0-9]/.test(c)) { while (i < src.length && /[\w.]/.test(src[i])) i++; last = 'num'; word = ''; continue; }
+      if (c === '(') { parens.push(STATEMENT_PARENS.has(word)); last = '('; word = ''; i++; continue; }
+      if (c === ')') { last = parens.pop() ? '' : ')'; word = ''; i++; continue; }
       if (c === '{') depth++;
       if (c === '}') {
         if (inner && depth === 0) { i++; return; }
@@ -190,7 +231,26 @@ export function scanSource(src, file = '<source>') {
   }
 
   code(false);
-  return { keys, problems };
+  return { keys, problems, sites };
+}
+
+/**
+ * A plain count, by regular expression over the raw text (comments and strings included), of the
+ * calls tr( and tags tr` that are not preceded by a letter, a digit, _, $, . or #. It does not
+ * depend on the tokenizer, so it catches the tokenizer misreading a file.
+ */
+export const rawSites = src => (src.match(/(?<![\w$.#])tr[(`]/g) ?? []).length;
+
+/** Every file under js/ where the scanner's count of calls and tags differs from the plain count:
+ *  "file: the scanner read N, the text holds M". A tr( in a comment or a string is reworded. */
+export function siteMismatches(root = ROOT) {
+  return jsFiles(root).flatMap(f => {
+    const src = readFileSync(f, 'utf8');
+    const read = scanSource(src).sites;
+    const held = rawSites(src);
+    const name = relative(root, f).split('\\').join('/');
+    return read === held ? [] : [`${name}: the scanner read ${read} calls and tags, the text holds ${held}`];
+  });
 }
 
 /** Every .js file under js/, in path order. */
@@ -217,12 +277,15 @@ const decode = s => s.replace(/&(#x[0-9a-fA-F]+|#\d+|[a-zA-Z]+);/g, (whole, e) =
   return ENTITIES[e] ?? whole;
 });
 const ATTRIBUTES = ['title', 'aria-label', 'placeholder', 'alt'];
+// elements with no end tag: they open no depth inside a translate="no" element
+const VOID = /^<(area|base|br|col|embed|hr|img|input|link|meta|source|track|wbr)\b/i;
 
 /**
  * The texts of one page that translatePage would have to translate, in page order: <title>, the
  * description, then every text node and every title/aria-label/placeholder/alt under <body>,
  * trimmed, with the page's <h1> text replaced by {0} (the <h1> itself is a key unless it is in
- * `keep`), and without the texts in `keep`.
+ * `keep`), and without the texts in `keep` or inside an element marked translate="no" (that
+ * element's own attributes included).
  */
 export function pageTexts(html, keep = new Set(KEEP)) {
   const out = [];
@@ -244,8 +307,21 @@ export function pageTexts(html, keep = new Set(KEEP)) {
   const body = html.slice(start, end < 0 ? html.length : end)
     .replace(/<(script|style)\b[\s\S]*?<\/\1>/g, '')
     .replace(/<!--[\s\S]*?-->/g, '');
+  let kept = 0;   // > 0 inside an element marked translate="no": its depth there
   for (const [token] of body.slice(body.indexOf('>') + 1).matchAll(/<[^>]*>|[^<]+/g)) {
-    if (token[0] !== '<') { add(token); continue; }
+    if (token[0] !== '<') { if (!kept) add(token); continue; }
+    const closing = token[1] === '/';
+    const empty = VOID.test(token) || /\/>$/.test(token);
+    if (kept) {
+      if (closing) kept--;
+      else if (!empty) kept++;
+      continue;
+    }
+    if (closing || token[1] === '!') continue;
+    if (/\stranslate="no"/.test(token)) {
+      if (!empty) kept = 1;
+      continue;
+    }
     for (const name of ATTRIBUTES) {
       const m = token.match(new RegExp(`\\s${name}="([^"]*)"`));
       if (m) add(m[1]);
@@ -312,6 +388,25 @@ export function checkEntries(entries, used) {
   };
 }
 
+/**
+ * The keys a language file's text holds more than once, each with every value it has there, in
+ * order: [{ key, values }]. JSON.parse keeps only the last one, so this reads the lines themselves.
+ */
+export function duplicateKeys(text) {
+  const seen = new Map();
+  for (const line of text.split('\n')) {
+    const m = line.match(/^\s*("(?:[^"\\]|\\.)*")\s*:\s*("(?:[^"\\]|\\.)*")\s*,?\s*$/);
+    if (!m) continue;
+    const key = JSON.parse(m[1]);
+    if (!seen.has(key)) seen.set(key, []);
+    seen.get(key).push(JSON.parse(m[2]));
+  }
+  return [...seen].filter(([, values]) => values.length > 1).map(([key, values]) => ({ key, values }));
+}
+
+/** One pair as it stands in a language file, for messages: "key": "value". */
+const pair = (key, value) => `${JSON.stringify(key)}: ${JSON.stringify(value)}`;
+
 /** A language file's text: `used` in order, the translations in `entries` kept, missing ones
  *  empty. UTF-8 as itself (no \u escapes), LF, 2-space indent, final newline. */
 export function formatEntries(entries, used) {
@@ -319,27 +414,35 @@ export function formatEntries(entries, used) {
   return JSON.stringify(out, null, 2) + '\n';
 }
 
-function main(argv) {
+/** What `node tools/langKeys.mjs [--write]` does, for the site at `root`, its lines through `log`.
+ *  -> the exit code: 1 when something was reported and nothing was written */
+export function main(argv, root = ROOT, log = console.log) {
   const write = argv.includes('--write');
-  const used = usedKeys();
+  const used = usedKeys(root);
   let bad = 0;
-  for (const p of sourceProblems()) { console.log(p); bad++; }
-  for (const file of langFiles()) {
-    const name = relative(ROOT, file).split('\\').join('/');
+  for (const p of [...sourceProblems(root), ...siteMismatches(root)]) { log(p); bad++; }
+  for (const file of langFiles(root)) {
+    const name = relative(root, file).split('\\').join('/');
     const text = readFileSync(file, 'utf8');
     const entries = JSON.parse(text);
     const r = checkEntries(entries, used);
-    console.log(`${name}: ${Object.keys(entries).length} keys, ${r.missing.length} missing, `
-      + `${r.unused.length} unused, ${r.empty.length} empty`);
-    for (const k of r.missing) console.log(`  missing: ${k}`);
-    for (const k of r.unused) console.log(`  unused:  ${k}`);
-    for (const k of r.empty) console.log(`  empty:   ${k}`);
-    bad += r.missing.length + r.unused.length + r.empty.length;
+    const twice = duplicateKeys(text);
+    log(`${name}: ${Object.keys(entries).length} keys, ${r.missing.length} missing, `
+      + `${r.unused.length} unused, ${r.empty.length} empty, ${twice.length} written twice`);
+    for (const k of r.missing) log(`  missing: ${k}`);
+    // the whole pair, so a translation whose English changed can be copied back by hand
+    for (const k of r.unused) log(`  ${write ? 'dropped' : 'unused'}: ${pair(k, entries[k])}`);
+    for (const k of r.empty) log(`  empty:   ${k}`);
+    // JSON keeps only the last of a key written twice: every one is shown, the last one is kept
+    for (const { key, values } of twice) {
+      for (const v of values) log(`  twice:   ${pair(key, v)}`);
+    }
+    bad += r.missing.length + r.unused.length + r.empty.length + twice.length;
     if (write) {
       const next = formatEntries(entries, used);
       if (next !== text) {
         writeFileSync(file, next, 'utf8');
-        console.log(`  written: ${name}`);
+        log(`  written: ${name}`);
       }
     }
   }

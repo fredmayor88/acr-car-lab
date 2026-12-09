@@ -2,7 +2,7 @@
 // and re-renders everything on any state change. All arithmetic lives in the modules;
 // this file only moves state around.
 
-import './i18n.js'; // first: the language is in force before any other module runs
+import './i18n.js'; // first: the language is in force before any module that imports it runs
 import { REV_FLOOR, SET_COLOURS, SET_COLOURS_DARK, SURFACES, finalDriveCombos, hasRatioSettings,
   primaryIndex, withRevLimit } from './gearing.js';
 import { REV_LIMIT_MAX, REV_LIMIT_MIN, applyRevLimit, floorFocusAfterStep, parseCeil, parseFloor,

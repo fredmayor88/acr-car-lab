@@ -252,6 +252,8 @@ site-footer{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;flex-bas
 .langs button:hover,.langs button:focus-visible{opacity:1}
 .langs button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .langs button[aria-pressed="true"]{opacity:1;box-shadow:0 0 0 2px var(--accent);cursor:default}
+/* forced colours drop the shadow: the language in force keeps a ring as an outline */
+@media (forced-colors:active){.langs button[aria-pressed="true"]{outline:2px solid CanvasText;outline-offset:1px}}
 /* 20 x 14 px inside a 1 px border, so a white field shows on the light theme */
 .langs .flag{display:block;box-sizing:content-box;width:20px;height:14px;border:1px solid var(--line)}
 .promo a{color:var(--link-text);text-decoration:underline;text-decoration-color:var(--link-line);

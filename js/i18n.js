@@ -1,15 +1,18 @@
 // Languages. Every text a visitor reads is written in English where it is used and wrapped in
-// tr(); that English is the key into lang/<code>.json, one flat file per language (English text ->
+// tr; that English is the key into lang/<code>.json, one flat file per language (English text ->
 // translation), so there is no English file and no invented key names. tools/langKeys.mjs lists
-// every key the site uses and checks each file against it (test/i18n.test.js runs it).
+// every key the site uses and checks each file against it (test/i18n.test.js runs it). It also
+// counts the calls by plain text, so in js/ the name tr followed by a bracket or a backtick is
+// only ever written as a real call or tag, never in a comment or a string.
 //
 // The language is decided once per page load and never changes while the page is open: the
 // switcher in the footer stores the choice and reloads. Before first paint, the inline script in
 // each page's head (tools/car-lab/layout.py, LANG_HEAD) works out the language the same way
 // pickLang does and, when it is not English, marks <html data-lang> and app.css hides the body.
 // This module, which every entry module imports first, loads the language's file with a
-// top-level await (so every importer can call tr at its own top level), translates the texts that
-// are already in the page's HTML (translatePage), then marks <html data-lang-ready> to show it.
+// top-level await (so every module that imports it can call tr at its own top level: such a module
+// runs only once this one has finished), translates the texts that are already in the page's HTML
+// (translatePage), then marks <html data-lang-ready> to show it (boot).
 // In Node (the tests) there is no document: the language is English and tr gives back its key.
 
 const SVG_GB = '<clipPath id="flag-gb-red"><path d="M30,15h30v15zv15h-30zh-30v-15zv-15h30z"/></clipPath>'
@@ -69,21 +72,23 @@ const fill = (text, values) =>
   text.replace(/\{(\d+)\}/g, (whole, n) => (Number(n) < values.length ? String(values[n]) : whole));
 
 /**
- * The text in the language in force, or the English when the table has none. Both a function and
- * a template tag:
- *   tr('Loading…')
- *   tr`Length ${km} km`        looked up under 'Length {0} km', then the value put in
- *   tr('Length {0} km', km)    the same thing
+ * tr: the text in the language in force, or the English when the table has none. Both a function
+ * and a template tag:
+ *   called with 'Loading…'               the translation of 'Loading…'
+ *   as a tag on `Length ${km} km`        looked up under 'Length {0} km', then the value put in
+ *   called with 'Length {0} km', km      the same thing
  * The first argument is always a literal and every `${…}` a simple expression (see the README's
- * Languages section): tools/langKeys.mjs reads the keys straight from the source.
+ * Languages section): tools/langKeys.mjs reads the keys straight from the source. Exported as tr;
+ * written here as `translate` so that this file holds no call the key count would have to explain.
  */
-export function tr(text, ...values) {
+function translate(text, ...values) {
   const key = Array.isArray(text) && Array.isArray(text.raw)
     ? text.reduce((all, piece, i) => (i ? `${all}{${i - 1}}${piece}` : piece), '')
     : String(text);
   const out = lookup(key) ?? key;
   return values.length ? fill(out, values) : out;
 }
+export { translate as tr };
 
 /**
  * A text with one marked part, split around it: 'If this tool helps you, <a>subscribing to my
@@ -124,8 +129,9 @@ function translateText(text, h1) {
 /**
  * Translates what the page's HTML already holds, for a language that is not English: every text
  * node under <body> whose trimmed text is a key, the attributes in PAGE_ATTRIBUTES, <title> and
- * <meta name="description">; sets <html lang>. Texts built by JavaScript are not its job: they go
- * through tr where they are written.
+ * <meta name="description">; sets <html lang>. An element marked translate="no" is left as it is,
+ * with its attributes and everything inside it: a name written in the HTML carries that mark. Texts
+ * built by JavaScript are not its job: they go through tr where they are written.
  */
 export function translatePage(doc) {
   if (!table || !doc) return;
@@ -146,7 +152,8 @@ export function translatePage(doc) {
       if (child.nodeType === 3) {
         const got = translateText(child.nodeValue, h1);
         if (got !== null) child.nodeValue = got;
-      } else if (child.nodeType === 1 && !SKIP.has(child.nodeName)) {
+      } else if (child.nodeType === 1 && !SKIP.has(child.nodeName)
+        && child.getAttribute('translate') !== 'no') {
         for (const name of PAGE_ATTRIBUTES) {
           const value = child.getAttribute(name);
           const got = value ? translateText(value, h1) : null;
@@ -169,9 +176,9 @@ export function setLang(code) {
   try {
     localStorage.setItem(STORAGE_KEY, code);
   } catch {
-    const url = new URL(location.href);
-    url.searchParams.set('lang', code);
-    location.assign(url.href);
+    // built by hand, not with URLSearchParams, so the other parameters keep their exact bytes
+    const rest = withoutLang(location.search);
+    location.assign(`${location.pathname}${rest}${rest ? '&' : '?'}lang=${code}${location.hash}`);
     return;
   }
   location.reload();
@@ -184,53 +191,99 @@ export function _useTable(code, entries) {
   tableLang = entries ? code : 'en';
 }
 
+/** How long the language file may take before the page gives up and stays in English. */
+export const LOAD_TIMEOUT = 4000;
+
 /**
  * The language of this page load. The head script's <html data-lang> when it set one (the two
  * agree: same inputs, same rule); otherwise pickLang. A `?lang=` in the address is stored when it
  * names a language, and taken out of the address bar, every other parameter and the hash kept.
  */
-function pageLang() {
-  const query = new URLSearchParams(location.search).get('lang');
+function pageLang({ document: doc, location: loc, history: hist, storage, navigator: nav }) {
+  const query = new URLSearchParams(loc.search).get('lang');
   let stored = null;
   try {
-    stored = localStorage.getItem(STORAGE_KEY);
+    stored = storage.getItem(STORAGE_KEY);
   } catch {
     // storage blocked: the browser's languages decide
   }
   if (query !== null) {
     if (known(base(query))) {
-      try { localStorage.setItem(STORAGE_KEY, base(query)); } catch { /* blocked: this page only */ }
+      try { storage.setItem(STORAGE_KEY, base(query)); } catch { /* blocked: this page only */ }
     }
-    history.replaceState(history.state, '', location.pathname + withoutLang(location.search) + location.hash);
+    try {
+      hist.replaceState(hist.state, '', loc.pathname + withoutLang(loc.search) + loc.hash);
+    } catch {
+      // the address keeps its ?lang=; the page is shown all the same
+    }
   }
-  const marked = document.documentElement?.dataset?.lang;
-  return known(marked) ? marked : pickLang({ query, stored, browser: navigator.languages });
+  const marked = doc.documentElement.getAttribute('data-lang');
+  return known(marked) ? marked : pickLang({ query, stored, browser: nav?.languages });
 }
 
-async function loadTable(code) {
-  try {
-    const res = await fetch(new URL(`../lang/${code}.json`, import.meta.url));
+/** The language's table, or null (one console.warn) when it fails or takes longer than `timeout`. */
+async function loadTable(code, get, timeout) {
+  let timer;
+  const late = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`no answer in ${timeout} ms`)), timeout);
+  });
+  const load = (async () => {
+    const signal = typeof globalThis.AbortSignal?.timeout === 'function' ? AbortSignal.timeout(timeout) : undefined;
+    const res = await get(new URL(`../lang/${code}.json`, import.meta.url), { signal });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return await res.json();
+    return res.json();
+  })();
+  try {
+    // race handles both: a load that fails after the time limit won is not reported again
+    return await Promise.race([load, late]);
   } catch (e) {
     console.warn(`lang/${code}.json did not load, so the page stays in English:`, e);
     return null;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
-const inPage = typeof document !== 'undefined' && typeof location !== 'undefined';
-let wanted = 'en';
-if (inPage) {
-  try { wanted = pageLang(); } catch { wanted = 'en'; }
+/**
+ * What runs once when a page loads (the browser's own objects are passed in, so tests can give
+ * small fakes): works out the language, cleans a `?lang=` out of the address, loads the language's
+ * file (for English, nothing), puts its table in force, translates the page and sets <html lang>.
+ * Whatever happens, a page that the head script marked with data-lang gets data-lang-ready, so it
+ * never stays hidden. Never throws. -> the language in force ('en' when the file failed)
+ */
+export async function boot({ document: doc, location: loc, history: hist, storage, navigator: nav,
+  fetch: get, timeout = LOAD_TIMEOUT }) {
+  const root = doc.documentElement;
+  let wanted = 'en';
+  let loaded = null;
+  try {
+    wanted = pageLang({ document: doc, location: loc, history: hist, storage, navigator: nav });
+    if (wanted !== 'en') loaded = await loadTable(wanted, get, timeout);
+    if (loaded) {
+      _useTable(wanted, loaded);
+      translatePage(doc);
+    }
+    if (wanted !== 'en') root.lang = loaded ? wanted : 'en';
+  } catch (e) {
+    console.warn('The page language could not be set up, so the page stays in English:', e);
+    loaded = null;
+    _useTable(null);
+    root.lang = 'en';
+  } finally {
+    if (wanted !== 'en' || root.getAttribute('data-lang') !== null) root.setAttribute('data-lang-ready', '');
+  }
+  return loaded ? wanted : 'en';
 }
-const loaded = wanted === 'en' ? null : await loadTable(wanted);
-if (loaded) _useTable(wanted, loaded);
+
+/** The browser's localStorage, or null where reading it throws (blocked storage). */
+const pageStorage = () => {
+  try { return globalThis.localStorage ?? null; } catch { return null; }
+};
+
+const inPage = typeof document !== 'undefined' && typeof location !== 'undefined';
 
 /** The language in force, fixed for the life of the page: 'en' in Node and when the file failed. */
-export const lang = loaded ? wanted : 'en';
-
-if (inPage && wanted !== 'en') {
-  translatePage(document);
-  document.documentElement.lang = lang;
-  document.documentElement.setAttribute('data-lang-ready', '');
-}
+export const lang = inPage
+  ? await boot({ document, location, history, storage: pageStorage(), navigator,
+    fetch: (...args) => fetch(...args) })
+  : 'en';

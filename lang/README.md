@@ -19,5 +19,5 @@ Every line is one pair: the English text on the left, the translation on the rig
   settings and of its default setups (players see them in English in the game); units such as
   `km/h`, `rpm`, `Nm`, `hp`, `kg`, `mm` and `°`; `ACR Car Lab`, `Assetto Corsa Rally` and
   `YouTube`; file names and file formats.
-- Keep the quotation marks and the comma at the end of each line. A `"` inside a translation is
-  written `\"`.
+- Keep the quotation marks, and the comma at the end of every line but the last one. A `"`
+  inside a translation is written `\"`.
