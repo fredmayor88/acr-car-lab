@@ -220,28 +220,26 @@ test('the page hands over the ground height of a loaded wheel and none for a whe
 });
 
 test('steer 0.3 rad on the front left turns that wheel\'s forward by 0.3 about the steering axis and leaves the other three alone; the steering rod ends on the turned hub point', () => {
-  for (const k of [1, 10]) { // "Angles ×10" never scales the steering
-    const before = buildScene({ ...scene, pose: IDENTITY }, k);
-    const after = buildScene({ ...scene, pose: IDENTITY, steer: { front: { 1: 0.3, [-1]: 0 } } }, k);
-    const w0 = wheels(before), w1 = wheels(after);
-    const axis = steeringAxis(scene, 1);
-    const R = rotation(axis.n.map(x => x * 0.3));
-    near(w1[0].fwd, mul(R, w0[0].fwd), 1e-9, `k ${k}: forward`);
-    near(w1[0].up, mul(R, w0[0].up), 1e-9, `k ${k}: up`);
-    near(w1[0].centre, turnAbout(axis, 0.3, w0[0].centre), 1e-9, `k ${k}: centre`);
-    // positive turns the front of the wheel to the car's left (+x)
-    assert.ok(w1[0].fwd[0] - w0[0].fwd[0] > 0.25, `k ${k}: to the left`);
-    for (const w of [1, 2, 3]) samePoints(w1[w].segs, w0[w].segs, 0, `k ${k}: wheel ${w}`);
-    // the steering rod: its body end stays, its hub end is turned with the hub. The rods in order:
-    // front left, front right, and the rear's toe rods
-    const rod = list => list.filter(s => s.kind === 'link' && s.width === 1.4);
-    const [r0, r1] = [rod(before), rod(after)];
-    assert.equal(r1.length, 4);
-    near(r1[0].a, r0[0].a, 0, 'rod body end');
-    near(r1[0].b, turnAbout(axis, 0.3, r0[0].b), 1e-9, 'rod hub end');
-    assert.ok(Math.hypot(...sub(r1[0].b, r0[0].b)) > 0.01);
-    samePoints(r1.slice(1), r0.slice(1), 0, 'the other rods');
-  }
+  const before = buildScene({ ...scene, pose: IDENTITY });
+  const after = buildScene({ ...scene, pose: IDENTITY, steer: { front: { 1: 0.3, [-1]: 0 } } });
+  const w0 = wheels(before), w1 = wheels(after);
+  const axis = steeringAxis(scene, 1);
+  const R = rotation(axis.n.map(x => x * 0.3));
+  near(w1[0].fwd, mul(R, w0[0].fwd), 1e-9, 'forward');
+  near(w1[0].up, mul(R, w0[0].up), 1e-9, 'up');
+  near(w1[0].centre, turnAbout(axis, 0.3, w0[0].centre), 1e-9, 'centre');
+  // positive turns the front of the wheel to the car's left (+x)
+  assert.ok(w1[0].fwd[0] - w0[0].fwd[0] > 0.25, 'to the left');
+  for (const w of [1, 2, 3]) samePoints(w1[w].segs, w0[w].segs, 0, `wheel ${w}`);
+  // the steering rod: its body end stays, its hub end is turned with the hub. The rods in order:
+  // front left, front right, and the rear's toe rods
+  const rod = list => list.filter(s => s.kind === 'link' && s.width === 1.4);
+  const [r0, r1] = [rod(before), rod(after)];
+  assert.equal(r1.length, 4);
+  near(r1[0].a, r0[0].a, 0, 'rod body end');
+  near(r1[0].b, turnAbout(axis, 0.3, r0[0].b), 1e-9, 'rod hub end');
+  assert.ok(Math.hypot(...sub(r1[0].b, r0[0].b)) > 0.01);
+  samePoints(r1.slice(1), r0.slice(1), 0, 'the other rods');
 });
 
 test('steer on the front right also turns its front to the car\'s left', () => {
@@ -306,23 +304,21 @@ test('the direction of travel: an arrow on the ground from the middle of the car
   const c = Math.cos(0.2), s = Math.sin(0.2);
   const pose = { R: [[c, s, 0], [-s, c, 0], [0, 0, 1]], t: [0.1, 0.2, 0.3] };
   const close = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol, `${what}: ${a} vs ${b}`);
-  for (const k of [1, 10]) { // "Angles ×10" leaves it alone
-    const arrow = buildScene({ ...scene, pose, travel: { dir } }, k).filter(x => x.kind === 'travel');
-    assert.equal(arrow.length, 3, 'a shaft and two strokes');
-    for (const x of arrow) { assert.equal(x.width, 2); assert.equal(x.a[1], 0); assert.equal(x.b[1], 0); }
-    const tip = dir.map(v => 1.5 * v);
-    near(arrow[0].a, [0, 0, 0], 1e-12, 'shaft from the origin, not moved by the pose');
-    near(arrow[0].b, tip, 1e-12, 'shaft 1.5 m along dir');
-    const side = [];
-    for (const head of arrow.slice(1)) {
-      near(head.a, tip, 1e-12, 'stroke from the tip');
-      const d = [0, 1, 2].map(q => head.b[q] - head.a[q]);
-      close(Math.hypot(...d), 0.25, 1e-12, 'stroke 0.25 m');
-      close(Math.acos(-(d[0] * dir[0] + d[2] * dir[2]) / 0.25) * 180 / Math.PI, 25, 1e-9, 'stroke 25 degrees off the shaft');
-      side.push(Math.sign(d[0] * dir[2] - d[2] * dir[0]));
-    }
-    assert.deepEqual(side.sort(), [-1, 1], 'one stroke each side');
+  const arrow = buildScene({ ...scene, pose, travel: { dir } }).filter(x => x.kind === 'travel');
+  assert.equal(arrow.length, 3, 'a shaft and two strokes');
+  for (const x of arrow) { assert.equal(x.width, 2); assert.equal(x.a[1], 0); assert.equal(x.b[1], 0); }
+  const tip = dir.map(v => 1.5 * v);
+  near(arrow[0].a, [0, 0, 0], 1e-12, 'shaft from the origin, not moved by the pose');
+  near(arrow[0].b, tip, 1e-12, 'shaft 1.5 m along dir');
+  const side = [];
+  for (const head of arrow.slice(1)) {
+    near(head.a, tip, 1e-12, 'stroke from the tip');
+    const d = [0, 1, 2].map(q => head.b[q] - head.a[q]);
+    close(Math.hypot(...d), 0.25, 1e-12, 'stroke 0.25 m');
+    close(Math.acos(-(d[0] * dir[0] + d[2] * dir[2]) / 0.25) * 180 / Math.PI, 25, 1e-9, 'stroke 25 degrees off the shaft');
+    side.push(Math.sign(d[0] * dir[2] - d[2] * dir[0]));
   }
+  assert.deepEqual(side.sort(), [-1, 1], 'one stroke each side');
   // none without it, with null, or without a pose
   assert.equal(buildScene({ ...scene, pose }).filter(x => x.kind === 'travel').length, 0);
   assert.equal(buildScene({ ...scene, pose, travel: null }).filter(x => x.kind === 'travel').length, 0);
@@ -380,7 +376,7 @@ test('ground lines coloured by kind: 0 as before, 1 in the air, 2 on the bump st
 
 test('the g arrow: flat on the ground from the middle of the car, 1.5 m per g, with a pose and a usable value only', () => {
   const pose = { R: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], t: [0.1, 0.2, 0.3] };
-  const arrow = (accel, k = 1, sc = { ...scene, pose }) => buildScene({ ...sc, accel }, k).filter(x => x.kind === 'accel');
+  const arrow = (accel, sc = { ...scene, pose }) => buildScene({ ...sc, accel }).filter(x => x.kind === 'accel');
   const close = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol, `${what}: ${a} vs ${b}`);
   // braking at 0.6 g: the shaft runs back, 0.9 m
   let a = arrow({ lat: 0, long: -0.6 });
@@ -407,9 +403,7 @@ test('the g arrow: flat on the ground from the middle of the car, 1.5 m per g, w
   assert.equal(arrow(null).length, 0);
   assert.equal(arrow({ lat: NaN, long: 0.5 }).length, 0);
   assert.equal(arrow({ lat: 0, long: Infinity }).length, 0);
-  assert.equal(arrow({ lat: 0, long: -0.6 }, 1, scene).length, 0, 'no pose');
-  // Angles x10 leaves it alone
-  assert.deepEqual(arrow({ lat: 0.2, long: -0.6 }, 10), arrow({ lat: 0.2, long: -0.6 }, 1));
+  assert.equal(arrow({ lat: 0, long: -0.6 }, scene).length, 0, 'no pose');
   // drawn in --fg-strong, documented with the travel arrow
   const src = readFileSync(new URL('../js/setups/view3d.js', import.meta.url), 'utf8');
   assert.match(src, /accel: col\('--gforce'\)/);
@@ -1049,5 +1043,21 @@ test('drive round 94: the view strokes the outer lines in the ground\'s colour a
     assert.match(src, /colours\.groundside = colours\.ground;/);
   } finally {
     if (hadStyle) globalThis.getComputedStyle = style; else delete globalThis.getComputedStyle;
+  }
+});
+
+test('drive round 97: Angles ×10 is gone: toe and camber are drawn at their real size, and buildScene takes the scene only', () => {
+  const angles = (toeOut, camber) => ({ 1: { toeOut, camber }, [-1]: { toeOut, camber } });
+  const at = a => ({ ...scene, pose: IDENTITY, axles: { ...scene.axles, front: { ...scene.axles.front, angles: a } } });
+  const deg = (a, b) => Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]))) * 180 / Math.PI;
+  const [w0] = wheels(buildScene(at(angles(0, 0))));
+  const [wc] = wheels(buildScene(at(angles(0, 2))));
+  const [wt] = wheels(buildScene(at(angles(1, 0))));
+  assert.ok(Math.abs(deg(wc.up, w0.up) - 2) < 1e-6, `camber 2 degrees: ${deg(wc.up, w0.up)}`);
+  assert.ok(Math.abs(deg(wt.fwd, w0.fwd) - 1) < 1e-6, `toe 1 degree: ${deg(wt.fwd, w0.fwd)}`);
+  assert.equal(buildScene.length, 1, 'one parameter');
+  for (const f of ['js/setups/view3d.js', 'js/setups/page.js']) {
+    const src = readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+    assert.ok(!/exaggerat|id: 'exag'|Angles ×10/.test(src), f);
   }
 });

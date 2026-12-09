@@ -70,7 +70,6 @@ export class View3D {
     this.ctx = canvas.getContext('2d');
     this.cam = { ...VIEWS.three, dist: DIST };
     this.scene = null;
-    this.exaggerate = 1;
     this.showTyres = true; // false: the tyres are left out (rims, discs and the rest stay)
     this.showBoxes = false; // true: the game's collision boxes are drawn
     this.showParts = true; // false: the fuel tank, the engine and the gearbox are left out (boxes and pictograms; the crew stays)
@@ -221,7 +220,7 @@ export class View3D {
     colours.spoke = colours.chassis; // the spokes are drawn like the rim circle
     colours.groundside = colours.ground; // the ground beside the tracks, fainter (KIND_ALPHA)
     if (!this.scene) return;
-    const segs = buildScene(this.scene, this.exaggerate);
+    const segs = buildScene(this.scene);
     const lines = [];
     for (const s of segs) {
       if (s.kind === 'tyre' && !this.showTyres) continue;
@@ -690,13 +689,12 @@ export function layout(scene) {
  *                without one (null or missing: in the air) keeps its round tyre. Without a pose it
  *                is not used.
  *   scene.steer  { front: { 1: rad, [-1]: rad } }: each front hub, and everything on it, turned about
- *                its steering axis (SteerRefBottom to SteerRefUpper), positive to the left. Never
- *                scaled by k.
+ *                its steering axis (SteerRefBottom to SteerRefUpper), positive to the left.
  *   scene.spin   { front: { 1: rad, [-1]: rad }, rear: { 1: rad, [-1]: rad } }: how far each wheel has turned
  *                (the shape of scene.under). A wheel with a finite value gets five spokes from the centre of
  *                its rim circle (the first at that angle from straight up, its top towards the front) and
  *                its tread lines turned about its axle by it; one without is drawn as without a spin.
- *                Not flattened at the ground, not scaled by k.
+ *                Not flattened at the ground.
  *   scene.ground { lines: [left, right], cross: [[a, b], ...], kinds }: one polyline per side of the
  *                car and the cross lines between them, in the level frame, drawn as they are (the pose
  *                does not move them). kinds (optional): per line one value per point, 0 plain, 1 a
@@ -716,18 +714,18 @@ export function layout(scene) {
  *                car's left, long positive accelerating): an arrow flat on the ground from the frame's
  *                origin, 1.5 m per g (x to the left, z forward), with a two-stroke head, `--gforce` coloured and
  *                2 wide, its size written beyond the tip (accelLabel); none under 0.05 g
- *                or for values that are not numbers. Not moved by the pose nor scaled by k.
+ *                or for values that are not numbers. Not moved by the pose.
  *   scene.travel { dir: [x, 0, z], angle } | null: with a pose, the car's direction of travel (a level unit
  *                vector in the level frame): an arrow flat on the ground (y = 0) from the frame's
- *                origin, 1.5 m long, with a two-stroke head. The pose does not move it, k does not
- *                scale it. Without a pose it is not used. angle (degrees, optional): the slide angle, drawn as
- *                a label beyond the tip (travelLabel).
+ *                origin, 1.5 m long, with a two-stroke head. The pose does not move it. Without a pose it is
+ *                not used. angle (degrees, optional): the slide angle, drawn as a label beyond the tip
+ *                (travelLabel).
  *   scene.pedals { gas, brake } | null: with a pose, the throttle and brake pedals (0 to 1): two upright bars
  *                drawn in screen space by the view, after everything else, to the right of the car as drawn, at
  *                its middle height (pedalBars, from the projected corners of pedalCorners' box around the car).
  *                No segment of their own.
  */
-export function buildScene(scene, k = 1) {
+export function buildScene(scene) {
   const { car, axles, pose } = scene;
   const L = layout(scene);
   const segs = [];
@@ -814,10 +812,10 @@ export function buildScene(scene, k = 1) {
       for (const j of susp.Joints) {
         if ((j.Body_2 || 'hub') === 'hub' && j.Type !== 2 && j.Type !== 3) segs.push({ a: centre, b: at('hub', j.Attachment_Outside), kind: 'chassis', width: 1.2 });
       }
-      // wheel frame: spin axis and the wheel plane, from toe and camber (exaggerated by k)
+      // wheel frame: spin axis and the wheel plane, from toe and camber
       const ang = ax.angles?.[side] ?? { toeOut: ax.m.toeOut, camber: ax.m.camber };
-      const toeOut = ang.toeOut * Math.PI / 180 * k;
-      const camber = ang.camber * Math.PI / 180 * k;
+      const toeOut = ang.toeOut * Math.PI / 180;
+      const camber = ang.camber * Math.PI / 180;
       // in the suspension frame: axis points inboard (+x); toe-out turns the front outboard
       let axis = [1, 0, 0], fwd = [0, 0, 1], up = [0, 1, 0];
       // toe-out turns the front of the wheel outboard: towards -x in this frame
@@ -1008,7 +1006,7 @@ const PEDAL_W = 9, PEDAL_H = 46, PEDAL_GAP = 4; // CSS px: each bar's width and 
 const PEDAL_GROUND_ALPHA = 0.75; // the faint fill of the ground's colour inside a bar
 
 /** The eight corners of a box around the car in the level frame (the frame of the travel and g arrows: the pose
- *  does not move it, k does not scale it): x plus and minus the wider axle's half track + 0.2 m, y 0 and 1.2 m,
+ *  does not move it): x plus and minus the wider axle's half track + 0.2 m, y 0 and 1.2 m,
  *  z the front axle's z + 0.35 m and the rear axle's z - 0.35 m (layout's axles, as buildScene places them).
  *  The pedal bars stand to the right of it as drawn (pedalBars). null without a pose or pedals. -> [[x, y, z] x 8] */
 export function pedalCorners(scene) {

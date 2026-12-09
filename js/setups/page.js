@@ -3403,7 +3403,6 @@ function layout() {
                     { three: '3D', front: tr('Front'), side: tr('Side'), top: tr('Top') }[v]))),
                 // the view's checkboxes, in a row of their own under the buttons
                 h('div', { class: 'viewrow' },
-                  h('label', { class: 'exag' }, h('input', { type: 'checkbox', id: 'exag', onchange: e => { view.exaggerate = e.target.checked ? 10 : 1; view.draw(); } }), tr('Angles ×10')),
                   h('label', { class: 'exag', title: tr('Keep the 3D view at the top of the window while the page scrolls') },
                     h('input', { type: 'checkbox', id: 'float', checked: true,
                       onchange: e => setFloat(e.target.checked) }), tr('Float')),
