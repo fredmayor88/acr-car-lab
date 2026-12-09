@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative, sep } from 'node:path';
-import { LANGS, LOAD_TIMEOUT, STORAGE_KEY, _useTable, boot, isWide, lang, parts, pickLang, sentences, setLang, tr,
-  translatePage, withoutLang } from '../js/i18n.js';
+import { LANGS, LOAD_TIMEOUT, STORAGE_KEY, _useTable, boot, dateLocale, isWide, lang, parts, pickLang, sentences,
+  setLang, tr, translatePage, withNodes, withoutLang } from '../js/i18n.js';
 import { buildLangSwitcher } from '../js/sitefooter.js';
 import { KEEP, ROOT, checkEntries, duplicateKeys, formatEntries, jsFiles, langFiles, main, pageTexts,
   rawSites, scanSource, siteMismatches, sourceProblems, usedKeys } from '../tools/langKeys.mjs';
@@ -103,6 +103,32 @@ test('parts: the text around the marked words, and one piece with no markers', w
   assert.deepEqual(parts('No link here.'), ['No link here.']);
   assert.deepEqual(parts('<a>All</a>'), ['', 'All', '']);
 }));
+
+test('withNodes: each value where its number is, strings joined to the text, elements as they are', withTable(() => {
+  const b = { tag: 'b' }, code = { tag: 'code' };
+  assert.deepEqual(withNodes('Open {0} in {1}.', b, code), ['Open ', b, ' in ', code, '.']);
+  // the translation moves the elements: the second one comes first
+  assert.deepEqual(withNodes(tr('{0} of {1}'), b, code), [code, ' HAS ', b]);
+  // a string or a number joins the text around it; empty pieces are left out
+  assert.deepEqual(withNodes(tr('Length {0} km'), 12), ['KM 12 LONG']);
+  assert.deepEqual(withNodes('{0}: open {1}', 'Car', b), ['Car: open ', b]);
+  assert.deepEqual(withNodes('{0}{1}', b, ''), [b]);
+  assert.deepEqual(withNodes('No values here.'), ['No values here.']);
+  // a value missing: its number stays as written; a value is never read as a number itself
+  assert.deepEqual(withNodes('{0} and {1}', b), [b, ' and {1}']);
+  assert.deepEqual(withNodes('{0} {1}', '{1}', b), ['{1} ', b]);
+}));
+
+test('dateLocale: undefined in English (the browser\'s own), the language in force otherwise', () => {
+  assert.equal(dateLocale(), undefined);
+  _useTable('ja', {});
+  try {
+    assert.equal(dateLocale(), 'ja');
+  } finally {
+    _useTable(null);
+  }
+  assert.equal(dateLocale(), undefined);
+});
 
 // A small document: elements with childNodes, attributes and textContent, text nodes with nodeValue.
 const text = value => ({ nodeType: 3, nodeValue: value });
@@ -759,8 +785,9 @@ test('no module that imports tr has another variable named tr, which would hide 
     .filter(f => /^import \{[^}]*\btr\b[^}]*\} from '\.\.?\/i18n\.js'/m.test(read(f)));
   assert.deepEqual(importers, ['js/app.js', 'js/barSummary.js', 'js/charts/finalDrive.js', 'js/charts/ladder.js',
     'js/charts/powerTorque.js', 'js/charts/shiftPoints.js', 'js/charts/speedRevs.js', 'js/footer.js',
-    'js/gearing.js', 'js/news.js', 'js/settingsText.js', 'js/sitefooter.js', 'js/state.js', 'js/subtitle.js',
-    'js/theme.js']);
+    'js/gearing.js', 'js/news.js', 'js/settingsText.js', 'js/setups/companion.js', 'js/setups/model.js',
+    'js/setups/savefile.js', 'js/setups/telemetry.js', 'js/setups/view3d.js', 'js/sitefooter.js', 'js/state.js',
+    'js/subtitle.js', 'js/theme.js']);
   for (const f of importers) {
     const src = read(f).replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, '');
     assert.doesNotMatch(src, /\b(?:const|let|var)\s+tr\b|function\s+tr\s*\(|[(,]\s*tr\s*[,)=]|\btr\s*=>/, f);
@@ -1176,3 +1203,147 @@ test('Shift points sizes its readout and chips, and Final drive its rows, by the
     delete globalThis.document;
   }
 }));
+
+// --- the Setups tab's hard cases, with a made-up table ------------------------------------------------
+
+const SETUPS = {
+  '{0}: replay is not available for this car yet.': '{0}：リプレイなし。',
+  '{0}: open this drive on {1}': '{1}で{0}を開く',
+  "that car's page": 'その車のページ',
+  "{0}: open this drive on that car's page: {1} or {2}": '{1}か{2}で{0}を開く',
+  "{0}: open this drive on that car's page: {1}, {2} or {3}": '{0}を開く：{1}・{2}か{3}',
+  'Allowed: {0} to {1}': '範囲：{0}～{1}', 'Not a number': '数値でない',
+  'Rounded to {0}: the game moves in steps of {1}': '{0}に丸め：{1}刻み',
+  '{0} to {1} {2}.': '{0}～{1} {2}。', '{0} to {1}.': '{0}～{1}。', 'Click or drag to set.': 'クリックで設定。',
+  'Not saved: {0}': '未保存：{0}', 'Not saved: the game is running.': '未保存：起動中。',
+  'Close the game and press Save again.': '終了して保存。',
+  'Save file size field does not match the file': 'サイズ不一致',
+  'No drive recorded yet.': '走行なし。', 'The companion app keeps the last {0} minutes of driving while the game runs.': '直近{0}分。',
+  'started {0} ({1})': '{0}開始（{1}）', '{0} min ago': '{0}分前', 'still driving': '走行中',
+};
+const withSetups = fn => async () => {
+  _useTable('ja', SETUPS);
+  try { await fn(); } finally { _useTable(null); }
+};
+
+test('otherCarLine: one key for one page, two and three or more, the links where the translation puts them', withSetups(async () => {
+  const { otherCarLine } = await import('../js/setups/telemetry.js');
+  const page = n => ({ slug: `s${n}`, name: `N${n}` });
+  const index = n => ({ Car: Array.from({ length: n }, (_, i) => page(i + 1)) });
+  assert.deepEqual(otherCarLine('Car', index(0), 'me'), [{ text: 'Car：リプレイなし。' }]);
+  assert.deepEqual(otherCarLine('Car', index(1), 'me'), [{ text: 'その車のページ', slug: 's1' }, { text: 'でCarを開く' }]);
+  assert.deepEqual(otherCarLine('Car', index(2), 'me'),
+    [{ text: 'N1', slug: 's1' }, { text: 'か' }, { text: 'N2', slug: 's2' }, { text: 'でCarを開く' }]);
+  assert.deepEqual(otherCarLine('Car', index(3), 'me'), [{ text: 'Carを開く：' }, { text: 'N1', slug: 's1' }, { text: '・' },
+    { text: 'N2', slug: 's2' }, { text: 'か' }, { text: 'N3', slug: 's3' }]);
+  // past three, the names before the last two are joined as the key joins {1} and {2}
+  assert.deepEqual(otherCarLine('Car', index(4), 'me').map(p => p.text).join('|'), 'Carを開く：|N1|・|N2|・|N3|か|N4');
+  _useTable(null);
+  assert.equal(otherCarLine('Car', index(4), 'me').map(p => p.text).join(''),
+    "Car: open this drive on that car's page: N1, N2, N3 or N4");
+}));
+
+test('model.js: its errors and notes, and the range sentence with and without its unit and its second sentence', withSetups(async () => {
+  const { check, parse, rangeTip } = await import('../js/setups/model.js');
+  const p = { kind: 'float', min: 0, max: 0.25, step: 0.005, unit: 'm' };
+  assert.deepEqual(parse(p, 'abc'), { ok: false, error: '数値でない' });
+  assert.deepEqual(check(p, 1), { ok: false, error: '範囲：0.000～0.250' });
+  assert.deepEqual(check(p, 0.1212), { ok: true, value: 0.12, note: '0.120に丸め：0.005刻み' });
+  assert.equal(rangeTip(p), '0～0.25 m。クリックで設定。');
+  assert.equal(rangeTip(p, true), '0～0.25 m。');
+  assert.equal(rangeTip({ ...p, unit: '' }, true), '0～0.25。');
+}));
+
+test('the companion app\'s refusals, the save file\'s errors and the replay list\'s lines, in the language in force', withSetups(async () => {
+  const { CompanionError, refusalText } = await import('../js/setups/companion.js');
+  const { parseSave } = await import('../js/setups/savefile.js');
+  const { driveLine, noDriveText } = await import('../js/setups/telemetry.js');
+  assert.equal(refusalText(new CompanionError('game-running')), '未保存：起動中。終了して保存。');
+  assert.equal(refusalText(new CompanionError('failed', 'x', 'disk full')), '未保存：disk full', 'the app\'s reason as it is');
+  assert.equal(refusalText(new Error('boom')), '未保存：boom');
+  const mark = new TextEncoder().encode('CarSetupsSaveGameData');
+  const bytes = new Uint8Array([22, 0, 0, 0, ...mark, 0, 9, 0, 0, 0, 1, 2, 3]);
+  assert.throws(() => parseSave(bytes), /^Error: サイズ不一致$/);
+  assert.equal(noDriveText(900), '走行なし。直近15分。');
+  // the time of day in the language in force
+  const started = new Date(2026, 11, 7, 14, 5, 9);
+  const time = started.toLocaleTimeString('ja', { hour: '2-digit', minute: '2-digit' });
+  assert.equal(driveLine({ started, seconds: 82, km: null, live: true }, new Date(2026, 11, 7, 14, 11, 30)),
+    `${time}開始（6分前） · 走行中`);
+}));
+
+// --- the net for texts forgotten on the Setups tab -------------------------------------------------------
+
+/**
+ * Literals of the Setups tab's finished modules that are not visitor text, each with why. Errors
+ * "told by code" are never shown: the page picks its own sentence by the error's code.
+ */
+const SETUPS_NOT_VISITOR_TEXT = new Map([
+  ['Not connected to the companion app', 'told by code'],
+  ['The companion app did not answer', 'told by code'],
+  ['The companion app is too old for this page', 'told by code'],
+  ['The companion app was not found', 'told by code'],
+  ['Not the companion app', 'told by code'],
+  ['There is no save file', 'told by code'],
+  ['The companion app could not write the save', 'told by code'],
+  ['The companion app keeps no recordings', 'told by code'],
+  ['The companion app could not list its recordings', 'told by code'],
+  ['Unexpected answer {0}', 'told by code'],
+  ['That recording is no longer kept', 'told by code'],
+  ['The companion app could not hand over the recording', 'told by code'],
+  ['The game is running', 'told by code'],
+  ['too short', 'told by code'],
+  ['not a drive file', 'told by code'],
+  ['the header reaches past the end', 'told by code'],
+  ['the header is not JSON', 'told by code'],
+  ['the header is not an object', 'told by code'],
+  ['no version', 'told by code'],
+  ['saved by a newer version', 'told by code'],
+  ['a column', 'told by code'],
+  ['a column twice', 'told by code'],
+  ['the columns are longer than the file', 'told by code'],
+  ['the columns are shorter than the file', 'told by code'],
+  ['the column {0}', 'told by code'],
+  ['the time', 'told by code'],
+  ['the time is too long', 'told by code'],
+  ['joint {0}: type {1} is not modelled', 'thrown programming error'],
+  ['joint {0}: unknown body', 'thrown programming error'],
+  ['{0}: no solution (residual {1})', 'thrown programming error'],
+  ['{0} (other side)', 'internal joint name'],
+  ['Length {0} is not a whole number of {1}-byte records', 'thrown programming error'],
+]);
+
+/** The Setups tab's modules this net covers: every module under js/setups/ but the page itself, which is next. */
+const setupsModules = () => readdirSync(new URL('../js/setups/', import.meta.url))
+  .filter(f => f.endsWith('.js') && f !== 'page.js').map(f => `js/setups/${f}`).sort();
+
+// a single word with a capital and at least three letters: one of this tab's many one-word labels
+const LABEL = /^[A-Z][a-z]{2,}$/;
+
+test('the Setups tab: no string or template with two English words in a row, or one capitalised word, outside tr, but the listed ones', () => {
+  const files = setupsModules();
+  for (const f of ['js/setups/companion.js', 'js/setups/model.js', 'js/setups/savefile.js', 'js/setups/telemetry.js',
+    'js/setups/view3d.js', 'js/setups/drivefile.js', 'js/setups/kinematics.js']) {
+    assert.ok(files.includes(f), f);
+  }
+  assert.ok(!files.includes('js/setups/page.js'));
+  const found = [];
+  const listed = new Set();
+  for (const f of files) {
+    for (const { text, line } of scanSource(read(f), f).literals) {
+      if (!ENGLISH.test(notMarkup(text)) && !LABEL.test(text.trim())) continue;
+      if (SETUPS_NOT_VISITOR_TEXT.has(text)) listed.add(text);
+      else found.push(`${f}:${line}: ${JSON.stringify(text)}`);
+    }
+  }
+  assert.deepEqual(found, [], 'wrap these in tr, or list them with the reason they are not visitor text');
+  assert.deepEqual([...SETUPS_NOT_VISITOR_TEXT.keys()].filter(k => !listed.has(k)), []);
+  for (const reason of SETUPS_NOT_VISITOR_TEXT.values()) assert.equal(reason.split(' ').length, 3, reason);
+});
+
+test('the Setups net catches a one-word label and two words, not a wrapped one, a short word or a game id', () => {
+  const caught = src => scanSource(src).literals.map(l => l.text)
+    .filter(t => ENGLISH.test(notMarkup(t)) || LABEL.test(t.trim()));
+  assert.deepEqual(caught("h('button', {}, 'Connect'); h('b', {}, tr('Cancel')); x = 'Not saved'"), ['Connect', 'Not saved']);
+  assert.deepEqual(caught("a = 'On'; b = 'R'; c = 'GravelHard'; d = 'm'; e = 'front'"), []);
+});

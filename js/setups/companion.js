@@ -1,9 +1,13 @@
 // Client for the companion app: a small Windows program that lets the page read and write the
 // game's save file, and read the driving it recorded, over plain HTTP on 127.0.0.1. Self-contained on purpose: `fetch` is given,
-// nothing is imported from the page, so it runs in Node tests with a fake app.
+// nothing is imported from the page, so it runs in Node tests with a fake app. The messages a
+// visitor can read go through tr, from js/i18n.js: those of the errors the page shows as they are, and
+// refusalText's; the others are only told apart by their code and never shown.
 //
 // No request sets `mode`, `credentials` or `targetAddressSpace`: the browser's defaults are what
 // the app's CORS answer was written for.
+
+import { sentences, tr } from '../i18n.js';
 
 export const PORTS = [48620, 48621, 48622];
 export const PROTOCOL = 1;
@@ -147,7 +151,7 @@ export function createCompanion({ fetch, timeoutMs = 1000 }) {
         continue;
       }
       const status = appStatus(res);
-      const failure = appFailure(res, 'The companion app could not report its status');
+      const failure = appFailure(res, tr('The companion app could not report its status'));
       if (failure) {
         port = candidate; // it is the app: it answered, and can be asked again
         throw failure;
@@ -166,7 +170,7 @@ export function createCompanion({ fetch, timeoutMs = 1000 }) {
     const res = await request('/v1/status', {}, timeoutMs);
     const body = appStatus(res);
     if (body) return body;
-    throw appFailure(res, 'The companion app could not report its status')
+    throw appFailure(res, tr('The companion app could not report its status'))
       ?? new CompanionError('unreachable', 'Not the companion app');
   }
 
@@ -174,8 +178,8 @@ export function createCompanion({ fetch, timeoutMs = 1000 }) {
     const res = await request('/v1/save', {}, TRANSFER_TIMEOUT_MS);
     if (res.status === 404) throw new CompanionError('no-save', 'There is no save file');
     if (res.status !== 200 || !res.etag) {
-      throw appFailure(res, 'The companion app could not read the save')
-        ?? new CompanionError('failed', `Unexpected answer ${res.status}`);
+      throw appFailure(res, tr('The companion app could not read the save'))
+        ?? new CompanionError('failed', tr('Unexpected answer {0}', res.status));
     }
     return { bytes: res.bytes, etag: res.etag };
   }
@@ -328,14 +332,16 @@ export function saveChanged(status, etag) {
 
 /** The page's message for a save that did not happen (not for 'unreachable': the app is gone). */
 export function refusalText(e) {
-  if (!(e instanceof CompanionError)) return `Not saved: ${e.message}`;
+  if (!(e instanceof CompanionError)) return tr('Not saved: {0}', e.message);
   const text = {
-    'game-running': 'Not saved: the game is running. Close the game and press Save again.',
-    changed: 'Not saved: something else changed the game\'s setups file during the save. Press Save again.',
-    'no-save': 'Not saved: the game has no setups file yet. Save one setup in the game first.',
-    'not-a-setups-save': 'Not saved: the app did not accept the file as a setups save.',
+    'game-running': sentences(tr('Not saved: the game is running.'), tr('Close the game and press Save again.')),
+    changed: sentences(tr('Not saved: something else changed the game\'s setups file during the save.'),
+      tr('Press Save again.')),
+    'no-save': sentences(tr('Not saved: the game has no setups file yet.'), tr('Save one setup in the game first.')),
+    'not-a-setups-save': tr('Not saved: the app did not accept the file as a setups save.'),
   }[e.code];
   if (text) return text;
-  if (e.code === 'failed' && e.reason) return `Not saved: ${e.reason}`;
-  return `Not saved: ${e.code}`;
+  // the app's own reason and the code go in as they are: they are not the page's words
+  if (e.code === 'failed' && e.reason) return tr('Not saved: {0}', e.reason);
+  return tr('Not saved: {0}', e.code);
 }

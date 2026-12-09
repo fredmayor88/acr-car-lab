@@ -4,6 +4,8 @@
 // A value is the game's raw value: a number for a range, an option id (a DB row) otherwise.
 // Params come from setups-data/<slug>.json (tools/build_setups_data.py).
 
+import { sentences, tr } from '../i18n.js';
+
 const EPS = 1e-9;
 
 /** Decimal places that show every step of a parameter: 0.001 -> 3, 7500 -> 0. */
@@ -19,14 +21,15 @@ export const isNumeric = p => p.kind === 'float' || p.kind === 'int';
 export function format(p, v) {
   if (v === undefined || v === null) return '—';
   if (isNumeric(p)) return Number(v).toFixed(decimals(p.step));
-  if (p.kind === 'bool') return v ? 'On' : 'Off';
+  if (p.kind === 'bool') return v ? tr('On') : tr('Off');
   const o = options(p, null).find(x => x.id === v) ?? allOptions(p).find(x => x.id === v);
   return o ? o.label : String(v);
 }
 
 /** The tooltip of the bar under a number: its range, and how to set it unless the value is locked (a drive loaded). */
 export function rangeTip(p, locked = false) {
-  return `${p.min} to ${p.max}${p.unit ? ' ' + p.unit : ''}.${locked ? '' : ' Click or drag to set.'}`;
+  return sentences(p.unit ? tr('{0} to {1} {2}.', p.min, p.max, p.unit) : tr('{0} to {1}.', p.min, p.max),
+    locked ? '' : tr('Click or drag to set.'));
 }
 
 /** Every option a parameter can ever take, whatever it depends on. */
@@ -59,7 +62,7 @@ export function options(p, values) {
 export function parse(p, text) {
   const s = String(text).trim().replace(',', '.');
   if (!/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(s)) {
-    return { ok: false, error: 'Not a number' };
+    return { ok: false, error: tr('Not a number') };
   }
   const v = Number(s);
   return check(p, v);
@@ -67,14 +70,13 @@ export function parse(p, text) {
 
 export function check(p, v) {
   const d = decimals(p.step);
-  const range = `${p.min.toFixed(d)} to ${p.max.toFixed(d)}`;
-  if (v < p.min - EPS || v > p.max + EPS) return { ok: false, error: `Allowed: ${range}` };
-  if (p.kind === 'int' && Math.abs(v - Math.round(v)) > EPS) return { ok: false, error: 'Whole numbers only' };
+  if (v < p.min - EPS || v > p.max + EPS) return { ok: false, error: tr('Allowed: {0} to {1}', p.min.toFixed(d), p.max.toFixed(d)) };
+  if (p.kind === 'int' && Math.abs(v - Math.round(v)) > EPS) return { ok: false, error: tr('Whole numbers only') };
   if (!p.step) return { ok: true, value: v };
   const n = Math.round((v - p.min) / p.step);
   const snapped = Number(Math.min(p.max, p.min + n * p.step).toFixed(d));
   if (Math.abs(snapped - v) > EPS * Math.max(1, Math.abs(v))) {
-    return { ok: true, value: snapped, note: `Rounded to ${snapped.toFixed(d)}: the game moves in steps of ${p.step}` };
+    return { ok: true, value: snapped, note: tr('Rounded to {0}: the game moves in steps of {1}', snapped.toFixed(d), p.step) };
   }
   return { ok: true, value: snapped };
 }
@@ -109,13 +111,13 @@ export function problems(params, values) {
   const out = [];
   for (const p of params) {
     const v = values[p.id];
-    if (v === undefined) { out.push({ id: p.id, error: 'Missing' }); continue; }
+    if (v === undefined) { out.push({ id: p.id, error: tr('Missing') }); continue; }
     if (isNumeric(p)) {
       const c = check(p, v);
       if (!c.ok) out.push({ id: p.id, error: c.error });
-      else if (Math.abs(c.value - v) > EPS) out.push({ id: p.id, error: 'Not on the step grid' });
+      else if (Math.abs(c.value - v) > EPS) out.push({ id: p.id, error: tr('Not on the step grid') });
     } else if (p.kind !== 'bool' && !options(p, values).some(o => o.id === v)) {
-      out.push({ id: p.id, error: 'Not an option for this car' });
+      out.push({ id: p.id, error: tr('Not an option for this car') });
     }
   }
   return out;

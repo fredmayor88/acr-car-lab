@@ -5,6 +5,7 @@
 // centre of gravity. Each corner is built from its solved kinematic state (kinematics.js) in
 // the suspension's own frame (x inboard), mirrored for the left side.
 
+import { tr } from '../i18n.js';
 import { Corner, add, len, rotation, scale, sub } from './kinematics.js';
 
 const TAU = Math.PI * 2;
@@ -474,7 +475,8 @@ export class View3D {
     ctx.lineTo(tip[0] - 10 * Math.cos(ang + 0.4), tip[1] - 10 * Math.sin(ang + 0.4));
     ctx.closePath(); ctx.fillStyle = colours.mark; ctx.fill();
     ctx.font = '12px "SF Mono",Menlo,Consolas,monospace';
-    ctx.fillText(`${F < 0 ? 'press' : 'lift'} ${Math.round(Math.abs(F))} N (${Math.round(Math.abs(F) / 9.81)} kg)`, p[0] + 12, p[1] - 10);
+    const N = Math.round(Math.abs(F)), kg = Math.round(Math.abs(F) / 9.81);
+    ctx.fillText(F < 0 ? tr('press {0} N ({1} kg)', N, kg) : tr('lift {0} N ({1} kg)', N, kg), p[0] + 12, p[1] - 10);
   }
 }
 

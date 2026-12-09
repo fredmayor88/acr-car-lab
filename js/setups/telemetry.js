@@ -6,6 +6,7 @@
 // drive's parts joined into one, the marks for the timeline, the ground the wheels ran on, the
 // line driven for the map, and the timeline's zoom.
 
+import { dateLocale, sentences, withNodes, tr } from '../i18n.js';
 import { levelFrame } from './replay.js';
 
 export const RECORD_BYTES = 808, PACKET_BYTES = 800;
@@ -232,37 +233,46 @@ export function drives(stretches, recording, now, clockNow) {
  *  down; without a usable number (not a finite number of at least 60), the sentence names no length. */
 export function noDriveText(keepSeconds) {
   const minutes = typeof keepSeconds === 'number' && Number.isFinite(keepSeconds) ? Math.floor(keepSeconds / 60) : 0;
-  return minutes >= 1
-    ? `No drive recorded yet. The companion app keeps the last ${minutes} minutes of driving while the game runs.`
-    : 'No drive recorded yet. The companion app keeps the newest driving while the game runs.';
+  return sentences(tr('No drive recorded yet.'), minutes >= 1
+    ? tr('The companion app keeps the last {0} minutes of driving while the game runs.', minutes)
+    : tr('The companion app keeps the newest driving while the game runs.'));
 }
 
 /** The line after a drive of another car in the list. index: setups-data/replay-cars.json (carModel -> the pages
  *  that take it, [{ slug, name }]), or nothing while it is not there; ownSlug: this page, never linked.
  *  -> parts to show in a row: { text } plain, { text, slug } a link to that car's Setups page. One page that takes the
  *  carModel: "<carModel>: open this drive on <that car's page>"; two or more: "<carModel>: open this drive on that car's
- *  page: <name> or <name>" (names joined by ", ", the last by " or "). No page to point to: the old sentence. */
+ *  page: <name> or <name>" (names joined by ", ", the last by " or "). No page to point to: the old sentence.
+ *  Each shape is a key of its own, with the links put in where its {n} are (withNodes): one page, two, and three or
+ *  more. Past three, the names before the last two are joined the way that key joins its first two. */
 export function otherCarLine(carModel, index, ownSlug) {
   const pages = (Array.isArray(index?.[carModel]) ? index[carModel] : []).filter(c => c.slug !== ownSlug);
-  if (!pages.length) return [{ text: `${carModel}: replay is not available for this car yet.` }];
-  const head = `${carModel}: open this drive on `;
-  if (pages.length === 1) return [{ text: head }, { text: "that car's page", slug: pages[0].slug }];
-  const parts = [{ text: `${head}that car's page: ` }];
-  pages.forEach((c, i) => {
-    if (i > 0) parts.push({ text: i === pages.length - 1 ? ' or ' : ', ' });
-    parts.push({ text: c.name, slug: c.slug });
-  });
-  return parts;
+  if (!pages.length) return [{ text: tr('{0}: replay is not available for this car yet.', carModel) }];
+  const links = pages.map(c => ({ text: c.name, slug: c.slug }));
+  let line;
+  if (links.length === 1) {
+    line = withNodes(tr('{0}: open this drive on {1}'), carModel, { text: tr("that car's page"), slug: pages[0].slug });
+  } else if (links.length === 2) {
+    line = withNodes(tr("{0}: open this drive on that car's page: {1} or {2}"), carModel, ...links);
+  } else {
+    // {1} is every name but the last two, joined by what the translation puts between {1} and {2}
+    const text = tr("{0}: open this drive on that car's page: {1}, {2} or {3}");
+    const [one, two] = [text.indexOf('{1}'), text.indexOf('{2}')];
+    const comma = one >= 0 && two > one ? text.slice(one + 3, two) : ', ';
+    const head = links.slice(0, -2).flatMap((l, i) => (i ? [comma, l] : [l]));
+    line = withNodes(text, carModel, head, ...links.slice(-2));
+  }
+  return line.flat().filter(p => p !== '').map(p => (typeof p === 'string' ? { text: p } : p));
 }
 
 /** One line of the list, without the stage name. started: Date, nowDate: Date.
  *  -> 'started 14:05 (6 min ago) · 1:22 · 1.3 km' | 'started 14:05 (6 min ago) · still driving · 1.3 km' */
-export function driveLine(drive, nowDate, timeText = d => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })) {
+export function driveLine(drive, nowDate, timeText = d => d.toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' })) {
   const min = Math.floor((nowDate - drive.started) / 60000);
-  const ago = min < 1 ? 'just now' : min < 60 ? `${min} min ago` : `${Math.floor(min / 60)} h ${min % 60} min ago`;
+  const ago = min < 1 ? tr('just now') : min < 60 ? tr('{0} min ago', min) : tr('{0} h {1} min ago', Math.floor(min / 60), min % 60);
   const s = Math.round(drive.seconds);
-  const out = [`started ${timeText(drive.started)} (${ago})`,
-    drive.live ? 'still driving' : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`];
+  const out = [tr('started {0} ({1})', timeText(drive.started), ago),
+    drive.live ? tr('still driving') : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`];
   if (drive.km != null) out.push(`${drive.km.toFixed(1)} km`);
   return out.join(' · ');
 }

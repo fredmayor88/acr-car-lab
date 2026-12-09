@@ -103,6 +103,28 @@ export function parts(text) {
   return [text.slice(0, open), text.slice(open + 3, close), text.slice(close + 4)];
 }
 
+/**
+ * A translated text with elements inside it, as the pieces an element takes for its children:
+ * `text` is the translation with its {0}, {1}… still in it (the key's translation, given no
+ * values), and each value goes in where its number is, so a language can move an element within
+ * the sentence. A string value joins the text around it; any other value (an element, a link's
+ * parts) is put in as it is. Empty pieces are left out. 'Open {0} in {1}.' with a <b> and a
+ * <code> -> ['Open ', <b>, ' in ', <code>, '.'].
+ */
+export function withNodes(text, ...values) {
+  const out = [];
+  for (const piece of String(text).split(/(\{\d+\})/)) {
+    const n = /^\{(\d+)\}$/.exec(piece)?.[1];
+    const value = n !== undefined && Number(n) < values.length ? values[n] : piece;
+    if (typeof value !== 'string' && typeof value !== 'number') out.push(value);
+    else if (String(value) !== '') {
+      if (typeof out.at(-1) === 'string') out[out.length - 1] += String(value);
+      else out.push(String(value));
+    }
+  }
+  return out;
+}
+
 /** A character drawn about twice as wide as a Latin one: CJK and everything above it. */
 export const isWide = ch => ch.codePointAt(0) > 0x2e7f;
 
@@ -203,6 +225,13 @@ export function _useTable(code, entries) {
   table = entries ? new Map(Object.entries(entries)) : null;
   tableLang = entries ? code : 'en';
 }
+
+/**
+ * The locale argument for a date or a time (toLocaleString and the like): undefined while the
+ * texts are English, which leaves it to the browser as before; otherwise the language in force,
+ * so the month names and the clock read in the page's language.
+ */
+export const dateLocale = () => (tableLang === 'en' ? undefined : tableLang);
 
 /** How long the language file may take before the page gives up and stays in English. */
 export const LOAD_TIMEOUT = 4000;

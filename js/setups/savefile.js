@@ -14,6 +14,8 @@
 // parse(serialize(parse(bytes))) is byte-identical to the input (test/savefile.test.js checks it
 // on the local save). Writing only ever *adds* a setup; nothing already in the file changes.
 
+import { tr } from '../i18n.js';
+
 const MARK = 'CarSetupsSaveGameData';
 
 class Reader {
@@ -72,7 +74,7 @@ function markOffset(u8) {
     for (let k = 0; k < needle.length; k++) if (u8[i + k] !== needle[k]) continue outer;
     return i - 4; // the FString's length prefix
   }
-  throw new Error('Not an ACR setups save: no CarSetupsSaveGameData');
+  throw new Error(tr('Not an ACR setups save: no CarSetupsSaveGameData'));
 }
 
 export function parseSave(u8) {
@@ -81,7 +83,7 @@ export function parseSave(u8) {
   const r = new Reader(u8, head.length);
   const size = r.dv.getUint32(r.o, true);
   r.o += 4;
-  if (r.o + size !== u8.length) throw new Error('Save file size field does not match the file');
+  if (r.o + size !== u8.length) throw new Error(tr('Save file size field does not match the file'));
   const version = r.i32();
   const ncars = r.i32();
   const cars = [];
@@ -100,7 +102,7 @@ export function parseSave(u8) {
     }
     cars.push({ id, setups });
   }
-  if (r.o !== u8.length) throw new Error(`Save file has ${u8.length - r.o} bytes this reader does not understand`);
+  if (r.o !== u8.length) throw new Error(tr('Save file has {0} bytes this reader does not understand', u8.length - r.o));
   return { head, version, cars };
 }
 

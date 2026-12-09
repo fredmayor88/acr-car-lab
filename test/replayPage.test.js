@@ -29,7 +29,7 @@ test('every text of the replay is the approved wording, exactly', () => {
   ]) assert.ok(src.includes(`'${text}'`), text);
   // the ones with a value in them
   // the line of another car's drive: its fallback sentence lives with the function that builds the line
-  assert.ok(tele.includes('`${carModel}: replay is not available for this car yet.`'));
+  assert.ok(tele.includes("tr('{0}: replay is not available for this car yet.', carModel)"));
   assert.match(src, /`Drawn with the setup and tyres selected here: "\$\{[^`]+\}", \$\{[^`]+\}\. Select what you drove in this run\.`/);
   // the wording the owner replaced does not come back
   for (const gone of ['It fits this recording', 'the springs sit', 'no standstill to check', 'It does not fit this recording']) {

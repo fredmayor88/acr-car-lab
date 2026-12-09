@@ -683,6 +683,10 @@ Rules for wrapping texts:
 - One key is one whole sentence or one whole label, never built from translated pieces. Where
   English needs two forms (1 car, 2 cars) there are two keys. A sentence with a link inside is one
   key with `<a>`…`</a>` around the linked words; `parts()` splits it for the page.
+- A sentence with other elements inside (a `<b>`, a `<code>`, a styled `<span>`, several links)
+  is one key with `{0}`, `{1}` where they go: `withNodes(tr('…'), …)` gives its pieces with each
+  element at its number. An element whose own text is words gets it from a key of its own; a
+  space or comma that only glues it to its neighbour is part of the whole key.
 - Values go in as `{0}`, `{1}`: `` tr`Length ${km} km` `` is the key `Length {0} km`, and
   `tr('Length {0} km', km)` is the same thing.
 - A sentence built from pieces becomes whole keys: never a translated word put into a sentence.
@@ -717,15 +721,23 @@ Rules for wrapping texts:
   counts a character above U+2E7F as two (`charUnits()` in `js/svg.js`): Japanese characters are
   about twice as wide as Latin ones. A font stack written in JavaScript gets the same Japanese
   fonts as `app.css` (`"Hiragino Sans","Yu Gothic UI","Meiryo"` before `sans-serif`).
+- Dates and times get their locale from `dateLocale()` in `js/i18n.js`: `undefined` while the texts
+  are English (the browser's own, as before), else the language in force.
 - `test/i18n.test.js` walks `js/app.js` and every module it imports (not `js/setups/`) and fails
   on any string or template with two English words in a row outside `tr` (a text of one word, such
   as a button's label, it does not see), unless it is on the test's
   short list of literals that are not visitor text (CSS classes, the game's setting names, errors
-  and console messages), each with its reason.
+  and console messages), each with its reason. A second net does the same for the modules of
+  `js/setups/` (all but `page.js` so far), and also fails on a literal that is one word with a capital
+  and three letters or more (`Connect`): that tab has many one-word labels.
 - Stay English, never wrapped: names of cars, stages, tyre compounds, the game's setting names
   (`Gear set` among them, see below) and the names of its default setups (they come from the
   data, and players see them in English in the game), units (`km/h`, `rpm`, `Nm`, `hp`, `kg`,
-  `mm`, `°`), `ACR Car Lab`, `Assetto Corsa Rally`, `YouTube`, file names and formats.
+  `mm`, `°`), `ACR Car Lab`, `Assetto Corsa Rally`, `YouTube`, file names and formats. On the
+  Setups tab that is everything the car's data gives as the game writes it: section and setting
+  names, option labels, the surfaces where they are shown as the game's ids (`Tarmac`, `Gravel`,
+  `Snow`, even though the Gearing tab's own surface labels are keys), and the words the page
+  puts into the name of a setup it saves into the game (`Car Lab `, ` (edited)`).
 - `Gear set` is one of the game's labels, so it is English in every language: in the gear sets'
   names (`Gear set 1`, from the data), and in the site's own label and sentences. Those are keys,
   as every text of the site is, and every language's value writes `Gear set` as the label is. A
