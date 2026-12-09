@@ -786,7 +786,7 @@ test('no module that imports tr has another variable named tr, which would hide 
   assert.deepEqual(importers, ['js/app.js', 'js/barSummary.js', 'js/charts/finalDrive.js', 'js/charts/ladder.js',
     'js/charts/powerTorque.js', 'js/charts/shiftPoints.js', 'js/charts/speedRevs.js', 'js/footer.js',
     'js/gearing.js', 'js/news.js', 'js/settingsText.js', 'js/setups/companion.js', 'js/setups/model.js',
-    'js/setups/savefile.js', 'js/setups/telemetry.js', 'js/setups/view3d.js', 'js/sitefooter.js', 'js/state.js',
+    'js/setups/page.js', 'js/setups/savefile.js', 'js/setups/telemetry.js', 'js/setups/view3d.js', 'js/sitefooter.js', 'js/state.js',
     'js/subtitle.js', 'js/theme.js']);
   for (const f of importers) {
     const src = read(f).replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, '');

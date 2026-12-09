@@ -696,7 +696,9 @@ Rules for wrapping texts:
   own (`two`), put in as a value.
 - Several sentences in a row are one key each, joined with `sentences()` from `js/i18n.js`: a
   space between them, none after a sentence that ends in a wide character (Japanese puts no
-  space after 。).
+  space after 。). A bold lead-in and the text after it are two keys, glued the same way (`lead`
+  in `js/setups/page.js`). A dim note after a bare value (a tyre's code, a figure) is a key of its
+  own, with a space before it unless the translation starts with a wide character (`afterValue`).
 - A line of facts joined by `·` is not a sentence: each fact is its own key (`{0} speed`,
   `rev limit {0} rpm`), with `{0}` where its figure goes, so a language can put it first or last.
   Where English needs two forms (`1 gear set`, `3 gear sets`) there are two keys.

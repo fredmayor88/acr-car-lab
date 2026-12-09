@@ -3,10 +3,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
+import * as i18n from '../js/i18n.js';
 
 const src = readFileSync(new URL('../js/setups/page.js', import.meta.url), 'utf8');
 const tele = readFileSync(new URL('../js/setups/telemetry.js', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../app.css', import.meta.url), 'utf8');
+
+// page.js's functions call tr and the other helpers they take from js/i18n.js: a harness made with
+// pageFunction (as new Function: the names, then the code) gets the real ones
+const I18N = ['tr', 'sentences', 'withNodes', 'dateLocale', 'isWide'];
+const pageFunction = (...args) => new Function(...I18N,
+  `return function (${args.slice(0, -1).join(', ')}) {\n${args.at(-1)}\n};`)(...I18N.map(n => i18n[n]));
 
 /** A top-level function's source, from `function name(` to its closing brace at column 0. */
 function body(name) {
@@ -2273,15 +2280,15 @@ test('drive round 61: a saved drive holds the setup on screen when Save is press
 
 test('drive round 61: the drive file\'s setup is an entry first in the list, with its one line, picked as an own setup', () => {
   const list = body('renderList');
-  assert.match(list, /const fromDrive = driveEntries\(\)\.map\(e => item\(\{ kind: 'drive', key: e\.key \}, e\.name, 'From the drive file'\)\);/);
+  assert.match(list, /const fromDrive = driveEntries\(\)\.map\(e => item\(\{ kind: 'drive', key: e\.key \}, e\.name, tr\('From the drive file'\)\)\);/);
   // round 79: a link's setups come before it; the drive file's still before the defaults
-  assert.match(list, /h\('div', \{ class: 'listbody' \},\s*fromLink\.length \? h\('ul', \{\}, \.\.\.fromLink\) : null,\s*fromDrive\.length \? h\('ul', \{\}, \.\.\.fromDrive\) : null,\s*h\('h3', \{\}, 'Game defaults'\)/, 'first in the list, before the defaults');
+  assert.match(list, /h\('div', \{ class: 'listbody' \},\s*fromLink\.length \? h\('ul', \{\}, \.\.\.fromLink\) : null,\s*fromDrive\.length \? h\('ul', \{\}, \.\.\.fromDrive\) : null,\s*h\('h3', \{\}, tr\('Game defaults'\)\)/, 'first in the list, before the defaults');
   assert.equal(src.split("'From the drive file'").length, 2, 'the line under it, once');
   // marked like the others; a click counts as setups-pick-own and goes through pick (the same question)
   assert.match(list, /const on = S\.current && S\.current\.kind === src\.kind && S\.current\.key === src\.key;/);
   assert.match(list, /trackEvent\(src\.kind === 'default' \? 'setups-pick-default' : 'setups-pick-own'\); pick\(src\);/);
   // the one new visible text, also as the editor's line for such a setup
-  assert.match(body('renderEditor'), /S\.current\.kind === 'drive' \? 'From the drive file\.'/);
+  assert.match(body('renderEditor'), /S\.current\.kind === 'drive' \? tr\('From the drive file\.'\)/);
 });
 
 test('drive round 61: the entries: the loaded drive\'s (unless the list has it) and the one on screen, once each, loaded first', () => {
@@ -2314,7 +2321,7 @@ test('drive round 61: opening a file puts its setup on screen through pick (aske
   assert.match(body('selectDriveSetup'), /const choice = loadedDriveChoice\(\);\s*if \(choice\) pick\(choice\.src, \{ compound: choice\.compound \}\);/);
   // the question comes before anything changes, and a refusal changes nothing; a gone entry is not asked about (fix 1)
   const pick = body('pick');
-  const asked = pick.indexOf("confirm('Your changes to this setup are not saved. Switch anyway?')");
+  const asked = pick.indexOf("confirm(sentences(tr('Your changes to this setup are not saved.'), tr('Switch anyway?')))");
   assert.ok(pick.indexOf('if (!own) return false;') < asked && asked < pick.indexOf('S.current = {'));
   // the app's drives have no setup; the kept drive brings its own back and selects nothing
   assert.match(body('loadDrive'), /useReplay\(\{ cols, drive: \{ track: d\.track, started: d\.started \} \}\);/);
@@ -2330,7 +2337,7 @@ test('drive round 61: pick takes the tyres given, else a drive setup\'s own, els
   const run = (src, opts, { answer = true, edited = false, own } = {}) => {
     const calls = [];
     const S = { current: { kind: 'default', key: 'x', values: { a: edited ? 2 : 1 }, base: { a: 1 } }, compound: 'Before' };
-    const pick = new Function('S', 'P', 'changed', 'confirm', 'setupOf', 'compoundFor', 'renderAll', 'rememberCurrent', 'shareGearing',
+    const pick = pageFunction('S', 'P', 'changed', 'confirm', 'setupOf', 'compoundFor', 'renderAll', 'rememberCurrent', 'shareGearing',
       `${body('pick')}\nreturn pick;`)(S, () => [{ id: 'a' }], (ps, v, b) => new Set(ps.filter(p => v[p.id] !== b[p.id]).map(p => p.id)),
       () => { calls.push('asked'); return answer; }, () => own, s => `${s}Soft`, () => calls.push('render'), () => calls.push('remember'), () => calls.push('share'));
     return { ok: pick(src, opts), S, calls };
@@ -2689,7 +2696,7 @@ test('drive round 65: the controls get disabled from the question; the bar keeps
   assert.match(t, /h\('select', \{ id: 'compound', disabled: locked, onchange:/, 'Tyres fitted');
   const e = body('renderEditor');
   assert.match(e, /const locked = setupLocked\(\);/);
-  assert.match(e, /h\('button', \{ type: 'button', class: 'reset', disabled: locked, title: `Back to \$\{format\(p, S\.current\.base\[p\.id\]\)\}`/, 'reset');
+  assert.match(e, /h\('button', \{ type: 'button', class: 'reset', disabled: locked, title: tr\('Back to \{0\}', format\(p, S\.current\.base\[p\.id\]\)\)/, 'reset');
   assert.match(e, /el\.classList\.toggle\('locked', locked\);/);
   // the focus goes back to the field that had it, never into a disabled one
   assert.match(e, /if \(focused && !locked\) document\.getElementById\(focused\)\?\.focus\(\);/);
@@ -2699,14 +2706,17 @@ test('drive round 65: the controls get disabled from the question; the bar keeps
 test('drive round 65: the editor\'s head while locked: the locked line replaces the how-to sentence, the rest stays', () => {
   const e = body('renderEditor');
   const LOCKED = 'The setup is locked while a drive is loaded. Close the drive to change it.';
-  assert.equal(src.split(`'${LOCKED}'`).length, 2, 'the exact text, once');
-  assert.ok(e.includes("!locked && ' Type a value or use − and + (Shift for ten steps, arrow keys in a field).'"), 'the how-to only while not locked');
-  assert.ok(e.includes(`...(locked ? [h('p', { class: 'cap lockline' }, '${LOCKED}')] : [])`), 'a line of its own');
-  const head = e.indexOf("S.current.kind === 'default' ? `The game's default setup, ACR ${S.data.gameVersion}.`");
-  const lock = e.indexOf(LOCKED), changedLine = e.indexOf("h('p', { class: 'cap changedline' }");
+  // one key per sentence, joined by sentences (a space between them in English)
+  const LOCKED_KEYS = "sentences(tr('The setup is locked while a drive is loaded.'), tr('Close the drive to change it.'))";
+  assert.equal(`${'The setup is locked while a drive is loaded.'} ${'Close the drive to change it.'}`, LOCKED);
+  assert.equal(src.split(LOCKED_KEYS).length, 2, 'the exact text, once');
+  assert.ok(e.includes("!locked && tr('Type a value or use − and + (Shift for ten steps, arrow keys in a field).')"), 'the how-to only while not locked');
+  assert.ok(e.includes(`...(locked ? [h('p', { class: 'cap lockline' }, ${LOCKED_KEYS})] : [])`), 'a line of its own');
+  const head = e.indexOf("S.current.kind === 'default' ? tr(\"The game's default setup, ACR {0}.\", S.data.gameVersion)");
+  const lock = e.indexOf(LOCKED_KEYS), changedLine = e.indexOf("h('p', { class: 'cap changedline' }");
   assert.ok(head > 0 && lock > head && changedLine > lock, 'the first sentence, the locked line, then the changed line');
-  assert.match(e, /S\.current\.kind === 'drive' \? 'From the drive file\.'/);
-  assert.match(e, /`\$\{diff\.size\} value\$\{diff\.size > 1 \? 's' : ''\} changed\.`/);
+  assert.match(e, /S\.current\.kind === 'drive' \? tr\('From the drive file\.'\)/);
+  assert.match(e, /!diff\.size \? '' : diff\.size > 1 \? tr\('\{0\} values changed\.', diff\.size\) : tr\('\{0\} value changed\.', diff\.size\)/);
   // a small notice box in the page's orange (--slide), not the colour of errors
   const rule = css.match(/\.cap\.lockline\{([^}]*)\}/);
   assert.ok(rule, '.cap.lockline');

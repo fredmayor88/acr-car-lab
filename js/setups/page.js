@@ -7,7 +7,8 @@
 // setups-data/<slug>.game.json (geometry, tyres, discs: tools/build_setups_game.mjs, which runs the
 // game-file reader in js/game/ on the local install). The page needs no game files of its own.
 
-import '../i18n.js'; // first: the language is in force before any module that imports it runs
+// first: the language is in force before any module that imports it runs
+import { dateLocale, isWide, sentences, withNodes, tr } from '../i18n.js';
 import '../theme.js';
 import '../sitefooter.js';
 import { markSeen as markNewsSeen } from '../news.js';
@@ -51,7 +52,9 @@ const S = {
   linkMsg: '', // why a link opened could not be used ('' when there is nothing to say)
   compound: null,
   notes: {}, errors: {},
-  saved: '',
+  // the line beside Save setup… ('' when there is none), and what it is: 'need' (why the page cannot save here, a
+  // notice), 'link' (Share setup's link is in the address bar) or 'done' (a save); set together, read only with a line
+  saved: '', savedKind: '',
   pinMeasures: true, // the measurements beside the setup values (on at first)
   saveName: null, // what is typed in the save dialog's name box; null: the default name for the setup shown
   // the companion app (never in development mode): state is 'idle' | 'connecting' | 'connected' |
@@ -360,7 +363,9 @@ async function openSaveFile() {
   const [f] = await pickFiles('.sav', false);
   if (!f) return;
   try {
-    if (f.name !== SAVE_FILE) throw new Error(`That is ${f.name}. The setups are in ${SAVE_FILE}, in ${SAVES_PATH}.`);
+    if (f.name !== SAVE_FILE) {
+      throw new Error(sentences(tr('That is {0}.', f.name), tr('The setups are in {0}, in {1}.', SAVE_FILE, SAVES_PATH)));
+    }
     const bytes = new Uint8Array(await f.arrayBuffer());
     const file = { name: f.name, time: new Date(f.lastModified) };
     useSave(bytes, file);
@@ -391,10 +396,10 @@ function closeSaveFile() {
 
 // Why Save setup… cannot save here: only the companion app writes into the game.
 const NO_SAVE = {
-  dev: 'Development mode reads the save file but never writes it.',
-  app: 'Saving a setup needs the companion app. Get the app, start it, then press Connect.',
+  dev: tr('Development mode reads the save file but never writes it.'),
+  app: sentences(tr('Saving a setup needs the companion app.'), tr('Get the app, start it, then press Connect.')),
   // the visitor has the app; the companion line says what the browser is waiting for
-  browser: 'Saving a setup needs the companion app connected: see the line at the top.',
+  browser: tr('Saving a setup needs the companion app connected: see the line at the top.'),
 };
 
 /** The reason for the page as it is now: the browser is in the way, or there is no app. */
@@ -407,7 +412,7 @@ function needsApp() {
 function saveClicked() {
   if (!(COMPANION && S.comp.state === 'connected')) {
     if (COMPANION) trackEvent('setups-save-no-app'); // not in development mode: it has no app to miss
-    S.saved = needsApp();
+    S.saved = needsApp(); S.savedKind = 'need';
     renderStatus();
     $('#save-msg')?.classList.add('flash'); // on the click only, not on every later render
     return;
@@ -420,9 +425,11 @@ async function saveToGame({ name, track, surface }, msg) {
   // the values have to be legal on the surface the setup is saved for
   const params = paramsFor(surface || null);
   const bad = problems(params, S.current.values);
-  if (!name) return say(msg, 'Give the setup a name.', true), false;
-  if (bad.length) return say(msg, `Fix ${bad.length} value${bad.length > 1 ? 's' : ''} first.`, true), false;
-  if (!track) return say(msg, 'Pick a stage.', true), false;
+  if (!name) return say(msg, tr('Give the setup a name.'), true), false;
+  if (bad.length) {
+    return say(msg, bad.length > 1 ? tr('Fix {0} values first.', bad.length) : tr('Fix {0} value first.', bad.length), true), false;
+  }
+  if (!track) return say(msg, tr('Pick a stage.'), true), false;
   if (!(COMPANION && S.comp.state === 'connected')) return say(msg, needsApp(), true), false;
   return saveDirect({ name, track, surface, params }, msg);
 }
@@ -490,7 +497,7 @@ function openSaveDialog() {
   fillSurfaces(target.surface);
   stageSel.addEventListener('change', () => fillSurfaces(surfSel.value));
   const err = h('p', { class: 'savemsg', role: 'status' });
-  const submit = h('button', { type: 'submit', class: 'act' }, 'Save');
+  const submit = h('button', { type: 'submit', class: 'act' }, tr('Save'));
   const dlg = h('dialog', { class: 'savedlg', 'aria-labelledby': 'savedlg-title' },
     h('form', { onsubmit: async e => {
       e.preventDefault();
@@ -502,13 +509,13 @@ function openSaveDialog() {
         submit.disabled = false;
       }
     } },
-      h('h2', { id: 'savedlg-title' }, 'Save setup'),
-      h('label', {}, h('span', {}, 'Name'), name),
-      h('label', {}, h('span', {}, 'Stage'), stageSel),
-      h('label', {}, h('span', {}, 'Surface'), surfSel),
+      h('h2', { id: 'savedlg-title' }, tr('Save setup')),
+      h('label', {}, h('span', {}, tr('Name')), name),
+      h('label', {}, h('span', {}, tr('Stage')), stageSel),
+      h('label', {}, h('span', {}, tr('Surface')), surfSel),
       err,
       h('div', { class: 'dlgbtns' },
-        h('button', { type: 'button', class: 'linkbtn', onclick: () => dlg.close() }, 'Cancel'),
+        h('button', { type: 'button', class: 'linkbtn', onclick: () => dlg.close() }, tr('Cancel')),
         submit)));
   dlg.addEventListener('close', () => dlg.remove());
   document.body.append(dlg);
@@ -555,7 +562,7 @@ function say(el, text, bad) { el.textContent = text; el.classList.toggle('bad', 
 const COMPANION = !DEV;
 const COMPANION_KEY = 'acr-car-lab-companion'; // localStorage: '1' once a Connect click worked
 const GET_APP = 'https://github.com/fredmayor88/acr-car-lab-companion/releases/latest';
-const STOPPED = 'The companion app stopped answering. Start it again, then press Connect.';
+const STOPPED = sentences(tr('The companion app stopped answering.'), tr('Start it again, then press Connect.'));
 
 const companion = COMPANION ? createCompanion({ fetch: (url, init) => fetch(url, init) }) : null;
 
@@ -684,7 +691,7 @@ function applyCompanion(got) {
   const noFile = () => { S.save = null; S.mine = []; S.saveFile = null; S.saveStatus = 'idle'; };
   if (got.failed) {
     S.comp.etag = undefined;
-    S.comp.problem = `Companion app connected, but it reported a problem: ${got.failed.reason ?? got.failed.message}`;
+    S.comp.problem = tr('Companion app connected, but it reported a problem: {0}', got.failed.reason ?? got.failed.message);
     noFile();
     return true;
   }
@@ -697,7 +704,7 @@ function applyCompanion(got) {
   try {
     useSave(got.file.bytes, { name: SAVE_FILE, time: new Date(got.status.save.modified), fromGame: true });
   } catch (e) {
-    S.comp.problem = `Companion app connected, but this page cannot read the game's setups file: ${e.message}`;
+    S.comp.problem = tr("Companion app connected, but this page cannot read the game's setups file: {0}", e.message);
     noFile();
   }
   return true;
@@ -775,7 +782,9 @@ async function saveDirect({ name, track, surface, params }, msg) {
     useSave(bytes, { name: SAVE_FILE, time: new Date(), fromGame: true });
     showSaved(name);
     trackEvent('setups-save-direct');
-    S.saved = `Saved "${name}" into the game. Start the game to use it. The companion app kept the file from before as a backup.`;
+    S.saved = sentences(tr('Saved "{0}" into the game.', name), tr('Start the game to use it.'),
+      tr('The companion app kept the file from before as a backup.'));
+    S.savedKind = 'done';
     renderAll();
     return true;
   } catch (e) {
@@ -812,28 +821,30 @@ function companionLine(saveAs) {
   const { state, gameRunning, hasSave, problem } = S.comp;
   if (state === 'connected') {
     const text = problem ? h('span', { class: 'bad' }, problem)
-      : !hasSave ? 'Companion app connected, but the game has no setups file yet. Save one setup in the game first.'
-        : gameRunning ? 'Companion app connected. The game is running: close it before you save a setup.'
-          : 'Companion app connected. Setups are read from the game and saved into it.';
+      : !hasSave ? sentences(tr('Companion app connected, but the game has no setups file yet.'), tr('Save one setup in the game first.'))
+        : gameRunning ? sentences(tr('Companion app connected.'), tr('The game is running: close it before you save a setup.'))
+          : sentences(tr('Companion app connected.'), tr('Setups are read from the game and saved into it.'));
     return h('div', { class: 'conn' }, h('span', { class: 'ok' }, '●'), text,
-      h('button', { type: 'button', class: 'linkbtn', onclick: disconnectCompanion }, 'Disconnect'), saveAs);
+      h('button', { type: 'button', class: 'linkbtn', onclick: disconnectCompanion }, tr('Disconnect')), saveAs);
   }
-  const intro = 'The companion app saves your setups straight into the game and records your drives, so you can replay and analyse them here. It is free.';
+  const intro = sentences(tr('The companion app saves your setups straight into the game and records your drives, so you can replay and analyse them here.'),
+    tr('It is free.'));
   const text = {
     idle: intro,
     connecting: intro,
-    asking: 'Your browser is asking if this page may reach apps on this PC. Allow it, then press Connect again.',
-    missing: 'The companion app did not answer. Start acr-car-lab-companion.exe, then press Connect again.',
-    blocked: 'Your browser is blocking this page from reaching apps on this PC. Allow it in the site settings (the icon left of the address), then press Connect again.',
+    asking: sentences(tr('Your browser is asking if this page may reach apps on this PC.'), tr('Allow it, then press Connect again.')),
+    missing: sentences(tr('The companion app did not answer.'), tr('Start acr-car-lab-companion.exe, then press Connect again.')),
+    blocked: sentences(tr('Your browser is blocking this page from reaching apps on this PC.'),
+      tr('Allow it in the site settings (the icon left of the address), then press Connect again.')),
     lost: STOPPED,
-    old: 'This companion app is too old for this page. Get the current one.',
+    old: sentences(tr('This companion app is too old for this page.'), tr('Get the current one.')),
   }[state];
   return h('div', { class: 'conn' },
     h('span', { class: state === 'idle' || state === 'connecting' || state === 'asking' ? null : 'bad' }, text),
-    h('a', { class: 'act', href: GET_APP, target: '_blank', rel: 'noopener', onclick: () => trackEvent('setups-companion-get') }, 'Get the app'),
+    h('a', { class: 'act', href: GET_APP, target: '_blank', rel: 'noopener', onclick: () => trackEvent('setups-companion-get') }, tr('Get the app')),
     h('span', { class: 'hint' }, '·'),
     h('button', { type: 'button', class: 'linkbtn', disabled: state === 'connecting',
-      onclick: () => connectCompanion({ click: true }) }, 'Connect'));
+      onclick: () => connectCompanion({ click: true }) }, tr('Connect')));
 }
 
 // ------------------------------------------------------------------ choosing a setup
@@ -912,10 +923,10 @@ function selectDriveSetup() {
 // file's (drivesetup.js), first in the list for as long as the page is open, kept like a drive file's setup after that.
 // It is edited, checked and saved into the game like an own setup.
 
-const SHARE_LABEL = 'Share setup';
+const SHARE_LABEL = tr('Share setup');
 // where the browser refuses the clipboard (the link is put into the address bar)
-const SHARE_REFUSED = 'The link is in the address bar.';
-const LINK_BAD = 'This link does not hold a setup for this car.';
+const SHARE_REFUSED = tr('The link is in the address bar.');
+const LINK_BAD = tr('This link does not hold a setup for this car.');
 
 /** The hash of a link that holds the setup on screen: its name, its surface, the tyres selected and its values as
  *  they are now. */
@@ -935,28 +946,28 @@ let sharedInAddress = null;
  */
 async function shareClicked() {
   trackEvent('setups-share');
-  if (S.saved === SHARE_REFUSED) { S.saved = ''; renderStatus(); } // the next click: that line goes
+  if (S.saved && S.savedKind === 'link') { S.saved = ''; renderStatus(); } // the next click: that line goes
   const hash = shareHash();
   try {
     await navigator.clipboard.writeText(`${location.origin}${location.pathname}${hash}`);
   } catch {
     history.replaceState(history.state, '', hash);
     sharedInAddress = hash;
-    S.saved = SHARE_REFUSED;
+    S.saved = SHARE_REFUSED; S.savedKind = 'link';
     renderStatus();
     return;
   }
   const button = $('#share-setup'); // the bar may have been drawn again meanwhile
   if (!button) return;
   button.style.minWidth = `${button.offsetWidth}px`;
-  button.textContent = 'Copied';
+  button.textContent = tr('Copied');
   setTimeout(() => { button.textContent = SHARE_LABEL; button.style.minWidth = ''; }, 1500);
 }
 
 /** The setup on screen changed (rememberCurrent): the line about a link in the address bar goes, and so does that link
  *  from the address if the address still holds exactly the hash Share setup put there (a reload would open it). */
 function forgetShareFallback() {
-  if (S.saved === SHARE_REFUSED) S.saved = '';
+  if (S.saved && S.savedKind === 'link') S.saved = '';
   if (sharedInAddress === null) return;
   if (location.hash === sharedInAddress) history.replaceState(history.state, '', location.pathname + location.search);
   sharedInAddress = null;
@@ -1005,7 +1016,7 @@ function pick(src, { boot = false, compound = null } = {}) {
   const own = setupOf(src);
   if (!own) return false; // a drive file's entry that is gone: nothing to switch to, nothing to ask
   if (S.current && changed(P(), S.current.values, S.current.base).size
-      && !confirm('Your changes to this setup are not saved. Switch anyway?')) return false;
+      && !confirm(sentences(tr('Your changes to this setup are not saved.'), tr('Switch anyway?')))) return false;
   S.current = { ...src, ...own, base: { ...own.values } };
   S.compound = compound ?? own.entry?.compound ?? compoundFor(own.surface);
   S.notes = {}; S.errors = {}; S.saved = ''; S.saveName = null; S.linkMsg = '';
@@ -3408,22 +3419,27 @@ function renderAll() {
 function renderStatus() {
   const el = $('#status');
   if (!el) return;
-  const when = d => d.toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-  const copyable = text => h('code', { class: 'path', title: 'Copy, then paste into the file dialog\'s address bar' }, text);
+  const when = d => d.toLocaleString(dateLocale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const copyable = text => h('code', { class: 'path', title: tr("Copy, then paste into the file dialog's address bar") }, text);
   const openBtn = label => h('button', { type: 'button', class: 'act', onclick: openSaveFile }, label);
-  const fileLine = ` Save file: ${S.mine.length} setup${S.mine.length === 1 ? '' : 's'} of this car${S.saveFile?.time && !DEV ? ` (file from ${when(S.saveFile.time)})` : ''}`;
+  // one key per form: one setup or several, with the file's time or without
+  const n = S.mine.length, time = S.saveFile?.time && !DEV ? when(S.saveFile.time) : null;
+  const fileText = time === null
+    ? (n === 1 ? tr('Save file: {0} setup of this car', n) : tr('Save file: {0} setups of this car', n))
+    : (n === 1 ? tr('Save file: {0} setup of this car (file from {1})', n, time) : tr('Save file: {0} setups of this car (file from {1})', n, time));
   const s = {
-    idle: [openBtn('Open save file'),
-      h('span', { class: 'hint' }, 'To list your setups: use the companion app, or open ', h('b', {}, SAVE_FILE), ' in ', copyable(SAVES_PATH), '.')],
-    ready: [h('span', { class: 'ok' }, '●'), fileLine, !DEV && h('button', { type: 'button', class: 'linkbtn', onclick: openSaveFile }, 'Open again'),
-      !DEV && h('button', { type: 'button', class: 'linkbtn', onclick: closeSaveFile, title: 'Stop using this file; the page forgets it' }, 'Close')],
-    error: [openBtn('Open save file'), h('span', { class: 'bad' }, S.saveError)],
+    idle: [openBtn(tr('Open save file')),
+      h('span', { class: 'hint' }, ...withNodes(tr('To list your setups: use the companion app, or open {0} in {1}.'),
+        h('b', {}, SAVE_FILE), copyable(SAVES_PATH)))],
+    ready: [h('span', { class: 'ok' }, '●'), ` ${fileText}`, !DEV && h('button', { type: 'button', class: 'linkbtn', onclick: openSaveFile }, tr('Open again')),
+      !DEV && h('button', { type: 'button', class: 'linkbtn', onclick: closeSaveFile, title: tr('Stop using this file; the page forgets it') }, tr('Close'))],
+    error: [openBtn(tr('Open save file')), h('span', { class: 'bad' }, S.saveError)],
   }[S.saveStatus];
-  // a save reads as done; why the page cannot save is a notice that stands out
+  // a save reads as done; why the page cannot save is a notice that stands out (told by its kind, not its words)
   const saveAs = S.current && h('span', { class: 'saveas' },
     h('button', { type: 'button', class: 'act', id: 'share-setup', onclick: shareClicked }, SHARE_LABEL),
-    h('button', { type: 'button', class: 'act', onclick: saveClicked }, 'Save setup…'),
-    h('span', { class: 'savemsg' + (!S.saved ? '' : Object.values(NO_SAVE).includes(S.saved) ? ' need' : ' good'), id: 'save-msg', role: 'status' }, S.saved),
+    h('button', { type: 'button', class: 'act', onclick: saveClicked }, tr('Save setup…')),
+    h('span', { class: 'savemsg' + (!S.saved ? '' : S.savedKind === 'need' ? ' need' : ' good'), id: 'save-msg', role: 'status' }, S.saved),
     // a link that could not be used, said where the page says why it does not save
     h('span', { class: 'savemsg bad', id: 'link-msg', role: 'status' }, S.linkMsg));
   // while connected the companion line takes the file picker's place, and Save setup… with it
@@ -3436,7 +3452,7 @@ function renderList() {
   const el = $('#list');
   const toggle = h('button', { type: 'button', class: 'listtoggle', 'aria-expanded': String(!$('#grid').classList.contains('collapsed')),
     onclick: () => { const g = $('#grid'); g.classList.toggle('collapsed'); localStorage.setItem('acr-car-lab-setlist', g.classList.contains('collapsed') ? 'closed' : 'open'); renderList(); } },
-  $('#grid').classList.contains('collapsed') ? 'Setups ›' : '‹ Hide');
+  $('#grid').classList.contains('collapsed') ? tr('Setups ›') : tr('‹ Hide'));
   const item = (src, title, sub, warn) => {
     const on = S.current && S.current.kind === src.kind && S.current.key === src.key;
     return h('li', {}, h('button', { type: 'button', class: on ? 'on' : '', 'aria-current': on ? 'true' : null,
@@ -3444,64 +3460,92 @@ function renderList() {
       h('span', { class: 't' }, title), sub && h('span', { class: 's' }, sub), warn && h('span', { class: 'w' }, warn)));
   };
   // a link's setup: first, for as long as the page is open
-  const fromLink = S.links.map(e => item({ kind: 'link', key: e.key }, e.name, 'From a link'));
+  const fromLink = S.links.map(e => item({ kind: 'link', key: e.key }, e.name, tr('From a link')));
   // a drive file's setup: next, while its drive is loaded and while it is on screen
-  const fromDrive = driveEntries().map(e => item({ kind: 'drive', key: e.key }, e.name, 'From the drive file'));
-  const defaults = S.data.setups.map(s => item({ kind: 'default', key: s.name }, s.name, `Game default · ACR ${S.data.gameVersion}`));
+  const fromDrive = driveEntries().map(e => item({ kind: 'drive', key: e.key }, e.name, tr('From the drive file')));
+  const defaults = S.data.setups.map(s => item({ kind: 'default', key: s.name }, s.name, `${tr('Game default')} · ACR ${S.data.gameVersion}`));
+  // one key per form: made in an older game or not, one value not legal or several
+  const madeIn = (version, bad) => (!bad ? tr('Made in ACR {0}', version)
+    : bad > 1 ? tr('Made in ACR {0}: {1} values no longer legal', version, bad) : tr('Made in ACR {0}: {1} value no longer legal', version, bad));
   const mine = S.mine.map(s => {
     const v = settle(paramsFor(s.surface), { ...(S.data.setups.find(d => d.surface === s.surface) ?? S.data.setups[0]).values, ...valuesFromSave(S.data.params, s.raw) });
     const bad = problems(paramsFor(s.surface), v).length;
     const old = !s.version.startsWith(S.data.gameVersion + '.');
     return item({ kind: 'save', key: s.time.getTime() + s.name }, s.name,
-      `${stageName(s.track)}${s.surface ? ' · ' + s.surface : ''} · ${s.time.toLocaleDateString()}`,
-      old ? `Made in ACR ${s.version.split('.').slice(0, 2).join('.')}${bad ? `: ${bad} value${bad > 1 ? 's' : ''} no longer legal` : ''}` : bad ? `${bad} value${bad > 1 ? 's' : ''} not legal` : '');
+      `${stageName(s.track)}${s.surface ? ' · ' + s.surface : ''} · ${s.time.toLocaleDateString(dateLocale())}`,
+      old ? madeIn(s.version.split('.').slice(0, 2).join('.'), bad)
+        : bad ? (bad > 1 ? tr('{0} values not legal', bad) : tr('{0} value not legal', bad)) : '');
   });
   el.replaceChildren(toggle,
     h('div', { class: 'listbody' },
       fromLink.length ? h('ul', {}, ...fromLink) : null,
       fromDrive.length ? h('ul', {}, ...fromDrive) : null,
-      h('h3', {}, 'Game defaults'), h('ul', {}, ...defaults),
-      h('h3', {}, 'Your setups'),
-      S.saveStatus === 'ready' ? (mine.length ? h('ul', {}, ...mine) : h('p', { class: 'hint' }, 'None for this car yet.'))
+      h('h3', {}, tr('Game defaults')), h('ul', {}, ...defaults),
+      h('h3', {}, tr('Your setups')),
+      S.saveStatus === 'ready' ? (mine.length ? h('ul', {}, ...mine) : h('p', { class: 'hint' }, tr('None for this car yet.')))
         // connected with no setups file in the game: there is nothing to open
         : COMPANION && S.comp.state === 'connected' ? h('p', { class: 'hint' },
-          S.comp.problem ? 'Not listed: see the line at the top.' : 'None for this car yet.')
-          : h('p', { class: 'hint' }, COMPANION ? 'Connect the companion app, or open your save file above, to list them.'
-            : 'Open your save file above to list them.')));
+          S.comp.problem ? tr('Not listed: see the line at the top.') : tr('None for this car yet.'))
+          : h('p', { class: 'hint' }, COMPANION ? tr('Connect the companion app, or open your save file above, to list them.')
+            : tr('Open your save file above to list them.'))));
 }
 
 // ------------------------------------------------------------------ tooltips and warnings
 
+/**
+ * A paragraph that starts with a bold lead-in: the lead-in, then the rest's sentences, with the
+ * space between them that `sentences` puts (none after a lead-in that ends in a wide character).
+ */
+const lead = (b, ...rest) => [h('b', {}, b), sentences(b, ...rest).slice(b.length)];
+
+// one key per sentence; a paragraph's sentences joined by `sentences`
 const TIPS = {
   bump: [
-    'A rubber block the suspension meets when it compresses far enough. It pushes back harder the more it is squashed, so the suspension never hits metal.',
-    [h('b', {}, '… mm of wheel travel free:'), ' how far the wheel can still go up from ride height before it touches the rubber.'],
-    [h('b', {}, 'Touching, carries …% of the weight:'), ' the car already sits on the rubber at rest. Over bumps that corner is much stiffer than its spring alone.'],
+    sentences(tr('A rubber block the suspension meets when it compresses far enough.'),
+      tr('It pushes back harder the more it is squashed, so the suspension never hits metal.')),
+    lead(tr('… mm of wheel travel free:'), tr('how far the wheel can still go up from ride height before it touches the rubber.')),
+    lead(tr('Touching, carries …% of the weight:'), tr('the car already sits on the rubber at rest.'),
+      tr('Over bumps that corner is much stiffer than its spring alone.')),
   ],
   droop: [
-    'The limit on how far the suspension can extend, for example a wheel hanging in a dip or lifted off the ground.',
-    [h('b', {}, '… mm of wheel travel free:'), ' how far the wheel can still drop from ride height before it reaches the droop stop.'],
-    [h('b', {}, 'Topped out, pulls down … N:'), ' the spring pushes up harder than the car weighs, so the suspension sits fully extended and the stop holds the body down with that force. That wheel cannot drop any further into a dip.'],
+    tr('The limit on how far the suspension can extend, for example a wheel hanging in a dip or lifted off the ground.'),
+    lead(tr('… mm of wheel travel free:'), tr('how far the wheel can still drop from ride height before it reaches the droop stop.')),
+    lead(tr('Topped out, pulls down … N:'),
+      tr('the spring pushes up harder than the car weighs, so the suspension sits fully extended and the stop holds the body down with that force.'),
+      tr('That wheel cannot drop any further into a dip.')),
   ],
   rideHeight: {
-    pickup: ['The height above the ground of the point the game itself measures ride height at: one at each axle, set per car in the game files. It is not the lowest point of the car. The tyres\' squash under the car\'s weight is included.'],
-    none: ['The game files give this car nothing to measure a ride height from. This is how far the body sits above (+) or below (−) where it sits on the Tarmac default setup, at each axle.'],
+    pickup: [sentences(tr('The height above the ground of the point the game itself measures ride height at: one at each axle, set per car in the game files.'),
+      tr('It is not the lowest point of the car.'), tr("The tyres' squash under the car's weight is included."))],
+    none: [sentences(tr('The game files give this car nothing to measure a ride height from.'),
+      tr('This is how far the body sits above (+) or below (−) where it sits on the Tarmac default setup, at each axle.'))],
   },
-  wheelRate: ['How stiff the suspension is at the wheel. Think about it as an effective spring rate after taking into account the levers.'],
-  motionRatio: ['How far the spring moves for each millimetre of wheel movement. 0.58 means 5.8 mm of spring for 10 mm of wheel. Wheel rate = spring rate × motion ratio².'],
+  wheelRate: [sentences(tr('How stiff the suspension is at the wheel.'),
+    tr('Think about it as an effective spring rate after taking into account the levers.'))],
+  motionRatio: [sentences(tr('How far the spring moves for each millimetre of wheel movement.'),
+    tr('0.58 means 5.8 mm of spring for 10 mm of wheel.'), tr('Wheel rate = spring rate × motion ratio².'))],
   rake: {
-    pickup: ['How much the body is tilted nose-down or nose-up: the height of the car\'s floor at the rear axle minus its height at the front axle. It is not the difference between the two ride heights above. The game measures those at two points that sit at different heights on the body, so they differ even when the floor is level.'],
-    none: ['How much the body is tilted nose-down or nose-up: the height of the car\'s floor at the rear axle minus its height at the front axle. It is not the difference between the two numbers above. Those say how far each end moved from the Tarmac default, and the car need not be level on that default.'],
+    pickup: [sentences(tr("How much the body is tilted nose-down or nose-up: the height of the car's floor at the rear axle minus its height at the front axle."),
+      tr('It is not the difference between the two ride heights above.'),
+      tr('The game measures those at two points that sit at different heights on the body, so they differ even when the floor is level.'))],
+    none: [sentences(tr("How much the body is tilted nose-down or nose-up: the height of the car's floor at the rear axle minus its height at the front axle."),
+      tr('It is not the difference between the two numbers above.'),
+      tr('Those say how far each end moved from the Tarmac default, and the car need not be level on that default.'))],
   },
-  camber: ['The camber the wheel really has where the car rests with this setup. The Camber setting is exact only at the height the car was designed to sit at. Higher or lower than that, the suspension arms tilt the wheel a little, so this number can differ from the setting.'],
-  toe: ['The toe each wheel really has where the car rests with this setup. The degrees shown next to the Toe setting are for the height the car was designed to sit at. Higher or lower than that, the suspension turns the wheel in or out a little, so the two numbers can differ slightly.'],
-  frequency: ['How many times per second the car would bounce on that axle\'s springs, without the dampers. Higher means a firmer, busier ride; lower means softer, with more body movement.'],
+  camber: [sentences(tr('The camber the wheel really has where the car rests with this setup.'),
+    tr('The Camber setting is exact only at the height the car was designed to sit at.'),
+    tr('Higher or lower than that, the suspension arms tilt the wheel a little, so this number can differ from the setting.'))],
+  toe: [sentences(tr('The toe each wheel really has where the car rests with this setup.'),
+    tr('The degrees shown next to the Toe setting are for the height the car was designed to sit at.'),
+    tr('Higher or lower than that, the suspension turns the wheel in or out a little, so the two numbers can differ slightly.'))],
+  frequency: [sentences(tr("How many times per second the car would bounce on that axle's springs, without the dampers."),
+    tr('Higher means a firmer, busier ride; lower means softer, with more body movement.'))],
 };
-const APPROX = 'This is an approximation: if the car drives fine, don\'t worry about it.';
+const APPROX = tr("This is an approximation: if the car drives fine, don't worry about it.");
 
 /** A small "?" that shows `lines` (strings or arrays of nodes, one paragraph each) on hover or focus. */
 function tip(...lines) {
-  const btn = h('button', { type: 'button', class: 'qtip', 'aria-label': 'What is this?' }, '?');
+  const btn = h('button', { type: 'button', class: 'qtip', 'aria-label': tr('What is this?') }, '?');
   const paras = lines.filter(Boolean);
   const show = () => {
     let box = document.getElementById('tipbox');
@@ -3531,8 +3575,10 @@ function stopWarnings() {
   const out = [];
   for (const w of ['front', 'rear']) {
     const m = M[w].m;
-    if (m.bump?.compression > 0) out.push(`${cap(w)} sits on its bump stop: ${Math.round(m.bump.share * 100)}% of the weight`);
-    if (m.droop?.compression > 0) out.push(`${cap(w)} topped out on its droop stop`);
+    // one key per axle: the axle's word is part of the sentence
+    const pct = m.bump?.compression > 0 ? Math.round(m.bump.share * 100) : 0;
+    if (m.bump?.compression > 0) out.push(w === 'front' ? tr('Front sits on its bump stop: {0}% of the weight', pct) : tr('Rear sits on its bump stop: {0}% of the weight', pct));
+    if (m.droop?.compression > 0) out.push(w === 'front' ? tr('Front topped out on its droop stop') : tr('Rear topped out on its droop stop'));
   }
   return out;
 }
@@ -3543,7 +3589,7 @@ function renderWarnings() {
   if (!box || !S.current) return;
   const label = new Map(S.data.params.map(p => [p.id, p.label]));
   const stops = stopWarnings();
-  const values = problems(P(), S.current.values).map(x => `${label.get(x.id) ?? x.id}: not a legal value`);
+  const values = problems(P(), S.current.values).map(x => tr('{0}: not a legal value', label.get(x.id) ?? x.id));
   const lines = [...stops, ...values];
   box.hidden = !lines.length;
   box.replaceChildren(...lines.map(t => h('p', {}, t)), ...(stops.length ? [h('p', { class: 'approx' }, APPROX)] : []));
@@ -3562,7 +3608,8 @@ function measureRows() {
   const toe = w => {
     const t = M[w].m.toeOut;
     if (Math.abs(t) < 0.005) return '0.00°';
-    return `${Math.abs(t).toFixed(2)}° ${t > 0 ? 'out' : 'in'}`;
+    const deg = Math.abs(t).toFixed(2);
+    return t > 0 ? tr('{0}° out', deg) : tr('{0}° in', deg);
   };
   const kn = x => `${(x / 1000).toFixed(1)} kN/m`;
   const touching = w => M[w].m.bump && M[w].m.bump.compression > 0;
@@ -3570,57 +3617,64 @@ function measureRows() {
   const freeText = (w, free) => {
     const { bump, droop } = M[w].m;
     const total = bump && droop ? bump.freeAtWheel + droop.freeAtWheel : null;
+    const at = Math.round(free * 1000);
     // resting on the other stop, the wheel is already past its contact point: all of it is free
-    const pct = total > 0 ? ` (${Math.min(100, Math.round(100 * free / total))}%)` : '';
-    return `${Math.round(free * 1000)} mm${pct} of wheel travel free`;
+    return total > 0 ? tr('{0} mm ({1}%) of wheel travel free', at, Math.min(100, Math.round(100 * free / total)))
+      : tr('{0} mm of wheel travel free', at);
   };
+  // a dim note after a value: a space before it, unless the translation starts with a wide character
+  const afterValue = text => (isWide(text[0]) ? text : ` ${text}`);
   const stopCell = w => {
     const b = M[w].m.bump;
     if (!b) return '—';
     if (b.compression > 0) {
-      return h('span', { class: 'bad' }, `touching: carries ${Math.round(b.share * 100)}% of the weight`,
-        h('span', { class: 'dim' }, ` ${Math.round(b.force)} N, ${(b.compression * 1000).toFixed(1)} mm into the rubber`));
+      return h('span', { class: 'bad' }, ...withNodes(tr('touching: carries {0}% of the weight {1}'), Math.round(b.share * 100),
+        h('span', { class: 'dim' }, tr('{0} N, {1} mm into the rubber', Math.round(b.force), (b.compression * 1000).toFixed(1)))));
     }
     return freeText(w, b.freeAtWheel);
   };
   const stopNote = which => {
     const kinds = new Set(['front', 'rear'].map(w => M[w].m[which]).filter(Boolean)
-      .map(b => (b.retainer ? 'a strap' : b.mount === 'damper' ? 'rubber on the damper' : b.mount === 'spring' ? 'rubber on the spring' : 'a rubber block')));
+      .map(b => (b.retainer ? tr('a strap') : b.mount === 'damper' ? tr('rubber on the damper') : b.mount === 'spring' ? tr('rubber on the spring') : tr('a rubber block'))));
     return kinds.size === 1 ? [...kinds][0] : null;
   };
   const rideCell = w => (M[w].m.rideHeight === null ? `${signed(M[w].m.rideChange * 1000)} mm` : mm(M[w].m.rideHeight));
+  const all = Math.round(2 * (S.axles.front.cornerMass + S.axles.rear.cornerMass));
+  const pitch = Math.abs(pitchDeg).toFixed(2);
   const rows = [
-    both('Weight on the axle', w => {
-      const axle = 2 * S.axles[w].cornerMass, all = 2 * (S.axles.front.cornerMass + S.axles.rear.cornerMass);
-      return `${Math.round(axle)} kg (${Math.round(100 * axle / all)} %)`;
-    }, `${Math.round(2 * (S.axles.front.cornerMass + S.axles.rear.cornerMass))} kg in all with fuel and crew`),
-    both('Ride height', rideCell, S.game.rideKind === 'none' ? 'against the Tarmac default' : null,
+    both(tr('Weight on the axle'), w => {
+      const axle = 2 * S.axles[w].cornerMass, every = 2 * (S.axles.front.cornerMass + S.axles.rear.cornerMass);
+      return `${Math.round(axle)} kg (${Math.round(100 * axle / every)} %)`;
+    }, tr('{0} kg in all with fuel and crew', all)),
+    both(tr('Ride height'), rideCell, S.game.rideKind === 'none' ? tr('against the Tarmac default') : null,
       TIPS.rideHeight[S.game.rideKind]),
-    h('tr', {}, h('th', {}, 'Rake', tip(...TIPS.rake[S.game.rideKind]), h('span', { class: 'mnote' }, 'floor height, rear minus front')), h('td', { colspan: 2 },
-      `${signed(rake * 1000)} mm`, h('span', { class: 'dim' },
-        Math.round(rake * 1000) ? ` (${rake > 0 ? 'rear' : 'front'} higher, ${Math.abs(pitchDeg).toFixed(2)}°)` : ' (level)'))),
-    both('Bump stop', stopCell, stopNote('bump'), TIPS.bump),
-    both('Droop stop', w => {
+    h('tr', {}, h('th', {}, tr('Rake'), tip(...TIPS.rake[S.game.rideKind]), h('span', { class: 'mnote' }, tr('floor height, rear minus front'))), h('td', { colspan: 2 },
+      `${signed(rake * 1000)} mm`, h('span', { class: 'dim' }, afterValue(!Math.round(rake * 1000) ? tr('(level)')
+        : rake > 0 ? tr('(rear higher, {0}°)', pitch) : tr('(front higher, {0}°)', pitch))))),
+    both(tr('Bump stop'), stopCell, stopNote('bump'), TIPS.bump),
+    both(tr('Droop stop'), w => {
       const d = M[w].m.droop;
       if (!d) return '—';
-      if (d.compression > 0) return h('span', { class: 'bad' }, `topped out: pulls down ${Math.round(d.force)} N`);
+      if (d.compression > 0) return h('span', { class: 'bad' }, tr('topped out: pulls down {0} N', Math.round(d.force)));
       return freeText(w, d.freeAtWheel);
     }, stopNote('droop'), TIPS.droop),
-    both('Wheel rate', w => touching(w)
-      ? h('span', {}, `${kn(M[w].m.wheelRate)} with the bump stop`, h('span', { class: 'dim' }, ` spring alone ${kn(M[w].m.springRate)}`))
-      : kn(M[w].m.springRate), 'spring × motion ratio²', TIPS.wheelRate),
-    both('Motion ratio', w => M[w].m.motionRatio.toFixed(2), null, TIPS.motionRatio),
-    both('Ride frequency', w => {
+    both(tr('Wheel rate'), w => touching(w)
+      ? h('span', {}, ...withNodes(tr('{0} with the bump stop {1}'), kn(M[w].m.wheelRate), h('span', { class: 'dim' }, tr('spring alone {0}', kn(M[w].m.springRate)))))
+      : kn(M[w].m.springRate), tr('spring × motion ratio²'), TIPS.wheelRate),
+    both(tr('Motion ratio'), w => M[w].m.motionRatio.toFixed(2), null, TIPS.motionRatio),
+    both(tr('Ride frequency'), w => {
       const spring = Math.sqrt(M[w].m.springRate / S.axles[w].sprungMass) / (2 * Math.PI);
-      return touching(w) ? h('span', {}, `${M[w].m.frequency.toFixed(2)} Hz with the bump stop`, h('span', { class: 'dim' }, ` spring alone ${spring.toFixed(2)} Hz`))
+      return touching(w) ? h('span', {}, ...withNodes(tr('{0} Hz with the bump stop {1}'), M[w].m.frequency.toFixed(2),
+        h('span', { class: 'dim' }, tr('spring alone {0} Hz', spring.toFixed(2)))))
         : `${spring.toFixed(2)} Hz`;
     }, null, TIPS.frequency),
-    both('Camber at ride height', w => `${M[w].m.camber.toFixed(2)}°`, null, TIPS.camber),
-    both('Toe per wheel', toe, 'at ride height', TIPS.toe),
-    both('Tyre', w => h('span', {}, M[w].tyre.code, h('span', { class: 'dim' }, ` ${Math.round(M[w].tyre.width * 1000)} wide, ${Math.round(M[w].tyre.radius * 2000)} tall`))),
-    both('Tyre stiffness', w => h('span', {}, `${(M[w].stiffness / 1000).toFixed(0)} kN/m`,
-      h('span', { class: 'dim' }, ` squashed ${(M[w].squash * 1000).toFixed(1)} mm at rest`)), "the game's carcass rate plus a gain per psi"),
-    both('Brake disc', w => M[w].disc ? `${Math.round(M[w].disc.diameter * 1000)} × ${Math.round(M[w].disc.thickness * 1000)} mm` : '—'),
+    both(tr('Camber at ride height'), w => `${M[w].m.camber.toFixed(2)}°`, null, TIPS.camber),
+    both(tr('Toe per wheel'), toe, tr('at ride height'), TIPS.toe),
+    both(tr('Tyre'), w => h('span', {}, M[w].tyre.code, h('span', { class: 'dim' },
+      afterValue(tr('{0} wide, {1} tall', Math.round(M[w].tyre.width * 1000), Math.round(M[w].tyre.radius * 2000)))))),
+    both(tr('Tyre stiffness'), w => h('span', {}, `${(M[w].stiffness / 1000).toFixed(0)} kN/m`,
+      h('span', { class: 'dim' }, afterValue(tr('squashed {0} mm at rest', (M[w].squash * 1000).toFixed(1))))), tr("the game's carcass rate plus a gain per psi")),
+    both(tr('Brake disc'), w => M[w].disc ? `${Math.round(M[w].disc.diameter * 1000)} × ${Math.round(M[w].disc.thickness * 1000)} mm` : '—'),
   ];
   return rows;
 }
@@ -3628,27 +3682,31 @@ function measureRows() {
 function renderMeasures() {
   const el = $('#measures');
   if (!S.measures) {
-    el.replaceChildren(h('h2', {}, 'Measurements'), h('p', { class: 'cap' }, 'Loading…'));
+    el.replaceChildren(h('h2', {}, tr('Measurements')), h('p', { class: 'cap' }, tr('Loading…')));
     return;
   }
   const M = S.measures;
+  // one pair of sentences per axle: the axle's word is part of both
   const warn = ['front', 'rear'].filter(w => M[w].m.bump?.compression > 0).map(w => {
     const m = M[w].m;
-    return h('p', { class: 'cap axlewarn' },
-      `${cap(w)}: sits on its bump stop. The rubber carries ${Math.round(m.bump.share * 100)}% of the corner's weight, so over bumps the ${w} is much stiffer than its spring alone: ` +
-      `${(m.wheelRate / 1000).toFixed(0)} kN/m at the wheel instead of ${(m.springRate / 1000).toFixed(0)} kN/m.`);
+    const share = Math.round(m.bump.share * 100), wheel = (m.wheelRate / 1000).toFixed(0), spring = (m.springRate / 1000).toFixed(0);
+    return h('p', { class: 'cap axlewarn' }, w === 'front'
+      ? sentences(tr('Front: sits on its bump stop.'),
+        tr("The rubber carries {0}% of the corner's weight, so over bumps the front is much stiffer than its spring alone: {1} kN/m at the wheel instead of {2} kN/m.", share, wheel, spring))
+      : sentences(tr('Rear: sits on its bump stop.'),
+        tr("The rubber carries {0}% of the corner's weight, so over bumps the rear is much stiffer than its spring alone: {1} kN/m at the wheel instead of {2} kN/m.", share, wheel, spring)));
   });
   el.replaceChildren(
     h('div', { class: 'mhead' },
-      h('h2', {}, 'Measurements'),
-      h('label', { class: 'exag pinbox', title: 'Keep the measurements in view beside the setup values' },
-        h('input', { type: 'checkbox', id: 'pinmeasures', checked: !!S.pinMeasures, onchange: e => setPinMeasures(e.target.checked) }), 'Pin')),
-    h('p', { class: 'cap' }, 'Worked out from the car\'s geometry in the game files.'),
+      h('h2', {}, tr('Measurements')),
+      h('label', { class: 'exag pinbox', title: tr('Keep the measurements in view beside the setup values') },
+        h('input', { type: 'checkbox', id: 'pinmeasures', checked: !!S.pinMeasures, onchange: e => setPinMeasures(e.target.checked) }), tr('Pin'))),
+    h('p', { class: 'cap' }, tr("Worked out from the car's geometry in the game files.")),
     ...warn,
     ...(stopWarnings().length ? [h('p', { class: 'cap' }, APPROX)] : []),
     h('div', { class: 'mwrap' },
       h('table', { class: 'mtable' },
-        h('thead', {}, h('tr', {}, h('th', {}, ''), h('th', {}, 'Front'), h('th', {}, 'Rear'))),
+        h('thead', {}, h('tr', {}, h('th', {}, ''), h('th', {}, tr('Front')), h('th', {}, tr('Rear')))),
         h('tbody', {}, ...measureRows()))));
 }
 
@@ -3656,10 +3714,10 @@ function renderMeasures() {
 function tyrePicker() {
   const locked = setupLocked();
   return h('div', { class: 'ctl tyrectl' },
-    h('label', { for: 'compound' }, 'Tyres fitted'),
+    h('label', { for: 'compound' }, tr('Tyres fitted')),
     h('select', { id: 'compound', disabled: locked, onchange: e => { if (setupLocked()) return; S.compound = e.target.value; rememberCurrent(); shareGearing(); renderAll(); } },
       ...S.data.compounds.map(c => h('option', { value: c.id, selected: c.id === S.compound }, c.label))),
-    h('span', { class: 'hint' }, 'Picked per stage in the game, not part of the setup.'));
+    h('span', { class: 'hint' }, tr('Picked per stage in the game, not part of the setup.')));
 }
 
 function hintFor(p) {
@@ -3670,14 +3728,17 @@ function hintFor(p) {
   const m = M[w].m;
   switch (p.suffix) {
     case 'AdjusterRing': {
-      const height = m.rideHeight === null ? `${signed(m.rideChange * 1000)} mm against the Tarmac default` : `${mm(m.rideHeight)} ride height`;
-      return m.bump?.compression > 0 ? h('span', {}, `${height}, `, h('span', { class: 'onstop' }, 'on the bump stop')) : height;
+      // one key per form; on the bump stop, the whole with the stop's own span at {1}
+      const none = m.rideHeight === null, at = none ? signed(m.rideChange * 1000) : mm(m.rideHeight);
+      if (!(m.bump?.compression > 0)) return none ? tr('{0} mm against the Tarmac default', at) : tr('{0} ride height', at);
+      const onStop = h('span', { class: 'onstop' }, tr('on the bump stop'));
+      return h('span', {}, ...withNodes(none ? tr('{0} mm against the Tarmac default, {1}') : tr('{0} ride height, {1}'), at, onStop));
     }
-    case 'SpringStiffness': return `${(m.springRate / 1000).toFixed(1)} kN/m at the wheel · ${(Math.sqrt(m.springRate / S.axles[w].sprungMass) / (2 * Math.PI)).toFixed(2)} Hz`;
-    case 'Camber': return Math.abs(m.camber - S.current.values[p.id]) > 0.005 ? `${m.camber.toFixed(2)}° at ride height` : '';
+    case 'SpringStiffness': return `${tr('{0} kN/m at the wheel', (m.springRate / 1000).toFixed(1))} · ${(Math.sqrt(m.springRate / S.axles[w].sprungMass) / (2 * Math.PI)).toFixed(2)} Hz`;
+    case 'Camber': return Math.abs(m.camber - S.current.values[p.id]) > 0.005 ? tr('{0}° at ride height', m.camber.toFixed(2)) : '';
     case 'Toe': {
-      const t = m.toeSetting;
-      return Math.abs(t) < 0.005 ? 'no toe' : `${Math.abs(t).toFixed(2)}° ${t > 0 ? 'out' : 'in'} per wheel, ${Math.abs(2 * t).toFixed(2)}° total`;
+      const t = m.toeSetting, one = Math.abs(t).toFixed(2), both = Math.abs(2 * t).toFixed(2);
+      return Math.abs(t) < 0.005 ? tr('no toe') : t > 0 ? tr('{0}° out per wheel, {1}° total', one, both) : tr('{0}° in per wheel, {1}° total', one, both);
     }
     case 'Disc': return M[w].disc ? `${Math.round(M[w].disc.diameter * 1000)} mm × ${Math.round(M[w].disc.thickness * 1000)} mm` : '';
     default: return '';
@@ -3716,7 +3777,7 @@ function control(p) {
     },
   });
   const btn = (dir, label) => h('button', {
-    type: 'button', class: 'stepbtn', 'aria-label': `${dir > 0 ? 'Increase' : 'Decrease'} ${p.label}`,
+    type: 'button', class: 'stepbtn', 'aria-label': dir > 0 ? tr('Increase {0}', p.label) : tr('Decrease {0}', p.label),
     disabled: locked || (dir > 0 ? v >= p.max : v <= p.min),
     onclick: e => { delete S.errors[p.id]; delete S.notes[p.id]; setValue(p.id, step(p, v, dir, e.shiftKey ? 10 : 1)); },
   }, label);
@@ -3831,7 +3892,11 @@ function renderEditor() {
   for (const p of P()) {
     if (!cur || cur.name !== p.section) { cur = { name: p.section, rows: [] }; sections.push(cur); }
     const unit = p.unit && isNumeric(p) ? p.unit : '';
-    const range = isNumeric(p) ? `${check(p, p.min).value.toFixed(decimals(p.step))} to ${p.max.toFixed(decimals(p.step))}${unit ? ' ' + unit : ''}${p.step ? `, steps of ${p.step}` : ''}` : '';
+    // one key per form: with a unit or without, with steps or without
+    const lo = isNumeric(p) ? check(p, p.min).value.toFixed(decimals(p.step)) : '', hi = isNumeric(p) ? p.max.toFixed(decimals(p.step)) : '';
+    const range = !isNumeric(p) ? ''
+      : unit ? (p.step ? tr('{0} to {1} {2}, steps of {3}', lo, hi, unit, p.step) : tr('{0} to {1} {2}', lo, hi, unit))
+        : p.step ? tr('{0} to {1}, steps of {2}', lo, hi, p.step) : tr('{0} to {1}', lo, hi);
     cur.rows.push(h('div', { class: 'prow' + (diff.has(p.id) ? ' changed' : '') },
       h('label', { class: 'plabel', for: `in-${p.id}`, title: range }, p.label),
       h('span', { class: 'pctl' }, control(p), unit && h('span', { class: 'unit' }, unit)),
@@ -3839,20 +3904,20 @@ function renderEditor() {
         S.errors[p.id] ? h('span', { class: 'bad' }, S.errors[p.id])
           : bad.has(p.id) ? h('span', { class: 'bad' }, bad.get(p.id))
             : S.notes[p.id] ? h('span', { class: 'warnnote' }, S.notes[p.id]) : hintFor(p)),
-      diff.has(p.id) ? h('button', { type: 'button', class: 'reset', disabled: locked, title: `Back to ${format(p, S.current.base[p.id])}`,
-        onclick: () => { delete S.errors[p.id]; delete S.notes[p.id]; setValue(p.id, S.current.base[p.id]); } }, 'reset') : h('span')));
+      diff.has(p.id) ? h('button', { type: 'button', class: 'reset', disabled: locked, title: tr('Back to {0}', format(p, S.current.base[p.id])),
+        onclick: () => { delete S.errors[p.id]; delete S.notes[p.id]; setValue(p.id, S.current.base[p.id]); } }, tr('reset')) : h('span')));
   }
+  const from = S.current.kind === 'default' ? tr("The game's default setup, ACR {0}.", S.data.gameVersion)
+    : S.current.kind === 'drive' ? tr('From the drive file.')
+      : S.current.kind === 'link' ? tr('From a link.')
+        : tr('Your setup for {0}, made in ACR {1}.', S.current.track, S.current.version);
   el.replaceChildren(
     h('div', { class: 'edhead' },
       h('h2', {}, S.current.name),
-      h('p', { class: 'cap' }, S.current.kind === 'default' ? `The game's default setup, ACR ${S.data.gameVersion}.`
-        : S.current.kind === 'drive' ? 'From the drive file.'
-          : S.current.kind === 'link' ? 'From a link.'
-            : `Your setup for ${S.current.track}, made in ACR ${S.current.version}.`,
-        !locked && ' Type a value or use − and + (Shift for ten steps, arrow keys in a field).'),
-      ...(locked ? [h('p', { class: 'cap lockline' }, 'The setup is locked while a drive is loaded. Close the drive to change it.')] : []),
+      h('p', { class: 'cap' }, sentences(from, !locked && tr('Type a value or use − and + (Shift for ten steps, arrow keys in a field).'))),
+      ...(locked ? [h('p', { class: 'cap lockline' }, sentences(tr('The setup is locked while a drive is loaded.'), tr('Close the drive to change it.')))] : []),
       // its own line, always there (empty while nothing changed), so the header keeps its height
-      h('p', { class: 'cap changedline' }, diff.size ? `${diff.size} value${diff.size > 1 ? 's' : ''} changed.` : '')),
+      h('p', { class: 'cap changedline' }, !diff.size ? '' : diff.size > 1 ? tr('{0} values changed.', diff.size) : tr('{0} value changed.', diff.size))),
     ...sections.map(s => h('div', { class: 'psection' }, h('h3', {}, s.name), ...s.rows)),
     tyrePicker());
   el.classList.toggle('locked', locked);
@@ -3869,7 +3934,7 @@ function renderView() {
   if (!S.measures) {
     view.set(null);
     empty.hidden = false;
-    empty.textContent = 'Loading…';
+    empty.textContent = tr('Loading…');
     return;
   }
   empty.hidden = true;
@@ -3879,5 +3944,5 @@ function renderView() {
 
 boot().catch(e => {
   console.error(e);
-  root.replaceChildren(h('p', { class: 'bad' }, `The Setups tab could not start: ${e.message}`));
+  root.replaceChildren(h('p', { class: 'bad' }, tr('The Setups tab could not start: {0}', e.message)));
 });

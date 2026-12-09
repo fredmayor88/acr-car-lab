@@ -8,6 +8,7 @@ import { decodeShare, encodeShare } from '../js/setups/sharelink.js';
 import { readDriveSetup } from '../js/setups/drivefile.js';
 import { acceptedValues, driveSetupOwn } from '../js/setups/drivesetup.js';
 import { changed, problems, settle } from '../js/setups/model.js';
+import * as i18n from '../js/i18n.js';
 
 const src = readFileSync(new URL('../js/setups/page.js', import.meta.url), 'utf8');
 const data = JSON.parse(readFileSync(new URL('../setups-data/lancia-stratos.json', import.meta.url), 'utf8'));
@@ -27,6 +28,12 @@ function constant(name) {
   return m[0];
 }
 
+// page.js's functions call tr and the other helpers they take from js/i18n.js: a harness made with
+// pageFunction (as new Function: the names, then the code) gets the real ones
+const I18N = ['tr', 'sentences', 'withNodes', 'dateLocale', 'isWide'];
+const pageFunction = (...args) => new Function(...I18N,
+  `return function (${args.slice(0, -1).join(', ')}) {\n${args.at(-1)}\n};`)(...I18N.map(n => i18n[n]));
+
 // the page's elements as plain objects: { tag, attrs, kids }
 const h = (tag, attrs = {}, ...kids) => ({ tag, attrs, kids: kids.flat().filter(k => k !== null && k !== undefined && k !== false) });
 const text = n => (typeof n === 'object' ? n.kids.map(text).join('') : String(n));
@@ -41,7 +48,7 @@ test('the wording, word for word', () => {
   }
   // the fallback's wording: one constant, the text nowhere else
   assert.equal(src.split('The link is in the address bar').length, 2);
-  assert.match(constant('SHARE_REFUSED'), /= 'The link is in the address bar\.';/);
+  assert.match(constant('SHARE_REFUSED'), /= tr\('The link is in the address bar\.'\);/);
 });
 
 /** openLink, addLink and driveCar from the page, with the address bar, history and the rest stood in for. */
@@ -120,7 +127,7 @@ test('the list: a link\'s setup first, with "From a link" under its name, and st
   let out = null;
   const picked = [];
   const $ = sel => (sel === '#grid' ? { classList: { contains: () => false } } : { replaceChildren: (...k) => { out = k; } });
-  const renderList = new Function('$', 'h', 'S', 'driveEntries', 'pick', 'trackEvent', 'settle', 'paramsFor', 'problems', 'valuesFromSave',
+  const renderList = pageFunction('$', 'h', 'S', 'driveEntries', 'pick', 'trackEvent', 'settle', 'paramsFor', 'problems', 'valuesFromSave',
     'stageName', 'COMPANION', 'localStorage', `${body('renderList')}\nreturn renderList;`)(
     $, h, S, () => [], src => picked.push(src), () => {}, settle, paramsFor, problems, () => ({}), x => x, false, null);
   const listed = () => {
@@ -209,7 +216,7 @@ function sharePage({ clipboard }) {
     location.hash = url.startsWith('#') ? url : '';
   } };
   const button = { textContent: 'Share setup', offsetWidth: 97, style: { minWidth: '' } };
-  const fns = new Function('S', 'navigator', 'location', 'history', 'setTimeout', 'trackEvent', 'encodeShare', 'SHARE_LABEL', 'SHARE_REFUSED', '$',
+  const fns = pageFunction('S', 'navigator', 'location', 'history', 'setTimeout', 'trackEvent', 'encodeShare', 'SHARE_LABEL', 'SHARE_REFUSED', '$',
     'renderStatus',
     `${src.match(/\nlet sharedInAddress = null;\n/)[0]}${body('shareHash')}\n${body('shareClicked')}\n${body('forgetShareFallback')}\nreturn { shareClicked, forgetShareFallback };`)(
     S, { clipboard }, location, history, (f, ms) => timers.push([f, ms]), e => events.push(e), encodeShare,
@@ -302,7 +309,7 @@ test('the status bar: Share setup next to Save setup…, with and without the co
     let out = null;
     const S = { current: { kind: 'default' }, mine: [], saveFile: null, saveStatus: 'idle', saved, saveError: '', linkMsg,
       comp: { state: connected ? 'connected' : 'idle' } };
-    new Function('$', 'h', 'S', 'DEV', 'COMPANION', 'SAVE_FILE', 'SAVES_PATH', 'NO_SAVE', 'openSaveFile', 'closeSaveFile', 'saveClicked',
+    pageFunction('$', 'h', 'S', 'DEV', 'COMPANION', 'SAVE_FILE', 'SAVES_PATH', 'NO_SAVE', 'openSaveFile', 'closeSaveFile', 'saveClicked',
       'shareClicked', 'companionLine', 'SHARE_LABEL', `${body('renderStatus')}\nreturn renderStatus;`)(
       () => ({ replaceChildren: (...k) => { out = k; } }), h, S, false, true, 'f.sav', 'p', {}, () => {}, () => {}, () => {}, 'share!',
       saveAs => h('div', { class: 'companion' }, saveAs), 'Share setup')();
@@ -330,7 +337,7 @@ test('the status bar: Share setup next to Save setup…, with and without the co
 
 test('picking a setup clears the link\'s message', () => {
   const S = { current: { kind: 'default', key: 'x', values: { a: 1 }, base: { a: 1 } }, compound: 'C', linkMsg: 'This link does not hold a setup for this car.' };
-  const pick = new Function('S', 'P', 'changed', 'confirm', 'setupOf', 'compoundFor', 'renderAll', 'rememberCurrent', 'shareGearing',
+  const pick = pageFunction('S', 'P', 'changed', 'confirm', 'setupOf', 'compoundFor', 'renderAll', 'rememberCurrent', 'shareGearing',
     `${body('pick')}\nreturn pick;`)(S, () => [{ id: 'a' }], changed, () => true,
     () => ({ name: 'T', values: { a: 7 }, surface: 'Tarmac' }), () => 'TarmacSoft', () => {}, () => {}, () => {});
   pick({ kind: 'default', key: 'T' });

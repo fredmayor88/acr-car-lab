@@ -1,0 +1,633 @@
+// The Setups page's texts (js/setups/page.js), from the page's own functions: each function is taken
+// from the source and run with the browser's parts stood in for, as replayPage.test.js and
+// shareLinkPage.test.js do. Each test gives every shape of text the function can build, in English
+// (what the page shows today, word for word); the last ones put a made-up table in force.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import * as i18n from '../js/i18n.js';
+import { rangeTip, check, decimals, isNumeric, format, options, step, parse } from '../js/setups/model.js';
+import { CompanionError, refusalText } from '../js/setups/companion.js';
+
+const src = readFileSync(new URL('../js/setups/page.js', import.meta.url), 'utf8');
+
+/** A top-level function's source, from `function name(` to its closing brace at column 0. */
+function body(name) {
+  const m = new RegExp(`\\n(?:async )?function ${name}\\(`).exec(src);
+  assert.ok(m, `function ${name} exists`);
+  return src.slice(m.index, src.indexOf('\n}\n', m.index) + 2);
+}
+/** A top-level const's whole statement: one line, or up to the `};` or `);` that closes it at column 0. */
+function constant(name) {
+  const m = new RegExp(`\\nconst ${name} = `).exec(src);
+  assert.ok(m, `const ${name} exists`);
+  const line = src.indexOf('\n', m.index + 1);
+  const first = src.slice(m.index, line);
+  if (/;$/.test(first)) return `${first}\n`;
+  const close = src.slice(line).search(/\n[}\]]\)?;\n/);
+  return `${src.slice(m.index, line + close + 4)}\n`;
+}
+
+// what page.js takes from js/i18n.js, handed to every function run here (the old code ignores them)
+const I18N = ['tr', 'sentences', 'withNodes', 'dateLocale', 'isWide'];
+const i18nValues = () => I18N.map(n => i18n[n]);
+
+/** Runs `code` (function sources, then a `return`) with `names` bound to `values`, and the i18n names. */
+function run(names, values, code) {
+  return new Function(...names, ...I18N, code)(...values, ...i18nValues());
+}
+
+// the page's elements as plain objects: { tag, attrs, kids }
+const h = (tag, attrs = {}, ...kids) => ({ tag, attrs, kids: kids.flat().filter(k => k !== null && k !== undefined && k !== false) });
+const text = n => (n === null || n === undefined || n === false ? '' : typeof n === 'object' ? (n.kids ?? []).map(text).join('') : String(n));
+/** An element as a short string: its text, each element inside it marked with its tag and class. */
+const ser = n => (typeof n !== 'object' || n === null ? String(n ?? '')
+  : `<${n.tag}${n.attrs?.class ? `.${n.attrs.class.replace(/ /g, '.')}` : ''}>${(n.kids ?? []).map(ser).join('')}</${n.tag}>`);
+const find = (n, ok) => (typeof n !== 'object' || n === null ? [] : [...(ok(n) ? [n] : []), ...(n.kids ?? []).flatMap(k => find(k, ok))]);
+
+const signed = run([], [], `${constant('signed')}return signed;`);
+const mm = run([], [], `${constant('mm')}return mm;`);
+const cap = run([], [], `${constant('cap')}return cap;`);
+
+// ------------------------------------------------------------------ the save file and the save dialog
+
+test('openSaveFile: another file than the game\'s setups file says which it is and where the right one is', async () => {
+  const S = { saved: 'x' };
+  const events = [];
+  const open = run(['S', 'pickFiles', 'SAVE_FILE', 'SAVES_PATH', 'useSave', 'keepSave', 'trackEvent', 'renderAll'],
+    [S, async () => [{ name: 'Other.sav' }], 'CarSetupsDataSaveSlot.sav', '%LOCALAPPDATA%\\acr\\Saved\\SaveGames',
+      () => {}, () => {}, e => events.push(e), () => {}], `${body('openSaveFile')}\nreturn openSaveFile;`);
+  await open();
+  assert.equal(S.saveStatus, 'error');
+  assert.equal(S.saveError, 'That is Other.sav. The setups are in CarSetupsDataSaveSlot.sav, in %LOCALAPPDATA%\\acr\\Saved\\SaveGames.');
+  assert.deepEqual(events, ['setups-open-save-error']);
+});
+
+/** saveToGame and needsApp, with the companion's state and the values' problems given. */
+function saveToGameRun({ connected = true, companion = true, state, bad = 0 } = {}) {
+  const said = [], saved = [];
+  const S = { current: { values: {} }, comp: { state: state ?? (connected ? 'connected' : 'idle') } };
+  const fn = run(['S', 'COMPANION', 'paramsFor', 'problems', 'say', 'saveDirect', 'NO_SAVE'],
+    [S, companion, () => [], () => Array.from({ length: bad }, (_, i) => ({ id: `p${i}` })),
+      (el, t, b) => said.push([t, b]), async args => { saved.push(args); return true; },
+      run(['COMPANION'], [companion], `${constant('NO_SAVE')}return NO_SAVE;`)],
+    `${body('needsApp')}\n${body('saveToGame')}\nreturn saveToGame;`);
+  return { fn, said, saved };
+}
+
+test('saveToGame: what is missing, one problem and several, and why the page cannot save', async () => {
+  const say = async (opts, args) => {
+    const t = saveToGameRun(opts);
+    assert.equal(await t.fn({ name: 'N', track: 'T', surface: 'Gravel', ...args }, {}), false);
+    return t.said;
+  };
+  assert.deepEqual(await say({}, { name: '' }), [['Give the setup a name.', true]]);
+  assert.deepEqual(await say({ bad: 1 }), [['Fix 1 value first.', true]]);
+  assert.deepEqual(await say({ bad: 3 }), [['Fix 3 values first.', true]]);
+  assert.deepEqual(await say({}, { track: '' }), [['Pick a stage.', true]]);
+  assert.deepEqual(await say({ connected: false }),
+    [['Saving a setup needs the companion app. Get the app, start it, then press Connect.', true]]);
+  assert.deepEqual(await say({ state: 'blocked' }),
+    [['Saving a setup needs the companion app connected: see the line at the top.', true]]);
+  assert.deepEqual(await say({ companion: false }), [['Development mode reads the save file but never writes it.', true]]);
+  const ok = saveToGameRun();
+  assert.equal(await ok.fn({ name: 'N', track: 'T', surface: 'Gravel' }, {}), true);
+  assert.equal(ok.saved.length, 1);
+});
+
+test('saveClicked: without the app, the reason beside the button, as a notice', () => {
+  const S = { saved: '', comp: { state: 'idle' } };
+  const flashed = [];
+  const fn = run(['S', 'COMPANION', 'trackEvent', 'renderStatus', '$', 'openSaveDialog', 'NO_SAVE'],
+    [S, true, () => {}, () => {}, () => ({ classList: { add: c => flashed.push(c) } }), () => assert.fail('no dialog'),
+      run(['COMPANION'], [true], `${constant('NO_SAVE')}return NO_SAVE;`)],
+    `${body('needsApp')}\n${body('saveClicked')}\nreturn saveClicked;`);
+  fn();
+  assert.equal(S.saved, 'Saving a setup needs the companion app. Get the app, start it, then press Connect.');
+  assert.deepEqual(flashed, ['flash']);
+});
+
+/** saveDirect with the save stood in for: `fail` is the error the save throws, if any. */
+async function saveDirectRun(fail) {
+  const S = { comp: {}, saved: '' };
+  const said = [];
+  const fn = run(['S', 'saveThrough', 'companion', 'parseSave', 'withSetup', 'templateIn', 'useSave', 'showSaved', 'trackEvent',
+    'renderAll', 'renderStatus', 'loseCompanion', 'say', 'refusalText', 'SAVE_FILE'],
+  [S, async () => { if (fail) throw fail; return { bytes: new Uint8Array(1), etag: 'e' }; }, {}, () => ({}), () => null, () => null,
+    () => {}, () => {}, () => {}, () => {}, () => {}, async () => {}, (el, t, b) => said.push([t, b]), refusalText, 'f.sav'],
+  `let compRun = 0;\n${body('saveDirect')}\nreturn saveDirect;`);
+  const ok = await fn({ name: 'Loose', track: 'T', surface: 'Gravel', params: [] }, {});
+  return { ok, S, said };
+}
+
+test('saveDirect: the line after a save, and the refusal\'s sentence in the dialog', async () => {
+  const done = await saveDirectRun(null);
+  assert.equal(done.ok, true);
+  assert.equal(done.S.saved,
+    'Saved "Loose" into the game. Start the game to use it. The companion app kept the file from before as a backup.');
+  const refused = await saveDirectRun(new CompanionError('game-running'));
+  assert.equal(refused.ok, false);
+  assert.deepEqual(refused.said, [['Not saved: the game is running. Close the game and press Save again.', true]]);
+  assert.equal(refused.S.saved, '');
+});
+
+// ------------------------------------------------------------------ the companion app's line
+
+/** companionLine's elements for a state of the companion. */
+function companionLineRun(comp, saveAs = null) {
+  const S = { comp: { gameRunning: false, hasSave: true, problem: '', ...comp } };
+  return run(['S', 'h', 'GET_APP', 'STOPPED', 'trackEvent', 'disconnectCompanion', 'connectCompanion'],
+    [S, h, 'https://get', run([], [], `${constant('STOPPED')}return STOPPED;`), () => {}, () => {}, () => {}],
+    `${body('companionLine')}\nreturn companionLine;`)(saveAs);
+}
+
+test('companionLine: every state\'s sentence, its style, and the buttons', () => {
+  const line = comp => ser(companionLineRun(comp));
+  const intro = 'The companion app saves your setups straight into the game and records your drives, so you can replay and analyse them here. It is free.';
+  const tail = '<a.act>Get the app</a><span.hint>·</span><button.linkbtn>Connect</button></div>';
+  assert.equal(line({ state: 'idle' }), `<div.conn><span>${intro}</span>${tail}`);
+  assert.equal(line({ state: 'connecting' }), `<div.conn><span>${intro}</span>${tail}`);
+  assert.equal(line({ state: 'asking' }),
+    `<div.conn><span>Your browser is asking if this page may reach apps on this PC. Allow it, then press Connect again.</span>${tail}`);
+  assert.equal(line({ state: 'missing' }),
+    `<div.conn><span.bad>The companion app did not answer. Start acr-car-lab-companion.exe, then press Connect again.</span>${tail}`);
+  assert.equal(line({ state: 'blocked' }),
+    `<div.conn><span.bad>Your browser is blocking this page from reaching apps on this PC. Allow it in the site settings (the icon left of the address), then press Connect again.</span>${tail}`);
+  assert.equal(line({ state: 'lost' }),
+    `<div.conn><span.bad>The companion app stopped answering. Start it again, then press Connect.</span>${tail}`);
+  assert.equal(line({ state: 'old' }), `<div.conn><span.bad>This companion app is too old for this page. Get the current one.</span>${tail}`);
+  const on = '<div.conn><span.ok>●</span>';
+  const off = '<button.linkbtn>Disconnect</button></div>';
+  assert.equal(line({ state: 'connected' }), `${on}Companion app connected. Setups are read from the game and saved into it.${off}`);
+  assert.equal(line({ state: 'connected', gameRunning: true }),
+    `${on}Companion app connected. The game is running: close it before you save a setup.${off}`);
+  assert.equal(line({ state: 'connected', hasSave: false }),
+    `${on}Companion app connected, but the game has no setups file yet. Save one setup in the game first.${off}`);
+  assert.equal(line({ state: 'connected', problem: 'P' }), `${on}<span.bad>P</span>${off}`);
+});
+
+test('applyCompanion: the app\'s problem and a file the page cannot read, said on the companion line', () => {
+  const apply = (got, useSave = () => {}) => {
+    const S = { comp: {} };
+    run(['S', 'useSave', 'SAVE_FILE'], [S, useSave, 'f.sav'], `${body('applyCompanion')}\nreturn applyCompanion;`)(got);
+    return S.comp.problem;
+  };
+  assert.equal(apply({ failed: { reason: 'disk full', message: 'm' } }), 'Companion app connected, but it reported a problem: disk full');
+  assert.equal(apply({ failed: { message: 'The companion app could not read the save' } }),
+    'Companion app connected, but it reported a problem: The companion app could not read the save');
+  assert.equal(apply({ status: { save: { modified: 0 } }, file: { bytes: 1, etag: 'e' } }, () => { throw new Error('Bad file'); }),
+    'Companion app connected, but this page cannot read the game\'s setups file: Bad file');
+});
+
+// ------------------------------------------------------------------ the status bar and the list
+
+/** renderStatus's elements: one `div` per line. */
+function statusRun(S0, { dev = false, companion = true, line = () => h('div', { class: 'companion' }) } = {}) {
+  let out = null;
+  const S = { current: { kind: 'default' }, mine: [], saveFile: null, saveStatus: 'idle', saved: '', saveError: '', linkMsg: '',
+    comp: { state: 'idle' }, ...S0 };
+  run(['$', 'h', 'S', 'DEV', 'COMPANION', 'SAVE_FILE', 'SAVES_PATH', 'NO_SAVE', 'openSaveFile', 'closeSaveFile', 'saveClicked',
+    'shareClicked', 'companionLine', 'SHARE_LABEL'],
+  [() => ({ replaceChildren: (...k) => { out = k; } }), h, S, dev, companion, 'CarSetupsDataSaveSlot.sav', 'P:\\Saves',
+    run(['COMPANION'], [companion], `${constant('NO_SAVE')}return NO_SAVE;`), () => {}, () => {}, () => {}, () => {}, line, 'Share setup'],
+  `${body('renderStatus')}\nreturn renderStatus;`)();
+  return out;
+}
+
+test('renderStatus: the file picker\'s hint, the file\'s line in its four forms, the error, the save\'s message and its style', () => {
+  const idle = statusRun({}, { companion: false });
+  assert.equal(ser(idle[0]).replace(/<span\.saveas>.*<\/span>/, ''),
+    '<div.conn><button.act>Open save file</button><span.hint>To list your setups: use the companion app, or open '
+    + '<b>CarSetupsDataSaveSlot.sav</b> in <code.path>P:\\Saves</code>.</span></div>');
+  assert.equal(find(idle[0], n => n.tag === 'code')[0].attrs.title, 'Copy, then paste into the file dialog\'s address bar');
+  const time = new Date(2026, 11, 7, 14, 5);
+  const when = time.toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const ready = (n, withTime, dev = false) => ser(statusRun({ saveStatus: 'ready', mine: Array(n).fill({}),
+    saveFile: withTime ? { time } : null }, { dev, companion: false })[0]).replace(/<span\.saveas>.*<\/span>/, '');
+  const buttons = '<button.linkbtn>Open again</button><button.linkbtn>Close</button></div>';
+  assert.equal(ready(1, false), `<div.conn><span.ok>●</span> Save file: 1 setup of this car${buttons}`);
+  assert.equal(ready(2, false), `<div.conn><span.ok>●</span> Save file: 2 setups of this car${buttons}`);
+  assert.equal(ready(1, true), `<div.conn><span.ok>●</span> Save file: 1 setup of this car (file from ${when})${buttons}`);
+  assert.equal(ready(0, true), `<div.conn><span.ok>●</span> Save file: 0 setups of this car (file from ${when})${buttons}`);
+  assert.equal(ready(3, true, true), '<div.conn><span.ok>●</span> Save file: 3 setups of this car</div>', 'development mode: no time');
+  const closeBtn = find(statusRun({ saveStatus: 'ready', saveFile: { time } }, { companion: false })[0], n => text(n) === 'Close')[0];
+  assert.equal(closeBtn.attrs.title, 'Stop using this file; the page forgets it');
+  assert.equal(ser(statusRun({ saveStatus: 'error', saveError: 'E' }, { companion: false })[0]).replace(/<span\.saveas>.*<\/span>/, ''),
+    '<div.conn><button.act>Open save file</button><span.bad>E</span></div>');
+  // the buttons and the message beside them
+  const saveAs = S => find(statusRun(S, { companion: false })[0], n => n.attrs.class === 'saveas')[0];
+  assert.equal(ser(saveAs({})), '<span.saveas><button.act>Share setup</button><button.act>Save setup…</button>'
+    + '<span.savemsg></span><span.savemsg.bad></span></span>');
+  const msg = S => find(saveAs(S), n => n.attrs.id === 'save-msg')[0].attrs.class;
+  assert.equal(msg({ saved: 'Development mode reads the save file but never writes it.', savedKind: 'need' }), 'savemsg need');
+  assert.equal(msg({ saved: 'Saved "x" into the game.', savedKind: 'done' }), 'savemsg good');
+  assert.equal(msg({ saved: 'The link is in the address bar.', savedKind: 'link' }), 'savemsg good');
+});
+
+/** renderList's body, with own setups given as [{ name, version, bad }] (bad: how many values are not legal). */
+function listRun(mine, S0 = {}, { companion = false } = {}) {
+  let out = null;
+  const time = new Date(2026, 11, 7, 14, 5);
+  const S = { data: { gameVersion: '0.7', setups: [{ name: 'Tarmac · Balanced', surface: 'Tarmac', values: {} }], params: [] },
+    current: null, links: [], saveStatus: 'ready', comp: { state: 'idle' },
+    mine: mine.map(m => ({ name: m.name, version: m.version, track: 'st', surface: 'Gravel', time, raw: m.bad ?? 0 })), ...S0 };
+  const collapsed = S0.collapsed ?? false;
+  const $ = sel => (sel === '#grid' ? { classList: { contains: () => collapsed } } : { replaceChildren: (...k) => { out = k; } });
+  run(['$', 'h', 'S', 'driveEntries', 'pick', 'trackEvent', 'settle', 'paramsFor', 'problems', 'valuesFromSave', 'stageName',
+    'COMPANION', 'localStorage'],
+  [$, h, S, () => [], () => {}, () => {}, (p, v) => v, () => [], (ps, v) => Array(v.bad ?? 0).fill({}),
+    (ps, raw) => ({ bad: raw }), id => `Stage ${id}`, companion, null],
+  `${body('renderList')}\nreturn renderList;`)();
+  return { out, date: time.toLocaleDateString() };
+}
+
+test('renderList: the toggle, the headings, an own setup\'s line and its warning in every form, the hints', () => {
+  const { out, date } = listRun([{ name: 'A', version: '0.7.1.0' }, { name: 'B', version: '0.7.1.0', bad: 1 },
+    { name: 'C', version: '0.7.1.0', bad: 2 }, { name: 'D', version: '0.6.3.0' }, { name: 'E', version: '0.6.3.0', bad: 1 },
+    { name: 'F', version: '0.6.3.0', bad: 4 }]);
+  assert.equal(text(out[0]), '‹ Hide');
+  assert.equal(listRun([], { collapsed: true }).out[0].kids[0], 'Setups ›');
+  const heads = find(out[1], n => n.tag === 'h3').map(text);
+  assert.deepEqual(heads, ['Game defaults', 'Your setups']);
+  const items = find(out[1], n => n.tag === 'button').map(b => find(b, n => n.tag === 'span').map(text));
+  assert.deepEqual(items, [
+    ['Tarmac · Balanced', 'Game default · ACR 0.7'],
+    ['A', `Stage st · Gravel · ${date}`],
+    ['B', `Stage st · Gravel · ${date}`, '1 value not legal'],
+    ['C', `Stage st · Gravel · ${date}`, '2 values not legal'],
+    ['D', `Stage st · Gravel · ${date}`, 'Made in ACR 0.6'],
+    ['E', `Stage st · Gravel · ${date}`, 'Made in ACR 0.6: 1 value no longer legal'],
+    ['F', `Stage st · Gravel · ${date}`, 'Made in ACR 0.6: 4 values no longer legal'],
+  ]);
+  const hint = (S0, opts) => text(find(listRun([], S0, opts).out[1], n => n.attrs.class === 'hint')[0]);
+  assert.equal(hint({}), 'None for this car yet.');
+  assert.equal(hint({ saveStatus: 'idle' }), 'Open your save file above to list them.');
+  assert.equal(hint({ saveStatus: 'idle' }, { companion: true }), 'Connect the companion app, or open your save file above, to list them.');
+  assert.equal(hint({ saveStatus: 'idle', comp: { state: 'connected', problem: '' } }, { companion: true }), 'None for this car yet.');
+  assert.equal(hint({ saveStatus: 'idle', comp: { state: 'connected', problem: 'x' } }, { companion: true }),
+    'Not listed: see the line at the top.');
+});
+
+// ------------------------------------------------------------------ the measurements, their tips and the warnings
+
+const tipsRun = () => run(['h'], [h], `${constant('lead')}${constant('TIPS')}${constant('APPROX')}return { TIPS, APPROX };`);
+
+test('TIPS and APPROX: every paragraph, the bold lead-ins and what follows them', () => {
+  const { TIPS, APPROX } = tipsRun();
+  const para = l => [].concat(l).map(ser).join('');
+  const all = Object.fromEntries(Object.entries(TIPS).map(([k, v]) => [k, Array.isArray(v) ? v.map(para)
+    : Object.fromEntries(Object.entries(v).map(([kk, vv]) => [kk, vv.map(para)]))]));
+  assert.deepEqual(all, {
+    bump: [
+      'A rubber block the suspension meets when it compresses far enough. It pushes back harder the more it is squashed, so the suspension never hits metal.',
+      '<b>… mm of wheel travel free:</b> how far the wheel can still go up from ride height before it touches the rubber.',
+      '<b>Touching, carries …% of the weight:</b> the car already sits on the rubber at rest. Over bumps that corner is much stiffer than its spring alone.',
+    ],
+    droop: [
+      'The limit on how far the suspension can extend, for example a wheel hanging in a dip or lifted off the ground.',
+      '<b>… mm of wheel travel free:</b> how far the wheel can still drop from ride height before it reaches the droop stop.',
+      '<b>Topped out, pulls down … N:</b> the spring pushes up harder than the car weighs, so the suspension sits fully extended and the stop holds the body down with that force. That wheel cannot drop any further into a dip.',
+    ],
+    rideHeight: {
+      pickup: ['The height above the ground of the point the game itself measures ride height at: one at each axle, set per car in the game files. It is not the lowest point of the car. The tyres\' squash under the car\'s weight is included.'],
+      none: ['The game files give this car nothing to measure a ride height from. This is how far the body sits above (+) or below (−) where it sits on the Tarmac default setup, at each axle.'],
+    },
+    wheelRate: ['How stiff the suspension is at the wheel. Think about it as an effective spring rate after taking into account the levers.'],
+    motionRatio: ['How far the spring moves for each millimetre of wheel movement. 0.58 means 5.8 mm of spring for 10 mm of wheel. Wheel rate = spring rate × motion ratio².'],
+    rake: {
+      pickup: ['How much the body is tilted nose-down or nose-up: the height of the car\'s floor at the rear axle minus its height at the front axle. It is not the difference between the two ride heights above. The game measures those at two points that sit at different heights on the body, so they differ even when the floor is level.'],
+      none: ['How much the body is tilted nose-down or nose-up: the height of the car\'s floor at the rear axle minus its height at the front axle. It is not the difference between the two numbers above. Those say how far each end moved from the Tarmac default, and the car need not be level on that default.'],
+    },
+    camber: ['The camber the wheel really has where the car rests with this setup. The Camber setting is exact only at the height the car was designed to sit at. Higher or lower than that, the suspension arms tilt the wheel a little, so this number can differ from the setting.'],
+    toe: ['The toe each wheel really has where the car rests with this setup. The degrees shown next to the Toe setting are for the height the car was designed to sit at. Higher or lower than that, the suspension turns the wheel in or out a little, so the two numbers can differ slightly.'],
+    frequency: ['How many times per second the car would bounce on that axle\'s springs, without the dampers. Higher means a firmer, busier ride; lower means softer, with more body movement.'],
+  });
+  assert.equal(APPROX, 'This is an approximation: if the car drives fine, don\'t worry about it.');
+});
+
+/** One axle's measures for the harnesses; `over` replaces any part. */
+const axleM = over => ({
+  m: { toeOut: 0, toeSetting: 0, bump: null, droop: null, rideHeight: 0.123, rideChange: 0, travel: 0.01, wheelRate: 60000,
+    springRate: 50000, motionRatio: 0.58, frequency: 1.7, camber: -2.5, ...over.m },
+  loadedRadius: 0.3, tyre: { code: '205/65 R15', width: 0.205, radius: 0.325 }, stiffness: 250000, squash: 0.0094,
+  disc: { diameter: 0.3, thickness: 0.028 }, ...over.top,
+});
+const measuresS = (front, rear, game = {}) => ({
+  measures: { front: axleM(front), rear: axleM(rear) },
+  axles: { front: { cornerMass: 300, sprungMass: 280 }, rear: { cornerMass: 250, sprungMass: 230 } },
+  game: { baseY: { front: 0, rear: 0 }, floorSlope: 0, wheelbase: 2.5, rideKind: 'pickup', ...game },
+  current: { values: {} },
+});
+
+/** measureRows's rows, each as [the head as a string, then each cell as a string]; tips as the paragraphs they get. */
+function rowsRun(S) {
+  const tips = [];
+  const rows = run(['S', 'h', 'tip', 'TIPS', 'signed', 'mm'],
+    [S, h, (...lines) => { tips.push(lines.length); return h('tip'); }, tipsRun().TIPS, signed, mm],
+    `${body('measureRows')}\nreturn measureRows;`)();
+  return rows.map(r => r.kids.map(ser));
+}
+
+test('measureRows: every row, with a stop touched and topped out, ride height against the default, the rake each way', () => {
+  const touching = { m: { bump: { compression: 0.002, share: 0.3, force: 1234, freeAtWheel: 0, mount: 'damper' },
+    droop: { compression: 0, freeAtWheel: 0.04, retainer: true }, toeOut: 0.1 } };
+  const topped = { m: { bump: { compression: 0, freeAtWheel: 0.03, mount: 'spring' },
+    droop: { compression: 0.001, force: 500, freeAtWheel: 0, retainer: true }, toeOut: -0.2, travel: -0.002 } };
+  // the three cells with a dim part inside a sentence: the space between the two is part of the sentence's key
+  // now, so it sits before the dim span instead of inside it; the text is the same, word for word
+  const cells = rowsRun(measuresS(touching, topped));
+  const plainText = cell => cell.replace(/<[^>]*>/g, '');
+  assert.deepEqual([cells[3][1], cells[5][1], cells[7][1]].map(plainText), ['touching: carries 30% of the weight 1234 N, 2.0 mm into the rubber',
+    '60.0 kN/m with the bump stop spring alone 50.0 kN/m', '1.70 Hz with the bump stop spring alone 2.13 Hz']);
+  assert.deepEqual(cells, [
+    ['<th>Weight on the axle<span.mnote>1100 kg in all with fuel and crew</span></th>', '<td>600 kg (55 %)</td>', '<td>500 kg (45 %)</td>'],
+    ['<th>Ride height<tip></tip></th>', '<td>123 mm</td>', '<td>123 mm</td>'],
+    ['<th>Rake<tip></tip><span.mnote>floor height, rear minus front</span></th>', '<td>+12 mm<span.dim> (rear higher, 0.28°)</span></td>'],
+    ['<th>Bump stop<tip></tip></th>', '<td><span.bad>touching: carries 30% of the weight <span.dim>1234 N, 2.0 mm into the rubber</span></span></td>',
+      '<td>30 mm (100%) of wheel travel free</td>'],
+    ['<th>Droop stop<tip></tip><span.mnote>a strap</span></th>', '<td>40 mm (100%) of wheel travel free</td>',
+      '<td><span.bad>topped out: pulls down 500 N</span></td>'],
+    ['<th>Wheel rate<tip></tip><span.mnote>spring × motion ratio²</span></th>',
+      '<td><span>60.0 kN/m with the bump stop <span.dim>spring alone 50.0 kN/m</span></span></td>', '<td>50.0 kN/m</td>'],
+    ['<th>Motion ratio<tip></tip></th>', '<td>0.58</td>', '<td>0.58</td>'],
+    ['<th>Ride frequency<tip></tip></th>', '<td><span>1.70 Hz with the bump stop <span.dim>spring alone 2.13 Hz</span></span></td>',
+      '<td>2.35 Hz</td>'],
+    ['<th>Camber at ride height<tip></tip></th>', '<td>-2.50°</td>', '<td>-2.50°</td>'],
+    ['<th>Toe per wheel<tip></tip><span.mnote>at ride height</span></th>', '<td>0.10° out</td>', '<td>0.20° in</td>'],
+    ['<th>Tyre</th>', '<td><span>205/65 R15<span.dim> 205 wide, 650 tall</span></span></td>',
+      '<td><span>205/65 R15<span.dim> 205 wide, 650 tall</span></span></td>'],
+    ['<th>Tyre stiffness<span.mnote>the game\'s carcass rate plus a gain per psi</span></th>',
+      '<td><span>250 kN/m<span.dim> squashed 9.4 mm at rest</span></span></td>', '<td><span>250 kN/m<span.dim> squashed 9.4 mm at rest</span></span></td>'],
+    ['<th>Brake disc</th>', '<td>300 × 28 mm</td>', '<td>300 × 28 mm</td>'],
+  ]);
+  // no stops, no disc, no pickup points; the rake the other way, then level
+  const plain = { m: { rideHeight: null, rideChange: -0.004 }, top: { disc: null } };
+  const rows = rowsRun(measuresS(plain, { ...plain, m: { ...plain.m, travel: 0.03 } }, { rideKind: 'none' }));
+  assert.deepEqual(rows[1], ['<th>Ride height<tip></tip><span.mnote>against the Tarmac default</span></th>', '<td>−4 mm</td>', '<td>−4 mm</td>']);
+  assert.deepEqual(rows[2], ['<th>Rake<tip></tip><span.mnote>floor height, rear minus front</span></th>',
+    '<td>−20 mm<span.dim> (front higher, 0.46°)</span></td>']);
+  assert.deepEqual(rows.slice(3, 5).map(r => r.slice(1)), [['<td>—</td>', '<td>—</td>'], ['<td>—</td>', '<td>—</td>']]);
+  assert.deepEqual(rows[9].slice(1), ['<td>0.00°</td>', '<td>0.00°</td>']);
+  assert.deepEqual(rows[12].slice(1), ['<td>—</td>', '<td>—</td>']);
+  assert.deepEqual(rowsRun(measuresS(plain, plain))[2].slice(1), ['<td>±0 mm<span.dim> (level)</span></td>']);
+  // the stops' notes: one kind on both axles, else none
+  const note = (f, r) => rowsRun(measuresS({ m: { bump: f } }, { m: { bump: r } }))[3][0];
+  const free = { compression: 0, freeAtWheel: 0.02 };
+  assert.equal(note({ ...free, mount: 'damper' }, { ...free, mount: 'damper' }), '<th>Bump stop<tip></tip><span.mnote>rubber on the damper</span></th>');
+  assert.equal(note({ ...free, mount: 'spring' }, { ...free, mount: 'spring' }), '<th>Bump stop<tip></tip><span.mnote>rubber on the spring</span></th>');
+  assert.equal(note(free, free), '<th>Bump stop<tip></tip><span.mnote>a rubber block</span></th>');
+  assert.equal(note(free, null), '<th>Bump stop<tip></tip><span.mnote>a rubber block</span></th>');
+});
+
+test('stopWarnings, renderWarnings and renderMeasures: the axle that sits on a stop, said for the front and the rear', () => {
+  const on = { m: { bump: { compression: 0.002, share: 0.31, force: 1, freeAtWheel: 0 }, droop: { compression: 0.001, force: 1 } } };
+  const S = measuresS(on, on);
+  const warnings = run(['S', 'cap'], [S, cap], `${body('stopWarnings')}\nreturn stopWarnings;`)();
+  assert.deepEqual(warnings, ['Front sits on its bump stop: 31% of the weight', 'Front topped out on its droop stop',
+    'Rear sits on its bump stop: 31% of the weight', 'Rear topped out on its droop stop']);
+  // the box under the 3D view: the stops, a value that is not legal, then the approximation line
+  let box = null;
+  const boxEl = { replaceChildren: (...k) => { box = k; } };
+  run(['S', 'h', '$', 'problems', 'P', 'stopWarnings', 'APPROX'],
+    [{ ...S, data: { params: [{ id: 'a', label: 'Toe Front' }] } }, h, () => boxEl, () => [{ id: 'a' }, { id: 'zz' }], () => [],
+      () => warnings.slice(0, 1), tipsRun().APPROX], `${body('renderWarnings')}\nreturn renderWarnings;`)();
+  assert.deepEqual(box.map(ser), ['<p>Front sits on its bump stop: 31% of the weight</p>', '<p>Toe Front: not a legal value</p>',
+    '<p>zz: not a legal value</p>', '<p.approx>This is an approximation: if the car drives fine, don\'t worry about it.</p>']);
+  // the Measurements panel: its head, the lines for an axle on its bump stop, the table's heads
+  const panel = S0 => {
+    let out = null;
+    run(['S', 'h', '$', 'measureRows', 'stopWarnings', 'APPROX', 'setPinMeasures', 'cap'],
+      [S0, h, () => ({ replaceChildren: (...k) => { out = k; } }), () => [], () => ['x'], tipsRun().APPROX, () => {}, cap],
+      `${body('renderMeasures')}\nreturn renderMeasures;`)();
+    return out;
+  };
+  assert.deepEqual(panel({ measures: null }).map(ser), ['<h2>Measurements</h2>', '<p.cap>Loading…</p>']);
+  const full = panel(measuresS(on, { m: {} }));
+  assert.deepEqual(full.map(ser), [
+    '<div.mhead><h2>Measurements</h2><label.exag.pinbox><input></input>Pin</label></div>',
+    '<p.cap>Worked out from the car\'s geometry in the game files.</p>',
+    '<p.cap.axlewarn>Front: sits on its bump stop. The rubber carries 31% of the corner\'s weight, so over bumps the front is much stiffer than its spring alone: 60 kN/m at the wheel instead of 50 kN/m.</p>',
+    '<p.cap>This is an approximation: if the car drives fine, don\'t worry about it.</p>',
+    '<div.mwrap><table.mtable><thead><tr><th></th><th>Front</th><th>Rear</th></tr></thead><tbody></tbody></table></div>',
+  ]);
+  assert.equal(full[0].kids[1].attrs.title, 'Keep the measurements in view beside the setup values');
+  const rear = panel(measuresS({ m: {} }, on));
+  assert.equal(ser(rear[2]), '<p.cap.axlewarn>Rear: sits on its bump stop. The rubber carries 31% of the corner\'s weight, so over bumps the rear is much stiffer than its spring alone: 60 kN/m at the wheel instead of 50 kN/m.</p>');
+});
+
+// ------------------------------------------------------------------ the editor
+
+/** hintFor's hint for a setting of the front axle, with the front's measures given. */
+function hintRun(frontM, p, values = {}) {
+  const S = measuresS({ m: frontM }, {});
+  S.current.values = values;
+  return ser(run(['S', 'h', 'signed', 'mm'], [S, h, signed, mm], `${body('hintFor')}\nreturn hintFor;`)({ axle: 'Front', id: 'x', ...p }));
+}
+
+test('hintFor: every hint, the ride height with and without the bump stop, toe each way', () => {
+  const stop = { bump: { compression: 0.001 } };
+  assert.equal(hintRun({}, { suffix: 'AdjusterRing' }), '123 mm ride height');
+  assert.equal(hintRun(stop, { suffix: 'AdjusterRing' }), '<span>123 mm ride height, <span.onstop>on the bump stop</span></span>');
+  assert.equal(hintRun({ rideHeight: null, rideChange: 0.006 }, { suffix: 'AdjusterRing' }), '+6 mm against the Tarmac default');
+  assert.equal(hintRun({ rideHeight: null, rideChange: 0.006, ...stop }, { suffix: 'AdjusterRing' }),
+    '<span>+6 mm against the Tarmac default, <span.onstop>on the bump stop</span></span>');
+  assert.equal(hintRun({}, { suffix: 'SpringStiffness' }), '50.0 kN/m at the wheel · 2.13 Hz');
+  assert.equal(hintRun({}, { suffix: 'Camber' }, { x: -2.5 }), '');
+  assert.equal(hintRun({}, { suffix: 'Camber' }, { x: -2 }), '-2.50° at ride height');
+  assert.equal(hintRun({ toeSetting: 0 }, { suffix: 'Toe' }), 'no toe');
+  assert.equal(hintRun({ toeSetting: 0.1 }, { suffix: 'Toe' }), '0.10° out per wheel, 0.20° total');
+  assert.equal(hintRun({ toeSetting: -0.15 }, { suffix: 'Toe' }), '0.15° in per wheel, 0.30° total');
+  assert.equal(hintRun({}, { suffix: 'Disc' }), '300 mm × 28 mm');
+  assert.equal(hintRun({}, { suffix: 'Other' }), '');
+  assert.equal(hintRun({}, { suffix: 'Toe', axle: 'Both' }), '');
+});
+
+/** control's element for a setting. */
+function controlRun(p, { locked = false, values = { [p.id]: p.min ?? 'a' } } = {}) {
+  const S = { current: { values, base: values }, errors: {}, notes: {} };
+  return run(['S', 'h', 'setupLocked', 'options', 'decimals', 'step', 'parse', 'setValue', 'renderEditor', 'rangeTip', 'scrubbable',
+    'isNumeric', 'requestAnimationFrame', 'document'],
+  [S, h, () => locked, options, decimals, step, parse, () => {}, () => {}, rangeTip, () => {}, isNumeric, () => {}, {}],
+  `${body('control')}\nreturn control;`)(p);
+}
+
+test('control: the names of the − and + buttons and the number, the bar\'s tooltip, the option list\'s name', () => {
+  const spring = { id: 'k', label: 'Spring Stiffness Front', kind: 'float', min: 35000, max: 80000, step: 2500, unit: 'N/m' };
+  const c = controlRun(spring);
+  const [minus, wrap, plus] = c.kids;
+  assert.deepEqual([minus.attrs['aria-label'], plus.attrs['aria-label']], ['Decrease Spring Stiffness Front', 'Increase Spring Stiffness Front']);
+  assert.equal(wrap.kids[0].attrs['aria-label'], 'Spring Stiffness Front, N/m');
+  assert.equal(wrap.kids[1].attrs.title, '35000 to 80000 N/m. Click or drag to set.');
+  assert.equal(controlRun(spring, { locked: true }).kids[1].kids[1].attrs.title, '35000 to 80000 N/m.');
+  assert.equal(controlRun({ ...spring, unit: '' }).kids[1].kids[0].attrs['aria-label'], 'Spring Stiffness Front');
+  const pads = { id: 'pads', label: 'Pads Front', kind: 'option', options: [{ id: 'a', label: 'Soft' }, { id: 'b', label: 'Hard' }] };
+  const sel = controlRun(pads);
+  assert.equal(sel.tag, 'select');
+  assert.equal(sel.attrs['aria-label'], 'Pads Front');
+  assert.deepEqual(sel.kids.map(text), ['Soft', 'Hard']);
+});
+
+/** renderEditor's elements for the setup on screen. */
+function editorRun(current, { params, locked = false, gameVersion = '0.7' } = {}) {
+  let out = null;
+  const S = { current, data: { gameVersion, compounds: [{ id: 'TS', label: 'Tarmac Soft' }] }, compound: 'TS', errors: {}, notes: {} };
+  const changedIds = (ps, v, b) => new Set(ps.filter(p => v[p.id] !== b[p.id]).map(p => p.id));
+  run(['S', 'h', '$', 'P', 'changed', 'problems', 'document', 'setupLocked', 'isNumeric', 'check', 'decimals', 'format', 'control',
+    'hintFor', 'setValue', 'rememberCurrent', 'shareGearing', 'renderAll'],
+  [S, h, () => ({ replaceChildren: (...k) => { out = k; }, classList: { toggle: () => {} } }), () => params, changedIds, () => [],
+    { activeElement: null, getElementById: () => null }, () => locked, isNumeric, check, decimals, format, () => h('ctl'),
+    () => '', () => {}, () => {}, () => {}, () => {}],
+  `${body('tyrePicker')}\n${body('renderEditor')}\nreturn renderEditor;`)();
+  return out;
+}
+
+test('renderEditor: the head for each kind of setup, locked and not, the changed line, the ranges, reset, the tyres', () => {
+  const ring = { id: 'r', label: 'Adjuster Ring Front', section: 'Suspensions', kind: 'float', min: 0, max: 0.25, step: 0.001, unit: 'm' };
+  const plates = { id: 'pl', label: 'Plates Number Rear', section: 'Differentials', kind: 'int', min: 2, max: 8, step: 0, unit: '' };
+  const bias = { id: 'b', label: 'Front Bias', section: 'Brakes', kind: 'float', min: 50, max: 70, step: 0.5, unit: '' };
+  const toe = { id: 't', label: 'Toe Front', section: 'Wheels', kind: 'float', min: -1, max: 1, step: 0, unit: '°' };
+  const gear = { id: 'g', label: 'Gear Set', section: 'Gearbox', kind: 'option', options: [{ id: 'G1', label: '1' }, { id: 'G2', label: '2' }] };
+  const params = [ring, plates, bias, toe, gear];
+  const base = { r: 0.1, pl: 4, b: 60, t: 0, g: 'G1' };
+  const head = (current, opts) => editorRun({ name: 'N', base, values: base, ...current }, { params, ...opts })[0].kids.map(ser);
+  const how = ' Type a value or use − and + (Shift for ten steps, arrow keys in a field).';
+  assert.deepEqual(head({ kind: 'default' }), ['<h2>N</h2>', `<p.cap>The game's default setup, ACR 0.7.${how}</p>`, '<p.cap.changedline></p>']);
+  assert.deepEqual(head({ kind: 'drive' }).slice(1, 2), [`<p.cap>From the drive file.${how}</p>`]);
+  assert.deepEqual(head({ kind: 'link' }).slice(1, 2), [`<p.cap>From a link.${how}</p>`]);
+  assert.deepEqual(head({ kind: 'save', track: 'Hafren', version: '0.7.1.0' }).slice(1, 2),
+    [`<p.cap>Your setup for Hafren, made in ACR 0.7.1.0.${how}</p>`]);
+  assert.deepEqual(head({ kind: 'default' }, { locked: true }), ['<h2>N</h2>', '<p.cap>The game\'s default setup, ACR 0.7.</p>',
+    '<p.cap.lockline>The setup is locked while a drive is loaded. Close the drive to change it.</p>', '<p.cap.changedline></p>']);
+  assert.equal(head({ kind: 'default', values: { ...base, r: 0.12 } }).at(-1), '<p.cap.changedline>1 value changed.</p>');
+  assert.equal(head({ kind: 'default', values: { ...base, r: 0.12, g: 'G2' } }).at(-1), '<p.cap.changedline>2 values changed.</p>');
+  // the ranges in the labels' tooltips, and reset's
+  const out = editorRun({ kind: 'default', name: 'N', base, values: { ...base, r: 0.12, g: 'G2' } }, { params });
+  const labels = find({ kids: out }, n => n.tag === 'label' && n.attrs.class === 'plabel').map(l => [text(l), l.attrs.title]);
+  assert.deepEqual(labels, [['Adjuster Ring Front', '0.000 to 0.250 m, steps of 0.001'], ['Plates Number Rear', '2.000 to 8.000'],
+    ['Front Bias', '50.0 to 70.0, steps of 0.5'], ['Toe Front', '-1.000 to 1.000 °'], ['Gear Set', '']]);
+  const resets = find({ kids: out }, n => n.attrs?.class === 'reset').map(r => [text(r), r.attrs.title]);
+  assert.deepEqual(resets, [['reset', 'Back to 0.100'], ['reset', 'Back to 1']]);
+  const sections = find({ kids: out }, n => n.tag === 'h3').map(text);
+  assert.deepEqual(sections, ['Suspensions', 'Differentials', 'Brakes', 'Wheels', 'Gearbox']);
+  const tyres = out.at(-1);
+  assert.equal(ser(tyres), '<div.ctl.tyrectl><label>Tyres fitted</label><select><option>Tarmac Soft</option></select>'
+    + '<span.hint>Picked per stage in the game, not part of the setup.</span></div>');
+});
+
+test('the boot error: the message of what failed, after the tab\'s own words', async () => {
+  const statement = src.slice(src.lastIndexOf('\nboot().catch('));
+  let shown = null;
+  run(['boot', 'console', 'root', 'h'], [async () => { throw new Error('setups-data/x.json: 404'); }, { error: () => {} },
+    { replaceChildren: (...k) => { shown = k; } }, h], statement);
+  await new Promise(done => setTimeout(done, 0));
+  assert.deepEqual(shown.map(ser), ['<p.bad>The Setups tab could not start: setups-data/x.json: 404</p>']);
+});
+
+// ------------------------------------------------------------------ with a made-up table in force
+
+/** Runs `fn` with `entries` in force as the language 'ja', then English again. */
+async function withTable(entries, fn) {
+  i18n._useTable('ja', entries);
+  try {
+    return await fn();
+  } finally {
+    i18n._useTable(null);
+  }
+}
+
+test('in another language: the plural form\'s own key, and the reasons the page cannot save, translated', () => withTable({
+  'Fix {0} value first.': '値を{0}個直す（一つ）。',
+  'Fix {0} values first.': '値を{0}個直す（複数）。',
+  'Saving a setup needs the companion app.': 'アプリが必要。',
+  'Get the app, start it, then press Connect.': '入手して接続。',
+}, async () => {
+  const say = async (opts, args) => {
+    const t = saveToGameRun(opts);
+    await t.fn({ name: 'N', track: 'T', surface: 'Gravel', ...args }, {});
+    return t.said[0][0];
+  };
+  assert.equal(await say({ bad: 1 }), '値を1個直す（一つ）。');
+  assert.equal(await say({ bad: 2 }), '値を2個直す（複数）。');
+  assert.equal(await say({ connected: false }), 'アプリが必要。入手して接続。', 'no space after a Japanese sentence');
+}));
+
+test('in another language: the status bar moves its elements where the translation puts them, dates in that language, the notice told by its kind', () => withTable({
+  'To list your setups: use the companion app, or open {0} in {1}.': '一覧：{1}の{0}を開く。',
+  'Save file: {0} setup of this car (file from {1})': 'ファイル：{0}件（{1}）',
+  'Saving a setup needs the companion app connected: see the line at the top.': '接続が必要。',
+}, () => {
+  const idle = statusRun({}, { companion: false });
+  assert.equal(ser(find(idle[0], n => n.attrs?.class === 'hint')[0]),
+    '<span.hint>一覧：<code.path>P:\\Saves</code>の<b>CarSetupsDataSaveSlot.sav</b>を開く。</span>');
+  const time = new Date(2026, 11, 7, 14, 5);
+  const when = time.toLocaleString('ja', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const ready = statusRun({ saveStatus: 'ready', mine: [{}], saveFile: { time } }, { companion: false })[0];
+  assert.equal(ready.kids[1], ` ファイル：1件（${when}）`);
+  // the translated reason is a notice, by its kind: nothing compares its words
+  const msg = find(statusRun({ saved: '接続が必要。', savedKind: 'need' }, { companion: false })[0], n => n.attrs?.id === 'save-msg')[0];
+  assert.deepEqual([msg.attrs.class, msg.kids[0]], ['savemsg need', '接続が必要。']);
+}));
+
+test('in another language: an own setup\'s date in that language, its warning\'s plural form', () => withTable({
+  '{0} value not legal': '不正な値 {0}（一つ）',
+  '{0} values not legal': '不正な値 {0}（複数）',
+}, () => {
+  const { out } = listRun([{ name: 'B', version: '0.7.1.0', bad: 1 }, { name: 'C', version: '0.7.1.0', bad: 3 }]);
+  const date = new Date(2026, 11, 7, 14, 5).toLocaleDateString('ja');
+  const items = find(out[1], n => n.tag === 'button').map(b => find(b, n => n.tag === 'span').map(text)).slice(1);
+  assert.deepEqual(items, [['B', `Stage st · Gravel · ${date}`, '不正な値 1（一つ）'], ['C', `Stage st · Gravel · ${date}`, '不正な値 3（複数）']]);
+}));
+
+test('in another language: each axle\'s own sentence, the notes after a value and the bold lead-ins without a space after a wide character', () => withTable({
+  'Front sits on its bump stop: {0}% of the weight': 'フロント接触 {0}%',
+  'Rear topped out on its droop stop': 'リア伸び切り',
+  '(rear higher, {0}°)': '（リア高 {0}°）',
+  '{0} wide, {1} tall': 'W{0}×H{1}',
+  'touching: carries {0}% of the weight {1}': '{1}：接触 {0}%',
+  '{0} N, {1} mm into the rubber': '{0} N／{1} mm',
+  '… mm of wheel travel free:': '余裕 … mm：',
+  'how far the wheel can still go up from ride height before it touches the rubber.': '上がれる量。',
+  'The setup is locked while a drive is loaded.': 'ロック中。',
+  'Close the drive to change it.': '走行を閉じる。',
+}, () => {
+  const bump = { m: { bump: { compression: 0.002, share: 0.31, force: 1234, freeAtWheel: 0 } } };
+  const droop = { m: { droop: { compression: 0.001, force: 1 } } };
+  const warnings = run(['S', 'cap'], [measuresS(bump, droop), cap], `${body('stopWarnings')}\nreturn stopWarnings;`)();
+  assert.deepEqual(warnings, ['フロント接触 31%', 'リア伸び切り']);
+  const rows = rowsRun(measuresS(bump, { m: { travel: -0.002 } }));
+  assert.equal(rows[2][1], '<td>+12 mm<span.dim>（リア高 0.28°）</span></td>', 'no space before a note that starts with a wide character');
+  assert.equal(rows[10][1], '<td><span>205/65 R15<span.dim> W205×H650</span></span></td>', 'a space before one that does not');
+  assert.equal(rows[3][1], '<td><span.bad><span.dim>1234 N／2.0 mm</span>：接触 31%</span></td>', 'the dim part where the translation puts it');
+  const lead = tipsRun().TIPS.bump[1];
+  assert.deepEqual([ser(lead[0]), lead[1]], ['<b>余裕 … mm：</b>', '上がれる量。']);
+  const head = editorRun({ kind: 'default', name: 'N', base: {}, values: {} }, { params: [], locked: true })[0].kids.map(ser);
+  assert.equal(head[2], '<p.cap.lockline>ロック中。走行を閉じる。</p>');
+}));
+
+test('in another language: the ride height hint with its bump stop span where the translation puts it', () => withTable({
+  '{0} ride height, {1}': '{1}（車高 {0}）',
+  'on the bump stop': 'バンプストップ',
+}, () => {
+  assert.equal(hintRun({ bump: { compression: 0.001 } }, { suffix: 'AdjusterRing' }),
+    '<span><span.onstop>バンプストップ</span>（車高 123 mm）</span>');
+}));
+
+test('in another language: the refused clipboard\'s line is Share setup\'s by its kind, so the next change takes it away', () => withTable({
+  'The link is in the address bar.': 'リンクはアドレスバー。',
+}, async () => {
+  const S = { data: { params: [] }, current: { name: 'N', values: {} }, compound: 'C', saved: '' };
+  const location = { origin: 'o', pathname: '/p', search: '', hash: '' };
+  const history = { state: null, replaceState: (st, _, url) => { location.hash = url.startsWith('#') ? url : ''; } };
+  const fns = run(['S', 'navigator', 'location', 'history', 'setTimeout', 'trackEvent', 'encodeShare', '$', 'renderStatus'],
+    [S, { clipboard: undefined }, location, history, () => {}, () => {}, () => '#setup', () => null, () => {}],
+    `let sharedInAddress = null;\n${constant('SHARE_LABEL')}${constant('SHARE_REFUSED')}${body('shareHash')}\n${body('shareClicked')}\n`
+    + `${body('forgetShareFallback')}\nreturn { shareClicked, forgetShareFallback };`);
+  await fns.shareClicked();
+  assert.deepEqual([S.saved, S.savedKind], ['リンクはアドレスバー。', 'link']);
+  fns.forgetShareFallback();
+  assert.equal(S.saved, '');
+  // a save's message is not Share setup's to take away
+  S.saved = '保存しました。'; S.savedKind = 'done';
+  fns.forgetShareFallback();
+  assert.equal(S.saved, '保存しました。');
+}));

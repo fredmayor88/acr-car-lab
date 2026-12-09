@@ -164,7 +164,7 @@ test('a save calls showSaved once the new file is in use; it is not pick()', () 
   const b = body('saveDirect');
   const use = b.lastIndexOf('useSave(bytes,');
   const show = b.indexOf('showSaved(name);');
-  assert.ok(use > 0 && show > use && b.indexOf('S.saved = `') > show, 'saveDirect calls showSaved after useSave, before the message');
+  assert.ok(use > 0 && show > use && b.indexOf('S.saved = sentences(') > show, 'saveDirect calls showSaved after useSave, before the message');
   // not pick(): the edits are in the saved setup, so there is nothing to confirm, and the message
   // about the save stays. (That the page then shows the setup is checked in a browser.)
   const s = body('showSaved');
@@ -186,23 +186,25 @@ test('saving goes only through the companion app: the page never downloads the s
   assert.equal(src.split('URL.createObjectURL').length, 2, 'one place makes a download');
   assert.ok(body('saveDrive').includes('URL.createObjectURL'), 'and it is the drive file\'s');
   assert.match(body('saveToGame'), /return saveDirect\(/);
-  assert.match(body('openSaveDialog'), /h\('button', \{ type: 'submit', class: 'act' \}, 'Save'\)/);
-  assert.match(src, /const STOPPED = 'The companion app stopped answering\. Start it again, then press Connect\.';/);
+  assert.match(body('openSaveDialog'), /h\('button', \{ type: 'submit', class: 'act' \}, tr\('Save'\)\)/);
+  assert.match(src, /const STOPPED = sentences\(tr\('The companion app stopped answering\.'\), tr\('Start it again, then press Connect\.'\)\);/);
 });
 
 test('Save setup… is there whenever a setup is, and without the app says why instead of opening the dialog', () => {
   const status = body('renderStatus');
   // the file picker is for reading: one hint for every mode
-  assert.ok(status.includes("h('span', { class: 'hint' }, 'To list your setups: use the companion app, or open ', h('b', {}, SAVE_FILE), ' in ', copyable(SAVES_PATH), '.')"));
+  assert.ok(status.includes("h('span', { class: 'hint' }, ...withNodes(tr('To list your setups: use the companion app, or open {0} in {1}.'),\n"
+    + "        h('b', {}, SAVE_FILE), copyable(SAVES_PATH)))"));
   assert.match(status, /const saveAs = S\.current && h\('span', \{ class: 'saveas' \},/);
-  assert.match(status, /onclick: saveClicked \}, 'Save setup…'\)/);
+  assert.match(status, /onclick: saveClicked \}, tr\('Save setup…'\)\)/);
   assert.doesNotMatch(src, /onclick: openSaveDialog/);
   // the reason is not shown as a save (green)
-  assert.ok(status.includes("class: 'savemsg' + (!S.saved ? '' : Object.values(NO_SAVE).includes(S.saved) ? ' need' : ' good')"));
+  assert.ok(status.includes("class: 'savemsg' + (!S.saved ? '' : S.savedKind === 'need' ? ' need' : ' good')"));
+  assert.ok(body('saveClicked').includes("S.saved = needsApp(); S.savedKind = 'need';"), 'the reason is stored as a notice');
   // three reasons: development mode, no app, and the browser in the way (the visitor has the app)
-  assert.ok(src.includes("dev: 'Development mode reads the save file but never writes it.',"));
-  assert.ok(src.includes("app: 'Saving a setup needs the companion app. Get the app, start it, then press Connect.',"));
-  assert.ok(src.includes("browser: 'Saving a setup needs the companion app connected: see the line at the top.',"));
+  assert.ok(src.includes("dev: tr('Development mode reads the save file but never writes it.'),"));
+  assert.ok(src.includes("app: sentences(tr('Saving a setup needs the companion app.'), tr('Get the app, start it, then press Connect.')),"));
+  assert.ok(src.includes("browser: tr('Saving a setup needs the companion app connected: see the line at the top.'),"));
   const why = body('needsApp');
   assert.match(why, /if \(!COMPANION\) return NO_SAVE\.dev;/);
   assert.match(why, /S\.comp\.state === 'asking' \|\| S\.comp\.state === 'blocked' \? NO_SAVE\.browser : NO_SAVE\.app;/);
@@ -218,13 +220,13 @@ test('Save setup… is there whenever a setup is, and without the app says why i
 
 test('not connected, the companion line offers Get the app first and Connect second', () => {
   const b = body('companionLine');
-  assert.match(b, /const intro = 'The companion app saves your setups straight into the game and records your drives, so you can replay and analyse them here\. It is free\.';/);
+  assert.match(b, /const intro = sentences\(tr\('The companion app saves your setups straight into the game and records your drives, so you can replay and analyse them here\.'\),\n\s*tr\('It is free\.'\)\);/);
   const get = b.indexOf("h('a', { class: 'act', href: GET_APP, target: '_blank', rel: 'noopener'," +
-    " onclick: () => trackEvent('setups-companion-get') }, 'Get the app')");
+    " onclick: () => trackEvent('setups-companion-get') }, tr('Get the app'))");
   const dot = b.indexOf("h('span', { class: 'hint' }, '·')", get);
   const connect = b.indexOf("h('button', { type: 'button', class: 'linkbtn', disabled: state === 'connecting',", dot);
   assert.ok(get > 0 && dot > get && connect > dot, 'Get the app, then ·, then Connect');
-  assert.match(b.slice(connect), /^[^\n]*\n\s*onclick: \(\) => connectCompanion\(\{ click: true \}\) \}, 'Connect'\)/);
+  assert.match(b.slice(connect), /^[^\n]*\n\s*onclick: \(\) => connectCompanion\(\{ click: true \}\) \}, tr\('Connect'\)\)/);
   const css = readFileSync(new URL('../app.css', import.meta.url), 'utf8');
   assert.match(css, /a\.act\{text-decoration:none\}/);
   // Connect is disabled while an attempt runs: it must look it, like the page's other disabled buttons
