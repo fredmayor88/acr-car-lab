@@ -218,7 +218,7 @@ test('Save setup… is there whenever a setup is, and without the app says why i
 
 test('not connected, the companion line offers Get the app first and Connect second', () => {
   const b = body('companionLine');
-  assert.match(b, /const intro = 'The companion app saves your setups straight into the game\. It is free and runs on Windows\.';/);
+  assert.match(b, /const intro = 'The companion app saves your setups straight into the game and records your drives, so you can replay and analyse them here\. It is free\.';/);
   const get = b.indexOf("h('a', { class: 'act', href: GET_APP, target: '_blank', rel: 'noopener'," +
     " onclick: () => trackEvent('setups-companion-get') }, 'Get the app')");
   const dot = b.indexOf("h('span', { class: 'hint' }, '·')", get);

@@ -816,7 +816,7 @@ function companionLine(saveAs) {
     return h('div', { class: 'conn' }, h('span', { class: 'ok' }, '●'), text,
       h('button', { type: 'button', class: 'linkbtn', onclick: disconnectCompanion }, 'Disconnect'), saveAs);
   }
-  const intro = 'The companion app saves your setups straight into the game. It is free and runs on Windows.';
+  const intro = 'The companion app saves your setups straight into the game and records your drives, so you can replay and analyse them here. It is free.';
   const text = {
     idle: intro,
     connecting: intro,
