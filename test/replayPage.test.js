@@ -453,13 +453,20 @@ test('drive round 6: the ground lines take the marks\' states, built and set wit
   assert.match(b, /R\.replay = replay;\s*R\.marks = mk;\s*R\.check = check;\s*R\.states = states;/);
   assert.match(src, /import \{[^}]*wheelStates[^}]*\} from '\.\/telemetry\.js'/);
   assert.match(body('drawMoment'), /ground: ground\(R\.cols, mo\.index, \{ states: R\.states \}\)/);
-  // the help line, directly after the bump stop's
+  // the help line: round 84c moved it from the timeline's help to the 3D view's, as its own sentence, directly after the
+  // tracks line it colours
   const r = body('renderReplayBar');
-  const bump = r.indexOf("'Along the bottom: a wheel is on its bump stop, with the setup selected here.'");
-  const line = r.indexOf("h('p', {}, 'The ground lines under the car have the same colours at those places.')");
-  const scroll = r.indexOf("'Scroll over the timeline to zoom in and out. Shift and scroll moves it, and so does a drag with the right mouse button.'");
-  assert.ok(bump > 0 && line > bump && scroll > line, 'bump stop line, this line, the scroll line');
-  assert.equal([...r.slice(bump, line).matchAll(/h\('p'/g)].length, 1, 'directly after: only the round 51 slides line between');
+  assert.ok(!src.includes('The ground lines under the car have the same colours at those places.'), 'the old line is gone');
+  const sh = body('showHelp');
+  const tracks = "h('p', {}, 'The lines in front of the car are the tracks of the front wheels. The lines behind the car are the tracks of the rear wheels.'),";
+  const line = "h('p', {}, 'A track is blue where its wheel is in the air, and red where the wheel is on its bump stop. The timeline marks the same places.'),";
+  assert.ok(sh.includes(tracks + '\n      ' + line), 'directly after the tracks line');
+  assert.equal(src.split(line).length, 2, 'once');
+  assert.ok(!r.includes('A track is blue'), 'not in the timeline\'s help');
+  // its two colours are the timeline's marks' and the view's: --accent in the air, --warn on the bump stop
+  assert.match(body('drawTimeline'), /col\(m\.kind === 'air' \? '--accent' : '--warn'\)/);
+  const v3 = readFileSync(new URL('../js/setups/view3d.js', import.meta.url), 'utf8');
+  assert.match(v3, /air: col\('--accent'\), bump: col\('--warn'\)/);
 });
 
 // ------------------------------------------------------------------ drive round 7: g values and the g-g chart
@@ -574,7 +581,7 @@ test('drive round 8: ggXY goes through ggClamp; the help ends with the line abou
   assert.ok(scroll > 0);
   for (const gone of ['Double-click the G chart', 'Map colours:', 'Click the line on the map']) assert.ok(!help.includes(gone), gone);
   assert.ok(!help.slice(scroll + 10).includes("h('p'"), 'the last line');
-  assert.equal([...help.matchAll(/h\('p', \{\}/g)].length, 9, 'nine lines in all (round 27 added the tracks line, round 51 the slides line, round 52 the pedals line)');
+  assert.equal([...help.matchAll(/h\('p', \{\}/g)].length, 6, 'six lines in all (round 27 added the tracks line, round 51 the slides line, round 52 the pedals line; round 84c moved the ground lines, pedals and tracks lines to the 3D view\'s help)');
   // only the last line has a colour rule, and it is the normal one, so the scrolling line is normal too
   assert.match(css, /#replay-help p:last-child\{color:var\(--fg\)\}/);
   assert.doesNotMatch(css, /#replay-help p:(?!last-child)[^{]*\{[^}]*muted/);
@@ -933,13 +940,15 @@ test('drive round 26 fix: the map\'s help button gets the .minihelp look past `.
 test('drive round 27: the help says whose tracks the ground lines are', () => {
   const b = body('renderReplayBar');
   const help = b.slice(b.indexOf("id: 'replay-help'"));
-  const ground = "h('p', {}, 'The ground lines under the car have the same colours at those places.'),";
   const tracks = "h('p', {}, 'The lines in front of the car are the tracks of the front wheels. The lines behind the car are the tracks of the rear wheels.'),";
   const scroll = "h('p', {}, 'Scroll over the timeline";
-  // round 52: the pedals paragraph sits between the ground lines and the tracks
-  const pedals = "h('p', {}, 'The two bars next to the car are the pedals: red is the brake, green is the throttle. A full bar is a pedal pressed all the way.'),";
-  assert.ok(help.includes(ground + '\n        ' + pedals + '\n        ' + tracks + '\n        ' + scroll), 'after the ground lines and the pedals, directly before the scrolling line');
-  assert.equal([...help.matchAll(/h\('p', \{\}/g)].length, 9);
+  // round 84c: the tracks line is the 3D view's, the first of its replay lines, directly after the anti-roll bar's
+  const sh = body('showHelp');
+  const u = "h('p', {}, 'The bold white U across each axle is its anti-roll bar.'),";
+  assert.ok(sh.includes(u + '\n    // a drive loaded: what the view draws of it (ground lines, pedals, the two arrows)\n    ...(S.replay ? [\n      ' + tracks), 'the first line of a replay, after the anti-roll bar');
+  assert.equal(src.split(tracks).length, 2, 'once');
+  assert.ok(!help.includes(tracks), 'not in the timeline\'s help');
+  assert.equal([...help.matchAll(/h\('p', \{\}/g)].length, 6);
   assert.ok(!help.slice(help.indexOf(scroll) + 10).includes("h('p'"), 'the scrolling line is still the last');
 });
 
@@ -1925,12 +1934,15 @@ test('drive round 52: the scene of the moment drawn gets the pedals of the recor
   assert.ok(d.indexOf('const pedals') < d.indexOf('view.set('));
 });
 
-test('drive round 52: the timeline\'s help says what the two bars are, right after the ground lines paragraph; --throttle beside every --brake', () => {
+test('drive round 52: the help says what the two bars are, right after the ground lines paragraph (the 3D view\'s since round 84c); --throttle beside every --brake', () => {
   const b = body('renderReplayBar');
   const help = b.slice(b.indexOf("id: 'replay-help'"));
-  const ground = "h('p', {}, 'The ground lines under the car have the same colours at those places.'),";
+  const sh = body('showHelp');
+  const ground = "h('p', {}, 'A track is blue where its wheel is in the air, and red where the wheel is on its bump stop. The timeline marks the same places.'),";
   const pedals = "h('p', {}, 'The two bars next to the car are the pedals: red is the brake, green is the throttle. A full bar is a pedal pressed all the way.'),";
-  assert.ok(help.includes(ground + '\n        ' + pedals), 'directly after the ground lines paragraph');
+  assert.ok(sh.includes(ground + '\n      ' + pedals), 'directly after the ground lines paragraph');
+  assert.equal(src.split(pedals).length, 2, 'once');
+  assert.ok(!help.includes(pedals), 'not in the timeline\'s help');
   // the colour: in every block that sets --brake, green, light and dark
   const brake = [...css.matchAll(/--brake:#[0-9A-Fa-f]{6};/g)].length;
   assert.ok(brake >= 3);
@@ -2933,4 +2945,120 @@ test('drive round 84: the readout drawn on a stand-in document: at rest the line
   make(false)();
   assert.equal(box.kids.map(k => find(k, 'wbar')).find(Boolean), undefined);
   assert.equal(box.kids.length, 1);
+});
+
+// ------------------------------------------------------------------ round 84c: each help text in the help of the thing it explains
+
+const VIEW_HELP_REST = [
+  'Drag to turn the view, right-drag to move it, scroll to zoom, double-click to reset. Keys: W A S D turn the view, Q zooms out, E zooms in.',
+  'The car weighs what it does in the game, with 46 litres of fuel and the driver and co-driver aboard (drawn where they sit), so it rests as low as it does there: heavier and lower than the car\'s own data says.',
+  'Grab a dot over a wheel, or anywhere on the dashed centre line, and drag to move the suspension.',
+  'The bold white U across each axle is its anti-roll bar.',
+];
+const VIEW_HELP_DRIVE = [
+  VIEW_HELP_REST[0], VIEW_HELP_REST[1], VIEW_HELP_REST[3],
+  'The lines in front of the car are the tracks of the front wheels. The lines behind the car are the tracks of the rear wheels.',
+  'A track is blue where its wheel is in the air, and red where the wheel is on its bump stop. The timeline marks the same places.',
+  'The two bars next to the car are the pedals: red is the brake, green is the throttle. A full bar is a pedal pressed all the way.',
+  'Yellow arrow: the car\'s total acceleration, from braking or speeding up together with cornering. It points the way the tyres push the car. The number at its tip is its size in g.',
+  'Blue arrow: the direction the car moves in. The number at its tip is the slide angle: the angle between where the car points and where it moves.',
+];
+
+/** showHelp, toggleHelp, startSim and startReplay run on stand-ins of the page: the panel, its button, the storage,
+ *  S, SIM and RP. h builds { tag, attrs, kids }; a paragraph's text is its string children joined. */
+function viewHelpPage() {
+  const h = (tag, attrs, ...kids) => ({ tag, attrs, kids });
+  const panel = { hidden: true, kids: [], replaceChildren(...k) { this.kids = k; } };
+  const btnAttrs = {}, btn = { setAttribute: (k, v) => { btnAttrs[k] = v; } };
+  const $ = sel => ({ '#simhelp': panel, '#helpbtn': btn })[sel];
+  const kept = {}, localStorage = { getItem: k => kept[k] ?? null, setItem: (k, v) => { kept[k] = v; } };
+  const S = { replay: null, measures: {} }, SIM = { on: false }, RP = { on: false }, view = {};
+  const fns = ['showHelp', 'toggleHelp', 'startSim', 'startReplay'].map(body).join('\n');
+  const page = new Function('h', '$', 'localStorage', 'S', 'SIM', 'RP', 'view',
+    `const stopSim = () => { SIM.on = false; };\nconst requestAnimationFrame = () => 1;\nconst simFrame = null, replayFrame = null;\n${fns}\nreturn { showHelp, toggleHelp, startSim, startReplay };`)(h, $, localStorage, S, SIM, RP, view);
+  const lines = () => panel.kids.map(p => { assert.equal(p.tag, 'p'); return p.kids.join(''); });
+  return { ...page, panel, btnAttrs, kept, S, SIM, RP, lines };
+}
+
+test('drive round 84c: the 3D view\'s help, rendered: four lines without a drive, eight with one, in the order and words approved', () => {
+  const p = viewHelpPage();
+  p.showHelp(true);
+  assert.deepEqual(p.lines(), VIEW_HELP_REST);
+  assert.equal(p.panel.hidden, false);
+  p.S.replay = {};
+  p.showHelp(true);
+  assert.deepEqual(p.lines(), VIEW_HELP_DRIVE);
+  // closed, the panel holds the lines of the mode now all the same
+  p.showHelp(false);
+  assert.equal(p.panel.hidden, true);
+  assert.deepEqual(p.lines(), VIEW_HELP_DRIVE);
+  p.S.replay = null;
+  p.showHelp(false);
+  assert.deepEqual(p.lines(), VIEW_HELP_REST);
+  // the litres are written in the source as before, not worked out
+  assert.ok(body('showHelp').includes("'The car weighs what it does in the game, with 46 litres of fuel and the driver and co-driver aboard '"));
+});
+
+test('drive round 84c: loading and closing a drive with the 3D view\'s help open switches its lines', () => {
+  const p = viewHelpPage();
+  p.startSim(); // the page without a drive: the help as stored, none stored is closed
+  assert.equal(p.panel.hidden, true);
+  p.toggleHelp(); // opened
+  assert.equal(p.panel.hidden, false);
+  assert.equal(p.kept['acr-car-lab-pushhelp'], 'shown');
+  assert.deepEqual(p.lines(), VIEW_HELP_REST);
+  // a drive is loaded (useReplay sets S.replay, then renderAll starts the replay): the panel closes as before, and
+  // its lines are the replay's at once, so the ? opens the right ones
+  p.S.replay = {};
+  p.startReplay();
+  assert.equal(p.panel.hidden, true);
+  assert.equal(p.btnAttrs['aria-expanded'], 'false');
+  assert.deepEqual(p.lines(), VIEW_HELP_DRIVE);
+  p.toggleHelp();
+  assert.equal(p.panel.hidden, false);
+  assert.deepEqual(p.lines(), VIEW_HELP_DRIVE);
+  // the drive is closed with the help open (closeReplay: RP.on off, S.replay null, then renderAll starts press and lift)
+  p.RP.on = false;
+  p.S.replay = null;
+  p.startSim();
+  assert.equal(p.panel.hidden, false, 'open, as stored');
+  assert.deepEqual(p.lines(), VIEW_HELP_REST);
+  // the page does those steps in that order: S.replay set before useReplay closes the help, and null before
+  // closeReplay's renderAll, which starts the replay or press and lift by S.replay
+  const use = body('useReplay');
+  assert.ok(use.indexOf('S.replay = {') >= 0 && use.indexOf('S.replay = {') < use.indexOf('showHelp(false);'));
+  const close = body('closeReplay');
+  assert.ok(close.indexOf('S.replay = null;') >= 0 && close.indexOf('S.replay = null;') < close.indexOf('renderAll();'));
+  assert.match(body('renderAll'), /if \(S\.replay\) startReplay\(\);\s*else startSim\(\);/);
+});
+
+test('drive round 84c: the timeline\'s help is its six lines, in order, without the three that moved to the 3D view\'s', () => {
+  const b = body('renderReplayBar');
+  const help = b.slice(b.indexOf("id: 'replay-help'"), b.indexOf('updateReplayControls();'));
+  const lines = [...help.matchAll(/h\('p', \{\}, (?:h\('span', \{ class: 'swatch (\w+)' \}\), )?'((?:[^'\\]|\\.)*)'\)/g)].map(m => [m[1] ?? '', m[2]]);
+  assert.deepEqual(lines, [
+    ['', 'The timeline is the whole drive, from start to end. The vertical line is the time shown now.'],
+    ['', 'Grey shape: how far the suspension is pressed in, for the wheel that is pressed in the most. Higher means further in.'],
+    ['air', 'Along the top: a wheel is in the air.'],
+    ['bump', 'Along the bottom: a wheel is on its bump stop, with the setup selected here.'],
+    ['slide', 'Orange: the best slides of the drive, the same as on the map. The Slides checkbox on the map turns them on.'],
+    ['', 'Scroll over the timeline to zoom in and out. Shift and scroll moves it, and so does a drag with the right mouse button.'],
+  ]);
+  assert.equal([...help.matchAll(/h\('p'/g)].length, 6, 'no other line');
+  for (const gone of ['ground lines', 'two bars next to the car', 'tracks of the front wheels', 'arrow']) assert.ok(!help.includes(gone), gone);
+});
+
+test('drive round 84c: what the new lines say is what the view draws', () => {
+  const v3 = readFileSync(new URL('../js/setups/view3d.js', import.meta.url), 'utf8');
+  const tel = readFileSync(new URL('../js/setups/telemetry.js', import.meta.url), 'utf8');
+  // blue: the direction of travel and a wheel in the air (--accent); red: the bump stop (--warn); yellow: the g (--gforce)
+  assert.match(v3, /travel: col\('--accent'\), accel: col\('--gforce'\)/);
+  assert.match(v3, /air: col\('--accent'\), bump: col\('--warn'\)/);
+  // the g arrow along (lat, long), lat to the car's left where the path bends to the left; its label the size in g
+  assert.match(v3, /tip = \[lat \* ACCEL_M_PER_G, 0, long \* ACCEL_M_PER_G\]/);
+  assert.match(tel, /k = 0 lateral \(positive: the path bends to the left\)/);
+  assert.match(v3, /return \{ text: `\$\{g\.toFixed\(2\)\} g`/);
+  // the travel arrow's label: the slide angle in whole degrees
+  assert.match(v3, /return \{ text: `\$\{Math\.round\(scene\.travel\.angle\)\}°`/);
+  assert.match(body('drawMoment'), /travel: motion, accel: g,/);
 });

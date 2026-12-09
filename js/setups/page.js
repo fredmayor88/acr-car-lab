@@ -1430,7 +1430,15 @@ function showHelp(on) {
       + '(drawn where they sit), so it rests as low as it does there: heavier and lower than the car\'s own data says.'),
     // press and lift is off in a replay, so there is no dot to grab
     ...(S.replay ? [] : [h('p', {}, 'Grab a dot over a wheel, or anywhere on the dashed centre line, and drag to move the suspension.')]),
-    h('p', {}, 'The bold white U across each axle is its anti-roll bar.'));
+    h('p', {}, 'The bold white U across each axle is its anti-roll bar.'),
+    // a drive loaded: what the view draws of it (ground lines, pedals, the two arrows)
+    ...(S.replay ? [
+      h('p', {}, 'The lines in front of the car are the tracks of the front wheels. The lines behind the car are the tracks of the rear wheels.'),
+      h('p', {}, 'A track is blue where its wheel is in the air, and red where the wheel is on its bump stop. The timeline marks the same places.'),
+      h('p', {}, 'The two bars next to the car are the pedals: red is the brake, green is the throttle. A full bar is a pedal pressed all the way.'),
+      h('p', {}, 'Yellow arrow: the car\'s total acceleration, from braking or speeding up together with cornering. It points the way the tyres push the car. The number at its tip is its size in g.'),
+      h('p', {}, 'Blue arrow: the direction the car moves in. The number at its tip is the slide angle: the angle between where the car points and where it moves.'),
+    ] : []));
 }
 
 function toggleHelp() {
@@ -2153,9 +2161,6 @@ function renderReplayBar() {
         h('p', {}, h('span', { class: 'swatch air' }), 'Along the top: a wheel is in the air.'),
         h('p', {}, h('span', { class: 'swatch bump' }), 'Along the bottom: a wheel is on its bump stop, with the setup selected here.'),
         h('p', {}, h('span', { class: 'swatch slide' }), 'Orange: the best slides of the drive, the same as on the map. The Slides checkbox on the map turns them on.'),
-        h('p', {}, 'The ground lines under the car have the same colours at those places.'),
-        h('p', {}, 'The two bars next to the car are the pedals: red is the brake, green is the throttle. A full bar is a pedal pressed all the way.'),
-        h('p', {}, 'The lines in front of the car are the tracks of the front wheels. The lines behind the car are the tracks of the rear wheels.'),
         h('p', {}, 'Scroll over the timeline to zoom in and out. Shift and scroll moves it, and so does a drag with the right mouse button.')));
 
     updateReplayControls();
