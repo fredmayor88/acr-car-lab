@@ -1947,13 +1947,13 @@ test('drive round 51: the help of the timeline has a line for the orange blocks,
 
 // ------------------------------------------------------------------ round 84b: the top row's checkboxes; Heavy parts
 
-test('drive round 84b and its follow-up 1: the top row, from the left: 3D, Front, Side, Top, Angles ×10, Float, kN, Dampers off; each unchanged but Float\'s name and title; none left in the options row', () => {
+test('drive round 84b and its follow-up 1 (round 89: in two rows): top right, 3D, Front, Side, Top, then Angles ×10, Float, kN, Dampers off; each unchanged but Float\'s name and title; none left in the options row', () => {
   const l = shown(body('layout'));
   const top = l.slice(l.indexOf("h('div', { class: 'viewctl' }"), l.indexOf("class: 'replaymapbox'"));
   const row = top.slice(top.indexOf("h('div', { class: 'viewrow' }"));
-  assert.deepEqual([...row.matchAll(/\}\), '([^']+)'\)/g)].map(m => m[1]), ['Angles ×10', 'Float', 'kN', 'Dampers off'], 'the checkboxes of the row');
-  // the four view buttons first, then Angles ×10
-  assert.match(row, /^h\('div', \{ class: 'viewrow' \},\s*\.\.\.\['three', 'front', 'side', 'top'\]\.map\(v => h\('button', [^\n]*\n\s*\{ three: '3D', front: 'Front', side: 'Side', top: 'Top' \}\[v\]\)\),\s*h\('label', \{ class: 'exag' \}, h\('input', \{ type: 'checkbox', id: 'exag', /);
+  assert.deepEqual([...row.matchAll(/\}\), '([^']+)'\)/g)].map(m => m[1]), ['Angles ×10', 'Float', 'kN', 'Dampers off'], 'the checkboxes of the rows');
+  // the four view buttons first, then (round 89: in the next row) Angles ×10
+  assert.match(row, /^h\('div', \{ class: 'viewrow' \},\s*\.\.\.\['three', 'front', 'side', 'top'\]\.map\(v => h\('button', [^\n]*\n\s*\{ three: '3D', front: 'Front', side: 'Side', top: 'Top' \}\[v\]\)\)\),\s*(?:\/\/[^\n]*\s*)*h\('div', \{ class: 'viewrow' \},\s*h\('label', \{ class: 'exag' \}, h\('input', \{ type: 'checkbox', id: 'exag', /);
   // each in a label.exag, its input, handler and ids as before (Float: its new name and title; Dampers off
   // still hidden at first), and Dampers off the last item of the row
   assert.match(row, /\}\), 'Angles ×10'\),\s*h\('label', \{ class: 'exag', title: 'Keep the 3D view at the top of the window while the page scrolls' \},\s*h\('input', \{ type: 'checkbox', id: 'float', checked: true,\s*onchange: e => setFloat\(e\.target\.checked\) \}\), 'Float'\),\s*h\('label', \{ class: 'exag' \},\s*h\('input', \{ type: 'checkbox', id: 'units', onchange: \(\) => renderReadout\(\.\.\.lastReadout\) \}\), 'kN'\),\s*h\('label', \{ class: 'exag', id: 'dampbox', hidden: true \},\s*h\('input', \{ type: 'checkbox', id: 'nodamp', onchange: e => \{\s*if \(SIM\.sim\) \{ SIM\.sim\.dampers = !e\.target\.checked; SIM\.dirty = true; \}\s*\} \}\), 'Dampers off'\)\),\s*\/\/ the map of the line/);
@@ -3367,4 +3367,51 @@ test('drive round 84 follow-up 1: the share at a moment is the same after playin
   const fn = src2.slice(src2.indexOf('export function frontShareAround('), src2.indexOf('\n}\n', src2.indexOf('export function frontShareAround(')) + 2);
   const alone = new Function(`${fn.replace('export ', '')}\nreturn frontShareAround;`)();
   for (const i of [0, 100, 500, cols.n - 1]) assert.equal(alone(cols.t, cols.wheelLoad, i, 0.5), frontShareAround(cols.t, cols.wheelLoad, i, 0.5));
+});
+
+// ------------------------------------------------------------------ round 89: the view's checkboxes in a row of their own
+
+/**
+ * The arguments of the call whose opening parenthesis is at `at` in `code`, split at its own commas, each without the
+ * comments before it. Strings and comments are stepped over, so a comma, a bracket or an apostrophe in them counts for
+ * nothing.
+ */
+function callArgs(code, at) {
+  const args = [];
+  let depth = 0, start = at + 1;
+  for (let i = at; i < code.length; i++) {
+    const c = code[i];
+    if (c === '/' && code[i + 1] === '/') { i = code.indexOf('\n', i); continue; }
+    if (c === "'" || c === '"' || c === '`') {
+      for (i++; code[i] !== c; i++) if (code[i] === '\\') i++;
+      continue;
+    }
+    if ('([{'.includes(c)) depth++;
+    else if (')]}'.includes(c) && --depth === 0) { args.push(code.slice(start, i)); break; }
+    else if (c === ',' && depth === 1) { args.push(code.slice(start, i)); start = i + 1; }
+  }
+  return args.map(a => a.replace(/^\s*(?:\/\/[^\n]*\s*)*/, '').trim()).filter(Boolean);
+}
+
+test('drive round 89: the top right of the view holds, in this order, a row of the four view buttons, a row of the four checkboxes, then the map', () => {
+  const l = body('layout');
+  const open = "h('div', { class: 'viewctl' },";
+  assert.equal(l.split(open).length, 2, 'one top .viewctl');
+  const [tag, props, ...kids] = callArgs(l, l.indexOf(open) + 1);
+  assert.deepEqual([tag, props], ["'div'", "{ class: 'viewctl' }"]);
+  assert.equal(kids.length, 3, 'two rows and the map, nothing else');
+  // a call of h: its tag, its props and its children
+  const parts = code => { const [t, p, ...c] = callArgs(code, code.indexOf('(')); return { t, p, c }; };
+  const [buttons, checks, map] = kids.map(parts);
+  // the first row: the four view buttons only
+  assert.deepEqual([buttons.t, buttons.p], ["'div'", "{ class: 'viewrow' }"]);
+  assert.equal(buttons.c.length, 1);
+  assert.match(buttons.c[0], /^\.\.\.\['three', 'front', 'side', 'top'\]\.map\(v => h\('button', /);
+  // the second row: the four checkboxes, each a label.exag with its input, in the order of before
+  assert.deepEqual([checks.t, checks.p], ["'div'", "{ class: 'viewrow' }"]);
+  for (const label of checks.c) assert.match(label, /^h\('label', \{ class: 'exag'/, label);
+  assert.deepEqual(checks.c.map(c => c.match(/h\('input', \{ type: 'checkbox', id: '([^']+)'/)?.[1]), ['exag', 'float', 'units', 'nodamp']);
+  // then the map's box
+  assert.equal(map.t, "'div'");
+  assert.match(map.p, /^\{ class: 'replaymapbox', id: 'replaymapbox', hidden: true \}$/);
 });
