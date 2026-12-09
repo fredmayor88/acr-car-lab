@@ -87,9 +87,12 @@ class Dec:
         if t == 'Map':
             rm = struct.unpack_from('<i', self.d, o)[0]; o += 4
             n = struct.unpack_from('<i', self.d, o)[0]; o += 4
+            # an enum inside a map is written as its name (an FName), not as its number
+            # (DT_Cars' CarPerspectiveTextureMap: an enum key, 8 bytes)
+            named = lambda q: dict(q, type='Name') if q['type'] == 'Enum' else q
             out = []
             for _ in range(n):
-                k, o = self.value(p['key'], o); v, o = self.value(p['value'], o); out.append((k, v))
+                k, o = self.value(named(p['key']), o); v, o = self.value(named(p['value']), o); out.append((k, v))
             return out, o
         raise NotImplementedError(t)
     def struct(self, addr, o):

@@ -813,6 +813,141 @@ class Prune(unittest.TestCase):
         self.assertTrue(self.exists('data', 'index.json'))
 
 
+SITE = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
+
+
+@unittest.skipUnless(os.path.isfile(os.path.join(SITE, 'data', 'lancia-stratos.json')),
+                     'no data/ in this checkout')
+class EngineLayout(unittest.TestCase):
+    """Drive round 83: data/<slug>.json's engine.layout, a copy of the engine the Setups data has
+    (setups-data/<slug>.json, written by tools/build_setups_data.py), for the Gearing page."""
+
+    SLUG = 'lancia-stratos'
+    LAYOUT = {'type': 'V6', 'displacementCc': 2419, 'induction': 'Natural', 'position': 'mid'}
+
+    def setUp(self):
+        import json
+        import tempfile
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.out = self._tmp.name
+        for d in ('data', 'setups-data'):
+            os.makedirs(os.path.join(self.out, d))
+        with open(os.path.join(SITE, 'data', self.SLUG + '.json'), 'rb') as fh:
+            self.site_bytes = fh.read()
+        self.doc = json.loads(self.site_bytes)
+        self.doc['engine'].pop('layout', None)
+        with open(os.path.join(self.out, 'data', 'index.json'), 'w', encoding='utf-8') as fh:
+            json.dump({'cars': [{'slug': self.SLUG, 'name': self.doc['name']}]}, fh)
+
+    def path(self, *parts):
+        return os.path.join(self.out, *parts)
+
+    def write_doc(self):
+        import json
+        with open(self.path('data', self.SLUG + '.json'), 'w', encoding='utf-8', newline='\n') as fh:
+            json.dump(self.doc, fh, indent=1)
+            fh.write('\n')
+
+    def write_setups(self, setups):
+        import json
+        with open(self.path('setups-data', self.SLUG + '.json'), 'w', encoding='utf-8') as fh:
+            json.dump(setups, fh)
+
+    def read_doc(self):
+        import json
+        with open(self.path('data', self.SLUG + '.json'), encoding='utf-8') as fh:
+            return json.load(fh)
+
+    def test_engine_layout_is_the_setups_datas_engine(self):
+        from export_car_data import engine_layout
+        self.write_setups({'slug': self.SLUG, 'engine': self.LAYOUT, 'body': {}})
+        self.assertEqual(engine_layout(self.out, self.SLUG), self.LAYOUT)
+
+    def test_no_setups_data_or_no_engine_in_it_is_none(self):
+        from export_car_data import engine_layout
+        self.assertIsNone(engine_layout(self.out, self.SLUG))
+        self.write_setups({'slug': self.SLUG, 'body': {}})
+        self.assertIsNone(engine_layout(self.out, self.SLUG))
+
+    def test_a_car_file_rewritten_with_no_change_is_byte_identical(self):
+        # the site's own file and its own setups data, as they are
+        from export_car_data import apply_engine_layouts
+        import shutil
+        shutil.copyfile(os.path.join(SITE, 'data', self.SLUG + '.json'), self.path('data', self.SLUG + '.json'))
+        shutil.copyfile(os.path.join(SITE, 'setups-data', self.SLUG + '.json'),
+                        self.path('setups-data', self.SLUG + '.json'))
+        self.assertEqual(apply_engine_layouts(self.out), 1)
+        with open(self.path('data', self.SLUG + '.json'), 'rb') as fh:
+            self.assertEqual(fh.read(), self.site_bytes)
+
+    def test_the_layout_is_added_last_in_the_engine_and_nothing_else_changes(self):
+        import json
+        from export_car_data import apply_engine_layouts
+        self.write_doc()
+        self.write_setups({'engine': self.LAYOUT})
+        apply_engine_layouts(self.out)
+        got = self.read_doc()
+        self.assertEqual(got['engine']['layout'], self.LAYOUT)
+        self.assertEqual(list(got['engine'])[-1], 'layout')
+        del got['engine']['layout']
+        self.assertEqual(got, self.doc)
+        with open(self.path('data', self.SLUG + '.json'), 'rb') as fh:
+            text = fh.read().decode('utf-8')
+        self.assertTrue(text.endswith('\n') and not text.endswith('\n\n') and '\r' not in text)
+        self.doc['engine']['layout'] = self.LAYOUT
+        self.assertEqual(text, json.dumps(self.doc, indent=1) + '\n')
+
+    def test_a_car_without_setups_data_gets_no_layout_and_loses_a_stale_one(self):
+        from export_car_data import apply_engine_layouts
+        self.doc['engine']['layout'] = self.LAYOUT
+        self.write_doc()
+        apply_engine_layouts(self.out)
+        self.assertNotIn('layout', self.read_doc()['engine'])
+        self.write_setups({'body': {}})
+        apply_engine_layouts(self.out)
+        self.assertNotIn('layout', self.read_doc()['engine'])
+
+    def run_main(self, argv):
+        from unittest import mock
+        import io
+        import export_car_data as E
+        patches = [mock.patch.object(sys, 'argv', ['export_car_data.py'] + argv),
+                   mock.patch('sys.stdout', new_callable=io.StringIO)]
+        for p in patches:
+            p.start()
+        out = sys.stdout
+        try:
+            E.main()
+            return out.getvalue()
+        finally:
+            for p in reversed(patches):
+                p.stop()
+
+    def test_the_switch_applies_the_layout_to_every_car_file_and_writes_nothing_else(self):
+        self.write_doc()
+        self.write_setups({'engine': self.LAYOUT})
+        before = sorted(os.path.join(d, f) for d, _, fs in os.walk(self.out) for f in fs)
+        with open(self.path('data', 'index.json'), 'rb') as fh:
+            index = fh.read()
+        log = self.run_main(['--engine-layout', '--out', self.out])
+        self.assertIn('1 cars: engine layout', log)
+        self.assertEqual(self.read_doc()['engine']['layout'], self.LAYOUT)
+        self.assertEqual(sorted(os.path.join(d, f) for d, _, fs in os.walk(self.out) for f in fs), before)
+        with open(self.path('data', 'index.json'), 'rb') as fh:
+            self.assertEqual(fh.read(), index)
+
+    def test_a_full_export_of_a_car_writes_its_layout(self):
+        from unittest import mock
+        import export_car_data as E
+        from test_drivetrain_page import record_from
+        site = self.doc
+        self.write_setups({'engine': self.LAYOUT})
+        with mock.patch.object(E, 'car_record', lambda paks, slug, tmp: record_from(site)):
+            self.run_main(['--car', self.SLUG, '--out', self.out])
+        self.assertEqual(self.read_doc()['engine']['layout'], self.LAYOUT)
+
+
 if __name__ == '__main__':
     unittest.main()
 

@@ -139,6 +139,12 @@
   ],
   "graphicPitchDeg": 0.0
  },
+ "engine": {
+  "type": "V6",
+  "displacementCc": 2419,
+  "induction": "Natural",
+  "position": "mid"
+ },
  "params": [
   {
    "id": "Gearbox.GearboxMain.GearsSet",

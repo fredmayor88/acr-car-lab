@@ -139,6 +139,12 @@
   ],
   "graphicPitchDeg": 0.0
  },
+ "engine": {
+  "type": "Inline4",
+  "displacementCc": 1620,
+  "induction": "Turbo",
+  "position": "front"
+ },
  "params": [
   {
    "id": "Gearbox.GearboxMain.GearsSet",

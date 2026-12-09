@@ -10,6 +10,7 @@ publishes is written from here.
 
     python tools/car-lab/export_car_data.py --all      # read the game, write data and pages
     python tools/car-lab/export_car_data.py --pages    # pages only, from the data already here
+    python tools/car-lab/export_car_data.py --engine-layout   # only engine.layout, in data/<slug>.json
 """
 
 import argparse
@@ -593,6 +594,49 @@ def existing_index_facts(out):
     return doc.get('game_version'), doc.get('generated')
 
 
+def engine_layout(out, slug):
+    """The engine's type, size, induction and place for the Gearing page: a copy of the `engine`
+    of setups-data/<slug>.json (written by tools/build_setups_data.py from the game's car table and
+    the car's body), or None for a car with no setups data or no engine in it."""
+    try:
+        with open(os.path.join(out, SETUPS_DIR, slug + '.json'), encoding='utf-8') as fh:
+            engine = json.load(fh).get('engine')
+    except OSError:
+        return None
+    return dict(engine) if engine else None
+
+
+def with_engine_layout(doc, layout):
+    """`doc` with engine.layout set to `layout` (the last key of the engine), or without the key
+    when `layout` is None."""
+    if layout:
+        doc['engine']['layout'] = layout
+    else:
+        doc['engine'].pop('layout', None)
+    return doc
+
+
+def write_car_json(out, slug, doc):
+    """data/<slug>.json, as every path here writes it."""
+    with open(os.path.join(out, 'data', slug + '.json'), 'w',
+              encoding='utf-8', newline='\n') as fh:
+        json.dump(doc, fh, indent=1)
+        fh.write('\n')
+
+
+def apply_engine_layouts(out):
+    """Only engine.layout, on each car file data/index.json lists, in place: no game install, and
+    nothing else in the files or the site changes. Returns the number of cars."""
+    with open(os.path.join(out, 'data', 'index.json'), encoding='utf-8') as fh:
+        cars = json.load(fh)['cars']
+    for car in cars:
+        slug = car['slug']
+        with open(os.path.join(out, 'data', slug + '.json'), encoding='utf-8') as fh:
+            doc = json.load(fh)
+        write_car_json(out, slug, with_engine_layout(doc, engine_layout(out, slug)))
+    return len(cars)
+
+
 def export_car(out, slug, record, calibration, notes, game_version, generated, template_text):
     """Write one car's data document, gears page, forward and drivetrain page from its
     car_record tuple. Returns (document, gear set count).
@@ -606,15 +650,13 @@ def export_car(out, slug, record, calibration, notes, game_version, generated, t
     gears = [([(g, ratio(g)) for g in forward], (p, ratio(p))) for forward, p, _r in sets]
     doc = build_car_json(slug, name, axle, gears, curve, fd, tyres,
                          fixed_final_drive=fixed_fd, rev_limit=engine)
+    with_engine_layout(doc, engine_layout(out, slug))
     try:
         page = render_drivetrain_page(doc, template_text, calibration, notes, game_version,
                                       generated)
     except Exception as e:                  # noqa: BLE001 - any failure building the prose
         raise SystemExit(f'drivetrain page failed: {type(e).__name__}: {e}') from e
-    with open(os.path.join(out, 'data', slug + '.json'), 'w',
-              encoding='utf-8', newline='\n') as fh:
-        json.dump(doc, fh, indent=1)
-        fh.write('\n')
+    write_car_json(out, slug, doc)
     write_car_pages(out, slug, name)
     path = os.path.join(out, slug, DRIVETRAIN_PAGE_DIR, 'index.html')
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -881,6 +923,9 @@ def main():
     ap.add_argument('--all', action='store_true')
     ap.add_argument('--pages', action='store_true',
                     help='rebuild every page from the data already here, without the game')
+    ap.add_argument('--engine-layout', action='store_true',
+                    help="only copy each car's engine from setups-data/ into data/<slug>.json, "
+                         'in place, without the game')
     ap.add_argument('--out', default=SITE_ROOT)
     args = ap.parse_args()
 
@@ -889,6 +934,9 @@ def main():
         raise SystemExit(f'no acr-car-lab checkout at {out}')
     if args.pages:
         print(f'{write_pages(out)} cars: pages rebuilt from data/')
+        return
+    if args.engine_layout:
+        print(f'{apply_engine_layouts(out)} cars: engine layout copied from setups-data/')
         return
     os.makedirs(os.path.join(out, 'data'), exist_ok=True)
 

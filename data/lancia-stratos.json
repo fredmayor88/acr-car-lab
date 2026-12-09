@@ -191,7 +191,13 @@
     192.0,
     175.93465284322966
    ]
-  ]
+  ],
+  "layout": {
+   "type": "V6",
+   "displacementCc": 2419,
+   "induction": "Natural",
+   "position": "mid"
+  }
  },
  "gear_sets": [
   {

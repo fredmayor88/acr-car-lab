@@ -12,7 +12,8 @@ It only *imports* acr-setup-engineer's readers; nothing there is written or chan
 Geometry, tyre sizes and disc sizes are not in this file: the page reads them from the
 player's own install (js/game/). The one exception is `body`: where the game measures ride
 height and where the floor is, from the car's Blueprint (see body_from_blueprint), and where the
-engine and the gearbox are, from the car's skeletons (see part_sockets).
+engine and the gearbox are, from the car's skeletons (see part_sockets). Beside it, `engine`: the
+engine's type, size and induction from the game's car table, and its place (see engine_of).
 
 Values use the game's own setting ids and raw values, the ones the save file holds:
 `Suspensions.FrontLeft.AdjusterRing` = 0.05, `Brakes.FrontLeft.Disc` = an id from DT_Discs.
@@ -302,6 +303,45 @@ def part_sockets(slug, skeletons):
     return {part: got[0] for part, got in found.items()}
 
 
+# An engine closer than this (m) to a boundary its place is decided by stops the build: the data
+# would not say which side it is on.
+PLACE_MARGIN = 0.02
+
+
+def engine_place(slug, engine_z, eye_z, rear_axle_z):
+    """Where the engine sits, from the body's frame (z forward): `front` when it is ahead of the
+    driver's eye, otherwise `rear` when it is behind the rear axle, otherwise `mid`. Asserted,
+    naming the car and the numbers: no engine within PLACE_MARGIN of a boundary it is compared
+    against.
+
+    The game's own EnginePosition label is not used: it says Front for the Alpine, whose engine is
+    behind the rear axle."""
+    def side(name, z):
+        assert abs(engine_z - z) >= PLACE_MARGIN, \
+            f'{slug}: the engine at z {engine_z} is within {PLACE_MARGIN} m of the {name} at z {z}'
+        return engine_z > z
+    if side("driver's eye", eye_z):
+        return 'front'
+    return 'mid' if side('rear axle', rear_axle_z) else 'rear'
+
+
+def engine_of(slug, row, body, car):
+    """The car's engine for the Gearing page's second line: {type, displacementCc, induction,
+    position}. `row`: the car's DT_Cars row (struct DBCar): EngineType and Induction are references
+    whose row names are the game's own spelling (Inline4, V6, Boxer4; Natural, Turbo,
+    Volumetric&Turbo), Displacement an integer in cm³. `body`: body_from_blueprint's, with the
+    engine. `car`: car_data's; the rear axle is Wheelbase x CgLocation (the front axle's share of
+    the weight) behind the centre of gravity, the body's origin."""
+    cc = row['Displacement']
+    assert isinstance(cc, int) and 500 < cc < 5000, f'{slug}: displacement {cc}'
+    assert (row['EngineType']['Table'], row['Induction']['Table']) == ('EngineTypes', 'Inductions'), (slug, row)
+    s = car['Suspensions']
+    return {'type': row['EngineType']['Row'], 'displacementCc': cc,
+            'induction': row['Induction']['Row'],
+            'position': engine_place(slug, body['engine'][2], body['driverEye'][2],
+                                     round(-s['Wheelbase'] * s['CgLocation'], 5))}
+
+
 # What a default setup's surface puts on the car when the game picks the tyres itself.
 DEFAULT_COMPOUND = {'Tarmac': 'TarmacSoft', 'Gravel': 'GravelSoft', 'Snow': 'FullSnow'}
 # Settings the game writes into a setup that the page does not edit; every car has these
@@ -329,7 +369,7 @@ def car_data(path):
     return car
 
 
-def build(slug, paths, tables, db, skeletons):
+def build(slug, paths, tables, db, skeletons, car_row):
     sockets = part_sockets(slug, skeletons)
     body = body_from_blueprint(Package(open(paths[CAR_BLUEPRINTS[slug]], 'rb').read()),
                                {part: s[0] for part, s in sockets.items()})
@@ -341,6 +381,7 @@ def build(slug, paths, tables, db, skeletons):
             assert lo < body[part][k] < hi, f'{slug}: the {part} at {body[part]} is outside the car ({k}: {lo}..{hi})'
     pkg = Package(open(paths[ECC.CAR_MAP[slug]], 'rb').read())
     car = car_data(paths[CAR_ASSET[slug]])
+    engine = engine_of(slug, car_row, body, car)
     brakes = {**BRAKES_DEFAULTS, **car['BrakesData']}
 
     decoded = D.decode_car(pkg, tables)
@@ -533,7 +574,7 @@ def build(slug, paths, tables, db, skeletons):
     out = {'slug': slug, 'saveId': SAVE_IDS[slug], 'gameVersion': ECC.GAME_VERSION,
            'asset': CAR_ASSET[slug], 'wheelsSet': keys['wheels'], 'compounds': compounds,
            'defaultCompound': DEFAULT_COMPOUND,
-           'body': body, 'params': params, 'setups': setups}
+           'body': body, 'engine': engine, 'params': params, 'setups': setups}
     path = os.path.join(REPO, 'setups-data', slug + '.json')
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, 'w', encoding='utf-8', newline='\n') as fh:
@@ -551,7 +592,7 @@ def main():
     import dt as DT                                    # research/game-files, exe schemas
 
     names = list(ECC.WANTED_TABLES) + EDS.SETUP_TABLES
-    wanted = set(names) | set(DB_TABLES)
+    wanted = set(names) | set(DB_TABLES) | {'DT_Cars'}
     for slug in slugs:
         wanted |= {ECC.CAR_MAP[slug], CAR_BLUEPRINTS[slug], CAR_ASSET[slug]}
     with tempfile.TemporaryDirectory() as tmp:
@@ -567,6 +608,9 @@ def main():
                      ('DT_MasterCylindersSetsLists', 'DBReferencesList')):
             db[n], used = DT.rows(paths[n], s)
             assert used[0] == used[1], f'{n}: decoded {used[0]} of {used[1]} bytes'
+        # the game's car table: each car's engine type, displacement and induction (engine_of)
+        cars, used = DT.rows(paths['DT_Cars'], 'DBCar')
+        assert used[0] == used[1], f'DT_Cars: decoded {used[0]} of {used[1]} bytes'
         # every skeleton in each car's vehicle folder (the folder named by its Blueprint), by path
         folders = {}
         for slug in slugs:
@@ -580,7 +624,8 @@ def main():
         skel = extract_paths(args.paks, lambda p: is_skeleton_path(p) and any(p.startswith(f) for f in folders.values()),
                              skel_dir)
         for slug in slugs:
-            build(slug, paths, tables, db, {p: f for p, f in skel.items() if p.startswith(folders[slug])})
+            build(slug, paths, tables, db, {p: f for p, f in skel.items() if p.startswith(folders[slug])},
+                  cars[SAVE_IDS[slug]])
 
 
 if __name__ == '__main__':

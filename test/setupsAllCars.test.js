@@ -518,3 +518,26 @@ test('drive round 82: the Stratos\'s engine is behind the driver and its gearbox
   assert.ok(audi.engine[2] > audi.driverEye[2], `Audi engine ${audi.engine[2]}, eye ${audi.driverEye[2]}`);
   assert.ok(audi.gearbox[2] < audi.engine[2], `Audi gearbox ${audi.gearbox[2]}, engine ${audi.engine[2]}`);
 });
+
+// Drive round 83: the engine's type, size and induction, from the game's car table (DT_Cars), and
+// its place, from where the data puts it: front (ahead of the driver's eye), rear (behind the rear
+// axle) or mid. The Gearing page's data carries a copy of it as engine.layout.
+test('drive round 83: every car has engine, its type, displacement, induction and place; its Gearing data carries the same as engine.layout', () => {
+  for (const slug of cars) {
+    const { engine } = json(`setups-data/${slug}.json`);
+    assert.deepEqual(Object.keys(engine ?? {}).sort(), ['displacementCc', 'induction', 'position', 'type'], slug);
+    assert.ok(typeof engine.type === 'string' && engine.type, `${slug} type ${engine.type}`);
+    assert.ok(typeof engine.induction === 'string' && engine.induction, `${slug} induction ${engine.induction}`);
+    assert.ok(Number.isInteger(engine.displacementCc) && engine.displacementCc > 500 && engine.displacementCc < 5000,
+      `${slug} displacementCc ${engine.displacementCc}`);
+    assert.ok(['front', 'mid', 'rear'].includes(engine.position), `${slug} position ${engine.position}`);
+    assert.deepEqual(json(`data/${slug}.json`).engine.layout, engine, slug);
+  }
+});
+
+test('drive round 83: the Alpine\'s engine is rear-mounted, the Stratos\'s mid-mounted, the Audi\'s front-mounted', () => {
+  const place = slug => json(`setups-data/${slug}.json`).engine?.position;
+  assert.equal(place('alpine-a110-1-8-1973'), 'rear');
+  assert.equal(place('lancia-stratos'), 'mid');
+  assert.equal(place('audi-quattro-gr4-1981'), 'front');
+});

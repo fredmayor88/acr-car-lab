@@ -139,6 +139,12 @@
   ],
   "graphicPitchDeg": -0.15
  },
+ "engine": {
+  "type": "Inline4",
+  "displacementCc": 1774,
+  "induction": "Natural",
+  "position": "rear"
+ },
  "params": [
   {
    "id": "Gearbox.GearboxMain.GearsSet",

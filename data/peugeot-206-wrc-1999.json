@@ -194,7 +194,13 @@
     66.6,
     61.02733270499529
    ]
-  ]
+  ],
+  "layout": {
+   "type": "Inline4",
+   "displacementCc": 1997,
+   "induction": "Turbo",
+   "position": "front"
+  }
  },
  "gear_sets": [
   {

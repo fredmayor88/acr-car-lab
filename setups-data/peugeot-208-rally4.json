@@ -139,6 +139,12 @@
   ],
   "graphicPitchDeg": 0.0
  },
+ "engine": {
+  "type": "Inline3",
+  "displacementCc": 1199,
+  "induction": "Turbo",
+  "position": "front"
+ },
  "params": [
   {
    "id": "Suspensions.Front.AdjusterRing",

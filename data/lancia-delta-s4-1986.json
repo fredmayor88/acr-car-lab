@@ -211,7 +211,13 @@
     281.0,
     286.9148601947848
    ]
-  ]
+  ],
+  "layout": {
+   "type": "Inline4",
+   "displacementCc": 1759,
+   "induction": "Volumetric&Turbo",
+   "position": "mid"
+  }
  },
  "gear_sets": [
   {

@@ -171,7 +171,13 @@
     95.0,
     77.10231437846895
    ]
-  ]
+  ],
+  "layout": {
+   "type": "Inline4",
+   "displacementCc": 1275,
+   "induction": "Natural",
+   "position": "front"
+  }
  },
  "gear_sets": [
   {

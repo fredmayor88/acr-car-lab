@@ -156,7 +156,13 @@
     182.0,
     133.41711173944915
    ]
-  ]
+  ],
+  "layout": {
+   "type": "Boxer4",
+   "displacementCc": 1998,
+   "induction": "Turbo",
+   "position": "front"
+  }
  },
  "gear_sets": [
   {

@@ -191,7 +191,13 @@
     216.2,
     198.10974971201173
    ]
-  ]
+  ],
+  "layout": {
+   "type": "Inline4",
+   "displacementCc": 2111,
+   "induction": "Turbo",
+   "position": "mid"
+  }
  },
  "gear_sets": [
   {

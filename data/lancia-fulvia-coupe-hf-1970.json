@@ -166,7 +166,13 @@
     153.0,
     120.16965127238454
    ]
-  ]
+  ],
+  "layout": {
+   "type": "V4",
+   "displacementCc": 1584,
+   "induction": "Natural",
+   "position": "front"
+  }
  },
  "gear_sets": [
   {
