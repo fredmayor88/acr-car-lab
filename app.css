@@ -65,7 +65,7 @@ body{margin:0;background:var(--bg);color:var(--fg);
 .wrap{max-width:1180px;margin:0 auto;padding:0 28px 80px}
 
 header{border-bottom:1px solid var(--line);margin-bottom:26px}
-.brandrow{display:flex;align-items:baseline;gap:14px;padding:22px 0 4px}
+.brandrow{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;padding:22px 0 4px}
 .brand{font-size:12.5px;letter-spacing:.17em;text-transform:uppercase;
   color:var(--muted-text);font-weight:600}
 .brand b{color:var(--accent-text);font-weight:600}
@@ -85,6 +85,11 @@ a.brand:focus-visible,.crumb:focus-visible{outline:2px solid var(--accent);outli
   border-radius:1px}
 .theme{font-family:inherit;font-size:12.5px;line-height:1.2;color:var(--muted-text);background:none;
   border:1px solid var(--line);border-radius:2px;padding:1px 8px;cursor:pointer;margin-left:auto}
+.headpromo{font-size:12px;color:var(--muted-text);margin:0 0 0 auto;align-self:center}
+.headpromo + .theme{margin-left:0}
+.headpromo a{color:var(--link-text);text-decoration:underline;text-decoration-color:var(--link-line);
+  text-underline-offset:2px}
+.headpromo a:hover{text-decoration-color:currentColor}
 /* sun or moon, drawn in the label's colour; sits inside the line box so the toggle stays
    no taller than the brand line */
 .theme .icon{display:inline-block;width:12px;height:12px;vertical-align:-2px;margin-right:4px}
