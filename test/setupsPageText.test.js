@@ -2576,7 +2576,7 @@ test('drive round 107: two lying bars in the panel\'s bottom right corner, under
 test('drive round 107: the fills from the bars\' left end: none at 0, 32 px at 0.5, 64 px at 1 and above, only with a drive', async () => {
   const page = await panelPage();
   const snap = pedals => Object.assign(panelSnap(), { pedals });
-  const drawn = (S, pedals) => { page.set({ S }); page.draw(snap(pedals), { front: 0, rear: 0 }); const l = page.parts().pedals; return { layer: l.layer.attrs.display, brake: l.brake.attrs, gas: l.gas.attrs }; };
+  const drawn = (S, pedals) => { page.set({ S }); page.draw(snap(pedals), { front: 0, rear: 0 }); const l = page.parts().pedals; return { layer: l.group.attrs.display, brake: l.brake.attrs, gas: l.gas.attrs }; };
   const drive = page.pageS({ replay: {} });
   const at = (b, g) => drawn(drive, { brake: b, gas: g });
   assert.equal(at(0, 0).layer, 'inline');
@@ -2788,4 +2788,29 @@ test('drive round 108: only the shown value changes: the snapshot keeps its forc
   assert.ok(body('renderReadout').includes("h('td', {}, force(springShown(snap, c))),"));
   assert.ok(body('renderPanel').includes('putText(r.spring, force(springShown(snap, c)));'));
   assert.ok(!/\bc\.force\b|\.force\)/.test(`${body('renderReadout')}${body('renderPanel')}`.replace(/b\.force|d\.force/g, '')), 'neither display reads the snapshot\'s force');
+});
+
+test('drive round 107 fix 1: the bars are hidden by an element no rule of app.css gives a display to, with everything of them inside; none without a drive or after one is closed', async () => {
+  const page = await panelPage();
+  const rules = cssRules();
+  const displayed = tag => rules.some(([sel, b]) => sel.split(',').some(s => s.trim() === tag) && /(^|;)display:/.test(b));
+  assert.ok(displayed('svg'), 'the sheet does give every svg a display: an svg\'s attribute cannot hide anything');
+  const draw = (replay, pedals) => { page.set({ S: page.pageS({ replay }) }); page.draw(Object.assign(panelSnap(), { pedals }), { front: 0, rear: 0 }); return page.parts().pedals; };
+  const p = draw(null, null);
+  assert.equal(p.layer.attrs.display, undefined, 'the outer svg is never given a display attribute');
+  assert.equal(displayed(p.group.tag), false, `no rule of the sheet sets a ${p.group.tag}\'s display`);
+  assert.equal(p.group.attrs.class, undefined, 'no class for a rule to give it a display');
+  assert.equal(find(p.layer, k => k.tag === 'rect' && k.attrs.class === 'rtrack').length, 2);
+  assert.deepEqual(find(p.group, k => k.attrs?.class === 'rtrack' || k.attrs?.class === 'rpedal').map(k => k.attrs.class), ['rtrack', 'rpedal', 'rtrack', 'rpedal'], 'tracks and fills inside the group');
+  const shown = () => p.group.attrs.display === 'inline';
+  assert.equal(shown(), false, 'no drive');
+  draw({}, { brake: 0.5, gas: 1 });
+  assert.equal(shown(), true, 'a drive');
+  draw(null, { brake: 0.5, gas: 1 });
+  assert.equal(shown(), false, 'a drive closed: values left over or not');
+  draw({}, { brake: 0.5, gas: 1 });
+  draw({}, null);
+  assert.equal(shown(), false, 'a drive without values');
+  draw({}, { brake: 1, gas: 1 });
+  assert.equal(shown(), true);
 });

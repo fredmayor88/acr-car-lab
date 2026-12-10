@@ -1669,9 +1669,12 @@ function readoutParts() {
   };
   const pedalBars = { brake: bar('brake', P.brakeY, '--brake'), gas: bar('gas', P.gasY, '--throttle') };
   const pedalLook = tr('Pedals');
-  const pedalsTop = sv('svg', { class: 'readpedals', width: P.W, height: P.H, viewBox: `0 0 ${P.W} ${P.H}`, display: 'none' },
-    sv('defs', {}, pedalBars.brake.clip, pedalBars.gas.clip),
-    sv('g', { role: 'img', 'aria-label': pedalLook }, pedalBars.brake.track, pedalBars.brake.fill, pedalBars.gas.track, pedalBars.gas.fill));
+  // fix 1: the bars shown or hidden by the group's display attribute, not the outer svg's: app.css has svg{display:block},
+  // which wins over the attribute of an svg (no rule of the sheet gives a g a display)
+  const pedalGroup = sv('g', { role: 'img', 'aria-label': pedalLook, display: 'none' },
+    pedalBars.brake.track, pedalBars.brake.fill, pedalBars.gas.track, pedalBars.gas.fill);
+  const pedalsTop = sv('svg', { class: 'readpedals', width: P.W, height: P.H, viewBox: `0 0 ${P.W} ${P.H}` },
+    sv('defs', {}, pedalBars.brake.clip, pedalBars.gas.clip), pedalGroup);
   const main = h('div', { class: 'readmain' }, svg, trail, top, pedalsTop);
   const row = h('div', { class: 'readpanel' }, main, more, details);
   const check = (id, key, label, title) => h('label', { title },
@@ -1681,7 +1684,7 @@ function readoutParts() {
   // 5 px stays over the bigger wheels
   const checks = sv('foreignObject', { x: P.carX, y: -TRAIL_LIFT, width: P.carW, height: P.carY - P.top - 4, display: 'none' },
     h('div', { class: 'readchecks' }, check('weighttrail', 'trail', look.trail, look.trailTip), check('weightwhole', 'whole', look.whole)));
-  return readoutKept = { row, main, svg, trail, top, pedals: { layer: pedalsTop, brake: pedalBars.brake.fill, gas: pedalBars.gas.fill }, more, details, checks, shape: null, profiles: {}, layout: null, cells: null };
+  return readoutKept = { row, main, svg, trail, top, pedals: { layer: pedalsTop, group: pedalGroup, brake: pedalBars.brake.fill, gas: pedalBars.gas.fill }, more, details, checks, shape: null, profiles: {}, layout: null, cells: null };
 }
 
 /**
@@ -1897,7 +1900,7 @@ function slipFill(el, b, s) {
  */
 function updatePedals(parts, pedals) {
   const P = PANEL, on = Boolean(S.replay && pedals);
-  put(parts.pedals.layer, 'display', on ? 'inline' : 'none');
+  put(parts.pedals.group, 'display', on ? 'inline' : 'none'); // fix 1: the group's, not the svg's (app.css svg{display:block})
   if (!on) return;
   for (const k of ['brake', 'gas']) {
     const v = Number.isFinite(pedals[k]) ? Math.max(0, Math.min(1, pedals[k])) : 0, len = v * P.pedalW, el = parts.pedals[k];
