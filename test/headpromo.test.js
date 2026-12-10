@@ -99,8 +99,10 @@ test('each page kind reaches js/headpromo.js: home, gears, drivetrain and change
   for (const entry of ['js/theme.js', 'js/app.js', 'js/drivetrain.js', 'js/setups/page.js']) {
     assert.ok(reaches(`${root}/${entry}`, target), entry);
   }
+  // the home page reaches it through its one entry module, js/home.js (drive round 114)
+  assert.ok(reaches(`${root}/js/home.js`, target), 'js/home.js');
   const home = readFileSync(`${root}/index.html`, 'utf8');
-  assert.match(home, /<script type="module" src="js\/theme\.js"><\/script>/);
+  assert.match(home, /<script type="module" src="js\/home\.js"><\/script>/);
 });
 
 test('reaches() follows an import clause that spans several lines', () => {

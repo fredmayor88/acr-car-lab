@@ -64,12 +64,13 @@ test('the footer element tracks its three links, and opens none in a new tab', (
 });
 
 test('every entry module defines the footer element', () => {
-  for (const m of ['app.js', 'drivetrain.js', 'setups/page.js']) {
+  // drive round 114: the home page's entry module is js/home.js
+  for (const m of ['app.js', 'drivetrain.js', 'setups/page.js', 'home.js']) {
     const src = readFileSync(new URL(`../js/${m}`, import.meta.url), 'utf8');
     assert.match(src, /import '\.\.?\/sitefooter\.js';/, m);
   }
   const picker = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  assert.match(picker, /<script type="module" src="js\/sitefooter\.js"><\/script>/);
+  assert.match(picker, /<script type="module" src="js\/home\.js"><\/script>/);
 });
 
 test('car pages track rev ceiling edits as edit-rev-ceiling, with named step buttons', async () => {

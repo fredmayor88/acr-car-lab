@@ -683,8 +683,10 @@ class PickerFooter(unittest.TestCase):
         html = self.page()
         self.assertEqual(html.count('<site-footer></site-footer>'), 1)
         self.assertGreater(html.index('<site-footer>'), html.index('</ul>'))
-        self.assertIn('<script type="module" src="js/sitefooter.js"></script>', html)
-        self.assertIn('<script type="module" src="js/news.js"></script>', html)
+        # drive round 114: one entry module, js/home.js, imports sitefooter.js (and theme.js and
+        # news.js): in WebKit only the first of several module scripts sharing js/i18n.js runs
+        self.assertIn('<script type="module" src="js/home.js"></script>', html)
+        self.assertEqual(html.count('<script type="module"'), 1)
 
     def test_no_copy_of_the_footer_line_in_the_page(self):
         html = self.page()
@@ -786,9 +788,11 @@ class ThemeInPages(unittest.TestCase):
         self.assertNotIn('class="sep"', row)
 
     def test_index_page_loads_the_theme_module(self):
-        # car pages get it through js/app.js; the picker has no other script
-        self.assertIn('<script type="module" src="js/theme.js"></script>',
+        # car pages get it through js/app.js; the picker through its one entry module,
+        # js/home.js, which imports js/theme.js (drive round 114)
+        self.assertIn('<script type="module" src="js/home.js"></script>',
                       self.pages()['index'])
+        self.assertNotIn('src="js/theme.js"', self.pages()['index'])
 
 
 class LanguageInPages(unittest.TestCase):

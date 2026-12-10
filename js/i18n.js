@@ -13,6 +13,10 @@
 // top-level await (so every module that imports it can call tr at its own top level: such a module
 // runs only once this one has finished), translates the texts that are already in the page's HTML
 // (translatePage), then marks <html data-lang-ready> to show it (boot).
+// A page has exactly one entry module (one <script type="module">; the home page's is js/home.js): in WebKit (Safari,
+// and every browser on an iPhone), when several module scripts of one page import the same module with a top-level
+// await, as this one, only the first runs to its end and the others stop at that import without an error.
+// test/oneEntryModule.test.js checks every page.
 // In Node (the tests) there is no document: the language is English and tr gives back its key.
 
 const SVG_GB = '<clipPath id="flag-gb-red"><path d="M30,15h30v15zv15h-30zh-30v-15zv-15h30z"/></clipPath>'

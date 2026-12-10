@@ -8,7 +8,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { Axle, CREW_KG, STIFFNESS_STEP, WEIGHT_WINDOW_S, frontShare, frontShareAround, heldWidths, leftShare, leftShareAround, rubberForce, sprungLoads, springForce,
   BAR_LAYERS, springWidth, stepZones, stiffnessAt, stiffnessProfile, stopWidth, travelBar, travelEnds, unsprungKg,
   axleZ, bodyFloor, floorAt, floorCorners, floorStops, rideRefOf } from '../js/setups/derived.js';
-import { AxleSim, BodySim, FLOOR_C, FLOOR_K, FLOOR_POINTS, floorRates } from '../js/setups/dynamics.js';
+import { AxleSim, BodySim, FLOOR_C, FLOOR_K, FLOOR_POINTS, HAND_FORCE_DOWN, HAND_REACH_DOWN, floorRates } from '../js/setups/dynamics.js';
 import { buildScene, layout, rideLabels } from '../js/setups/view3d.js';
 import { check } from '../js/setups/model.js';
 
@@ -982,12 +982,14 @@ test('drive round 111, fix 1: bodyFloor throws when no centre-strip row lies bet
 });
 
 test('drive round 111, fix 1: each floor point of press and lift gets the whole floor\'s stiffness and damping shared out as over 12 points', () => {
-  assert.deepEqual([FLOOR_K, FLOOR_C, FLOOR_POINTS], [2e6, 3e4, 12]);
-  assert.deepEqual(floorRates(4), { k: 2e6, c: 3e4 });
-  assert.deepEqual(floorRates(0), { k: 2e6, c: 3e4 });
-  assert.deepEqual(floorRates(12), { k: 2e6, c: 3e4 });
+  // drive round 114: stiffer (2e6 and 3e4 before) so the hand's 7 x the weight presses the floor no more than a few
+  // millimetres into the ground; the damping raised by about the square root of 5 with it, the same damping ratio
+  assert.deepEqual([FLOOR_K, FLOOR_C, FLOOR_POINTS], [1e7, 6.7e4, 12]);
+  assert.deepEqual(floorRates(4), { k: 1e7, c: 6.7e4 });
+  assert.deepEqual(floorRates(0), { k: 1e7, c: 6.7e4 });
+  assert.deepEqual(floorRates(12), { k: 1e7, c: 6.7e4 });
   const r80 = floorRates(80);
-  assert.ok(Math.abs(r80.k - 2e6 * 12 / 80) < 1e-6 && Math.abs(r80.c - 3e4 * 12 / 80) < 1e-9, JSON.stringify(r80));
+  assert.ok(Math.abs(r80.k - 1e7 * 12 / 80) < 1e-6 && Math.abs(r80.c - 6.7e4 * 12 / 80) < 1e-9, JSON.stringify(r80));
   // the simulation takes them for its floor
   const floor = n => Array.from({ length: n }, (_, i) => ({ x: i % 2 ? 0.7 : -0.7, z: 0, h0: 0.2 }));
   for (const n of [4, 12, 80]) {
@@ -1008,7 +1010,7 @@ test('drive round 111, fix 1: a body resting on its floor sinks in as far, and t
   const coarse = rest(6), fine = rest(42);
   assert.deepEqual([coarse.n, fine.n], [12, 84]);
   // it really rests on the floor: the floor lifts the body almost the whole 30 mm and sits a fraction of a millimetre
-  // in, carrying a good share of the weight (on the Stratos 0.07 mm and 3174 N)
+  // in, carrying a good share of the weight (on the Stratos 0.03 mm and 3186 N; 0.07 mm and 3174 N before drive round 114)
   assert.ok(coarse.sink > 1e-5 && coarse.sink < 0.001, `sinks ${coarse.sink}`);
   assert.ok(coarse.force > 0.2 * coarse.weight && coarse.force < coarse.weight, `carries ${coarse.force} of ${coarse.weight}`);
   assert.ok(Math.abs(fine.sink / coarse.sink - 1) < 0.03, `sinks ${fine.sink} against ${coarse.sink}`);
@@ -1037,14 +1039,26 @@ test('drive round 113: floorStops, where the floor stops the body: its plane at 
   });
 });
 
-/** A car's scene as the page builds it at rest (useGame, compute), on its default setup for `surface`. */
-function sceneAtRest(slug, surface = 'Tarmac') {
+/**
+ * A car's scene as the page builds it at rest (useGame, compute), on its default setup for `surface`; with `atMax`
+ * (drive round 114), that setup with every AdjusterRing and every SpringStiffness at its largest legal value on that
+ * surface (the range the page gives it there, page.js paramsFor), each value checked as the page checks it.
+ */
+function sceneAtRest(slug, surface = 'Tarmac', atMax = false) {
   const data = json(`setups-data/${slug}.json`), game = json(`setups-data/${slug}.game.json`).car;
   game.floor = bodyFloor(data.body, game);
   game.rideRef = rideRefOf(game.floor, game);
   game.floorSlope = game.floor.slope;
   game.boxes = data.body.boxes;
-  const v = data.setups.find(s => s.surface === surface).values;
+  const v = { ...data.setups.find(s => s.surface === surface).values };
+  if (atMax) {
+    for (const p of data.params.map(q => (q.bySurface?.[surface] ? { ...q, ...q.bySurface[surface] } : q))) {
+      if (!/^Suspensions\.\w+\.(AdjusterRing|SpringStiffness)$/.test(p.id)) continue;
+      const ok = check(p, p.max);
+      assert.ok(ok.ok && ok.value === p.max, `${slug} ${surface} ${p.id}: ${p.max} is legal`);
+      v[p.id] = p.max;
+    }
+  }
   const comp = game.compounds[data.defaultCompound[surface]] ?? Object.values(game.compounds)[0];
   const axles = {};
   for (const w of ['front', 'rear']) {
@@ -1147,9 +1161,9 @@ function pageFloorPoints(S, L) {
   return new Function('S', 'floorStops', `${fn}\nreturn floorPoints;`)(S, floorStops)(L);
 }
 
-/** The body simulation of a car on its Tarmac default as page.js buildSim builds it (not welded, its tyres, its floor). */
-function pageSim(slug) {
-  const scene = sceneAtRest(slug), { car, axles, data, values: v } = scene, sims = {}, tyres = {};
+/** The body simulation of a car as page.js buildSim builds it (not welded, its tyres, its floor), on sceneAtRest's setup. */
+function pageSim(slug, surface = 'Tarmac', atMax = false) {
+  const scene = sceneAtRest(slug, surface, atMax), { car, axles, data, values: v } = scene, sims = {}, tyres = {};
   for (const w of ['front', 'rear']) {
     const A = cap(w);
     sims[w] = new AxleSim(axles[w].axle, { ring: v[`Suspensions.${A}.AdjusterRing`], k: v[`Suspensions.${A}.SpringStiffness`], toe: v[`Wheels.${A}.Toe`] ?? 0,
@@ -1163,24 +1177,26 @@ function pageSim(slug) {
 }
 
 /**
- * A car pressed down on its centre line at z with the hand's largest force (grabMax), held 2 s in the page's small
+ * A car pressed down on its centre line at z with the hand at its lowest (drive round 114: pull of minus
+ * HAND_REACH_DOWN, the page's deepest; before, a pull of −1 m with the hand at its old cap), held 2 s in the page's small
  * steps: the floor's height above the ground at each axle, the lower of the two sides (what the ride-height labels show:
- * the floor's height at rest, plus how far the body moved there since its rest). -> { front, rear } (m), and `labels`:
- * the ride-height labels the view draws then (rideLabels, with each wheel's body height as page.js simFrame hands it
- * over from the snapshot).
+ * the floor's height at rest, plus how far the body moved there since its rest). -> { front, rear } (m), `high`: the
+ * same for the higher side, `hand`: the hand's force over the whole weight (negative: down), and `labels`: the
+ * ride-height labels the view draws then (rideLabels, with each wheel's body height as page.js simFrame hands it over
+ * from the snapshot).
  */
-function pressedFloor(slug, where) {
-  const { scene, L, sim } = pageSim(slug);
+function pressedFloor(slug, where, surface = 'Tarmac', atMax = false) {
+  const { scene, L, sim } = pageSim(slug, surface, atMax);
   const z = { rear: L.zr, front: L.zf, middle: (L.zr + L.zf) / 2 }[where];
   sim.grab(0, z);
-  sim.pull(-1); // far enough that the hand pushes with its cap all the way down
+  sim.pull(-HAND_REACH_DOWN);
   for (let i = 0; i < 40; i++) sim.advance(0.05);
-  assert.ok(Math.abs(sim.grabForce() + sim.grabMax) < 1e-6 * sim.grabMax, `${slug} ${where}: the hand at its largest force`);
   const r = sim.restPose, moved = (x, zz) => sim.bodyAt(x, zz) - (r.y + r.p * zz + r.r * x);
-  const out = {};
+  const out = { high: {}, hand: sim.grabForce() / (sim.grabMax / 3) };
   for (const [w, zz] of [['front', L.zf], ['rear', L.zr]]) {
-    const half = scene.car.track[w] / 2;
-    out[w] = scene.axles[w].m.rideHeight + Math.min(moved(half, zz), moved(-half, zz));
+    const half = scene.car.track[w] / 2, at = [moved(half, zz), moved(-half, zz)].map(m => scene.axles[w].m.rideHeight + m);
+    out[w] = Math.min(...at);
+    out.high[w] = Math.max(...at);
   }
   // simFrame: the body over the ground at each wheel, the static height moved by what the simulation did since its rest
   const snap = sim.snapshot(), axles = {};
@@ -1195,24 +1211,86 @@ function pressedFloor(slug, where) {
 
 const PRESSES = ['rear', 'front', 'middle'];
 
-test('drive round 112: on every car pressed fully down at the rear axle, the front axle or between them, the floor stays at the ground: no lower than −10 mm at either axle, and (fix 1) no label below 0 mm', () => {
-  const under = [], negative = [];
+/**
+ * Drive round 114: the setups the press test runs, per car: the Tarmac and Gravel defaults, and each with every ring and
+ * spring at its max. A setup whose rest the model does not find is left out and listed (`skipped`): with the ring at its
+ * max on two cars (the i20's front on Tarmac, the Fabia's front and rear on both surfaces) the spring holds more than the
+ * corner's load even 150 mm into droop, where Axle.staticTravel's search ends, so it returns the other end of its range
+ * (150 mm of bump) and the page draws the car 60 to 70 mm into the ground at rest. That is the model's behaviour today,
+ * not the hand's: the round leaves it as it is.
+ */
+function pressSetups() {
+  const run = [], skipped = [];
   for (const slug of cars) {
-    for (const where of PRESSES) {
-      const h = pressedFloor(slug, where), place = where === 'middle' ? 'middle' : `${where} axle`;
-      for (const w of ['front', 'rear']) {
-        if (!(h[w] >= -0.010)) under.push(`${slug} pressed at the ${place}: the floor at the ${w} axle ${(h[w] * 1000).toFixed(1)} mm`);
-      }
-      // drive round 112 fix 1: a ride height is a clearance, so no label reads below 0 mm, though the floor is a few
-      // millimetres into the ground on eleven cars
-      assert.equal(h.labels.length, 4, slug);
-      for (const l of h.labels) {
-        if (!/^\d+ mm$/.test(l.text)) negative.push(`${slug} pressed at the ${place}: the ${l.axle} label ${l.side > 0 ? 'left' : 'right'} reads ${l.text}`);
+    for (const surface of ['Tarmac', 'Gravel']) {
+      for (const atMax of [false, true]) {
+        const { axles } = sceneAtRest(slug, surface, atMax), name = `${slug} ${surface} ${atMax ? 'rings and springs at max' : 'default'}`;
+        const lost = ['front', 'rear'].filter(w => Math.abs(axles[w].m.travel) > 0.1499);
+        if (lost.length) skipped.push(`${name}: no rest found at the ${lost.join(' and ')} axle`);
+        else run.push({ slug, surface, atMax, name });
       }
     }
   }
+  return { run, skipped };
+}
+
+test('drive round 112 and 114: on every car, both surfaces, the default setups and every ring and spring at its max, pressed with the hand at its lowest at the rear axle, the front axle or between them, the floor reaches the ground at the pressed axle(s) (no higher than +1 mm) and stays there: no lower than −10 mm at either axle, and (round 112 fix 1) no label below 0 mm', () => {
+  const { run, skipped } = pressSetups();
+  // only the three setups above are left out, and only those (if one of them comes back, say so here)
+  assert.deepEqual(skipped, [
+    'hyundai-i20-rally2-2021 Tarmac rings and springs at max: no rest found at the front axle',
+    'skoda-fabia-rs-rally2-2022 Tarmac rings and springs at max: no rest found at the front and rear axle',
+    'skoda-fabia-rs-rally2-2022 Gravel rings and springs at max: no rest found at the front and rear axle',
+  ]);
+  assert.equal(run.length, 20 * 4 - 3);
+  const high = [], under = [], negative = [];
+  for (const { slug, surface, atMax, name } of run) {
+    for (const where of PRESSES) {
+      const h = pressedFloor(slug, where, surface, atMax), place = where === 'middle' ? 'middle' : `${where} axle`;
+      for (const w of ['front', 'rear']) {
+        if (!(h[w] >= -0.010)) under.push(`${name} pressed at the ${place}: the floor at the ${w} axle ${(h[w] * 1000).toFixed(1)} mm`);
+        if ((where === w || where === 'middle') && !(h.high[w] <= 0.001)) {
+          high.push(`${name} pressed at the ${place}: the floor at the ${w} axle still ${(h.high[w] * 1000).toFixed(1)} mm up, the hand ${h.hand.toFixed(2)} × the weight`);
+        }
+      }
+      // drive round 112 fix 1: a ride height is a clearance, so no label reads below 0 mm, though the floor is a few
+      // millimetres into the ground
+      assert.equal(h.labels.length, 4, name);
+      for (const l of h.labels) {
+        if (!/^\d+ mm$/.test(l.text)) negative.push(`${name} pressed at the ${place}: the ${l.axle} label ${l.side > 0 ? 'left' : 'right'} reads ${l.text}`);
+      }
+    }
+  }
+  assert.deepEqual(high, []);
   assert.deepEqual(under, []);
   assert.deepEqual(negative, []);
+});
+
+test('drive round 114: the hand\'s resolution is as before: the whole weight per 80 mm of the hand\'s distance, linear up to 3 × the weight up and 7 × down; the page lets it reach 0.5 m up and 0.9 m down', () => {
+  assert.deepEqual([HAND_REACH_DOWN, HAND_FORCE_DOWN], [0.9, 7]);
+  for (const slug of ['mini-cooper-s-1964', 'audi-quattro-gr4-1981', 'lancia-delta-s4-1986']) {
+    const { sim, L } = pageSim(slug);
+    const weight = (sim.mass + sim.corners.reduce((a, c) => a + c.m, 0)) * 9.81;
+    assert.ok(Math.abs(sim.grabK - weight / 0.08) < 1e-9 * sim.grabK, `${slug}: grabK ${sim.grabK}`);
+    assert.ok(Math.abs(sim.grabMax - 3 * weight) < 1e-9 * weight, `${slug}: up to 3 × the weight`);
+    assert.ok(Math.abs(sim.grabMaxDown - 7 * weight) < 1e-9 * weight, `${slug}: down to 7 × the weight`);
+    // at rest, so no speed: the force is grabK × the hand's distance, cut at the two caps
+    sim.grab(0, (L.zr + L.zf) / 2);
+    for (let d = -1; d <= 0.6 + 1e-9; d += 0.02) {
+      sim.pull(d);
+      const want = Math.max(-7 * weight, Math.min(3 * weight, weight / 0.08 * d));
+      assert.ok(Math.abs(sim.grabForce() - want) < 1e-6 * weight, `${slug} ${d.toFixed(2)} m: ${sim.grabForce()} N, not ${want}`);
+    }
+  }
+  // the page: the hand's distance cut to 0.9 m down and 0.5 m up, the drag's pixels per metre as before (view3d.js)
+  const page = readFileSync('js/setups/page.js', 'utf8');
+  const m = page.match(/\n {2}view\.onPull = (lift => SIM\.sim\?\.pull\([^\n]*\));\n/);
+  assert.ok(m, 'onPull');
+  const pulled = [];
+  const onPull = new Function('SIM', 'HAND_REACH_DOWN', `return ${m[1]};`)({ sim: { pull: d => pulled.push(d) } }, HAND_REACH_DOWN);
+  for (const d of [-2, -0.9, -0.5, 0, 0.3, 0.5, 2]) onPull(d);
+  assert.deepEqual(pulled, [-0.9, -0.9, -0.5, 0, 0.3, 0.5, 0.5]);
+  assert.match(readFileSync('js/setups/view3d.js', 'utf8'), /const ppm = a && b \? Math\.max\(40, Math\.hypot\(a\[0\] - b\[0\], a\[1\] - b\[1\]\) \/ 0\.1\) : 300;/);
 });
 
 /**

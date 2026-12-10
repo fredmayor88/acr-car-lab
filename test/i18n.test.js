@@ -960,15 +960,18 @@ test('css: every proportional font stack has the Japanese fonts before sans-seri
 // --- the frame of every page and the home page ---------------------------------------------------------
 
 test('every entry module imports js/i18n.js before anything else', () => {
+  // the pages' entry modules, and the three the home page's entry module imports
   for (const m of ['js/app.js', 'js/setups/page.js', 'js/drivetrain.js', 'js/theme.js', 'js/sitefooter.js',
     'js/news.js']) {
     const first = read(m).match(/^import\s+(?:[^'";]*?\s+from\s+)?'([^']+)'/m);
     assert.ok(first && /^\.\.?\/i18n\.js$/.test(first[1]), `${m}: ${first?.[1]}`);
   }
-  // and the home page loads only such modules
+  // drive round 114: the home page loads one entry module, js/home.js (one per page: test/oneEntryModule.test.js), which
+  // imports only those three, theme.js first: so js/i18n.js still runs before anything else there
   const home = read('index.html');
-  assert.deepEqual([...home.matchAll(/<script type="module" src="([^"]+)">/g)].map(m => m[1]),
-    ['js/theme.js', 'js/sitefooter.js', 'js/news.js']);
+  assert.deepEqual([...home.matchAll(/<script type="module" src="([^"]+)">/g)].map(m => m[1]), ['js/home.js']);
+  assert.deepEqual([...read('js/home.js').matchAll(/^import '([^']+)';$/gm)].map(m => m[1]),
+    ['./theme.js', './sitefooter.js', './news.js']);
 });
 
 test('no module that imports tr has another variable named tr, which would hide it', () => {

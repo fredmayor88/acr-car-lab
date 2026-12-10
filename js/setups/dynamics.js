@@ -157,9 +157,19 @@ export class AxleSim {
  * The ground's push on the body's floor in press and lift: FLOOR_K (N/m) and FLOOR_C (N s/m) per point for a floor of
  * up to FLOOR_POINTS points (the four bottom corners of three collision boxes, the floor before drive round 111).
  */
-export const FLOOR_K = 2e6;
-export const FLOOR_C = 3e4;
+export const FLOOR_K = 1e7;
+export const FLOOR_C = 6.7e4;
 export const FLOOR_POINTS = 12;
+
+/**
+ * Drive round 114: how far down the hand reaches (m, below the grabbed point's rest; page.js onPull cuts the drag
+ * there) and its largest push down (× the whole weight). Enough to press every car's floor onto the ground at either
+ * axle or between them, on any legal ring and spring, with force to spare on the bump stops. Up stays as before: 0.5 m
+ * (page.js) and 3 × the weight (grabMax). The hand's stiffness (grabK) is the same both ways, so a pixel of drag gives
+ * the same force as before.
+ */
+export const HAND_REACH_DOWN = 0.9;
+export const HAND_FORCE_DOWN = 7;
 
 /**
  * Each floor point's stiffness and damping for a floor of n points: FLOOR_K and FLOOR_C shared out as over
@@ -221,7 +231,8 @@ export class BodySim {
     this.floorForce = 0;
     this.grabK = (this.mass + this.corners.reduce((a, c) => a + c.m, 0)) * G / 0.08; // full weight at 8 cm
     this.grabC = 2 * Math.sqrt(this.grabK * this.mass / 3);
-    this.grabMax = 3 * (this.mass + this.corners.reduce((a, c) => a + c.m, 0)) * G;
+    this.grabMax = 3 * (this.mass + this.corners.reduce((a, c) => a + c.m, 0)) * G; // the hand's largest pull up
+    this.grabMaxDown = HAND_FORCE_DOWN * (this.mass + this.corners.reduce((a, c) => a + c.m, 0)) * G; // and push down
     this.arbForce = { front: 0, rear: 0 };
     // the tables are a millimetre apart: let the car find its own rest on them, and measure from there
     for (let i = 0; i < 15; i++) this.advance(0.2);
@@ -260,12 +271,12 @@ export class BodySim {
     return F;
   }
 
-  /** The hand's force on the body (N, up), from the grabbed point's distance to the target. */
+  /** The hand's force on the body (N, up), from the grabbed point's distance to the target: at most grabMax up, grabMaxDown down. */
   grabForce() {
     const p = this.push;
     if (!p) return 0;
     const f = this.grabK * (p.target - this.bodyAt(p.x, p.z)) - this.grabC * this.bodySpeedAt(p.x, p.z);
-    return Math.max(-this.grabMax, Math.min(this.grabMax, f));
+    return Math.max(-this.grabMaxDown, Math.min(this.grabMax, f));
   }
 
   step(dt) {

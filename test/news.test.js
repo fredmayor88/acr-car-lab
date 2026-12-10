@@ -156,8 +156,10 @@ test('wiring: the gears, changelog and drivetrain modules import it; the Setups 
   assert.match(page, /import \{ markSeen as markNewsSeen \} from '\.\.\/news\.js';/);
   assert.equal(page.match(/markNewsSeen\(\)/g).length, 1);
   assert.match(page, /async function boot\(\) \{\n  markNewsSeen\(\);/); // first thing, before any fetch
+  // drive round 114: the home page through its one entry module, js/home.js
+  assert.match(read('home.js'), /import '\.\/news\.js';/);
   const home = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  assert.match(home, /<script type="module" src="js\/news\.js"><\/script>/);
+  assert.match(home, /<script type="module" src="js\/home\.js"><\/script>/);
 });
 
 test('markSeen() with no argument does not throw where reading localStorage throws', () => {

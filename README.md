@@ -32,7 +32,10 @@ checked against the running game; what differs on the other cars is listed under
   it). Each dashed line has a centre-of-mass point (the circle with two filled quarters), which
   snaps from a few pixels away: on the centre line it sits over the whole car's centre of mass, so
   lifting there brings all four wheels up together; on an axle line it is the middle. The
-  grabbed point follows the hand on a stiff spring, and an arrow shows the force. Let go and the
+  grabbed point follows the hand on a stiff spring (the whole weight per 80 mm), and an arrow
+  shows the force: at most 3 × the weight lifting, within 0.5 m, and 7 × pressing, within 0.9 m,
+  enough to press the floor onto the ground on every car (`HAND_REACH_DOWN`, `HAND_FORCE_DOWN` in
+  `js/setups/dynamics.js`). Let go and the
   car settles on the setup's springs, bump stops, dampers (slow, fast and the game's knee speeds)
   and anti-roll bars, with the game's sprung mass and pitch and roll inertia. **Wheels welded**
   (off at first) keeps the wheels on the ground; unticked, each wheel is its hub's mass on its tyre (the game's
@@ -895,7 +898,8 @@ a language of `LANGS`.
 | `js/settingsText.js` | The Copy settings text. Pure. |
 | `js/footer.js` | The footer's notes and links, and the car's changelog line built with the element maker it is handed. No DOM of its own. |
 | `js/sitefooter.js` | `<site-footer>`: the line that closes every page, from `footer.js`, and the language switcher at its right end. Every page holds only the tag. |
-| `js/i18n.js` | Languages: the list, the choice, the translation file's loading, `tr()`, `translatePage()`, and `gameText()` for the labels that come from the game. Every entry module imports it first. See *Languages*. |
+| `js/i18n.js` | Languages: the list, the choice, the translation file's loading, `tr()`, `translatePage()`, and `gameText()` for the labels that come from the game. Every entry module imports it first. A page has exactly one entry module (one `<script type="module">`, checked by `test/oneEntryModule.test.js`): it loads the language with a top-level await, and in WebKit (Safari, every browser on an iPhone) only the first of several module scripts that import it runs. See *Languages*. |
+| `js/home.js` | The home page's one entry module: imports `theme.js`, `sitefooter.js` and `news.js`, each of which runs itself when imported. |
 | `lang/` | One translation file per language (`es.json`, `ja.json`), English text to translation, and a README for translators; and for a language the game ships, the game's own words for its labels (`es.game.json`), written by `tools/build_game_labels.mjs`, never by hand. |
 | `tools/langKeys.mjs` | Lists every key the site uses and checks the language files against it; `--write` brings them in line. |
 | `tools/build_game_labels.mjs` | Writes `lang/<code>.game.json` from the installed game, with `tools/game_strings.mjs` (the reader of the game's pak and string tables) and `tools/game-label-keys.json` (each label's key in the game). See *Languages*, *The game's labels*. |

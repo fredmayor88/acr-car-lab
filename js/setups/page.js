@@ -17,7 +17,7 @@ import { Axle, WEIGHT_WINDOW_S, bodyFloor, floorStops, frontShare, frontShareAro
   stiffnessProfile, stopWidth, travelAtShare, travelBar, travelEnds } from './derived.js';
 import { charUnits } from '../svg.js';
 import { ORBIT_KEYS, View3D, layout as viewLayout } from './view3d.js';
-import { AxleSim, BodySim } from './dynamics.js';
+import { AxleSim, BodySim, HAND_REACH_DOWN } from './dynamics.js';
 import { Corner } from './kinematics.js';
 import { changed, check, decimals, format, isNumeric, options, parse, problems, rangeTip, settle, step } from './model.js';
 import { addSetup, listSetups, parseSave, serializeSave, valuesFromSave } from './savefile.js';
@@ -4750,8 +4750,10 @@ function layout() {
   // any click or touch on the 3D view: turning it, moving it, or lifting the car by a handle
   $('#view').addEventListener('pointerdown', () => trackEvent('setups-click-wireframe'));
   view.onGrab = (x, z) => SIM.sim?.grab(x, z);
-  // the hand reaches 50 cm up and 30 cm down: enough to lift the car clear, and it stays in view
-  view.onPull = lift => SIM.sim?.pull(Math.max(-0.3, Math.min(0.5, lift)));
+  // the hand reaches 50 cm up (enough to lift the car clear) and 90 cm down (HAND_REACH_DOWN: enough to press the floor
+  // onto the ground on any car and setup, with its force cap 7 x the weight down, 3 x up, in dynamics.js); a pixel of
+  // drag moves it as far as before, so the force grows as finely as before
+  view.onPull = lift => SIM.sim?.pull(Math.max(-HAND_REACH_DOWN, Math.min(0.5, lift)));
   view.onRelease = () => SIM.sim?.release();
   view.onSlide = (x, z) => { SIM.sim?.moveGrab(x, z); SIM.dirty = true; };
   if (DEV) window.__setupsView = view; // local testing only: lets a script find the handles
