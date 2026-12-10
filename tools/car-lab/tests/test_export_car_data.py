@@ -503,7 +503,7 @@ class RenderPages(unittest.TestCase):
         self.assertIn('<h1>Gearing and setups for Assetto Corsa Rally</h1>', html)
         self.assertIn('<title>Gearing and setups for Assetto Corsa Rally — ACR Car Lab</title>',
                       html)
-        self.assertIn('<p class="sub">Gearing, power and setups, read from the game files.</p>',
+        self.assertIn('<p class="sub">Gearing calculator and setup studio, based on real game data.</p>',
                       html)
         self.assertIn('a replay of your drive, read from the game files.">', html)
         self.assertNotRegex(html.split('<ul')[0], '[0-9]+ cars')

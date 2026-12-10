@@ -378,7 +378,7 @@ Rally: gear ratios, power, suspension and a replay of your drive, read from the 
       {theme_button}
     </div>
     <h1>{tagline}</h1>
-    <p class="sub">Gearing, power and setups, read from the game files.</p>
+    <p class="sub">Gearing calculator and setup studio, based on real game data.</p>
   </header>
   <ul class="carlist">
 {items}

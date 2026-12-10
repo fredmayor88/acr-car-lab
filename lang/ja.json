@@ -4,7 +4,7 @@
   "Dark": "ダーク",
   "Light": "ライト",
   "Gearing and setups for Assetto Corsa Rally": "Assetto Corsa Rallyのギア比とセットアップ",
-  "Gearing, power and setups, read from the game files.": "ゲームファイルから読み取ったギア比、パワー、セットアップ。",
+  "Gearing calculator and setup studio, based on real game data.": "実際のゲームデータに基づく、ギア比計算ツールとセットアップスタジオ。",
   "{0} gearing — Assetto Corsa Rally": "{0}のギア比 — Assetto Corsa Rally",
   "Gearing calculator for the {0} in Assetto Corsa Rally: gear ratios, final drive and power, read from the game files.": "Assetto Corsa Rallyの{0}用ギア比計算ツール：ギア比、ファイナルギア、パワー。データはゲームファイルから読み取っています。",
   "All cars": "全車種",
