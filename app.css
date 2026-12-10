@@ -782,6 +782,9 @@ body.vresizing,body.vresizing *{cursor:ns-resize !important;user-select:none}
 .readout.panel .readmain{position:relative;flex:none;align-self:flex-start}
 .readout.panel .rtrail{position:absolute;pointer-events:none}
 .readout.panel .readtop{position:absolute;left:0;top:0}
+/* round 107: the replay's pedal bars, a layer of their own of the drawing's size over the others: not a .readsvg, so the grey
+   of .readout.offsetup (a drive that does not fit the setup) does not reach it, they come from the recording; no pointer */
+.readout.panel .readpedals{position:absolute;left:0;top:0;width:336px;height:122px;pointer-events:none}
 .readout.panel .readdetails{flex:none;align-self:flex-start;margin-left:10px;margin-right:9px}
 /* fix 2: the strip at the box's right border when the details are closed (the box's right padding taken off while the
    drawing's row is in it, and given back to the warning over it); open, the details keep the box's padding (9 px) as
@@ -814,6 +817,7 @@ body.vresizing,body.vresizing *{cursor:ns-resize !important;user-select:none}
    over the whole width, what a stop adds in the zone's colour, the spring over it, the rest mark and the line of now */
 .readsvg text{font:11px "SF Mono",Menlo,Consolas,monospace;fill:var(--fg)}
 .readsvg .rtrack{fill:var(--line)}
+.readpedals .rtrack{fill:var(--line)}
 .readsvg .droopzone{fill:var(--accent-text);opacity:.18}
 .readsvg .bumpzone{fill:var(--warn-text);opacity:.18}
 .readsvg .rdroopadd{fill:var(--accent-text);opacity:.75}

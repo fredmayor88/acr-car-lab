@@ -890,7 +890,7 @@ function scoped(code, given, ret) {
  * by id, { id: ticked } (any other id is not on the page). -> { scenes: what the view was given, grounds: the
  * arguments of each ground() call }
  */
-function momentRun(checked = {}) {
+function momentRun(checked = {}, panel) {
   const scenes = [], grounds = [], readouts = [];
   const R = { time: 0, states: ['states'], replay: { at: () => ({ index: 0, pose: 'pose', wheels: [] }) },
     cols: { n: 1, t: [0], gas: [0.3], brake: [0.1], gear: [2], speedKmh: [50], rpms: [5000] } };
@@ -900,6 +900,7 @@ function momentRun(checked = {}) {
     ground: (...args) => { grounds.push(args); return { lines: 'the ground' }; },
     drawReadout: (...args) => { readouts.push(args); }, frontShareAround: () => 0.57, leftShareAround: () => 0.5, // round 98: drawReadout
     document: { getElementById: id => (id in checked ? { checked: checked[id] } : null) },
+    ...(panel === undefined ? {} : { newPanel: () => panel }),
   }, 'drawMoment()');
   return { scenes, grounds, readouts, R };
 }
@@ -955,13 +956,16 @@ test('drive round 94: a Road checkbox right after Pedals, hidden outside a repla
 });
 
 test('drive round 94: Road is shown only while a drive is loaded, by renderAll as Pedals, and app.css lets `hidden` hide it', () => {
-  const shownWith = replay => {
+  const shownWith = (replay, panel = false) => {
     const p = keepers();
-    scoped(body('renderAll'), { S: { data: {}, measures: {}, replay }, $: sel => p.get(sel.slice(1)) }, 'renderAll()');
+    scoped(body('renderAll'), { S: { data: {}, measures: {}, replay }, $: sel => p.get(sel.slice(1)), newPanel: () => panel }, 'renderAll()');
     return { road: p.els.roadwrap.hidden, pedals: p.els.pedalwrap.hidden };
   };
   assert.deepEqual(shownWith(null), { road: true, pedals: true });
   assert.deepEqual(shownWith({}), { road: false, pedals: false });
+  // round 107 (A1): the panel's car has no Pedals checkbox, with a drive or without
+  assert.deepEqual(shownWith(null, true), { road: true, pedals: true });
+  assert.deepEqual(shownWith({}, true), { road: false, pedals: true });
   // .viewctl .exag{display:flex} would win over the browser's own [hidden] rule
   assert.deepEqual(decls('.viewctl #roadwrap[hidden]', 'display'), ['none']);
   assert.ok(css.indexOf('.viewctl #roadwrap[hidden]{display:none}') === css.indexOf('.viewctl #pedalwrap[hidden]{display:none}') + '.viewctl #pedalwrap[hidden]{display:none}\n'.length, 'next to Pedals\' rule');
@@ -1381,7 +1385,7 @@ test('drive round 98: one switch, NEW_PANEL_CARS: the Stratos gets the graphical
   const calls = name => [...src.matchAll(new RegExp(`\\b${name}\\(`, 'g'))].length;
   assert.equal(calls('renderReadout'), 2, 'defined, and called by drawReadout');
   assert.equal(calls('renderPanel'), 2, 'defined, and called by drawReadout');
-  assert.equal(calls('newPanel'), 7, 'asked by drawReadout, by layout for the details panel\'s kept choice, (round 99) by suspOn for the suspension chart, (round 100) by trailOn and trailDoubleClick for the weight trail, (round 101) by carTipAt for the car\'s tooltip, and (round 103) by drawMoment for the wheels\' spin and lock');
+  assert.equal(calls('newPanel'), 11, 'asked by drawReadout, by layout for the details panel\'s kept choice, (round 99) by suspOn for the suspension chart, (round 100) by trailOn and trailDoubleClick for the weight trail, (round 101) by carTipAt for the car\'s tooltip, (round 103) by drawMoment for the wheels\' spin and lock, and (round 107) by showHelp, drawMoment (twice) and renderAll for the pedals');
   assert.match(src, /\n  if \(newPanel\(\)\) setReadoutDetails\(localStorage\.getItem\(READOUT_DETAILS_KEY\) === 'open', false\);\n/);
   assert.match(body('drawReadout'), /const panel = newPanel\(\);\n  \$\('#readout'\)\?\.classList\.toggle\('panel', panel\);/);
   assert.equal(calls('syncReadoutHelp'), 2, 'the table\'s help: renderReadout only');
@@ -1864,7 +1868,7 @@ test('drive round 98 fix 1: the panel\'s help: the intro, then the main panel\'s
   const rest = items();
   assert.deepEqual(rest.map(l => l.slice(0, 22)), [
     'These values are worke', '# Main panel', 'Suspension: how far th', 'The bar next to the nu', 'The inner part of the ', "Weight: the dot in the",
-    'Trail: while the drive', 'Wheels: in a replay, a', '# Details panel', 'Spring: the force of t', 'Stiffness: how stiff t', 'Spin / lock: how much ', 'Tyre: the load on the ', 'Stops: the force of a ', 'Anti-roll bars: what e',
+    'Trail: while the drive', 'Wheels: in a replay, a', 'Pedals: in a replay, t', '# Details panel', 'Spring: the force of t', 'Stiffness: how stiff t', 'Spin / lock: how much ', 'Tyre: the load on the ', 'Stops: the force of a ', 'Anti-roll bars: what e',
     'kg is the weight of th', "The dampers' forces ar"]);
   for (const k of page.help.kids.filter(k => k.tag === 'h4')) assert.equal(k.attrs.class, 'helphead', 'its own element and class');
   assert.ok(rest.includes('The bar next to the number: where the wheel is in its whole travel, droop stop at the bottom, bump stop at the top. '
@@ -2131,7 +2135,7 @@ test('drive round 100: the weight trail is the drive\'s: kept through a change o
   frame(0.65);
   assert.notEqual(page.svg().kids, svgKids, 'the drawing built again');
   const car = page.svg().kids.find(k => k.tag === 'g' && k.attrs['aria-label'].startsWith('Weight'));
-  assert.deepEqual(parts.main.kids, [page.svg(), parts.trail, parts.top], 'the same canvas, over the new drawing');
+  assert.deepEqual(parts.main.kids, [page.svg(), parts.trail, parts.top, parts.pedals.layer], 'the same canvas, over the new drawing');
   assert.ok(withClass(page.top(), 'rdot').length === 1 && !car.kids.some(k => k.attrs.class === 'rdot'), 'the new dot in the layer over it');
   assert.equal(page.svg().kids.at(-1), parts.checks);
   assert.equal(page.state(), st, 'the same trail');
@@ -2167,8 +2171,8 @@ test('drive round 100: the stacking, bottom to top: the drawing with the car\'s 
   const parts = page.parts(), st = page.state();
   // the drawing's box: the drawing first (in its flow, so the box is its size), then the canvas, then the layer over it
   assert.equal(page.box.kids.at(-1).kids[0], parts.main);
-  assert.deepEqual(parts.main.kids, [parts.svg, parts.trail, parts.top]);
-  assert.deepEqual(parts.main.kids.map(k => [k.tag, k.attrs.class]), [['svg', 'readsvg'], ['canvas', 'rtrail'], ['svg', 'readsvg readtop']]);
+  assert.deepEqual(parts.main.kids, [parts.svg, parts.trail, parts.top, parts.pedals.layer]);
+  assert.deepEqual(parts.main.kids.map(k => [k.tag, k.attrs.class]), [['svg', 'readsvg'], ['canvas', 'rtrail'], ['svg', 'readsvg readtop'], ['svg', 'readpedals']]);
   // the body in the drawing; nothing over it there but the windscreen (no canvas inside the drawing)
   const car = parts.shape.car;
   assert.deepEqual(car.kids.slice(1).map(k => k.attrs.class), ['rwheel', 'rwheel', 'rwheel', 'rwheel', 'rbody', 'rglass']);
@@ -2534,4 +2538,108 @@ test('drive round 106: the details table is tighter: 1.5ch of gap, the names as 
   // the old table of the other cars: its 2ch of gap and 10ch names, as before
   const old = readoutView(await readoutRun(readoutS({ front: { bump: { compression: 0.002, share: 0.3 } } })));
   assert.deepEqual(old.widths, WIDTHS);
+});
+
+// ------------------------------------------------------------------ round 107: the pedal bars in the graphical panel
+
+test('drive round 107: two lying bars in the panel\'s bottom right corner, under the front suspension bars, the sizes in PANEL', async () => {
+  const P = panelConst();
+  assert.deepEqual([P.pedalX, P.pedalW, P.pedalH, P.brakeY, P.gasY], [267, 64, 4, 110, 116]);
+  assert.equal(P.pedalX, P.frontX, 'their left ends on the front bars\' left edge');
+  assert.equal(P.gasY + P.pedalH, P.longY + P.longH, 'the lower one ends on the weight bar\'s bottom');
+  assert.equal(P.gasY - (P.brakeY + P.pedalH), 2, 'the throttle bar 2 px under the brake bar');
+  assert.equal(P.brakeY - (P.top + P.barH * 2 + P.gap), 4, '4 px under the front bars');
+  assert.equal(P.pedalX + P.pedalW, 331);
+  const page = await panelPage();
+  page.draw(panelSnap(), { front: 0, rear: 0 });
+  const layer = page.parts().pedals.layer;
+  assert.deepEqual([layer.attrs.class, layer.attrs.width, layer.attrs.height], ['readpedals', '336', '122']);
+  const tracks = withClass(layer, 'rtrack');
+  assert.deepEqual(tracks.map(t => [t.attrs.x, t.attrs.y, t.attrs.width, t.attrs.height, t.attrs.rx]), [['267', '110', '64', '4', '2'], ['267', '116', '64', '4', '2']]);
+  const fills = withClass(layer, 'rpedal');
+  assert.deepEqual(fills.map(f => [f.attrs.x, f.attrs.y, f.attrs.height]), [['267', '110', '4'], ['267', '116', '4']]);
+  assert.deepEqual(fills.map(f => f.attrs.style), ['fill:var(--brake);fill-opacity:var(--slip-fill)', 'fill:var(--throttle);fill-opacity:var(--slip-fill)']);
+  // clipped to the track's rounded shape
+  const clips = withClass(layer, 'rpedal').map(f => f.attrs['clip-path']);
+  assert.deepEqual(clips, ['url(#rpedalclipbrake)', 'url(#rpedalclipgas)']);
+  assert.deepEqual(find(layer, k => k.tag === 'clipPath').map(c => [c.attrs.id, ...Object.values(c.kids[0].attrs)]), [['rpedalclipbrake', '267', '110', '64', '4', '2'], ['rpedalclipgas', '267', '116', '64', '4', '2']]);
+  // one group for a reader without sight, the existing word Pedals, no tooltip
+  const groups = find(layer, k => k.attrs?.role === 'img');
+  assert.deepEqual(groups.map(g => g.attrs['aria-label']), ['Pedals']);
+  assert.equal(find(layer, k => k.tag === 'title').length, 0);
+  // the colours are inline: no rule of the sheet over the fill
+  assert.ok(!/rpedal/.test(css));
+});
+
+test('drive round 107: the fills from the bars\' left end: none at 0, 32 px at 0.5, 64 px at 1 and above, only with a drive', async () => {
+  const page = await panelPage();
+  const snap = pedals => Object.assign(panelSnap(), { pedals });
+  const drawn = (S, pedals) => { page.set({ S }); page.draw(snap(pedals), { front: 0, rear: 0 }); const l = page.parts().pedals; return { layer: l.layer.attrs.display, brake: l.brake.attrs, gas: l.gas.attrs }; };
+  const drive = page.pageS({ replay: {} });
+  const at = (b, g) => drawn(drive, { brake: b, gas: g });
+  assert.equal(at(0, 0).layer, 'inline');
+  assert.equal(at(0, 0).brake.display, 'none');
+  assert.equal(at(0, 0).gas.display, 'none');
+  let r = at(0.5, 0.25);
+  assert.deepEqual([r.brake.display, r.brake.x, r.brake.width, r.gas.display, r.gas.x, r.gas.width], ['inline', '267', '32.0', 'inline', '267', '16.0']);
+  r = at(1, 1.7);
+  assert.deepEqual([r.brake.width, r.gas.width], ['64.0', '64.0']);
+  assert.equal(at(-0.3, Number.NaN).brake.display, 'none', 'held between 0 and 1');
+  assert.equal(at(-0.3, Number.NaN).gas.display, 'none');
+  assert.equal(at(0.007, 0.007).brake.display, 'none', 'under half a px: not drawn');
+  assert.equal(at(0.008, 0).brake.display, 'inline');
+  // no drive: neither tracks nor fills; no values with a drive: the same
+  assert.equal(drawn(page.pageS({ replay: null }), { brake: 1, gas: 1 }).layer, 'none');
+  assert.equal(drawn(drive, null).layer, 'none');
+  assert.equal(at(1, 1).layer, 'inline', 'drawn again');
+  // each attribute written only when it changed
+  const w = page.parts().pedals.brake.writes;
+  at(1, 1);
+  assert.equal(page.parts().pedals.brake.writes, w);
+});
+
+test('drive round 107: the layer is not a .readsvg, so the grey of a drive that does not fit the setup does not reach it, and it takes no mouse events', async () => {
+  const page = await panelPage();
+  page.set({ S: page.pageS({ replay: {} }) });
+  page.draw(Object.assign(panelSnap(), { pedals: { brake: 1, gas: 1 } }), { front: 0, rear: 0 });
+  const layer = page.parts().pedals.layer;
+  assert.ok(!layer.attrs.class.split(' ').includes('readsvg'));
+  assert.deepEqual(page.parts().main.kids.at(-1), layer, 'in the drawing\'s box, the last layer');
+  for (const [sel, b] of cssRules().filter(([s]) => /offsetup/.test(s))) assert.ok(!/readpedals|rpedal/.test(sel), `${sel}: does not reach the pedals`);
+  const cssOf = (sel, prop) => decls(sel, prop).at(-1);
+  assert.equal(cssOf('.readout.panel .readpedals', 'position'), 'absolute');
+  assert.equal(cssOf('.readout.panel .readpedals', 'pointer-events'), 'none');
+  assert.deepEqual([cssOf('.readout.panel .readpedals', 'left'), cssOf('.readout.panel .readpedals', 'top')], ['0', '0']);
+  assert.deepEqual([cssOf('.readout.panel .readpedals', 'width'), cssOf('.readout.panel .readpedals', 'height')], ['336px', '122px']);
+  assert.equal(cssOf('.readpedals .rtrack', 'fill'), 'var(--line)');
+  assert.ok(!/z-index/.test(cssRules().find(([s]) => /readpedals/.test(s))[1]));
+});
+
+test('drive round 107 (A1): the panel\'s car gives the view no pedals and the panel the values, whatever the Pedals checkbox holds; another car as before', () => {
+  const boxes = [{ pedalbox: true }, { pedalbox: false }, {}];
+  for (const checked of boxes) {
+    const run = momentRun(checked, true);
+    assert.equal(run.scenes[0].pedals, null, 'the view draws no pedal bars on the panel\'s car');
+    assert.deepEqual(run.readouts[0][0].pedals, { gas: 0.3, brake: 0.1 }, 'the panel is given the record\'s values');
+  }
+  assert.deepEqual(momentRun({ pedalbox: true }, false).scenes[0].pedals, { gas: 0.3, brake: 0.1 });
+  assert.equal(momentRun({ pedalbox: false }, false).scenes[0].pedals, null);
+  assert.equal(momentRun({}, false).scenes[0].pedals, null);
+  assert.equal(momentRun({ pedalbox: true }, false).readouts[0][0].pedals, null, 'no panel bars on another car');
+  // the checkbox's kept choice is neither read nor written for the panel
+  assert.ok(!body('renderPanel').includes('PEDAL_KEY') && !body('updatePedals').includes('PEDAL_KEY'));
+});
+
+test('drive round 107: the panel\'s help gets the pedals\' line right after the wheels\' one, before the details heading; its Japanese; no new title key (A1)', async () => {
+  const page = await panelPage();
+  page.draw();
+  const lines = helpLines(page.help);
+  const wheels = lines.findIndex(l => l.startsWith('Wheels: '));
+  assert.equal(lines[wheels + 1], 'Pedals: in a replay, the two bars in the bottom right corner show the brake (red) and the throttle (green). A full bar is a pedal pressed all the way.');
+  assert.equal(lines[wheels + 2], 'Details panel');
+  const ja = JSON.parse(readFileSync(new URL('../lang/ja.json', import.meta.url), 'utf8'));
+  assert.equal(ja['Pedals: in a replay, the two bars in the bottom right corner show the brake (red) and the throttle (green).'], 'ペダル：リプレイでは、右下の2本のバーがブレーキ（赤）とアクセル（緑）を示します。');
+  assert.equal(ja['The brake and throttle pedals as two bars in the Suspension panel, while a drive is played'], undefined, 'no title of its own: the checkbox is not on this car');
+  assert.ok(!src.includes('as two bars in the Suspension panel'));
+  assert.ok(src.includes("title: tr('The brake and throttle pedals as two bars next to the car, while a drive is played') },"), 'the other cars\' title as it was');
 });

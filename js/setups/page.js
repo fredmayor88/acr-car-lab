@@ -1285,6 +1285,9 @@ function readoutHelpLines(mode, panel = false) {
       // round 103: each wheel's spin and lock on the car
       sentences(tr('Wheels: in a replay, a wheel fills toward the front of the car when it spins, and toward the rear when it locks.'),
         tr('A wheel filled to its end is 100%: a locked wheel stands still, and a spinning wheel turns twice as fast as the ground under it moves.')),
+      // round 107: the replay's pedal bars
+      sentences(tr('Pedals: in a replay, the two bars in the bottom right corner show the brake (red) and the throttle (green).'),
+        tr('A full bar is a pedal pressed all the way.')),
       { head: tr('Details panel') },
       spring,
       tr('Stiffness: how stiff the suspension is at the wheel at this moment, with the spring, the levers and a stop when the wheel is on it.'),
@@ -1590,13 +1593,16 @@ function panelWords() {
  * rear is under the car, its numbers at its ends, under the bars' bottom. The two weight bars span exactly the car's
  * body, the room of the dot, so the dot's dashed lines run straight down and right to their lines of now. carR: the
  * body's corner radius; dotR: the dot's. Round 103: the wheels' blocks wheelW x wheelH px, their middles wheelX px in
- * from the body's ends (wheelBox); the drawing 2 px taller and everything in it 2 px lower (top 2), the checkboxes' room
+ * from the body's ends (wheelBox); round 107: the replay's two pedal bars lie in the drawing's bottom right corner, pedalW x
+ * pedalH px from pedalX (the front suspension bars' left edge), the brake's at brakeY and the throttle's at gasY, 2 px under
+ * it, the lower one ending on the weight bar's bottom (readoutParts' pedals, updatePedals); the drawing 2 px taller and everything in it 2 px lower (top 2), the checkboxes' room
  * where it was, so the bigger wheels leave it the same room. Round 103 (A9): the buttons' column goes (left 0): the
  * fold button stays in the box's top left corner, the ? stands in its bottom left corner (app.css), and the rear bars'
  * numbers lie in the rows between the two; the drawing 24 px narrower and everything in it 24 px further left.
  */
 const PANEL = { W: 336, H: 122, top: 2, left: 0, num: 47, barW: 18, barH: 48, gap: 8, rearX: 51, frontX: 267,
-  carX: 81, carY: 22, carW: 150, carH: 64, carR: 12, latX: 243, latW: 8, longY: 112, longH: 8, dotR: 4, wheelX: 30, wheelW: 32, wheelH: 10 };
+  carX: 81, carY: 22, carW: 150, carH: 64, carR: 12, latX: 243, latW: 8, longY: 112, longH: 8, dotR: 4, wheelX: 30, wheelW: 32, wheelH: 10,
+  pedalX: 267, pedalW: 64, pedalH: 4, brakeY: 110, gasY: 116 };
 /** Round 100 (drawPanel's, round 98): where the weight's shares put the dot in the drawing, before dotInCar holds it inside
  *  the car's outline: all front, the nose; all left, the top. The one rule of the dot and of the weight trail's points.
  *  Round 101: and its inverse, for the car's tooltip: the share on the front tyres at x, on the left tyres at y. */
@@ -1651,7 +1657,22 @@ function readoutParts() {
   const details = h('div', { class: 'readdetails', id: 'readout-details', hidden: true });
   const trail = h('canvas', { class: 'rtrail', hidden: true, style: `left:${P.carX}px;top:${P.carY}px;width:${P.carW}px;height:${P.carH}px` });
   const top = sv('svg', { class: 'readsvg readtop', width: P.W, height: P.H, viewBox: `0 0 ${P.W} ${P.H}`, 'aria-hidden': 'true' });
-  const main = h('div', { class: 'readmain' }, svg, trail, top);
+  // round 107: the replay's pedals, a layer of their own over the others (not a .readsvg, so the grey of a drive that does
+  // not fit the setup does not reach it: the pedals come from the recording); each bar's track and its fill, clipped to the
+  // track's rounded shape; hidden until updatePedals shows them
+  const bar = (name, y, colour) => {
+    const id = `rpedalclip${name}`;
+    return { clip: sv('clipPath', { id }, sv('rect', { x: P.pedalX, y, width: P.pedalW, height: P.pedalH, rx: 2 })),
+      track: sv('rect', { class: 'rtrack', x: P.pedalX, y, width: P.pedalW, height: P.pedalH, rx: 2 }),
+      fill: sv('rect', { class: 'rpedal', x: P.pedalX, y, height: P.pedalH, 'clip-path': `url(#${id})`, display: 'none',
+        style: `fill:var(${colour});fill-opacity:var(--slip-fill)` }) };
+  };
+  const pedalBars = { brake: bar('brake', P.brakeY, '--brake'), gas: bar('gas', P.gasY, '--throttle') };
+  const pedalLook = tr('Pedals');
+  const pedalsTop = sv('svg', { class: 'readpedals', width: P.W, height: P.H, viewBox: `0 0 ${P.W} ${P.H}`, display: 'none' },
+    sv('defs', {}, pedalBars.brake.clip, pedalBars.gas.clip),
+    sv('g', { role: 'img', 'aria-label': pedalLook }, pedalBars.brake.track, pedalBars.brake.fill, pedalBars.gas.track, pedalBars.gas.fill));
+  const main = h('div', { class: 'readmain' }, svg, trail, top, pedalsTop);
   const row = h('div', { class: 'readpanel' }, main, more, details);
   const check = (id, key, label, title) => h('label', { title },
     h('input', { type: 'checkbox', id, checked: TRAIL_SHOW[key], onchange: e => setTrailShow(key, e.target.checked) }), label);
@@ -1660,7 +1681,7 @@ function readoutParts() {
   // 5 px stays over the bigger wheels
   const checks = sv('foreignObject', { x: P.carX, y: -TRAIL_LIFT, width: P.carW, height: P.carY - P.top - 4, display: 'none' },
     h('div', { class: 'readchecks' }, check('weighttrail', 'trail', look.trail, look.trailTip), check('weightwhole', 'whole', look.whole)));
-  return readoutKept = { row, main, svg, trail, top, more, details, checks, shape: null, profiles: {}, layout: null, cells: null };
+  return readoutKept = { row, main, svg, trail, top, pedals: { layer: pedalsTop, brake: pedalBars.brake.fill, gas: pedalBars.gas.fill }, more, details, checks, shape: null, profiles: {}, layout: null, cells: null };
 }
 
 /**
@@ -1869,6 +1890,24 @@ function slipFill(el, b, s) {
 }
 
 /**
+ * Round 107: the replay's pedal bars at the moment shown: the layer visible only while a drive is loaded and gave values
+ * (pedals: { gas, brake } as the recording holds them, 0 to 1; none: null; A1: no checkbox on this car), each fill from its
+ * bar's left end toward the right, value (held between 0 and 1) x the bar's length, none under half a px. Each attribute
+ * written only when it changed.
+ */
+function updatePedals(parts, pedals) {
+  const P = PANEL, on = Boolean(S.replay && pedals);
+  put(parts.pedals.layer, 'display', on ? 'inline' : 'none');
+  if (!on) return;
+  for (const k of ['brake', 'gas']) {
+    const v = Number.isFinite(pedals[k]) ? Math.max(0, Math.min(1, pedals[k])) : 0, len = v * P.pedalW, el = parts.pedals[k];
+    if (len < 0.5) { put(el, 'display', 'none'); continue; }
+    put(el, 'width', fix1(len));
+    put(el, 'display', 'inline');
+  }
+}
+
+/**
  * Fix 1 of round 98: the details panel's table, made once, the first time it is drawn open, then kept: its columns, its
  * head, a row per wheel with a cell per value, and the anti-roll bars' line under it. -> { rows: in WHEELS' order, each
  * { w, side, spring, stiff, tyre, stop, slip (round 103: the last column, Spin / lock) }, arb }
@@ -1908,6 +1947,7 @@ function renderPanel(snap, arb, front, left) {
   const box = $('#readout');
   if (!box) return;
   lastReadout = [snap, arb, front, left];
+  const pedals = snap?.pedals ?? null; // round 107: drawMoment's, with a drive
   if (!S.measures) { box.hidden = true; return; }
   box.hidden = false;
   syncPanelHelp();
@@ -1941,6 +1981,7 @@ function renderPanel(snap, arb, front, left) {
   }
   const shape = drawPanel(parts, look, restTyre);
   updatePanel(shape, snap, front, left);
+  updatePedals(parts, pedals); // round 107
   // round 100: while a drive is loaded the two checkboxes show over the car, and while Trail is ticked too the car's words
   // tell its double-click (fix 1: with nothing to clear it is the 3D view's); the weight trail on the car (drawTrail)
   const carText = S.replay && TRAIL_SHOW.trail ? look.carDrive : look.car;
@@ -2320,6 +2361,7 @@ function resizeBar() {
   return bar;
 }
 
+// round 107: on the panel's car the pedals are bars in its drawing, not next to the car, so the pedals' paragraph is left out there
 function showHelp(on) {
   const help = $('#simhelp');
   help.hidden = !on;
@@ -2338,8 +2380,8 @@ function showHelp(on) {
       h('p', {}, tr('The fainter lines beside the tracks continue the ground 0.75 m to each side, with the slope under each wheel.')),
       h('p', {}, sentences(tr('A track is blue where its wheel is in the air, and red where the wheel is on its bump stop.'),
         tr('The timeline marks the same places.'))),
-      h('p', {}, sentences(tr('The two bars next to the car are the pedals: red is the brake, green is the throttle.'),
-        tr('A full bar is a pedal pressed all the way.'))),
+      ...(newPanel() ? [] : [h('p', {}, sentences(tr('The two bars next to the car are the pedals: red is the brake, green is the throttle.'),
+        tr('A full bar is a pedal pressed all the way.')))]),
       h('p', {}, sentences(tr("Yellow arrow: the car's total acceleration, from braking or speeding up together with cornering."),
         tr('It points the way the tyres push the car.'), tr('The number at its tip is its size in g.'))),
       h('p', {}, sentences(tr('Blue arrow: the direction the car moves in.'),
@@ -3642,8 +3684,11 @@ function drawMoment() {
   for (const wh of mo.wheels) under[wh.w][wh.side] = wh.airborne ? null : wh.ground[1];
   // the level frame of the record drawn: the ground, the direction of travel and the map are in it
   const frame = levelFrame(R.cols, mo.index), motion = travel(R.cols, mo.index, frame);
-  // the pedals of the record drawn, as two bars next to the car, while Pedals is ticked
-  const pedals = document.getElementById('pedalbox')?.checked ? { gas: R.cols.gas[mo.index], brake: R.cols.brake[mo.index] } : null;
+  // the pedals of the record drawn: while Pedals is ticked, as two bars next to the car in the 3D view; round 107 (A1), the
+  // panel's car: always, as two bars in the graphical panel (no Pedals checkbox there, its kept choice not read), none in the view
+  const values = { gas: R.cols.gas[mo.index], brake: R.cols.brake[mo.index] };
+  snap.pedals = newPanel() ? values : null; // the panel's (renderPanel), as the corners' slip is
+  const pedals = newPanel() ? null : document.getElementById('pedalbox')?.checked ? values : null;
   // the road (the tracks, the cross lines, the ground beside them and the middle line) while Road is ticked; else none
   const road = document.getElementById('roadbox')?.checked ? ground(R.cols, mo.index, { states: R.states, beside: GROUND_BESIDE_M }) : null;
   view.set({ car: S.game, axles, pose: mo.pose, steer, under, ground: road, travel: motion, accel: g, brake: R.cols.brake[mo.index], pedals, spin });
@@ -4894,6 +4939,7 @@ function renderAll() {
     $('#replaydash').hidden = !S.replay;
     $('#replaymapbox').hidden = !S.replay;
     $('#pedalwrap').hidden = !S.replay;
+    if (newPanel()) $('#pedalwrap').hidden = true; // round 107 (A1): the panel's car has the bars always, no checkbox
     $('#roadwrap').hidden = !S.replay;
     showCharts();
     if (S.replay) startReplay();

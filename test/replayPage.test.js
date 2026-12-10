@@ -1544,7 +1544,7 @@ test('drive round 96: the warning never makes the table wider; it wraps, and eac
   assert.equal(decl('.readbar', 'flex-wrap'), 'wrap');
   // nothing holds the height or cuts the text, in either state (drive round 98 fix 2: the graphical panel's drawing has
   // its own fixed size, readsvg; the box around it still grows with the warning's lines)
-  assert.ok(!rules.some(([s, b]) => /readout|readwarn|readbar/.test(s) && !/simtable|wbar|tbar|wnum|wtext|wshare|arbline|helpbtn|readout-help|readout-fold|readoutwrap|^\.readout\.panel \.readsvg$/.test(s)
+  assert.ok(!rules.some(([s, b]) => /readout|readwarn|readbar/.test(s) && !/simtable|wbar|tbar|wnum|wtext|wshare|arbline|helpbtn|readout-help|readout-fold|readoutwrap|^\.readout\.panel \.(readsvg|readpedals)$/.test(s)
     && /(^|;)(height|max-height|overflow|text-overflow|white-space:nowrap)/.test(b)), 'no height and no overflow on the box, the warning or the bar');
   // the sizes: the table's width in English (66ch of Consolas at 11.5 px, 6.3 px each, and the bar's 90 px), the text after
   // the button's 22 px; a view 360 px wide (the warning held to 320 px); folded, 74ch of the sans text (about 6.4 px each)
@@ -2554,12 +2554,16 @@ test('drive round 52: a Pedals checkbox right after G chart (round 60: first in 
 
 test('drive round 52: the scene of the moment drawn gets the pedals of the record shown while Pedals is ticked, else null', () => {
   const d = body('drawMoment');
-  assert.match(d, /const pedals = document\.getElementById\('pedalbox'\)\?\.checked \? \{ gas: R\.cols\.gas\[mo\.index\], brake: R\.cols\.brake\[mo\.index\] \} : null;/);
+  // other cars: the view's bars while Pedals is ticked, else none; round 107: the panel's car gives the view none, and the panel the values
+  assert.match(d, /const values = \{ gas: R\.cols\.gas\[mo\.index\], brake: R\.cols\.brake\[mo\.index\] \};/);
+  assert.match(d, /const pedals = newPanel\(\) \? null : document\.getElementById\('pedalbox'\)\?\.checked \? values : null;/);
+  assert.match(d, /snap\.pedals = newPanel\(\) \? values : null;/);
   assert.match(d, /view\.set\(\{[^;]*brake: R\.cols\.brake\[mo\.index\], pedals[ ,}]/);
   // the same record as the readout's gear, speed and revs
   assert.match(d, /gearText\(R\.cols\.gear\[mo\.index\]\)/);
   assert.match(d, /R\.cols\.speedKmh\[mo\.index\]/);
   assert.ok(d.indexOf('const pedals') < d.indexOf('view.set('));
+  assert.ok(d.indexOf('snap.pedals') < d.indexOf('drawReadout('));
 });
 
 test('drive round 52: the help says what the two bars are, right after the ground lines paragraph (the 3D view\'s since round 84c); --throttle beside every --brake', () => {
@@ -2567,7 +2571,7 @@ test('drive round 52: the help says what the two bars are, right after the groun
   const help = b.slice(b.indexOf("id: 'replay-help'"));
   const sh = shown(body('showHelp'));
   const ground = "h('p', {}, 'A track is blue where its wheel is in the air, and red where the wheel is on its bump stop. The timeline marks the same places.'),";
-  const pedals = "h('p', {}, 'The two bars next to the car are the pedals: red is the brake, green is the throttle. A full bar is a pedal pressed all the way.'),";
+  const pedals = "...(newPanel() ? [] : [h('p', {}, 'The two bars next to the car are the pedals: red is the brake, green is the throttle. A full bar is a pedal pressed all the way.')]),";
   assert.ok(sh.includes(ground + '\n      ' + pedals), 'directly after the ground lines paragraph');
   assert.equal(srcShown.split(pedals).length, 2, 'once');
   assert.ok(!help.includes(pedals), 'not in the timeline\'s help');
@@ -3637,7 +3641,7 @@ function viewHelpPage() {
   const S = { replay: null, measures: {} }, SIM = { on: false }, RP = { on: false }, view = {};
   const fns = ['showHelp', 'toggleHelp', 'startSim', 'startReplay'].map(body).join('\n');
   const page = pageFunction('h', '$', 'localStorage', 'S', 'SIM', 'RP', 'view',
-    `const stopSim = () => { SIM.on = false; };\nconst fitHelps = () => {};\nconst requestAnimationFrame = () => 1;\nconst simFrame = null, replayFrame = null;\n${fns}\nreturn { showHelp, toggleHelp, startSim, startReplay };`)(h, $, localStorage, S, SIM, RP, view);
+    `const stopSim = () => { SIM.on = false; };\nconst newPanel = () => Boolean(S.panelCar);\nconst fitHelps = () => {};\nconst requestAnimationFrame = () => 1;\nconst simFrame = null, replayFrame = null;\n${fns}\nreturn { showHelp, toggleHelp, startSim, startReplay };`)(h, $, localStorage, S, SIM, RP, view);
   const lines = () => panel.kids.map(p => { assert.equal(p.tag, 'p'); return p.kids.join(''); });
   return { ...page, panel, btnAttrs, kept, S, SIM, RP, lines };
 }
@@ -5138,4 +5142,23 @@ test('drive round 105 fix 8: the values at 11.5 px, and the open row\'s contents
     const width = labels[lang] + rooms[lang] * ch + spacing;
     assert.ok(width <= 146, `${lang}: ${width.toFixed(2)} px`);
   }
+});
+
+test('drive round 107: the 3D view\'s help leaves out the pedals paragraph on the panel\'s car, and keeps it on the other cars', () => {
+  const pedals = 'The two bars next to the car are the pedals: red is the brake, green is the throttle. A full bar is a pedal pressed all the way.';
+  const other = viewHelpPage();
+  other.S.replay = {};
+  other.showHelp(true);
+  assert.deepEqual(other.lines(), VIEW_HELP_DRIVE);
+  assert.ok(other.lines().includes(pedals));
+  const panel = viewHelpPage();
+  panel.S.replay = {};
+  panel.S.panelCar = true;
+  panel.showHelp(true);
+  assert.deepEqual(panel.lines(), VIEW_HELP_DRIVE.filter(l => l !== pedals));
+  assert.equal(panel.lines().length, VIEW_HELP_DRIVE.length - 1);
+  // without a drive the lines are the same on both
+  panel.S.replay = null;
+  panel.showHelp(true);
+  assert.deepEqual(panel.lines(), VIEW_HELP_REST);
 });
