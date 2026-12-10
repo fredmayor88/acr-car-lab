@@ -1362,16 +1362,21 @@ function readoutWords() {
   const air = tr('in the air');
   const widest = texts => Math.max(...texts.map(charUnits));
   const column = units => `${units + 2}ch`;
-  return readoutLook = {
+  const look = {
     heads, air,
     names: { front: [tr('Front left'), tr('Front right')], rear: [tr('Rear left'), tr('Rear right')] },
     rear: withNodes(tr('rear {0}'), null), front: withNodes(tr('{0} front'), null),
     tip: sentences(tr("Share of the car's weight on the front tyres."), tr('The thin mark is the share at rest.')),
-    widths: ['10ch', 'calc(10ch + 90px)', column(widest([heads[1], ...forces])),
-      // the load, its comma and the squash's place; or the words of a wheel in the air
-      column(Math.max(widest([heads[2], air]), ...forces.map(f => charUnits(`${f}, `) + SQUASH_CH))),
-      column(widest([heads[3], ...forces.flatMap(f => [tr('bump {0}', f), tr('droop {0}', f)])]))],
   };
+  // (looked up after the words above, in the order the language files list them)
+  const units = [widest([heads[1], ...forces]),
+    // the load, its comma and the squash's place; or the words of a wheel in the air
+    Math.max(widest([heads[2], air]), ...forces.map(f => charUnits(`${f}, `) + SQUASH_CH)),
+    widest([heads[3], ...forces.flatMap(f => [tr('bump {0}', f), tr('droop {0}', f)])])];
+  look.widths = ['10ch', 'calc(10ch + 90px)', column(units[0]), column(units[1]), column(units[2])];
+  // round 106: the least width of each of those three columns without the gap, for the panel's own table (panelWords)
+  look.units = units;
+  return readoutLook = look;
 }
 
 /** The table of values: snap the four corners and arb the anti-roll bars' forces (none: the car at rest on the selected
@@ -1548,7 +1553,7 @@ let panelLook = null; // what panelWords worked out, once
 /**
  * Round 98: the graphical panel's words, once: the table's (readoutWords) without its Suspension column, whose head is
  * the collapsed bar's word now (folded); the labels of the main panel's drawings: the car's, and each weight bar's tip.
- * Fix 1: the Stiffness column after Spring, as wide as its head or its longest value and 2ch of gap, as the table's are.
+ * Fix 1: the Stiffness column after Spring, as wide as its head or its longest value and 2ch of gap, as the table's are (round 106: 1.5ch of gap in the panel's table).
  * Round 100: the car's label while a drive is loaded, and the two checkboxes' words.
  */
 function panelWords() {
@@ -1556,11 +1561,14 @@ function panelWords() {
   const table = readoutWords(), atRest = tr('The thin mark is the share at rest.'), stiffness = tr('Stiffness');
   // round 103: the Spin / lock column, last: as wide as its head or its longest text (slipText) and 2ch of gap
   const slip = tr('Spin / lock'), slipWidest = [slip, tr('spin {0}%', SLIP_MOST), tr('lock {0}%', SLIP_MOST), table.air];
-  const [names, , spring, ...rest] = table.widths;
+  // round 106: the panel's table is tighter than the old one: 1.5ch of gap in each value column, and the names' column as
+  // wide as its longest name needs: 0.8 of its character units (the names are in the page's sans-serif), rounded up
+  const gap = units => `${units + 1.5}ch`;
+  const nameUnits = Math.max(...Object.values(table.names).flat().map(charUnits));
   return panelLook = {
     ...table, heads: [table.heads[1], stiffness, ...table.heads.slice(2), slip], folded: table.heads[0],
-    widths: [names, spring, `${Math.max(charUnits(stiffness), charUnits(STIFFNESS_WIDEST)) + 2}ch`, ...rest,
-      `${Math.max(...slipWidest.map(charUnits)) + 2}ch`],
+    widths: [`${Math.ceil(nameUnits * 0.8)}ch`, gap(table.units[0]), gap(Math.max(charUnits(stiffness), charUnits(STIFFNESS_WIDEST))),
+      gap(table.units[1]), gap(table.units[2]), gap(Math.max(...slipWidest.map(charUnits)))],
     car: tr("Weight: the dot in the car shows where the car's weight is."),
     // round 100: the car's words while a drive is loaded, when a double-click on it clears the weight trail
     carDrive: sentences(tr("Weight: the dot in the car shows where the car's weight is."), tr('Double-click to clear.')),

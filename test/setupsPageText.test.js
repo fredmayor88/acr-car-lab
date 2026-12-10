@@ -1701,8 +1701,11 @@ test('drive round 98: the details button opens the table\'s numbers beside the p
     ['◂', 'Hide the details', 'Hide the details', 'true', false]);
   const table = details.kids[0];
   assert.deepEqual(find(table, k => k.tag === 'thead')[0].kids[0].kids.map(text), ['', 'Spring', 'Stiffness', 'Tyre: load, squash', 'Stops', 'Spin / lock']);
-  // Stiffness: as wide as "0000.0 kN/m" (11) and 2ch of gap; round 103: Spin / lock as wide as its head (11) and 2ch
-  assert.deepEqual(find(table, k => k.tag === 'col').map(c => c.attrs.style), ['width:10ch', 'width:10ch', 'width:13ch', 'width:20ch', 'width:16ch', 'width:13ch']);
+  // Stiffness: as wide as "0000.0 kN/m" (11); round 103: Spin / lock as wide as its head (11); round 106: each with 1.5ch
+  // of gap, and the names' column 0.8 of "Front right" (11) rounded up: 9ch; the table is 78.5ch
+  const wide = find(table, k => k.tag === 'col').map(c => c.attrs.style);
+  assert.deepEqual(wide, ['width:9ch', 'width:9.5ch', 'width:12.5ch', 'width:19.5ch', 'width:15.5ch', 'width:12.5ch']);
+  assert.equal(wide.reduce((n, w) => n + Number(w.match(/[\d.]+/)[0]), 0), 78.5);
   const rows = find(table, k => k.tag === 'tbody')[0].kids;
   assert.deepEqual(rows.map(r => text(r.kids[0])), ['Front left', 'Front right', 'Rear left', 'Rear right']);
   assert.equal(text(details.kids[1]), 'Anti-roll bars: front 12 kg, rear 4 kg');
@@ -2349,15 +2352,15 @@ test('drive round 103: the details\' Spin / lock column, last: the wheel\'s valu
   page.draw(slipSnap([12, -0.004, -0.006, 9.994]), { front: 0, rear: 0 });
   assert.deepEqual(rows.map(r => text(r.kids.at(-1))), ['spin 999%', '0%', 'lock 1%', 'spin 999%'], 'never above 999');
   // 'Spin / lock' (11) and 2ch of gap: wider than 'in the air' (10) and 'spin 999%' (9)
-  assert.equal(find(table, k => k.tag === 'col').at(-1).attrs.style, 'width:13ch');
+  assert.equal(find(table, k => k.tag === 'col').at(-1).attrs.style, 'width:12.5ch', 'round 106: and 1.5ch of gap');
   // in Japanese: the widest of the head, 'スピン 999%', 'ロック 999%' and '浮いている', counted with wide characters as two
-  await withTable({ 'Spin / lock': 'スピン / ロック', 'spin {0}%': 'スピン {0}%', 'lock {0}%': 'ロック {0}%', 'in the air': '浮いている' }, async () => {
+  await withTable({ 'Spin / lock': 'スリップ', 'spin {0}%': 'スピン {0}%', 'lock {0}%': 'ロック {0}%', 'in the air': '浮いている' }, async () => {
     const ja = await panelPage();
     ja.details(true);
     ja.draw(slipSnap([0, 0, 0, 0]), { front: 0, rear: 0 });
     const t = ja.parts().details.kids[0];
-    assert.equal(find(t, k => k.tag === 'col').at(-1).attrs.style, 'width:17ch', 'スピン / ロック is 15');
-    assert.equal(text(find(t, k => k.tag === 'thead')[0].kids[0].kids.at(-1)), 'スピン / ロック');
+    assert.equal(find(t, k => k.tag === 'col').at(-1).attrs.style, 'width:12.5ch', 'スピン 999% is 11, and 1.5ch of gap');
+    assert.equal(text(find(t, k => k.tag === 'thead')[0].kids[0].kids.at(-1)), 'スリップ');
   });
 });
 
@@ -2372,12 +2375,12 @@ test('drive round 103: the help: the wheels\' paragraph after the Trail one, the
     + 'Below 20 km/h, spin is in percent of 20 km/h.');
   assert.ok(!/average|two thin marks|largest spin/i.test(lines.join(' ')), 'no average; no marks of the whole drive (A4)');
   const ja = JSON.parse(readFileSync(new URL('../lang/ja.json', import.meta.url), 'utf8'));
-  for (const [k, v] of [['Spin / lock', 'スピン / ロック'], ['spin {0}%', 'スピン {0}%'], ['lock {0}%', 'ロック {0}%'], ['in the air', '浮いている'],
+  for (const [k, v] of [['Spin / lock', 'スリップ'], ['Tyre: load, squash', '荷重、つぶれ量'], ['spin {0}%', 'スピン {0}%'], ['lock {0}%', 'ロック {0}%'], ['in the air', '浮いている'],
     ['Wheels: in a replay, a wheel fills toward the front of the car when it spins, and toward the rear when it locks.', 'ホイール：リプレイでは、ホイールが空転すると車の前へ、ロックすると後ろへ塗りが伸びます。'],
     ['A wheel filled to its end is 100%: a locked wheel stands still, and a spinning wheel turns twice as fast as the ground under it moves.',
       '端まで塗られると100%です。ロックしたホイールは止まっていて、空転するホイールは下の路面の2倍の速さで回っています。'],
     ["Spin / lock: how much faster (spin) or slower (lock) the wheel turns than the ground under it moves, in percent of the ground's speed.",
-      'スピン / ロック：ホイールが下の路面より速く回る（スピン）、または遅く回る（ロック）度合いで、路面の速さに対する割合（%）です。'],
+      'スリップ：ホイールが下の路面より速く回る（スピン）、または遅く回る（ロック）度合いで、路面の速さに対する割合（%）です。'],
     ['Below 20 km/h, spin is in percent of 20 km/h.', '20 km/h 未満では、スピンは 20 km/h に対する割合です。']]) assert.equal(ja[k], v, k);
   assert.equal(ja['Below 20 km/h it is in percent of 20 km/h.'], undefined, 'the earlier sentence not used (A6)');
 });
@@ -2502,4 +2505,33 @@ test('drive round 104: each moment makes the two texts once and writes them to t
   m.writes.length = 0;
   m.draw({ lat: 0.12, long: 0.3 });
   assert.deepEqual(m.writes, [['gg-lat', '0.12 L'], ['ggtab-lat', '0.12 L']]);
+});
+
+test('drive round 106: the details table is tighter: 1.5ch of gap, the names as wide as the longest needs, in each language and unit; the old table keeps its 2ch', async () => {
+  const least = ({ kids }) => find({ kids }, k => k.tag === 'col').map(c => Number(c.attrs.style.match(/^width:([\d.]+)ch$/)?.[1]));
+  const sum = a => a.reduce((n, x) => n + x, 0);
+  const check = async (want, total, texts) => {
+    const page = await panelPage();
+    page.details(true);
+    for (const kN of [false, true]) {
+      page.now.kN = kN;
+      page.draw(slipSnap([12, -1, 0.004, Number.NaN]), { front: 0, rear: 0 });
+      const table = page.parts().details.kids[0], at = least(table);
+      assert.deepEqual(at, want);
+      assert.equal(sum(at), total);
+      // every column at least as wide as its longest text and 1.5ch
+      for (const [i, head] of find(table, k => k.tag === 'thead')[0].kids[0].kids.entries()) {
+        if (i) assert.ok(await cellUnits(head) + 1.5 <= at[i], `head ${text(head)}`);
+      }
+      for (const row of find(table, k => k.tag === 'tbody')[0].kids) {
+        for (let i = 1; i < row.kids.length; i++) assert.ok(await cellUnits(row.kids[i]) + 1.5 <= at[i], `${text(row.kids[i])} in ${at[i]}ch`);
+      }
+    }
+  };
+  await check([9, 9.5, 12.5, 19.5, 15.5, 12.5], 78.5);
+  const ja = { ...TABLE_WORDS, 'Tyre: load, squash': '荷重、つぶれ量', 'Spin / lock': 'スリップ', Stiffness: '剛性', 'spin {0}%': 'スピン {0}%', 'lock {0}%': 'ロック {0}%' };
+  await withTable(ja, async () => { await check([8, 11.5, 12.5, 18.5, 18.5, 12.5], 81.5); });
+  // the old table of the other cars: its 2ch of gap and 10ch names, as before
+  const old = readoutView(await readoutRun(readoutS({ front: { bump: { compression: 0.002, share: 0.3 } } })));
+  assert.deepEqual(old.widths, WIDTHS);
 });
