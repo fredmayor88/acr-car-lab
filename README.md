@@ -67,9 +67,7 @@ checked against the running game; what differs on the other cars is listed under
   shows or hides the three parts, boxes and pictograms, the driver and co-driver staying. **Collision boxes** (off at first) shows the boxes the game uses for the body
   hitting things (from the car's Blueprint), as a drawing only. The floor, one rectangle under the
   whole body, is the plane described under **Ride height** below; in press and lift the body stops
-  where its underside (the body mesh's) reaches the ground. Ahead of the front axle and behind the
-  rear one the body can be lower than the drawn floor (on the Fabia by 30 mm at the front bumper),
-  so the body can stop a little before the drawn floor reaches the ground. **Dampers off** leaves the suspension dampers out (the tyres keep
+  when that rectangle reaches the ground. **Dampers off** leaves the suspension dampers out (the tyres keep
   their own damping), to see the springs alone. **Float** (on at first) pins the 3D view to
   the top of the window (and to the visible part when zoomed) while the editor scrolls under it, at
   the same size unless it would not fit. The bar under the view drags it taller or shorter: down to
@@ -211,8 +209,14 @@ How the numbers are made:
   to the body, tilted by the body's own pitch where the game draws the body at one
   (`body.floorSlope`), that touches the lowest point of the mesh's centre strip between the axles
   (`bodyFloor` in `js/setups/derived.js`). The 3D view draws it as one rectangle over the whole
-  body, with the ride-height markers from the ground up to it. The collision boxes are only a
-  drawing. The game's own ride-height pickup points (`body.pickup`, from the car's Blueprint) are
+  body, with the ride-height markers from the ground up to it. In press and lift the body stops
+  when that rectangle reaches the ground, at its four corners (`floorCorners` in
+  `js/setups/derived.js`, `floorPoints` in `js/setups/page.js`), so what is drawn, where the body
+  stops and the ride heights are one plane. Ahead of the front axle and behind the rear one the
+  body can be lower than the drawn floor (on the Fabia by 30 mm at the front bumper); such a part
+  is not a stop, so it can go a little into the ground before the floor stops the body. Toward the
+  tail the body is higher than the floor on most cars, so there the stop comes earlier than the
+  body would touch. The collision boxes are only a drawing. The game's own ride-height pickup points (`body.pickup`, from the car's Blueprint) are
   in the data but the page does not use them: ten cars have them, and they sit at heights that do
   not compare between cars. The wheel centre sits at the tyre's radius less its squash under
   the corner's weight (the tyre's vertical stiffness from the game at the setup's pressure), so

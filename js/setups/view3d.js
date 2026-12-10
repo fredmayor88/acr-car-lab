@@ -7,6 +7,7 @@
 
 import { tr } from '../i18n.js';
 import { Corner, add, len, rotation, scale, sub } from './kinematics.js';
+import { floorCorners } from './derived.js';
 
 const TAU = Math.PI * 2;
 // the press and lift words drawn over the view (with their numbers): monospace, with the fonts app.css gives Japanese
@@ -874,8 +875,9 @@ export function buildScene(scene) {
   const floor = car.floor;
   if (floor) {
     const P = bodyPoint(scene, false); // placed by the pose below, with the rest of the car
-    const { halfWidth: hx, zRear, zFront } = floor, y = z => floor.y0 + floor.slope * z;
-    const c = [P(hx, y(zFront), zFront), P(-hx, y(zFront), zFront), P(-hx, y(zRear), zRear), P(hx, y(zRear), zRear)];
+    // the same four corners press and lift stops the body on (page.js floorPoints), front right first, round the edge
+    const [rl, rr, fl, fr] = floorCorners(floor).map(q => P(q.x, q.y, q.z));
+    const c = [fr, fl, rl, rr];
     for (let i = 0; i < 4; i++) segs.push({ a: c[i], b: c[(i + 1) % 4], kind: 'chassis', width: 0.8 });
   }
   if (pose) {

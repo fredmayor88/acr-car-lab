@@ -443,18 +443,20 @@ test('hintFor: every hint, the ride height with and without the bump stop, toe e
   assert.equal(hintRun({}, { suffix: 'Toe', axle: 'Both' }), '');
 });
 
-test('drive round 111: floorPoints, the floor the body stops on in press and lift, is the body mesh\'s underside, not the collision boxes', async () => {
-  const { undersidePoints } = await import('../js/setups/derived.js');
-  const underside = { zRear: -1.5, zFront: 1.5, halfWidth: 0.8, step: 0.1, profile: [[-1, -0.3, -0.25], [0, -0.33, null], [1, -0.31, -0.28]] };
-  // a box that would sit far lower than the mesh: not used
-  const S = { data: { body: { underside, boxes: [{ centre: [0, -1, 0], half: [1, 0.1, 2] }] } }, game: { baseY: { front: -0.1, rear: -0.06 } } };
+test('drive round 112: floorPoints, the floor the body stops on in press and lift, is the four corners of the drawn floor\'s rectangle', async () => {
+  const { floorCorners } = await import('../js/setups/derived.js');
+  const floor = { y0: -0.4, slope: 0.01, zRear: -2, zFront: 1.5, halfWidth: 0.8 };
+  // the mesh's underside, far lower than the floor here, and a box lower still: neither is used
+  const underside = { zRear: -2, zFront: 1.5, halfWidth: 0.8, step: 0.1, profile: [[-1, -0.9, -0.9], [1, -0.9, -0.9]] };
+  const S = { data: { body: { underside, boxes: [{ centre: [0, -1, 0], half: [1, 0.1, 2] }] } }, game: { floor, baseY: { front: -0.1, rear: -0.06 } } };
   const L = { zf: 1.2, zr: -1.3, bodyY: z => 0.3 + 0.01 * z };
-  const pts = run(['S', 'undersidePoints'], [S, undersidePoints], `${body('floorPoints')}\nreturn floorPoints;`)(L);
+  const pts = run(['S', 'floorCorners'], [S, floorCorners], `${body('floorPoints')}\nreturn floorPoints;`)(L);
   const baseY = z => -0.06 + (-0.1 + 0.06) * (z + 1.3) / 2.5;
-  const want = [[-0.8, -1, -0.25], [0.8, -1, -0.25], [-0.8, 1, -0.28], [0.8, 1, -0.28]];
+  const corners = floorCorners(floor);
   assert.equal(pts.length, 4);
   pts.forEach((p, i) => {
-    const [x, z, y] = want[i];
+    const { x, y, z } = corners[i];
+    assert.deepEqual(Object.keys(p).sort(), ['h0', 'x', 'z']);
     assert.deepEqual([p.x, p.z], [x, z]);
     assert.ok(Math.abs(p.h0 - (L.bodyY(z) - baseY(z) + y)) < 1e-12, `${i}: ${p.h0}`);
   });

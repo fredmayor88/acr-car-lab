@@ -395,17 +395,12 @@ export function rideRefOf(floor, car) {
 }
 
 /**
- * The underside the body stops on in press and lift (BodySim's floor): for every row of body.underside.profile
- * with a centre value, two points of the body's frame, at x = ± halfWidth, the row's z, y = its yCentre; none for a
- * row without one. -> [{ x, y, z }]
+ * The four corners of the floor's rectangle (bodyFloor), body frame, m: rear left, rear right, front left, front right.
+ * Drive round 112: the 3D view draws the floor through them and press and lift stops the body on them (page.js
+ * floorPoints), so what is drawn, what stops the body and the ride heights are one plane. -> [{ x, y, z } × 4]
  */
-export function undersidePoints(underside) {
-  const out = [];
-  for (const [z, , yc] of underside.profile) {
-    if (yc === null) continue;
-    for (const x of [-underside.halfWidth, underside.halfWidth]) out.push({ x, y: yc, z });
-  }
-  return out;
+export function floorCorners(floor) {
+  return [floor.zRear, floor.zFront].flatMap(z => [-floor.halfWidth, floor.halfWidth].map(x => ({ x, y: floorAt(floor, z), z })));
 }
 
 /**

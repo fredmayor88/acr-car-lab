@@ -13,8 +13,8 @@ import '../theme.js';
 import '../sitefooter.js';
 import { markSeen as markNewsSeen } from '../news.js';
 import { onThemeChange } from '../theme.js';
-import { Axle, WEIGHT_WINDOW_S, bodyFloor, frontShare, frontShareAround, heldWidths, leftShare, leftShareAround, rideRefOf, springWidth, stepZones, stiffnessAt,
-  stiffnessProfile, stopWidth, travelAtShare, travelBar, travelEnds, undersidePoints } from './derived.js';
+import { Axle, WEIGHT_WINDOW_S, bodyFloor, floorCorners, frontShare, frontShareAround, heldWidths, leftShare, leftShareAround, rideRefOf, springWidth, stepZones, stiffnessAt,
+  stiffnessProfile, stopWidth, travelAtShare, travelBar, travelEnds } from './derived.js';
 import { charUnits } from '../svg.js';
 import { ORBIT_KEYS, View3D, layout as viewLayout } from './view3d.js';
 import { AxleSim, BodySim } from './dynamics.js';
@@ -1095,14 +1095,14 @@ function setupFor(w) {
 }
 
 /**
- * The floor for the simulation: the underside of the game's body mesh (undersidePoints: the centre
- * strip's lowest point every 0.1 m along the car, at both sides of the body), with its height over
- * the ground at the static solution (the body frame's origin sits -BaseY above the wheel centres,
- * which the layout puts at their loaded height).
+ * The floor for the simulation: the four corners of the drawn floor's rectangle (floorCorners), so the
+ * body stops when that rectangle reaches the ground, as the ride heights measure it. Each with its
+ * height over the ground at the static solution (the body frame's origin sits -BaseY above the wheel
+ * centres, which the layout puts at their loaded height).
  */
 function floorPoints(L) {
   const baseY = z => S.game.baseY.rear + (S.game.baseY.front - S.game.baseY.rear) * (z - L.zr) / (L.zf - L.zr);
-  return undersidePoints(S.data.body.underside).map(({ x, y, z }) => ({ x, z, h0: L.bodyY(z) - baseY(z) + y }));
+  return floorCorners(S.game.floor).map(({ x, y, z }) => ({ x, z, h0: L.bodyY(z) - baseY(z) + y }));
 }
 
 /** Along the car, the whole car's centre of mass in the simulation: the body's at `z0` (where the sprung loads balance, BodySim), each axle's unsprung mass (hubs, a live axle's body) at that axle. */

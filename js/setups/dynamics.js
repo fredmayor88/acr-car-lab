@@ -162,10 +162,10 @@ export const FLOOR_C = 3e4;
 export const FLOOR_POINTS = 12;
 
 /**
- * Each floor point's stiffness and damping for a floor of n points (page.js floorPoints: the body mesh's underside,
- * about 70 to 90 points per car): FLOOR_K and FLOOR_C shared out as over FLOOR_POINTS points, so the whole floor is as
- * stiff and as damped on every car, however finely its underside is sampled. With FLOOR_POINTS or fewer, FLOOR_K and
- * FLOOR_C themselves. -> { k, c }
+ * Each floor point's stiffness and damping for a floor of n points: FLOOR_K and FLOOR_C shared out as over
+ * FLOOR_POINTS points, so a floor sampled more finely is no stiffer. With FLOOR_POINTS or fewer, FLOOR_K and FLOOR_C
+ * themselves: so since drive round 112 the page's floor (page.js floorPoints: the four corners of the drawn floor's
+ * rectangle) gets FLOOR_K and FLOOR_C at each corner. -> { k, c }
  */
 export function floorRates(n) {
   const share = FLOOR_POINTS / Math.max(FLOOR_POINTS, n);
@@ -212,9 +212,10 @@ export class BodySim {
     this.push = null; // { x, z, target } : the grabbed point is pulled towards `target` (body up +)
     this.weight = this.mass * G;
     this.dampers = true; // false: the suspension dampers left out (the tyres keep their own damping)
-    // the floor: points of the underside of the game's body mesh (page.js floorPoints), { x, z, h0 }
-    // with h0 their height over the ground with the body at this frame's origin; they push back once
-    // they reach it, each with floorRates' share of the whole floor's stiffness and damping
+    // the floor: points fixed to the body (on the page the four corners of the drawn floor's
+    // rectangle, page.js floorPoints), { x, z, h0 } with h0 their height over the ground with the body
+    // at this frame's origin; they push back once they reach it, each with floorRates' share of the
+    // whole floor's stiffness and damping
     this.floor = opts.floor ?? [];
     ({ k: this.floorK, c: this.floorC } = floorRates(this.floor.length));
     this.floorForce = 0;

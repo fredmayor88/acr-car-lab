@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { Axle, CREW_KG, STIFFNESS_STEP, WEIGHT_WINDOW_S, frontShare, frontShareAround, heldWidths, leftShare, leftShareAround, rubberForce, sprungLoads, springForce,
   BAR_LAYERS, springWidth, stepZones, stiffnessAt, stiffnessProfile, stopWidth, travelBar, travelEnds, unsprungKg,
-  axleZ, bodyFloor, floorAt, rideRefOf, undersidePoints } from '../js/setups/derived.js';
+  axleZ, bodyFloor, floorAt, floorCorners, rideRefOf } from '../js/setups/derived.js';
 import { AxleSim, BodySim, FLOOR_C, FLOOR_K, FLOOR_POINTS, floorRates } from '../js/setups/dynamics.js';
 import { buildScene, layout, rideLabels } from '../js/setups/view3d.js';
 import { check } from '../js/setups/model.js';
@@ -1015,17 +1015,15 @@ test('drive round 111, fix 1: a body resting on its floor sinks in as far, and t
   assert.ok(Math.abs(fine.force / coarse.force - 1) < 0.03, `carries ${fine.force} against ${coarse.force}`);
 });
 
-test('drive round 111: undersidePoints, the floor the body stops on in press and lift: two points per row with a centre value, at ± halfWidth', () => {
-  const u = { zRear: -1, zFront: 1, halfWidth: 0.75, step: 0.1, profile: [[-0.9, -0.3, -0.28], [0, -0.32, null], [0.9, -0.31, -0.25]] };
-  assert.deepEqual(undersidePoints(u), [
-    { x: -0.75, y: -0.28, z: -0.9 }, { x: 0.75, y: -0.28, z: -0.9 },
-    { x: -0.75, y: -0.25, z: 0.9 }, { x: 0.75, y: -0.25, z: 0.9 },
-  ]);
-  // on every car: one pair per row of the mesh that has a centre value
-  for (const slug of cars) {
-    const u2 = json(`setups-data/${slug}.json`).body.underside;
-    assert.equal(undersidePoints(u2).length, 2 * u2.profile.filter(r => r[2] !== null).length, slug);
-  }
+test('drive round 112: floorCorners, the four corners of the floor\'s rectangle: rear left, rear right, front left, front right, on the plane', () => {
+  const got = floorCorners({ y0: -0.4, slope: 0.01, zRear: -2, zFront: 1.5, halfWidth: 0.8 });
+  const want = [{ x: -0.8, y: -0.42, z: -2 }, { x: 0.8, y: -0.42, z: -2 }, { x: -0.8, y: -0.385, z: 1.5 }, { x: 0.8, y: -0.385, z: 1.5 }];
+  assert.equal(got.length, 4);
+  got.forEach((p, i) => {
+    assert.deepEqual(Object.keys(p).sort(), ['x', 'y', 'z'], `${i}`);
+    assert.deepEqual([p.x, p.z], [want[i].x, want[i].z], `${i}`);
+    assert.ok(Math.abs(p.y - want[i].y) < 1e-12, `${i}: y ${p.y}, not ${want[i].y}`);
+  });
 });
 
 /** A car's scene as the page builds it at rest (useGame, compute), on its default setup for `surface`. */
@@ -1042,9 +1040,9 @@ function sceneAtRest(slug, surface = 'Tarmac') {
     const axle = new Axle(game, w), tyre = comp[w].tyre;
     const stiffness = tyre.stiffnessDeflated + (tyre.stiffnessPerPsi || 0) * (v[`Wheels.${cap(w)}.TyrePressure`] ?? tyre.pressureIdeal ?? 25);
     const loadedRadius = tyre.radius - (axle.load + axle.unsprungMass * 9.81) / stiffness;
-    axles[w] = { axle, m: axle.measure(given(v, w), loadedRadius), tyre, disc: null, loadedRadius };
+    axles[w] = { axle, m: axle.measure(given(v, w), loadedRadius), tyre, disc: null, loadedRadius, stiffness };
   }
-  return { car: game, axles };
+  return { car: game, axles, data, values: v };
 }
 
 /** The floor's segments: what the scene draws that it does not draw without a floor. */
@@ -1123,4 +1121,67 @@ test('drive round 111: the ride heights of seven cars on their default setups, f
     assert.deepEqual(['front', 'rear'].map(w => labels.filter(l => l.axle === w).map(l => l.text)),
       [[texts[0], texts[0]], [texts[1], texts[1]]], slug);
   }
+});
+
+// Drive round 112: in press and lift the body stops on the drawn floor's rectangle (floorCorners, through page.js
+// floorPoints), so neither the floor nor the ride heights go through the ground.
+
+/** page.js's own floorPoints, run from its source with the car as useGame leaves it (S.game.floor, S.game.baseY). */
+const pageSource = readFileSync('js/setups/page.js', 'utf8');
+function pageFloorPoints(S, L) {
+  const at = pageSource.indexOf('\nfunction floorPoints(');
+  assert.ok(at > 0, 'page.js has floorPoints');
+  const fn = pageSource.slice(at, pageSource.indexOf('\n}\n', at) + 2);
+  return new Function('S', 'floorCorners', `${fn}\nreturn floorPoints;`)(S, floorCorners)(L);
+}
+
+/** The body simulation of a car on its Tarmac default as page.js buildSim builds it (not welded, its tyres, its floor). */
+function pageSim(slug) {
+  const scene = sceneAtRest(slug), { car, axles, data, values: v } = scene, sims = {}, tyres = {};
+  for (const w of ['front', 'rear']) {
+    const A = cap(w);
+    sims[w] = new AxleSim(axles[w].axle, { ring: v[`Suspensions.${A}.AdjusterRing`], k: v[`Suspensions.${A}.SpringStiffness`], toe: v[`Wheels.${A}.Toe`] ?? 0,
+      slowBump: v[`Dampers.${A}.SlowBump`], slowRebound: v[`Dampers.${A}.SlowRebound`], fastBump: v[`Dampers.${A}.FastBump`], fastRebound: v[`Dampers.${A}.FastRebound`],
+      arb: v[`Axles.${A}.ARBStiffness`] ?? car.arb?.[w] ?? 0 }, axles[w].m.travel);
+    tyres[w] = { stiffness: axles[w].stiffness, damping: axles[w].tyre.damping || 450 };
+  }
+  const L = layout(scene);
+  const floor = pageFloorPoints({ game: car, data }, L);
+  return { scene, L, sim: new BodySim(car, sims, { zf: L.zf, zr: L.zr }, { welded: false, tyres, floor }) };
+}
+
+/**
+ * A car pressed down on its centre line at z with the hand's largest force (grabMax), held 2 s in the page's small
+ * steps: the floor's height above the ground at each axle, the lower of the two sides (what the ride-height labels show:
+ * the floor's height at rest, plus how far the body moved there since its rest). -> { front, rear } (m)
+ */
+function pressedFloor(slug, where) {
+  const { scene, L, sim } = pageSim(slug);
+  const z = { rear: L.zr, front: L.zf, middle: (L.zr + L.zf) / 2 }[where];
+  sim.grab(0, z);
+  sim.pull(-1); // far enough that the hand pushes with its cap all the way down
+  for (let i = 0; i < 40; i++) sim.advance(0.05);
+  assert.ok(Math.abs(sim.grabForce() + sim.grabMax) < 1e-6 * sim.grabMax, `${slug} ${where}: the hand at its largest force`);
+  const r = sim.restPose, moved = (x, zz) => sim.bodyAt(x, zz) - (r.y + r.p * zz + r.r * x);
+  const out = {};
+  for (const [w, zz] of [['front', L.zf], ['rear', L.zr]]) {
+    const half = scene.car.track[w] / 2;
+    out[w] = scene.axles[w].m.rideHeight + Math.min(moved(half, zz), moved(-half, zz));
+  }
+  return out;
+}
+
+const PRESSES = ['rear', 'front', 'middle'];
+
+test('drive round 112: on every car pressed fully down at the rear axle, the front axle or between them, the floor stays at the ground: no lower than −10 mm at either axle', () => {
+  const under = [];
+  for (const slug of cars) {
+    for (const where of PRESSES) {
+      const h = pressedFloor(slug, where);
+      for (const w of ['front', 'rear']) {
+        if (!(h[w] >= -0.010)) under.push(`${slug} pressed at the ${where === 'middle' ? 'middle' : `${where} axle`}: the floor at the ${w} axle ${(h[w] * 1000).toFixed(1)} mm`);
+      }
+    }
+  }
+  assert.deepEqual(under, []);
 });
