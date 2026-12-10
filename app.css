@@ -763,6 +763,17 @@ body.vresizing,body.vresizing *{cursor:ns-resize !important;user-select:none}
    would size it by the row, which is as wide as the drawing, the strip and the details together, so it grew to the row
    and pushed the strip and the details out of the box */
 .readout.panel .readsvg{display:block;flex:none;align-self:flex-start;width:360px;height:120px}
+/* round 100: the weight trail's checkboxes stand a few px over the drawing, in the box's top padding (page.js
+   TRAIL_LIFT): shown there, not cut at the drawing's top edge. Nothing else of the drawing reaches out of it */
+.readout.panel .readsvg{overflow:visible}
+/* round 100: the drawing in a box of its own, the row's first item in the drawing's place, as big as the drawing (it
+   alone is in its flow); over the drawing, placed against that box and stacked in their order (no z-index): the weight
+   trail's canvas at the car's body (page.js sets its place and size from PANEL), then the layer with the car's cross at
+   rest, dashed lines and dot, of the drawing's size (it is a .readsvg too). Neither takes the pointer (the box lets it
+   through to the 3D view) */
+.readout.panel .readmain{position:relative;flex:none;align-self:flex-start}
+.readout.panel .rtrail{position:absolute;pointer-events:none}
+.readout.panel .readtop{position:absolute;left:0;top:0}
 .readout.panel .readdetails{flex:none;align-self:flex-start;margin-left:10px;margin-right:9px}
 /* fix 2: the strip at the box's right border when the details are closed (the box's right padding taken off while the
    drawing's row is in it, and given back to the warning over it); open, the details keep the box's padding (9 px) as
@@ -806,8 +817,17 @@ body.vresizing,body.vresizing *{cursor:ns-resize !important;user-select:none}
 .readsvg .rglass,.readsvg .rcross{fill:none;stroke:var(--muted);stroke-width:1}
 .readsvg .rdash{stroke:var(--fg-strong);stroke-width:1;stroke-dasharray:2 2;opacity:.7}
 .readsvg .rdot{fill:var(--fg-strong)}
-/* a drive that does not fit the selected setup: the drawing greyed, as the table's values are */
+/* a drive that does not fit the selected setup: the drawing greyed, as the table's values are (round 100: the layer over
+   it, a .readsvg too, the checkboxes inside it, and the weight trail's canvas with it) */
 .readout.offsetup .readsvg{opacity:.55;filter:grayscale(1)}
+.readout.offsetup .rtrail{opacity:.55;filter:grayscale(1)}
+/* round 100: the weight trail's two checkboxes (page.js readoutParts), in a foreignObject of the drawing in the room over
+   the car (16 px high, the car's width), in the look of the charts' Whole drive (.ggbar), a little smaller, centred.
+   They are the only parts of the drawing that take the pointer (the box lets it through to the 3D view) */
+.readsvg .readchecks{display:flex;justify-content:center;align-items:center;gap:10px;height:100%;font-size:11px;line-height:16px;
+  color:var(--muted-text);white-space:nowrap}
+.readsvg .readchecks label{display:flex;align-items:center;gap:4px;cursor:pointer;pointer-events:auto}
+.readsvg .readchecks input{width:11px;height:11px;margin:0}
 
 /* the replay of a recorded drive: a row under the 3D view, in its panel (it floats and pins with it) */
 .viewstage{position:relative}

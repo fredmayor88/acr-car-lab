@@ -3812,8 +3812,9 @@ test('drive round 84 follow-up 1: in a replay the weight bar gets the share aver
   const r = body('renderReadout');
   assert.match(r, /^function renderReadout\(snap, arb, share\) \{/m);
   assert.ok(r.includes('lastReadout = [snap, arb, share];'), 'kept for the redraw in the other unit, and open or collapsed');
-  // the window is the one constant, used in this one place
-  assert.equal(src.replace(/\/\/[^\n]*/g, '').split('WEIGHT_WINDOW_S').length - 1, 2, 'imported and used once (comments aside)');
+  // the window is the one constant, used in this one place; round 100: and by the weight trail, whose points are the dot's
+  assert.equal(src.replace(/\/\/[^\n]*/g, '').split('WEIGHT_WINDOW_S').length - 1, 3, 'imported, and used here and by the weight trail (comments aside)');
+  assert.ok(body('trailState').includes('weightPoints(R.cols, WEIGHT_WINDOW_S)'), 'the weight trail: the same window');
   assert.doesNotMatch(src, /frontShareAround\([^)]*\b0\.\d/, 'no window written out');
 });
 
@@ -4376,4 +4377,30 @@ test('drive round 99: the chart\'s bars and the main panel\'s share one rule for
   assert.match(body('suspState'), /bars = WHEELS\.map\(\(\[w\]\) => standingBar\(w\)\)/);
   // the line now: travelBar of the bar's own stops and rest, as the panel's updatePanel
   assert.match(body('drawSusp'), /travelBar\(stops, rest, st\.now\[k\], rest\)\.now/);
+});
+
+// ------------------------------------------------------------------ round 100: the weight trail on the Stratos panel
+
+test('drive round 100: drawMoment marks the weight trail\'s pieces before the panel draws them; the state is per drive; the double-click on the car is caught before the 3D view', () => {
+  const d = body('drawMoment');
+  assert.ok(d.includes('  trailMoment(R);\n  drawReadout(snap, arb, frontShareAround(...weight), leftShareAround(...weight));\n'), 'marked, then drawn');
+  assert.equal([...src.matchAll(/\btrailMoment\(/g)].length, 2, 'defined, and called by drawMoment only');
+  // marked as the G chart's: ggSpan from the last moment's time, a piece marked once; only while Trail is ticked
+  const m = body('trailMoment');
+  assert.match(m, /if \(!trailOn\(\)\) return;\n {2}const st = trailState\(R\);\n {2}if \(!TRAIL_SHOW\.trail\) return;/);
+  assert.match(m, /ggSpan\(st\.time \?\? R\.time, R\.time, R\.cols\.t\[0\], st\.pts\.step, st\.seen\.length\);\n {2}for \(let p = first; p <= last; p\+\+\) if \(!st\.seen\[p\]\) markTrail\(st, p\);/);
+  assert.match(src, /\nconst trailOn = \(\) => \(TRAIL_SHOW\.trail \|\| TRAIL_SHOW\.whole\) && Boolean\(S\.replay\) && newPanel\(\);\n/);
+  // the keys, off at first
+  for (const k of ["TRAIL_KEY = 'acr-car-lab-weighttrail'", "TRAIL_WHOLE_KEY = 'acr-car-lab-weightwhole'"]) assert.ok(src.includes(`const ${k};`), k);
+  assert.match(src, /const TRAIL_SHOW = \{ trail: localStorage\.getItem\(TRAIL_KEY\) === 'shown', whole: localStorage\.getItem\(TRAIL_WHOLE_KEY\) === 'shown' \};/);
+  // the state: in RP, dropped by a new drive and by Close, kept by a replay built again for another setup
+  assert.match(src, /\bweight: null, mapRadius:/);
+  for (const f of ['useReplay', 'closeReplay']) assert.match(body(f), /\n {2}RP\.weight = null;/, f);
+  assert.ok(!body('rebuildReplay').includes('RP.weight'));
+  // the double-click: on the stage, in the capture phase, as the map's
+  assert.match(body('layout'), /\$\('\.viewstage'\)\.addEventListener\('dblclick', trailDoubleClick, \{ capture: true \}\);/);
+  // the points: the G chart's dot size, the dot's own mapping and hold
+  assert.match(body('trailXY'), /dotInCar\(carAt\.x\(f\), carAt\.y\(l\)\)/);
+  assert.match(body('drawPanel'), /\n {2}const at = carAt;\n/);
+  assert.ok(!/average/i.test(shown(body('readoutHelpLines'))), 'no visible text says average');
 });

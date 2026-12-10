@@ -26,7 +26,7 @@ import { connectFailure, createCompanion, permissionState, refusalText, saveChan
 import * as store from './store.js';
 import { RECORD_BYTES, columns, driveLine, drives, noDriveText, otherCarLine, dragSpan, followSpan, gAt, gearText, ggClamp, ggPoints, ggScale, ggSpan, ground, join, mapAround, mapPick, marks, keyForReplay, typingIn, mapPan, mapReach, mapZoom, panSpan, playKey,
   playStep, driveLengthM, distanceText, sidewaysScore, slideAt, slidePoints, slideBlock, slideRing, slideScale, slides, speedStep, travel, wheelStates, wheelTurns, zoomSpan,
-  ggPieceStarts, pileOffsets, travelDotUnit, travelDots, travelTimes } from './telemetry.js';
+  ggPieceStarts, pileOffsets, travelDotUnit, travelDots, travelTimes, weightPoints } from './telemetry.js';
 import { DRIVE_FILE_EXT, DriveFileError, decodeDrive, driveFileName, encodeDrive, readDriveSetup } from './drivefile.js';
 import { acceptedValues, driveSetupChoice, driveSetupOwn } from './drivesetup.js';
 import { decodeShare, encodeShare } from './sharelink.js';
@@ -1278,6 +1278,9 @@ function readoutHelpLines(mode, panel = false) {
         tr('Braking moves it to the front, accelerating to the rear.'), tr('A left turn moves it to the right, a right turn to the left.'),
         tr('In a replay the weight is smoothed: it is the share over the half second around the moment shown, so that bumps do not make it jump.'),
         tr("The wheels' movement is not smoothed: the bars and the mm numbers show the exact moment.")),
+      // round 100: the two checkboxes over the car and the double-click on it
+      sentences(tr('Trail: while the drive plays, the weight dot leaves a dot at each place it has been.'),
+        tr("Whole drive: the dot's places over the whole drive, faint."), tr('Double-click the car to clear the trail.')),
       { head: tr('Details panel') },
       spring,
       tr('Stiffness: how stiff the suspension is at the wheel at this moment, with the spring, the levers and a stop when the wheel is on it.'),
@@ -1523,6 +1526,7 @@ let panelLook = null; // what panelWords worked out, once
  * Round 98: the graphical panel's words, once: the table's (readoutWords) without its Suspension column, whose head is
  * the collapsed bar's word now (folded); the labels of the main panel's drawings: the car's, and each weight bar's tip.
  * Fix 1: the Stiffness column after Spring, as wide as its head or its longest value and 2ch of gap, as the table's are.
+ * Round 100: the car's label while a drive is loaded, and the two checkboxes' words.
  */
 function panelWords() {
   if (panelLook) return panelLook;
@@ -1532,6 +1536,9 @@ function panelWords() {
     ...table, heads: [table.heads[1], stiffness, ...table.heads.slice(2)], folded: table.heads[0],
     widths: [names, spring, `${Math.max(charUnits(stiffness), charUnits(STIFFNESS_WIDEST)) + 2}ch`, ...rest],
     car: tr("Weight: the dot in the car shows where the car's weight is."),
+    // round 100: the car's words while a drive is loaded, when a double-click on it clears the weight trail
+    carDrive: sentences(tr("Weight: the dot in the car shows where the car's weight is."), tr('Double-click to clear.')),
+    trail: tr('Trail'), trailTip: tr('The weight dot leaves a dot at each place it has been.'), whole: tr('Whole drive'),
     longTip: sentences(tr("Share of the car's weight on the rear tyres and on the front tyres."), atRest),
     latTip: sentences(tr("Share of the car's weight on the left tyres and on the right tyres."), atRest),
   };
@@ -1552,6 +1559,9 @@ function panelWords() {
  */
 const PANEL = { W: 360, H: 120, top: 0, left: 24, num: 47, barW: 18, barH: 48, gap: 8, rearX: 75, frontX: 291,
   carX: 105, carY: 20, carW: 150, carH: 64, carR: 12, latX: 267, latW: 8, longY: 110, longH: 8, dotR: 4 };
+/** Round 100 (drawPanel's, round 98): where the weight's shares put the dot in the drawing, before dotInCar holds it inside
+ *  the car's outline: all front, the nose; all left, the top. The one rule of the dot and of the weight trail's points. */
+const carAt = { x: f => PANEL.carX + f * PANEL.carW, y: l => PANEL.carY + (1 - l) * PANEL.carH };
 const SVG_NS = 'http://www.w3.org/2000/svg';
 /** Round 98: h for the elements of an svg. */
 const sv = (tag, attrs = {}, ...kids) => {
@@ -1573,15 +1583,33 @@ let readoutKept = null; // the graphical panel's lasting parts (readoutParts)
  * three side by side, each a cell of the row of its own (app.css), the button a strip over the row's whole height
  * between the two panels, so nothing of either panel lies over it. layout: the warning the box was last given with them
  * (null: they are not in the box); cells: the details' table, made the first time it is drawn (detailCells).
+ * Round 100: and the weight trail's parts. The drawing stands in a box of its own (main, app.css .readmain), as big as
+ * the drawing, with two layers placed over it against that box, so they can neither move apart from it nor make it
+ * bigger: the trail's canvas over the car's body (trail, at the body's place and size in px), then a second svg of the
+ * drawing's size (top) that holds the car's cross at rest, its dashed lines and its dot (drawPanel), so they lie over
+ * the trail's points. Layers are stacked by the page in their order (a canvas inside the svg, in a foreignObject between
+ * the body and the cross, was painted over the cross: a browser draws a canvas on a layer of its own). And the two
+ * checkboxes in the room over the car between the two pairs of bars (checks, a foreignObject last in the drawing). The
+ * canvas and the checkboxes hidden until drawTrail and renderPanel show them.
  */
 function readoutParts() {
   if (readoutKept) return readoutKept;
-  const svg = sv('svg', { class: 'readsvg', width: PANEL.W, height: PANEL.H, viewBox: `0 0 ${PANEL.W} ${PANEL.H}` });
+  const P = PANEL, look = panelWords();
+  const svg = sv('svg', { class: 'readsvg', width: P.W, height: P.H, viewBox: `0 0 ${P.W} ${P.H}` });
   const more = h('button', { type: 'button', class: 'readmore', id: 'readout-more', 'aria-expanded': 'false', 'aria-controls': 'readout-details',
     onclick: () => setReadoutDetails(!readoutDetails) });
   const details = h('div', { class: 'readdetails', id: 'readout-details', hidden: true });
-  const row = h('div', { class: 'readpanel' }, svg, more, details);
-  return readoutKept = { row, svg, more, details, shape: null, profiles: {}, layout: null, cells: null };
+  const trail = h('canvas', { class: 'rtrail', hidden: true, style: `left:${P.carX}px;top:${P.carY}px;width:${P.carW}px;height:${P.carH}px` });
+  const top = sv('svg', { class: 'readsvg readtop', width: P.W, height: P.H, viewBox: `0 0 ${P.W} ${P.H}`, 'aria-hidden': 'true' });
+  const main = h('div', { class: 'readmain' }, svg, trail, top);
+  const row = h('div', { class: 'readpanel' }, main, more, details);
+  const check = (id, key, label, title) => h('label', { title },
+    h('input', { type: 'checkbox', id, checked: TRAIL_SHOW[key], onchange: e => setTrailShow(key, e.target.checked) }), label);
+  // the checkboxes' room, as wide as the car: as high as from the top of the drawing to the top of the car's wheels, lifted
+  // TRAIL_LIFT px into the box's top padding (app.css lets the drawing show it), so a gap stays over the wheels
+  const checks = sv('foreignObject', { x: P.carX, y: -TRAIL_LIFT, width: P.carW, height: P.carY - 4, display: 'none' },
+    h('div', { class: 'readchecks' }, check('weighttrail', 'trail', look.trail, look.trailTip), check('weightwhole', 'whole', look.whole)));
+  return readoutKept = { row, main, svg, trail, top, more, details, checks, shape: null, profiles: {}, layout: null, cells: null };
 }
 
 /**
@@ -1612,7 +1640,9 @@ function axleKey(w) {
  * (springWidth, on the scale of the stiffest spring in the four bars); then the rest mark and the line of now over the
  * whole width. Then the numbers, the two weight bars with their marks at rest, and the car with the cross where the dot
  * rests. -> what updatePanel moves: { key, axles, bars: { 'front 1': { w, stops, rest, y, now, num }, ... }, at, dot,
- * down, across, longNow, latNow, num }
+ * down, across, longNow, latNow, num }; round 100: and car, carTitle, body: the car's group, its title and its body. The
+ * cross, the dashed lines and the dot are drawn into the layer over the weight trail's canvas (readoutParts' top); the
+ * checkboxes last in the drawing
  */
 function drawPanel(parts, look, restTyre) {
   const key = `${axleKey('front')} ${axleKey('rear')}`;
@@ -1664,7 +1694,7 @@ function drawPanel(parts, look, restTyre) {
   }
   // the weight: the shares at rest (the tyres' loads standing on the setup), the cross and the marks there
   const restCorners = WHEELS.map(([w, side]) => ({ w, side, tyre: restTyre(w) }));
-  const at = { x: f => P.carX + f * P.carW, y: l => P.carY + (1 - l) * P.carH }; // all front: the nose; all left: the top
+  const at = carAt;
   const fx = at.x(frontShare(restCorners)), ly = at.y(leftShare(restCorners));
   const longNow = sv('rect', { class: 'rnow', y: P.longY, width: 2, height: P.longH });
   const latNow = sv('rect', { class: 'rnow', x: P.latX, width: P.latW, height: 2 });
@@ -1674,6 +1704,15 @@ function drawPanel(parts, look, restTyre) {
     left: text(P.latX + P.latW / 2, P.carY - 8, 'middle'), right: text(P.latX + P.latW / 2, P.carY + P.carH + 8, 'middle') };
   const wheel = (x, top) => sv('rect', { class: 'rwheel', x, y: (top ? P.carY : P.carY + P.carH) - 4, width: 24, height: 8, rx: 2 });
   const glass = P.carX + 0.66 * P.carW;
+  // round 100: the car's label and title, which renderPanel gives the double-click while a drive is loaded
+  const carTitle = sv('title', {}, look.car), body = sv('rect', { class: 'rbody', x: P.carX, y: P.carY, width: P.carW, height: P.carH, rx: P.carR });
+  const car = sv('g', { role: 'img', 'aria-label': look.car }, carTitle,
+    wheel(P.carX + 18, true), wheel(P.carX + P.carW - 42, true), wheel(P.carX + 18, false), wheel(P.carX + P.carW - 42, false),
+    body, sv('path', { class: 'rglass', d: `M${fix1(glass)},${P.carY + 8}Q${fix1(glass + 9)},${P.carY + P.carH / 2} ${fix1(glass)},${P.carY + P.carH - 8}` }));
+  // round 100: the cross at rest, the dashed lines and the dot in the layer over the weight trail's canvas (readoutParts)
+  parts.top.replaceChildren(
+    sv('path', { class: 'rcross', d: `M${fix1(fx - 5)},${fix1(ly)}H${fix1(fx + 5)}M${fix1(fx)},${fix1(ly - 5)}V${fix1(ly + 5)}` }),
+    down, across, dot);
   parts.svg.replaceChildren(...groups, ...nums,
     sv('g', { role: 'img', 'aria-label': look.longTip }, sv('title', {}, look.longTip),
       sv('rect', { class: 'rtrack', x: P.carX, y: P.longY, width: P.carW, height: P.longH, rx: 2 }),
@@ -1682,14 +1721,10 @@ function drawPanel(parts, look, restTyre) {
       sv('rect', { class: 'rtrack', x: P.latX, y: P.carY, width: P.latW, height: P.carH, rx: 2 }),
       sv('rect', { class: 'wrest', x: P.latX, y: fix1(ly - 0.5), width: P.latW, height: 1 }), latNow),
     num.rear, num.front, num.left, num.right,
-    // the car last, so its dot and dashed lines lie over the weight bars: wheels, body, windscreen, the cross at rest
-    sv('g', { role: 'img', 'aria-label': look.car }, sv('title', {}, look.car),
-      wheel(P.carX + 18, true), wheel(P.carX + P.carW - 42, true), wheel(P.carX + 18, false), wheel(P.carX + P.carW - 42, false),
-      sv('rect', { class: 'rbody', x: P.carX, y: P.carY, width: P.carW, height: P.carH, rx: P.carR }),
-      sv('path', { class: 'rglass', d: `M${fix1(glass)},${P.carY + 8}Q${fix1(glass + 9)},${P.carY + P.carH / 2} ${fix1(glass)},${P.carY + P.carH - 8}` }),
-      sv('path', { class: 'rcross', d: `M${fix1(fx - 5)},${fix1(ly)}H${fix1(fx + 5)}M${fix1(fx)},${fix1(ly - 5)}V${fix1(ly + 5)}` }),
-      down, across, dot));
-  return parts.shape = { key, axles: S.axles, bars, at, dot, down, across, longNow, latNow, num };
+    // the car last: wheels, body, windscreen (round 100: its cross at rest, dashed lines and dot in the layer over the
+    // drawing and the trail, so over the weight bars too); then the two checkboxes, in the room over it
+    car, parts.checks);
+  return parts.shape = { key, axles: S.axles, bars, at, dot, down, across, longNow, latNow, num, car, carTitle, body };
 }
 
 /**
@@ -1820,6 +1855,13 @@ function renderPanel(snap, arb, front, left) {
   }
   const shape = drawPanel(parts, look, restTyre);
   updatePanel(shape, snap, front, left);
+  // round 100: while a drive is loaded the car's words tell its double-click and the two checkboxes show over it; the
+  // weight trail on the car (drawTrail)
+  const carText = S.replay ? look.carDrive : look.car;
+  put(shape.car, 'aria-label', carText);
+  putText(shape.carTitle, carText);
+  put(parts.checks, 'display', S.replay ? 'inline' : 'none');
+  drawTrail(parts);
   if (!readoutDetails) return; // closed: the details panel is neither worked out nor written
   // forces in kN, or as the mass that weighs as much (kg); `kn` shows the size only
   const inKN = $('#units')?.checked;
@@ -1840,6 +1882,147 @@ function renderPanel(snap, arb, front, left) {
     putText(r.stop, stop || '—');
   }
   putText(cells.arb, tr('Anti-roll bars: front {0}, rear {1}', kn(arb.front), kn(arb.rear)));
+}
+
+// ------------------------------------------------------------------ round 100: the weight trail on the panel's car
+//
+// While a drive is loaded on a car of newPanel, the weight dot can leave a point at each of ggPoints' pieces (0.05 s) in
+// the car of the main panel: where the dot stands at that piece, by its own rule (weightPoints, carAt, dotInCar). Built
+// like the G chart: the whole drive faint (Whole drive), the pieces the playback has passed since the trail was cleared or
+// switched on bright (Trail), the same marking of pieces (ggSpan), each layer on an offscreen canvas drawn again only when
+// its content, the size or the theme changes, so a frame draws two images onto the panel's canvas (readoutParts' trail,
+// under the dot). Both checkboxes are off at first; while both are, nothing of it is worked out, marked or drawn.
+
+// localStorage: 'shown' = the checkbox ticked; anything else (nothing at first) = off
+const TRAIL_KEY = 'acr-car-lab-weighttrail';
+const TRAIL_WHOLE_KEY = 'acr-car-lab-weightwhole';
+// how far the checkboxes' row stands over the drawing's top (px): into the box's top padding (app.css .readout, 6 px),
+// 2 px clear of its border, so the row ends 4 px over the car's wheels
+const TRAIL_LIFT = 4;
+/** Round 100: the two checkboxes over the car, as kept: Trail (the bright points, and the marking) and Whole drive (the
+ *  faint points). Set by setTrailShow. */
+const TRAIL_SHOW = { trail: localStorage.getItem(TRAIL_KEY) === 'shown', whole: localStorage.getItem(TRAIL_WHOLE_KEY) === 'shown' };
+
+/** Round 100: a checkbox over the car ticked or not: kept, and the moment drawn again. Trail ticked: an empty trail from
+ *  this moment (nothing was marked while it was off). */
+function setTrailShow(key, on) {
+  TRAIL_SHOW[key] = on;
+  localStorage.setItem(key === 'trail' ? TRAIL_KEY : TRAIL_WHOLE_KEY, on ? 'shown' : 'hidden');
+  const st = RP.weight;
+  if (key === 'trail' && on && st) {
+    st.seen.fill(0);
+    st.time = null;
+    st.stale = true;
+  }
+  RP.dirty = true; // the next frame draws the moment again, also while paused
+}
+
+/** Round 100: whether the weight trail is worked on: a drive loaded on a car of newPanel, and a checkbox over the car ticked. */
+const trailOn = () => (TRAIL_SHOW.trail || TRAIL_SHOW.whole) && Boolean(S.replay) && newPanel();
+
+/** Round 100: the trail's state for the drive loaded: the dot's place at each piece (weightPoints, worked out once, when a
+ *  checkbox is first ticked), the marks, the offscreen canvases. Made again for another drive (useReplay and closeReplay
+ *  drop it); a change of setup keeps it, as the places come from the recorded loads only. */
+function trailState(R) {
+  if (RP.weight?.cols === R.cols) return RP.weight;
+  const pts = weightPoints(R.cols, WEIGHT_WINDOW_S);
+  return RP.weight = { cols: R.cols, pts, seen: new Uint8Array(pts.front.length), time: null, off: null, cloud: null, stale: true, cloudStale: true };
+}
+
+/** Round 100: where piece p's point is drawn on the trail's canvas, in px from the car's top left corner: the dot's place
+ *  for the piece's shares, held inside the car's outline as the dot is. A share that is not a number: null, no point. */
+function trailXY(pts, p) {
+  const f = pts.front[p], l = pts.left[p];
+  if (!Number.isFinite(f) || !Number.isFinite(l)) return null;
+  const [x, y] = dotInCar(carAt.x(f), carAt.y(l));
+  return [x - PANEL.carX, y - PANEL.carY];
+}
+
+/** Round 100: the pieces the time passed since the last moment, marked as the G chart's are (drawMoment, before the panel
+ *  is drawn), only while Trail is ticked: nothing is marked while it is off. */
+function trailMoment(R) {
+  if (!trailOn()) return;
+  const st = trailState(R);
+  if (!TRAIL_SHOW.trail) return;
+  const [first, last] = ggSpan(st.time ?? R.time, R.time, R.cols.t[0], st.pts.step, st.seen.length);
+  for (let p = first; p <= last; p++) if (!st.seen[p]) markTrail(st, p);
+  st.time = R.time;
+}
+
+/** Round 100: piece p is shown from now on: marked, and its point added to the bright layer when that is current. */
+function markTrail(st, p) {
+  st.seen[p] = 1;
+  if (st.stale || !st.off) { st.stale = true; return; }
+  const at = trailXY(st.pts, p);
+  if (!at) return;
+  const ctx = st.off.getContext('2d');
+  ctx.beginPath();
+  ctx.arc(at[0], at[1], GG_DOT, 0, 2 * Math.PI);
+  ctx.fill();
+}
+
+/** Round 100: double-click on the car: the trail is cleared (the whole drive's faint points and the dot stay). */
+function clearTrail() {
+  if (!RP.weight) return;
+  RP.weight.seen.fill(0);
+  RP.weight.stale = true;
+  if (readoutKept) drawTrail(readoutKept);
+}
+
+/**
+ * Round 100: the trail on the panel's car, at the moment last drawn (renderPanel), shown only while it is worked on
+ * (trailOn) and made (trailState). Each ticked layer drawn again when stale (a clear, Trail ticked, the theme) or of
+ * another size (the screen's pixel ratio), then one image of each ticked layer onto the canvas, of the car's size in px:
+ * nothing else is worked out.
+ */
+function drawTrail(parts) {
+  const st = RP.weight, on = trailOn() && Boolean(st) && st.cols === S.replay.cols;
+  if (parts.trail.hidden !== !on) parts.trail.hidden = !on;
+  if (!on) return;
+  const c = parts.trail, dpr = window.devicePixelRatio || 1, W = Math.round(PANEL.carW * dpr), H = Math.round(PANEL.carH * dpr);
+  if (c.width !== W || c.height !== H) {
+    c.width = W; c.height = H;
+  }
+  // a layer: its offscreen canvas of the canvas's size, cleared, each piece's point that `each` takes, in CSS px
+  const sized = k => st[k] && st[k].width === W && st[k].height === H;
+  const layer = (k, colour, alpha, each) => {
+    const cv = sized(k) ? st[k] : (st[k] = Object.assign(document.createElement('canvas'), { width: W, height: H }));
+    const x = cv.getContext('2d');
+    x.setTransform(1, 0, 0, 1, 0, 0);
+    x.clearRect(0, 0, W, H);
+    x.setTransform(dpr, 0, 0, dpr, 0, 0);
+    x.fillStyle = colour;
+    x.globalAlpha = alpha;
+    for (let p = 0; p < st.seen.length; p++) {
+      const at = each(p) ? trailXY(st.pts, p) : null;
+      if (!at) continue;
+      x.beginPath();
+      x.arc(at[0], at[1], GG_DOT, 0, 2 * Math.PI);
+      x.fill();
+    }
+  };
+  // the G chart's colours: the whole drive faint, the trail bright
+  const col = name => getComputedStyle(c).getPropertyValue(name).trim();
+  if (TRAIL_SHOW.whole && (st.cloudStale || !sized('cloud'))) { layer('cloud', col('--muted-text'), 0.2, () => true); st.cloudStale = false; }
+  if (TRAIL_SHOW.trail && (st.stale || !sized('off'))) { layer('off', col('--fg-strong'), 0.7, p => st.seen[p]); st.stale = false; }
+  const ctx = c.getContext('2d');
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  if (TRAIL_SHOW.whole) ctx.drawImage(st.cloud, 0, 0);
+  if (TRAIL_SHOW.trail) ctx.drawImage(st.off, 0, 0);
+}
+
+/** Round 100: a double-click on the main panel's car while a drive is loaded clears the trail, and the 3D view under the
+ *  panel (which lets the pointer through to it) does not see it. Caught on the stage before the view, as the map's is,
+ *  only with the panel in the box and nothing between the pointer and the view (the event's target). */
+function trailDoubleClick(e) {
+  const parts = readoutKept;
+  if (!S.replay || !newPanel() || !parts?.shape || parts.layout === null || e.target?.id !== 'view') return;
+  const r = parts.shape.body.getBoundingClientRect();
+  if (!r.width || e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return;
+  clearTrail();
+  e.preventDefault();
+  e.stopPropagation();
 }
 
 /**
@@ -2156,9 +2339,10 @@ const RL = { state: 'closed', drives: [], stretches: [], keepSeconds: undefined,
 // followed: the time the span was last made to follow; peaks: the run's largest compression per
 // record and per block of records, for the trace; map: the map's line around the moment drawn (mapAround);
 // gg: the g-g chart's state for the run (ggState); slide: the sideways chart's (slideState); susp: round 99, the
-// suspension chart's (suspState), for the replay built last.
+// suspension chart's (suspState), for the replay built last; weight: round 100, the weight trail's (trailState), for the
+// drive loaded.
 const RP = { on: false, frame: 0, last: 0, dirty: false, built: '', pending: '', changedAt: 0, corners: null,
-  forces: new Map(), forcesKey: '', trace: null, failed: null, help: false, zoom: null, followed: null, peaks: null, tlDrag: null, mapPan: { x: 0, y: 0 }, mapDrag: null, map: null, mapPointer: null, mapSnap: null, gg: null, slide: null, susp: null, mapRadius: storedMapRadius() };
+  forces: new Map(), forcesKey: '', trace: null, failed: null, help: false, zoom: null, followed: null, peaks: null, tlDrag: null, mapPan: { x: 0, y: 0 }, mapDrag: null, map: null, mapPointer: null, mapSnap: null, gg: null, slide: null, susp: null, weight: null, mapRadius: storedMapRadius() };
 // Counts loads, restores and Close: one that finishes after a newer one started applies nothing.
 let replayRun = 0;
 // The same for opening the list.
@@ -2362,6 +2546,7 @@ function useReplay({ cols, drive, setup = null }, { choose = false } = {}) {
   RP.gg = null;
   RP.slide = null;
   RP.susp = null;
+  RP.weight = null; // round 100: another drive, another trail
   fillSlideList(cols); // the list of the slides, once per drive
   RP.zoom = null;
   RP.failed = null;
@@ -2432,6 +2617,7 @@ function closeReplay() {
   RP.gg = null;
   RP.slide = null;
   RP.susp = null;
+  RP.weight = null; // round 100
   RP.zoom = null;
   RP.failed = null;
   RP.help = false;
@@ -3366,6 +3552,8 @@ function drawMoment() {
   // the weight bar: the share averaged over WEIGHT_WINDOW_S around the record drawn, from the recorded loads (the Tyre
   // column keeps the moment's own); round 98: and the left tyres' share, for the graphical panel's
   const weight = [R.cols.t, R.cols.wheelLoad, mo.index, WEIGHT_WINDOW_S];
+  // round 100: the weight trail's pieces the time passed, marked as the G chart's are, before the panel draws them
+  trailMoment(R);
   drawReadout(snap, arb, frontShareAround(...weight), leftShareAround(...weight));
   // gear, speed, revs and the g of the record drawn (the slide angle is drawn by the view, at the arrow); the text is set only when it changed
   const dash = [['gear', gearText(R.cols.gear[mo.index])], ['speed', `${Math.round(R.cols.speedKmh[mo.index])} km/h`],
@@ -4353,6 +4541,8 @@ function layout() {
   $('.viewstage').addEventListener('pointerleave', mapPointerLeave);
   $('.viewstage').addEventListener('pointerdown', mapDragDown, { capture: true });
   $('.viewstage').addEventListener('dblclick', mapDoubleClick, { capture: true });
+  // round 100: the double-click on the main panel's car, which lets the pointer through to the view
+  $('.viewstage').addEventListener('dblclick', trailDoubleClick, { capture: true });
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) $('.viewstage').addEventListener(ev, endMapDrag);
   setReadoutOpen(localStorage.getItem(READOUT_KEY) !== 'closed', false);
   // round 98: the graphical panel's details closed at first
@@ -4380,6 +4570,8 @@ function layout() {
     drawGG();
     if (RP.slide) RP.slide.stale = RP.slide.cloudStale = true;
     drawSlide();
+    if (RP.weight) RP.weight.stale = RP.weight.cloudStale = true; // round 100: the weight trail's points
+    if (readoutKept) drawTrail(readoutKept);
     if (RP.susp) RP.susp.baseStale = RP.susp.stale = RP.susp.cloudStale = true; // round 99: the bars too
     drawSusp();
   });

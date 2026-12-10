@@ -2255,3 +2255,39 @@ test('round 99: the dots: one unit for the four bars, rounded, at least one, nev
     o.slice(1).forEach((v, j) => assert.ok(Math.abs(v) >= Math.abs(o[j]), `${c}: outward`));
   }
 });
+
+test('round 100: weightPoints: per piece of ggPoints, the front and left shares the weight dot has at the piece\'s middle record; none in the air or without a record', async () => {
+  const { weightPoints } = await import('../js/setups/telemetry.js');
+  const { WEIGHT_WINDOW_S, frontShareAround, leftShareAround } = await import('../js/setups/derived.js');
+  // a made-up drive of 1.5 s, records 3 ms apart: four loads that move apart, and all four in the air from 0.3 to 1.2 s
+  const n = 500, t = new Float64Array(n), wheelLoad = new Float32Array(n * 4);
+  for (let i = 0; i < n; i++) {
+    t[i] = i * 0.003;
+    for (let k = 0; k < 4; k++) wheelLoad[i * 4 + k] = i >= 100 && i < 400 ? 0 : 2000 + 700 * Math.sin(i / (20 + 7 * k) + k);
+  }
+  const cols = { n, t, wheelLoad };
+  const w = weightPoints(cols, WEIGHT_WINDOW_S), { starts } = ggPieceStarts(cols);
+  assert.equal(w.step, 0.05);
+  assert.ok(w.front instanceof Float64Array && w.left instanceof Float64Array);
+  assert.equal(w.front.length, starts.length - 1, 'one per piece');
+  assert.equal(w.left.length, starts.length - 1);
+  let none = 0, some = 0;
+  for (let p = 0; p < starts.length - 1; p++) {
+    // the middle record: of an even number, the earlier of the two in the middle
+    const mid = (starts[p] + starts[p + 1] - 1) >> 1;
+    const f = frontShareAround(t, wheelLoad, mid, WEIGHT_WINDOW_S), l = leftShareAround(t, wheelLoad, mid, WEIGHT_WINDOW_S);
+    if (f === null) { assert.ok(Number.isNaN(w.front[p]), `piece ${p}: no front share`); none++; } else { assert.equal(w.front[p], f, `piece ${p}`); some++; }
+    if (l === null) assert.ok(Number.isNaN(w.left[p]), `piece ${p}: no left share`); else assert.equal(w.left[p], l, `piece ${p}`);
+  }
+  assert.ok(none >= 5 && some >= 10, `${none} pieces in the air, ${some} on the ground`);
+  // piece 15 (0.75 to 0.8 s), in the middle of the jump: no point
+  assert.ok(Number.isNaN(w.front[15]) && Number.isNaN(w.left[15]), 'in the air');
+  assert.ok(Number.isFinite(w.front[0]) && Number.isFinite(w.left[0]) && w.front[0] !== w.left[0]);
+  // a piece without a record has no point; the window 0: each middle record's own shares
+  const g = { n: 4, t: Float64Array.from([0, 0.01, 0.2, 0.21]), wheelLoad: Float32Array.from([3000, 1000, 1000, 1000, 1000, 3000, 1000, 1000,
+    1000, 1000, 3000, 1000, 1000, 1000, 1000, 3000]) };
+  const v = weightPoints(g, 0);
+  assert.deepEqual(Array.from(v.front, x => (Number.isNaN(x) ? null : x)), [4 / 6, null, null, null, 2 / 6]);
+  assert.deepEqual(Array.from(v.left, x => (Number.isNaN(x) ? null : x)), [4 / 6, null, null, null, 4 / 6]);
+  assert.deepEqual(weightPoints({ n: 0, t: new Float64Array(0), wheelLoad: new Float32Array(0) }, 0.5).front.length, 0, 'no records, no pieces');
+});

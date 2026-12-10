@@ -1300,30 +1300,40 @@ function stratosS(values = {}, replay = null) {
  * same page state. -> { draw(args), set: { S, car, open, warn, kN }, box, help, kept, profiles: the axles the stiffness
  * was worked out for, details(open) }
  */
-async function panelPage(car = 'lancia-stratos', given = stratosS()) {
+async function panelPage(car = 'lancia-stratos', given = stratosS(), stored = {}) {
   const derived = await import('../js/setups/derived.js');
+  const tele = await import('../js/setups/telemetry.js');
   const { WHEELS } = await import('../js/setups/replay.js');
   const { charUnits } = await import('../js/svg.js');
-  const profiles = [];
+  const profiles = [], worked = [];
   const stiffnessProfile = (axle, s, ends) => { profiles.push(axle.which ?? axle); return derived.stiffnessProfile(axle, s, ends); };
+  // round 100: the weight trail's points, each time they are worked out
+  const weightPoints = (cols, window) => { worked.push(window); return tele.weightPoints(cols, window); };
   const box = panelEl('div', { id: 'readout' }), help = panelEl('div', { id: 'readout-help' });
-  const now = { kN: false, warn: '' }, kept = {};
+  const now = { kN: false, warn: '' }, kept = { ...stored };
   const $ = sel => ({ '#readout': box, '#readout-help': help, '#units': { checked: now.kN } })[sel] ?? null;
-  const document = { createElementNS: (ns, tag) => Object.assign(panelEl(tag), { ns }) };
-  const localStorage = { setItem: (k, v) => { kept[k] = v; } };
+  // round 100: the offscreen canvases the weight trail makes, each a recording one (trailCanvas)
+  const made = [];
+  const document = { createElementNS: (ns, tag) => Object.assign(panelEl(tag), { ns }), createElement: () => { const c = trailCanvas(); made.push(c); return c; } };
+  const localStorage = { setItem: (k, v) => { kept[k] = v; }, getItem: k => kept[k] ?? null };
+  const RP = { weight: null, dirty: false };
   const section = src.slice(src.indexOf('// ------------------------------------------------------------------ round 98: the graphical panel'),
     src.indexOf('/**\n * Called by a ResizeObserver'));
   const names = ['$', 'h', 'document', 'localStorage', 'WHEELS', 'charUnits', 'signed', 'checkText', 'fitHelps', 'stiffnessProfile',
-    ...['travelBar', 'travelEnds', 'frontShare', 'leftShare', 'stepZones', 'heldWidths', 'springWidth', 'stopWidth', 'stiffnessAt']];
-  const values = [$, panelEl, document, localStorage, WHEELS, charUnits, signed, () => now.warn, () => {}, stiffnessProfile,
-    ...['travelBar', 'travelEnds', 'frontShare', 'leftShare', 'stepZones', 'heldWidths', 'springWidth', 'stopWidth', 'stiffnessAt'].map(n => derived[n])];
+    ...['travelBar', 'travelEnds', 'frontShare', 'leftShare', 'stepZones', 'heldWidths', 'springWidth', 'stopWidth', 'stiffnessAt'],
+    'RP', 'window', 'getComputedStyle', 'weightPoints', 'ggSpan', 'WEIGHT_WINDOW_S', 'GG_DOT'];
+  // round 100: the weight trail's canvas a recording one
+  const el = (tag, ...rest) => (tag === 'canvas' ? Object.assign(panelEl(tag, ...rest), trailCanvas()) : panelEl(tag, ...rest));
+  const values = [$, el, document, localStorage, WHEELS, charUnits, signed, () => now.warn, () => {}, stiffnessProfile,
+    ...['travelBar', 'travelEnds', 'frontShare', 'leftShare', 'stepZones', 'heldWidths', 'springWidth', 'stopWidth', 'stiffnessAt'].map(n => derived[n]),
+    RP, { devicePixelRatio: 1 }, () => ({ getPropertyValue: k => k }), weightPoints, tele.ggSpan, derived.WEIGHT_WINDOW_S, 1.5];
   const api = run(names, values,
     `let lastReadout = [];\nlet S, slug, readoutOpen = true;\n${constant('cap')}${body('axleValues')}\n${body('rodOf')}\n`
     + `${optional('readoutLook', 'SQUASH_CH', 'readoutWords')}${body('travelText')}\n${body('shareTexts')}\n${body('renderReadout')}\n`
     + `${body('readoutHelpLines')}\n${body('helpNode')}\nlet readoutHelpMode = null;\n${body('syncReadoutHelp')}\n${section}\n`
     + 'return { draw: (...a) => drawReadout(...a), details: open => setReadoutDetails(open), parts: () => readoutKept,'
     + ' set: o => { if ("S" in o) S = o.S; if ("car" in o) slug = o.car; if ("open" in o) readoutOpen = o.open; },'
-    + ' shown: () => newPanel() };');
+    + ' shown: () => newPanel(), moment: R => trailMoment(R), clear: () => clearTrail(), dblclick: e => trailDoubleClick(e), state: () => RP.weight };');
   // the page's state for a setup: its axles kept while the car is the same, its measures worked out as compute() does
   const axles = { front: new derived.Axle(given.game, 'front'), rear: new derived.Axle(given.game, 'rear') };
   const pageS = ({ values: v = given.values, replay = given.replay, same = axles } = {}) => {
@@ -1336,8 +1346,15 @@ async function panelPage(car = 'lancia-stratos', given = stratosS()) {
     return S;
   };
   api.set({ S: pageS(), car });
-  return { ...api, box, help, kept, profiles, now, pageS, axles,
-    draw: (...a) => { api.draw(...a); return box; }, svg: () => api.parts()?.svg };
+  return { ...api, box, help, kept, profiles, now, pageS, axles, RP, worked, made,
+    draw: (...a) => { api.draw(...a); return box; }, svg: () => api.parts()?.svg, top: () => api.parts()?.top };
+}
+
+/** Round 100: a stand-in canvas whose 2D context records its calls ([name, ...args], and ['=', property, value]). */
+function trailCanvas() {
+  const log = [], state = {};
+  const ctx = new Proxy(state, { get: (s, k) => (k in s ? s[k] : (...a) => log.push([k, ...a])), set: (s, k, v) => { s[k] = v; log.push(['=', k, v]); return true; } });
+  return { width: 0, height: 0, log, getContext: () => ctx };
 }
 
 /** Round 98: every element under n (n included) with this class. */
@@ -1355,7 +1372,7 @@ test('drive round 98: one switch, NEW_PANEL_CARS: the Stratos gets the graphical
   const calls = name => [...src.matchAll(new RegExp(`\\b${name}\\(`, 'g'))].length;
   assert.equal(calls('renderReadout'), 2, 'defined, and called by drawReadout');
   assert.equal(calls('renderPanel'), 2, 'defined, and called by drawReadout');
-  assert.equal(calls('newPanel'), 3, 'asked by drawReadout, by layout for the details panel\'s kept choice, and (round 99) by suspOn for the suspension chart');
+  assert.equal(calls('newPanel'), 5, 'asked by drawReadout, by layout for the details panel\'s kept choice, (round 99) by suspOn for the suspension chart, and (round 100) by trailOn and trailDoubleClick for the weight trail');
   assert.match(src, /\n  if \(newPanel\(\)\) setReadoutDetails\(localStorage\.getItem\(READOUT_DETAILS_KEY\) === 'open', false\);\n/);
   assert.match(body('drawReadout'), /const panel = newPanel\(\);\n  \$\('#readout'\)\?\.classList\.toggle\('panel', panel\);/);
   assert.equal(calls('syncReadoutHelp'), 2, 'the table\'s help: renderReadout only');
@@ -1419,7 +1436,9 @@ test('drive round 98: the main panel on the Stratos: four bars standing in two l
     const zone = g.kids.find(k => k.attrs.class === 'bumpzone');
     assert.equal(zone.attrs.width, '18', 'the zone: faintly over the whole width');
   }
-  assert.deepEqual(groups[6].kids.slice(1).map(k => k.attrs.class), ['rwheel', 'rwheel', 'rwheel', 'rwheel', 'rbody', 'rglass', 'rcross', 'rdash', 'rdash', 'rdot']);
+  // round 100: the car's cross at rest, dashed lines and dot in the layer over the drawing (and the weight trail's canvas)
+  assert.deepEqual(groups[6].kids.slice(1).map(k => k.attrs.class), ['rwheel', 'rwheel', 'rwheel', 'rwheel', 'rbody', 'rglass']);
+  assert.deepEqual(page.top().kids.map(k => k.attrs.class), ['rcross', 'rdash', 'rdash', 'rdot']);
   // the widths: the spring's at most 0.4 of the bar (18 px), reached by the stiffest of the four; spring and stop together at most all of it
   const mids = { front: 291 + 9, rear: 75 + 9 }, bars = groups.slice(0, 4), w = ['front', 'front', 'rear', 'rear'];
   const springs = bars.map((g, i) => reach(withClass(g, 'rspring')[0], mids[w[i]]));
@@ -1491,7 +1510,7 @@ test('drive round 98: the dot sits where the weight is: all of it on the front i
   const page = await panelPage();
   const dotAt = (front, left) => {
     page.draw(panelSnap(), { front: 0, rear: 0 }, front, left);
-    const svg = page.svg(), [dot] = withClass(svg, 'rdot'), [down, across] = withClass(svg, 'rdash');
+    const svg = page.svg(), [dot] = withClass(page.top(), 'rdot'), [down, across] = withClass(page.top(), 'rdash');
     return { dot: [dot.attrs.display, dot.attrs.cx, dot.attrs.cy], down: [down.attrs.x1, down.attrs.y1, down.attrs.x2, down.attrs.y2],
       across: [across.attrs.x1, across.attrs.y1, across.attrs.x2, across.attrs.y2], nums: withClass(svg, 'rnum').slice(4).map(text),
       now: withClass(svg, 'rnow').slice(4).map((n, i) => [n.attrs.display, i ? n.attrs.y : n.attrs.x]) };
@@ -1532,18 +1551,18 @@ test('drive round 98: the dot sits where the weight is: all of it on the front i
   assert.deepEqual(onNow(0.5, 1).dot.slice(1), ['180.0', '24.0'], 'the dot held by its radius');
   assert.deepEqual(onNow(0.5, 0.96).across, ['180.0', '22.6', '267', '22.6'], 'a left share over 94 %: on its line, the dot held under it');
   assert.deepEqual(onNow(0.5, 0.96).dot.slice(1), ['180.0', '24.0']);
-  assert.equal(withClass(page.svg(), 'rdot')[0].attrs.r, String(P.dotR));
+  assert.equal(withClass(page.top(), 'rdot')[0].attrs.r, String(P.dotR));
   assert.equal(withClass(page.svg(), 'rbody')[0].attrs.rx, String(P.carR));
   assert.deepEqual(dotAt(0.584, 0.25).nums, ['42%', '58%', '25%', '75%'], 'rear, front; left at the top, right at the bottom');
   const none = dotAt(null, null);
   assert.deepEqual(none.dot.slice(0, 1), ['none']);
   assert.deepEqual(none.nums, ['—', '—', '—', '—']);
   assert.deepEqual(none.now.map(n => n[0]), ['none', 'none']);
-  assert.equal(withClass(page.svg(), 'rcross').length, 1, 'the cross at rest stays');
+  assert.equal(withClass(page.top(), 'rcross').length, 1, 'the cross at rest stays');
   // no share given: the corners' own (the car at rest: its shares at rest, the dot on the cross)
   page.draw();
-  const cross = withClass(page.svg(), 'rcross')[0].attrs.d.match(/^M([\d.]+),([\d.]+)H([\d.]+)/);
-  const [dot] = withClass(page.svg(), 'rdot');
+  const cross = withClass(page.top(), 'rcross')[0].attrs.d.match(/^M([\d.]+),([\d.]+)H([\d.]+)/);
+  const [dot] = withClass(page.top(), 'rdot');
   assert.ok(Math.abs(Number(dot.attrs.cx) - (Number(cross[1]) + 5)) < 0.11 && Math.abs(Number(dot.attrs.cy) - Number(cross[2])) < 0.11);
 });
 
@@ -1604,7 +1623,9 @@ test('drive round 98 fix 1: the details button is a strip of its own between the
   page.details(true);
   const row = page.box.kids[0], [svg, more, details] = row.kids;
   // the row's three flex items: the drawing, the button, the details; the table inside the details only
-  assert.deepEqual(row.kids.map(k => [k.tag, k.attrs.class]), [['svg', 'readsvg'], ['button', 'readmore'], ['div', 'readdetails']]);
+  // (round 100: the drawing in a box of its own, readmain, with the weight trail's layers over it)
+  assert.deepEqual(row.kids.map(k => [k.tag, k.attrs.class]), [['div', 'readmain'], ['button', 'readmore'], ['div', 'readdetails']]);
+  assert.equal(svg.kids[0], page.svg());
   assert.equal(find(details, k => k.tag === 'table').length, 1);
   assert.equal(find(more, k => k.tag === 'table').length + find(svg, k => k.tag === 'table').length, 0);
   assert.ok(!find(details, () => true).includes(more) && !find(svg, () => true).includes(more), 'the button in neither panel');
@@ -1623,8 +1644,8 @@ test('drive round 98 fix 1: the details button is a strip of its own between the
   assert.equal(cssOf('.readout.panel .readmore[aria-expanded="true"]', 'border-right'), '1px solid var(--line)');
   assert.equal(cssOf('.readout.panel .readmore:hover', 'background'), cssOf('.chartstrip:hover', 'background'));
   assert.equal(cssOf('.readout.panel .readmore:focus-visible', 'outline'), cssOf('.chartstrip:focus-visible', 'outline'));
-  for (const sel of ['.readout.panel .readsvg', '.readout.panel .readdetails']) assert.equal(cssOf(sel, 'align-self'), 'flex-start', sel);
-  for (const sel of ['.readout.panel .readsvg', '.readout.panel .readdetails', '.readout.panel .readmore']) {
+  for (const sel of ['.readout.panel .readmain', '.readout.panel .readsvg', '.readout.panel .readdetails']) assert.equal(cssOf(sel, 'align-self'), 'flex-start', sel);
+  for (const sel of ['.readout.panel .readmain', '.readout.panel .readsvg', '.readout.panel .readdetails', '.readout.panel .readmore']) {
     assert.ok(!['absolute', 'fixed'].includes(cssOf(sel, 'position')), sel);
     assert.ok(!/^-/.test(cssOf(sel, 'margin-left') ?? ''), sel);
   }
@@ -1739,8 +1760,8 @@ test('drive round 98 fix 2: the drawing keeps its one size in every state; drawi
     assert.deepEqual([svg.attrs.width, svg.attrs.height, svg.attrs.viewBox], ['360', '120', '0 0 360 120'], name);
     const row = box.kids.at(-1);
     assert.equal(row.attrs.class, 'readpanel', `${name}: the row last in the box, under any warning`);
-    assert.deepEqual(row.kids.map(k => k.attrs.class), ['readsvg', 'readmore', 'readdetails'], `${name}: drawing, strip, details`);
-    assert.equal(row.kids[0], svg, `${name}: the one drawing`);
+    assert.deepEqual(row.kids.map(k => k.attrs.class), ['readmain', 'readmore', 'readdetails'], `${name}: drawing, strip, details`);
+    assert.equal(row.kids[0].kids[0], svg, `${name}: the one drawing, first in its box`);
     assert.equal(row.kids[2].hidden, !open, `${name}: details ${open ? 'shown' : 'hidden'}`);
     states.push(name);
   };
@@ -1805,7 +1826,7 @@ test('drive round 98 fix 1: the panel\'s help: the intro, then the main panel\'s
   const rest = items();
   assert.deepEqual(rest.map(l => l.slice(0, 22)), [
     'These values are worke', '# Main panel', 'Suspension: how far th', 'The bar next to the nu', 'The inner part of the ', "Weight: the dot in the",
-    '# Details panel', 'Spring: the force of t', 'Stiffness: how stiff t', 'Tyre: the load on the ', 'Stops: the force of a ', 'Anti-roll bars: what e',
+    'Trail: while the drive', '# Details panel', 'Spring: the force of t', 'Stiffness: how stiff t', 'Tyre: the load on the ', 'Stops: the force of a ', 'Anti-roll bars: what e',
     'kg is the weight of th', "The dampers' forces ar"]);
   for (const k of page.help.kids.filter(k => k.tag === 'h4')) assert.equal(k.attrs.class, 'helphead', 'its own element and class');
   assert.ok(rest.includes('The bar next to the number: where the wheel is in its whole travel, droop stop at the bottom, bump stop at the top. '
@@ -1832,4 +1853,295 @@ test('drive round 98 fix 1: the panel\'s help: the intro, then the main panel\'s
   assert.equal(page.help.kids, kids);
   // the heading's look: a line over it
   assert.deepEqual(decls('.boxhelp .helphead', 'border-top'), ['1px solid var(--line)']);
+});
+
+// ------------------------------------------------------------------ round 100: the weight trail on the Stratos panel
+
+/** Round 100: a made-up drive for the panel: 3 s, records 3 ms apart (60 pieces), the four loads moving apart, all four in
+ *  the air from 1.8 to 2.7 s (pieces 41 to 48 have no share). `scale` the loads, for another drive. -> R as S.replay holds it */
+const trailDrive = (scale = 1) => {
+  const n = 1000, t = new Float64Array(n), wheelLoad = new Float32Array(n * 4);
+  for (let i = 0; i < n; i++) {
+    t[i] = i * 0.003;
+    for (let k = 0; k < 4; k++) wheelLoad[i * 4 + k] = i >= 600 && i < 900 ? 0 : scale * (2500 + 1500 * Math.sin(i / (30 + 11 * k) + k));
+  }
+  return { cols: { n, t, wheelLoad }, time: 0, check: null };
+};
+/** Round 100: the calls of a recorded context since `from`, by name. */
+const logged = (log, name, from = 0) => log.slice(from).filter(([k]) => k === name);
+/** Round 100: a checkbox over the car ticked or not, as the browser's change event hands it over. */
+const tick = (input, on) => input.onchange({ target: { checked: on } });
+
+test('drive round 100: the two checkboxes over the Stratos car: off at first, kept under their keys, in the room over the car between the bars; shown only with a drive, the drawing and the box the same size with or without them', async () => {
+  const P = panelConst();
+  const page = await panelPage();
+  page.draw(panelSnap(), { front: 0, rear: 0 });
+  const { checks } = page.parts();
+  const sizes = () => JSON.stringify([page.svg().attrs, page.box.kids.map(k => k.attrs.class), page.box.kids.at(-1).kids.map(k => k.attrs.class)]);
+  const atRest = sizes();
+  // the last thing of the drawing, a foreignObject in its own px: as wide as the car, 16 px high (the drawing's top to the
+  // car's wheels), lifted 4 px into the box's top padding (6 px; the owner: "very slightly up"), so it ends 4 px over the
+  // wheels; between the two pairs of bars and clear of the left share's number ("100%", 4 characters of 6.6 px, centred)
+  assert.equal(page.svg().kids.at(-1), checks);
+  assert.equal(checks.tag, 'foreignObject');
+  const room = ['x', 'y', 'width', 'height'].map(k => Number(checks.attrs[k]));
+  assert.deepEqual(room, [P.carX, -4, P.carW, P.carY - 4]);
+  const wheelsTop = Math.min(...withClass(page.svg(), 'rwheel').map(w => Number(w.attrs.y)));
+  assert.equal(room[1] + room[3], wheelsTop - 4, '4 px over the top of the wheels');
+  const pad = Number.parseFloat(decls('.readout', 'padding').at(-1));
+  assert.ok(room[1] < 0 && -room[1] <= pad - 2, 'inside the top padding of the box, clear of its border');
+  assert.equal(decls('.readout.panel .readsvg', 'overflow').at(-1), 'visible', 'shown over the top edge of the drawing, not cut');
+  assert.ok(room[0] >= P.rearX + P.barW + 4 && room[0] + room[2] <= P.frontX - 4, 'between the two pairs of bars');
+  assert.ok(room[0] + room[2] <= P.latX + P.latW / 2 - 2 * 6.6, 'clear of the left share\'s number');
+  assert.equal(checks.attrs.display, 'none', 'no drive: hidden');
+  // Trail, with its title, then Whole drive; both off at first
+  assert.equal(checks.kids[0].attrs.class, 'readchecks');
+  const labels = checks.kids[0].kids;
+  assert.deepEqual(labels.map(l => [l.tag, text(l), l.attrs.title ?? null]),
+    [['label', 'Trail', 'The weight dot leaves a dot at each place it has been.'], ['label', 'Whole drive', null]]);
+  const [trail, whole] = labels.map(l => l.kids[0]);
+  assert.deepEqual([trail.attrs.type, trail.attrs.id, Boolean(trail.attrs.checked)], ['checkbox', 'weighttrail', false]);
+  assert.deepEqual([whole.attrs.type, whole.attrs.id, Boolean(whole.attrs.checked)], ['checkbox', 'weightwhole', false]);
+  // a drive: shown; the drawing, the row and the box exactly as without them
+  page.set({ S: page.pageS({ replay: trailDrive() }) });
+  page.draw(panelSnap(), { front: 0, rear: 0 }, 0.5, 0.5);
+  assert.equal(checks.attrs.display, 'inline');
+  assert.equal(sizes(), atRest, 'the same size with the checkboxes');
+  // ticked or not: kept under its key, 'shown' or 'hidden', and the moment drawn again; the two apart
+  tick(trail, true);
+  assert.deepEqual(page.kept, { 'acr-car-lab-weighttrail': 'shown' });
+  assert.equal(page.RP.dirty, true);
+  tick(whole, true);
+  tick(trail, false);
+  assert.deepEqual(page.kept, { 'acr-car-lab-weighttrail': 'hidden', 'acr-car-lab-weightwhole': 'shown' });
+  // kept from before: ticked when 'shown', off for anything else
+  const back = await panelPage(undefined, undefined, { 'acr-car-lab-weighttrail': 'shown', 'acr-car-lab-weightwhole': 'yes' });
+  back.draw();
+  assert.deepEqual(back.parts().checks.kids[0].kids.map(l => Boolean(l.kids[0].attrs.checked)), [true, false]);
+  // the drive closed: hidden again, the same size
+  page.set({ S: page.pageS() });
+  page.draw();
+  assert.equal(checks.attrs.display, 'none');
+  assert.equal(sizes(), atRest);
+  // css: the checkboxes take the pointer (the box lets it through), the canvas never; the charts' look; in their room
+  const cssOf = (sel, prop) => decls(sel, prop).at(-1);
+  assert.equal(cssOf('.readsvg .readchecks label', 'pointer-events'), 'auto');
+  assert.equal(cssOf('.readout.panel .rtrail', 'pointer-events'), 'none');
+  for (const prop of ['display', 'align-items', 'gap', 'cursor']) assert.equal(cssOf('.readsvg .readchecks label', prop), cssOf('.ggbar label', prop), prop);
+  assert.equal(cssOf('.readsvg .readchecks', 'line-height'), `${P.carY - 4}px`);
+  assert.equal(cssOf('.readsvg .readchecks', 'height'), '100%');
+});
+
+test('drive round 100: the weight trail: nothing worked out while both are off; Trail marks the pieces played as the G chart does, from empty when ticked; Whole drive the faint layer alone; a double-click clears the trail only', async () => {
+  const tele = await import('../js/setups/telemetry.js');
+  const { WEIGHT_WINDOW_S } = await import('../js/setups/derived.js');
+  const P = panelConst();
+  const R = trailDrive(), page = await panelPage();
+  page.set({ S: page.pageS({ replay: R }) });
+  // a frame of the replay: the moment's pieces marked (drawMoment's trailMoment), then the panel drawn
+  const frame = time => { R.time = time; page.moment(R); page.draw(panelSnap(), { front: 0, rear: 0 }, 0.5, 0.5); };
+  frame(0);
+  const parts = page.parts(), [trail, whole] = parts.checks.kids[0].kids.map(l => l.kids[0]);
+  // both off: nothing worked out, marked or drawn, however the drive plays
+  for (let t = 0; t < 1; t += 0.02) frame(t);
+  assert.equal(page.state(), null);
+  assert.deepEqual(page.worked, []);
+  assert.equal(parts.trail.hidden, true);
+  assert.deepEqual(parts.trail.log, []);
+  // the car's words with a drive: its double-click told
+  const car = page.svg().kids.find(k => k.tag === 'g' && k.attrs['aria-label'].startsWith('Weight'));
+  assert.equal(car.attrs['aria-label'], "Weight: the dot in the car shows where the car's weight is. Double-click to clear.");
+  assert.equal(text(car.kids[0]), car.attrs['aria-label']);
+  // Whole drive alone: the dot's places worked out once, with the dot's window; nothing marked while playing; one faint
+  // point per piece that has a place, in the G chart's faint colour
+  tick(whole, true);
+  for (let t = 1; t < 2; t += 0.02) frame(t);
+  const st = page.state();
+  assert.deepEqual(page.worked, [WEIGHT_WINDOW_S]);
+  assert.deepEqual(Array.from(st.pts.front), Array.from(tele.weightPoints(R.cols, WEIGHT_WINDOW_S).front));
+  assert.ok(st.seen.every(v => v === 0), 'Trail off: no piece marked');
+  assert.equal(parts.trail.hidden, false);
+  assert.deepEqual([parts.trail.width, parts.trail.height], [P.carW, P.carH], 'the car\'s size, in px at a pixel ratio of 1');
+  const places = Array.from(st.pts.front).filter((f, p) => Number.isFinite(f) && Number.isFinite(st.pts.left[p])).length;
+  assert.ok(places >= 45 && places < 60, String(places));
+  assert.equal(logged(st.cloud.log, 'arc').length, places);
+  assert.ok(st.cloud.log.some(([k, a, b]) => k === '=' && a === 'fillStyle' && b === '--muted-text'));
+  assert.equal(st.off, null, 'no trail layer');
+  let at = parts.trail.log.length;
+  frame(1.5);
+  assert.deepEqual(logged(parts.trail.log, 'drawImage', at).map(([, im]) => im), [st.cloud], 'the faint layer alone');
+  // Trail ticked: an empty trail from this moment; each moment marks the pieces from the last one's as the G chart's
+  // (ggSpan: all between them while playing or stepping, the target only after a jump)
+  tick(trail, true);
+  assert.ok(st.seen.every(v => v === 0));
+  const marked = () => [...st.seen.keys()].filter(p => st.seen[p]);
+  frame(1.0);
+  assert.deepEqual(marked(), [20], 'the moment ticked at');
+  const want = new Set([20]);
+  for (const [from, to] of [[1.0, 1.12], [1.12, 0.3], [0.3, 0.2], [0.2, 0.21]]) {
+    const [a, b] = tele.ggSpan(from, to, 0, 0.05, 60);
+    for (let p = a; p <= b; p++) want.add(p);
+    frame(to);
+    assert.deepEqual(marked(), [...want].sort((x, y) => x - y), `${from} to ${to}`);
+  }
+  assert.deepEqual(marked(), [4, 5, 6, 20, 21, 22], 'a jump marks its target only');
+  // the bright layer: one point per marked piece, added as it is marked (no redraw), at the dot's own place for its shares
+  const arcs = logged(st.off.log, 'arc');
+  assert.equal(arcs.length, 6);
+  assert.equal(logged(st.off.log, 'clearRect').length, 1, 'built once, then points added');
+  assert.ok(st.off.log.some(([k, a, b]) => k === '=' && a === 'fillStyle' && b === '--fg-strong'));
+  const p21 = arcs[1];
+  page.draw(panelSnap(), { front: 0, rear: 0 }, st.pts.front[21], st.pts.left[21]);
+  const [dot] = withClass(page.top(), 'rdot');
+  assert.ok(Math.abs(p21[1] + P.carX - Number(dot.attrs.cx)) <= 0.05 && Math.abs(p21[2] + P.carY - Number(dot.attrs.cy)) <= 0.05,
+    `${p21} against ${dot.attrs.cx},${dot.attrs.cy}`);
+  // a frame: the two images, nothing worked out, no layer drawn on
+  const sizes = [st.cloud.log.length, st.off.log.length];
+  at = parts.trail.log.length;
+  frame(0.21);
+  assert.deepEqual(parts.trail.log.slice(at).map(([k]) => k), ['setTransform', 'clearRect', 'drawImage', 'drawImage']);
+  assert.deepEqual(logged(parts.trail.log, 'drawImage', at).map(([, im]) => im), [st.cloud, st.off]);
+  assert.deepEqual([st.cloud.log.length, st.off.log.length], sizes);
+  assert.deepEqual(page.worked, [WEIGHT_WINDOW_S], 'still once');
+  // Trail off: nothing marked and the bright layer not drawn; on again: empty
+  tick(trail, false);
+  frame(0.5);
+  frame(0.6);
+  assert.deepEqual(marked(), [4, 5, 6, 20, 21, 22]);
+  at = parts.trail.log.length;
+  frame(0.6);
+  assert.deepEqual(logged(parts.trail.log, 'drawImage', at).map(([, im]) => im), [st.cloud]);
+  tick(trail, true);
+  frame(0.6);
+  assert.deepEqual(marked(), [12]);
+  // Whole drive off: the bright layer alone
+  tick(whole, false);
+  at = parts.trail.log.length;
+  frame(0.62);
+  assert.deepEqual(logged(parts.trail.log, 'drawImage', at).map(([, im]) => im), [st.off]);
+  tick(whole, true);
+  frame(0.62);
+  // the double-click on the car, caught before the 3D view under the panel: the trail cleared, the faint layer left
+  parts.shape.body.getBoundingClientRect = () => ({ left: 100, top: 50, right: 250, bottom: 114, width: 150, height: 64 });
+  const dbl = (id, x, y) => {
+    let stopped = 0;
+    page.dblclick({ target: { id }, clientX: x, clientY: y, preventDefault: () => stopped++, stopPropagation: () => stopped++ });
+    return stopped;
+  };
+  assert.equal(dbl('replaymap', 150, 80), 0, 'over something else: left alone');
+  assert.equal(dbl('view', 90, 80), 0, 'beside the car: left alone');
+  assert.deepEqual(marked(), [12]);
+  const cloudAt = st.cloud.log.length, offAt = st.off.log.length;
+  assert.equal(dbl('view', 150, 80), 2, 'taken, the view does not see it');
+  assert.ok(st.seen.every(v => v === 0), 'the trail cleared');
+  assert.equal(logged(st.off.log, 'arc', offAt).length, 0);
+  assert.equal(logged(st.off.log, 'clearRect', offAt).length, 1, 'its layer drawn again, empty');
+  assert.equal(st.cloud.log.length, cloudAt, 'the faint layer left');
+  // folded, or no drive: no car to double-click
+  frame(0.64);
+  page.set({ open: false });
+  page.draw();
+  assert.equal(dbl('view', 150, 80), 0);
+  page.set({ open: true });
+  frame(0.66);
+  assert.equal(dbl('view', 150, 80), 2);
+  // a place at the car's edge: held inside its outline as the dot is (all of the weight on the front and on the left: the
+  // dot's 248.7, 26.3 in the corner's arc)
+  st.pts.front[30] = 1;
+  st.pts.left[30] = 1;
+  const edgeAt = st.off.log.length;
+  frame(1.5);
+  assert.deepEqual(marked(), [30], 'cleared, then a jump: its target');
+  const [[, ex, ey]] = logged(st.off.log, 'arc', edgeAt);
+  assert.ok(Math.abs(ex + P.carX - 248.7) < 0.05 && Math.abs(ey + P.carY - 26.3) < 0.05, `${ex},${ey}`);
+  assert.ok(insideBody(P, ex + P.carX, ey + P.carY, P.dotR));
+  // greyed with the drawing for a drive that does not fit the setup: the checkboxes inside it, the canvas and the layer
+  // over it by their own rules
+  assert.ok(find(page.svg(), () => true).includes(parts.checks));
+  for (const sel of ['.readout.offsetup .rtrail', '.readout.offsetup .readsvg']) {
+    assert.equal(decls(sel, 'filter').at(-1), 'grayscale(1)', sel);
+    assert.equal(decls(sel, 'opacity').at(-1), '.55', sel);
+  }
+  assert.ok(parts.top.attrs.class.split(' ').includes('readsvg'), 'the layer over it is a .readsvg');
+  // the theme: both layers drawn again
+  assert.match(body('layout'), /if \(RP\.weight\) RP\.weight\.stale = RP\.weight\.cloudStale = true;[^\n]*\n\s*if \(readoutKept\) drawTrail\(readoutKept\);/);
+});
+
+test('drive round 100: the weight trail is the drive\'s: kept through a change of setup, made again for another drive; nothing of it on another car', async () => {
+  const R = trailDrive(), page = await panelPage(undefined, undefined, { 'acr-car-lab-weighttrail': 'shown', 'acr-car-lab-weightwhole': 'shown' });
+  const frame = time => { R.time = time; page.moment(R); page.draw(panelSnap(), { front: 0, rear: 0 }, 0.5, 0.5); };
+  page.set({ S: page.pageS({ replay: R }) });
+  for (const t of [0.5, 0.55, 0.6]) frame(t);
+  const parts = page.parts();
+  const st = page.state(), marked = () => [...st.seen.keys()].filter(p => st.seen[p]);
+  assert.deepEqual(marked(), [10, 11, 12]);
+  // another rear spring: the drawing built again, the trail's canvas put into the new car, the trail kept
+  const svgKids = page.svg().kids;
+  page.set({ S: page.pageS({ values: { ...stratosS().values, 'Suspensions.Rear.SpringStiffness': 60000 }, replay: R }) });
+  frame(0.65);
+  assert.notEqual(page.svg().kids, svgKids, 'the drawing built again');
+  const car = page.svg().kids.find(k => k.tag === 'g' && k.attrs['aria-label'].startsWith('Weight'));
+  assert.deepEqual(parts.main.kids, [page.svg(), parts.trail, parts.top], 'the same canvas, over the new drawing');
+  assert.ok(withClass(page.top(), 'rdot').length === 1 && !car.kids.some(k => k.attrs.class === 'rdot'), 'the new dot in the layer over it');
+  assert.equal(page.svg().kids.at(-1), parts.checks);
+  assert.equal(page.state(), st, 'the same trail');
+  assert.deepEqual(marked(), [10, 11, 12, 13]);
+  assert.deepEqual(page.worked.length, 1, 'the places not worked out again');
+  // another drive: its own trail, empty, its places worked out
+  const R2 = trailDrive(0.5);
+  page.set({ S: page.pageS({ replay: R2 }) });
+  R2.time = 0.7;
+  page.moment(R2);
+  assert.notEqual(page.state(), st);
+  assert.deepEqual([...page.state().seen.keys()].filter(p => page.state().seen[p]), [14]);
+  assert.equal(page.worked.length, 2);
+  // useReplay and closeReplay drop it (a new drive, or none); building the replay again for another setup does not
+  for (const f of ['useReplay', 'closeReplay']) assert.match(body(f), /\n {2}RP\.weight = null;/, f);
+  assert.ok(!body('rebuildReplay').includes('RP.weight'));
+  // another car, both ticked and a drive loaded: nothing worked out, marked or drawn; the table
+  const other = await panelPage('alfa-romeo-gta-1300-junior-1972', undefined, { 'acr-car-lab-weighttrail': 'shown', 'acr-car-lab-weightwhole': 'shown' });
+  const R3 = trailDrive();
+  other.set({ S: other.pageS({ replay: R3 }) });
+  for (const t of [0.5, 0.55]) { R3.time = t; other.moment(R3); other.draw(panelSnap(), { front: 0, rear: 0 }); }
+  assert.equal(other.state(), null);
+  assert.deepEqual(other.worked, []);
+  assert.equal(other.parts(), null, 'no panel parts at all');
+  assert.ok(other.box.kids.some(k => k.tag === 'table'));
+});
+
+test('drive round 100: the stacking, bottom to top: the drawing with the car\'s body, the faint whole drive, the bright trail, then the cross at rest, the dashed lines and the dot; all against the drawing\'s own box', async () => {
+  const P = panelConst();
+  const R = trailDrive(), page = await panelPage(undefined, undefined, { 'acr-car-lab-weighttrail': 'shown', 'acr-car-lab-weightwhole': 'shown' });
+  page.set({ S: page.pageS({ replay: R }) });
+  for (const t of [0.5, 0.55]) { R.time = t; page.moment(R); page.draw(panelSnap(), { front: 0, rear: 0 }, 0.5, 0.5); }
+  const parts = page.parts(), st = page.state();
+  // the drawing's box: the drawing first (in its flow, so the box is its size), then the canvas, then the layer over it
+  assert.equal(page.box.kids.at(-1).kids[0], parts.main);
+  assert.deepEqual(parts.main.kids, [parts.svg, parts.trail, parts.top]);
+  assert.deepEqual(parts.main.kids.map(k => [k.tag, k.attrs.class]), [['svg', 'readsvg'], ['canvas', 'rtrail'], ['svg', 'readsvg readtop']]);
+  // the body in the drawing; nothing over it there but the windscreen (no canvas inside the drawing)
+  const car = parts.shape.car;
+  assert.deepEqual(car.kids.slice(1).map(k => k.attrs.class), ['rwheel', 'rwheel', 'rwheel', 'rwheel', 'rbody', 'rglass']);
+  assert.equal(find(parts.svg, k => k.tag === 'canvas').length, 0);
+  // the layer over the canvas: the cross at rest, the dashed lines, the dot, in that order; of the drawing's size
+  assert.deepEqual(parts.top.kids.map(k => k.attrs.class), ['rcross', 'rdash', 'rdash', 'rdot']);
+  for (const k of ['width', 'height', 'viewBox']) assert.equal(parts.top.attrs[k], parts.svg.attrs[k], k);
+  assert.equal(parts.top.attrs['aria-hidden'], 'true', 'the car\'s label stays on the car in the drawing');
+  // the canvas: at the car's body, in px; in it the faint layer first, the bright one over it
+  assert.equal(parts.trail.attrs.style, `left:${P.carX}px;top:${P.carY}px;width:${P.carW}px;height:${P.carH}px`);
+  const at = parts.trail.log.length;
+  R.time = 0.6;
+  page.moment(R);
+  page.draw(panelSnap(), { front: 0, rear: 0 }, 0.5, 0.5);
+  assert.deepEqual(logged(parts.trail.log, 'drawImage', at).map(([, im]) => im), [st.cloud, st.off]);
+  // css: the box placed, the two layers absolutely in it, stacked by their order alone (no z-index), the layer over it
+  // at the drawing's top left; neither takes the pointer (the box lets it through)
+  const cssOf = (sel, prop) => decls(sel, prop).at(-1);
+  assert.equal(cssOf('.readout.panel .readmain', 'position'), 'relative');
+  assert.equal(cssOf('.readout.panel .readmain', 'flex'), 'none');
+  for (const sel of ['.readout.panel .rtrail', '.readout.panel .readtop']) assert.equal(cssOf(sel, 'position'), 'absolute', sel);
+  assert.deepEqual([cssOf('.readout.panel .readtop', 'left'), cssOf('.readout.panel .readtop', 'top')], ['0', '0']);
+  for (const [sel, b] of cssRules().filter(([s]) => /readmain|rtrail|readtop|readsvg/.test(s))) assert.ok(!/z-index/.test(b), `${sel}: no z-index`);
+  assert.equal(cssOf('.readout.panel .rtrail', 'pointer-events'), 'none');
+  assert.equal(cssOf('.readout', 'pointer-events'), 'none');
 });
