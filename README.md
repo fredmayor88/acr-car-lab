@@ -323,7 +323,10 @@ Both data files are built on a machine with the game installed, in this order:
    options, the game's defaults, the body from the Blueprint, with `body.engine` and
    `body.gearbox` from the car's skeletons, and `engine`: its `type`, `displacementCc` and
    `induction` from the game's car table `DT_Cars`, and its `position`, `front`, `mid` or `rear`
-   by where the data puts it); `--car <slug>` for one. Needs an
+   by where the data puts it); `--car <slug>` for one. `body.underside` is the underside of the
+   body as the game's own body mesh has it (`Deformable/SK_Body` and its panels, read and placed
+   by `tools/body_mesh.py`): the lowest point every 0.1 m along the car, over the full width and
+   on the centre strip, and the body's length and width; the page does not use it yet. Needs an
    acr-setup-engineer checkout next to this one (only imported, never changed).
 2. `node tools/build_setups_game.mjs`: `setups-data/<slug>.game.json` (the car itself), with the
    same reader the tests check against the Python decode. `test/setupsGame.test.js` fails when

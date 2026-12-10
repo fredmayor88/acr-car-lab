@@ -890,3 +890,46 @@ test('drive round 83: the Alpine\'s engine is rear-mounted, the Stratos\'s mid-m
   assert.equal(place('lancia-stratos'), 'mid');
   assert.equal(place('audi-quattro-gr4-1981'), 'front');
 });
+
+// Drive round 110: the underside of each car's body, read from the game's own body mesh
+// (Deformable/SK_Body and its panels, tools/body_mesh.py): body.underside, in the body's frame. Not
+// drawn yet. The clearance: the lowest point of the centre strip (|x| < 0.3 m) between the axles,
+// above the ground at the design position (baseY - the first compound's tyre radius, the lower axle).
+const underside = slug => {
+  const { underside: u } = json(`setups-data/${slug}.json`).body, game = json(`setups-data/${slug}.game.json`).car;
+  const zf = game.wheelbase * (1 - game.frontWeight), zr = -game.wheelbase * game.frontWeight;
+  const first = Object.values(game.compounds)[0];
+  const ground = Math.min(game.baseY.front - first.front.tyre.radius, game.baseY.rear - first.rear.tyre.radius);
+  const low = Math.min(...u.profile.filter(r => r[0] >= zr && r[0] <= zf && r[2] !== null).map(r => r[2]));
+  return { u, clearanceMm: (low - ground) * 1000 };
+};
+
+test('drive round 110: every car has body.underside: its extents and a profile every 0.1 m, rising, without a gap, from its rear to its front', () => {
+  for (const slug of cars) {
+    const { u } = underside(slug);
+    assert.deepEqual(Object.keys(u ?? {}).sort(), ['halfWidth', 'profile', 'step', 'zFront', 'zRear'], slug);
+    assert.equal(u.step, 0.1, slug);
+    assert.ok(u.zRear < 0 && u.zFront > 0, `${slug}: ${u.zRear} .. ${u.zFront}`);
+    assert.ok(u.halfWidth > 0.65 && u.halfWidth < 1, `${slug}: half width ${u.halfWidth}`);
+    for (const r of u.profile) {
+      assert.ok(r.length === 3 && Number.isFinite(r[0]) && Number.isFinite(r[1]) && (r[2] === null || Number.isFinite(r[2])),
+        `${slug}: ${JSON.stringify(r)}`);
+      assert.ok(r[2] === null || r[2] >= r[1], `${slug}: the strip below the full width at ${r[0]}`);
+    }
+    u.profile.slice(1).forEach((r, i) => assert.ok(Math.abs(r[0] - u.profile[i][0] - 0.1) < 1e-9, `${slug}: ${u.profile[i][0]} -> ${r[0]}`));
+    assert.ok(u.profile[0][0] - 0.05 <= u.zRear && u.profile.at(-1)[0] + 0.05 >= u.zFront, `${slug}: the profile spans the body`);
+  }
+});
+
+test('drive round 110: on every car the centre strip between the axles clears the ground at the design position by 60 to 190 mm', () => {
+  for (const slug of cars) {
+    const { clearanceMm } = underside(slug);
+    assert.ok(clearanceMm >= 60 && clearanceMm <= 190, `${slug}: ${clearanceMm.toFixed(1)} mm`);
+  }
+});
+
+test('drive round 110: the Stratos clears the ground by 78 mm, the Fulvia by 150, the Fabia by 107', () => {
+  assert.equal(Math.round(underside('lancia-stratos').clearanceMm), 78);
+  assert.equal(Math.round(underside('lancia-fulvia-coupe-hf-1970').clearanceMm), 150);
+  assert.equal(Math.round(underside('skoda-fabia-rs-rally2-2022').clearanceMm), 107);
+});

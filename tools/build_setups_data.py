@@ -12,7 +12,8 @@ It only *imports* acr-setup-engineer's readers; nothing there is written or chan
 Geometry, tyre sizes and disc sizes are not in this file: the page reads them from the
 player's own install (js/game/). The one exception is `body`: where the game measures ride
 height and where the floor is, from the car's Blueprint (see body_from_blueprint), and where the
-engine and the gearbox are, from the car's skeletons (see part_sockets). Beside it, `engine`: the
+engine and the gearbox are, from the car's skeletons (see part_sockets), and the underside of the
+body, from its meshes (see underside_of and tools/body_mesh.py). Beside it, `engine`: the
 engine's type, size and induction from the game's car table, and its place (see engine_of).
 
 Values use the game's own setting ids and raw values, the ones the save file holds:
@@ -36,6 +37,7 @@ from datatable import rows as dt_rows        # noqa: E402
 from unversioned import read_header          # noqa: E402
 
 import car_identity as CI                    # noqa: E402
+import body_mesh as BM                       # noqa: E402
 sys.path.insert(0, os.path.abspath(os.path.join(ASE, '..', 'gearing-charts')))
 import make_gearing_chart as GC              # noqa: E402
 
@@ -114,6 +116,26 @@ def _vec(b, o):
     return struct.unpack_from('<3d', b, o)
 
 
+def graphic_frame(pkg):
+    """The car Blueprint's class defaults: (graphic_offset, cm; graphic_pitch_rotation, degrees),
+    where its root sits relative to the physics body (see body_from_blueprint)."""
+    by = {e[2]: i for i, e in enumerate(pkg.exports)}
+    cdo = bytes(pkg.export_bytes(by[next(n for n in by if n.startswith('Default__') and n.endswith('_C'))])[1])
+    frs, o = _fragments(cdo)
+    present = sorted(i for start, n in frs for i in range(start, start + n))
+    bases = [b for b in present if all(b + k in present for k in (0, 1, 2, 3, 4, 7, 9))]
+    assert len(bases) == 1, f'graphic_offset: {bases}'
+    base = bases[0]
+    before = [i for i in present if i < base + 7]
+    assert all(-3 <= i - base <= 6 for i in before), before
+    at_go = o + 4 * len(before)
+    go = _vec(cdo, at_go)
+    assert abs(go[0]) < 1 and all(abs(v) < 300 for v in go), go
+    pitch = struct.unpack_from('<f', cdo, at_go + 24)[0] if base + 8 in present else 0.0
+    assert abs(pitch) < 3, pitch
+    return go, pitch
+
+
 def body_from_blueprint(pkg, parts=None):
     """Where the game measures ride height, and where the floor is, in the physics body's frame
     (metres; x left/right, y up, z forward; origin at the body's centre of gravity, the hubs at
@@ -144,25 +166,8 @@ def body_from_blueprint(pkg, parts=None):
     by = {e[2]: i for i, e in enumerate(pkg.exports)}
     blob = lambda name: bytes(pkg.export_bytes(by[name])[1])
 
-    cdo = blob(next(n for n in by if n.startswith('Default__') and n.endswith('_C')))
-    frs, o = _fragments(cdo)
-    present = sorted(i for start, n in frs for i in range(start, start + n))
-    bases = [b for b in present if all(b + k in present for k in (0, 1, 2, 3, 4, 7, 9))]
-    assert len(bases) == 1, f'graphic_offset: {bases}'
-    base = bases[0]
-    before = [i for i in present if i < base + 7]
-    assert all(-3 <= i - base <= 6 for i in before), before
-    at_go = o + 4 * len(before)
-    go = _vec(cdo, at_go)
-    assert abs(go[0]) < 1 and all(abs(v) < 300 for v in go), go
-    pitch = struct.unpack_from('<f', cdo, at_go + 24)[0] if base + 8 in present else 0.0
-    assert abs(pitch) < 3, pitch
-    cr, sr = math.cos(math.radians(pitch)), math.sin(math.radians(pitch))
-
-    def at(cm):  # Blueprint cm (x, y fwd, z up) -> body frame m (x, y up, z fwd)
-        y, z = cm[1] * cr + cm[2] * sr, -cm[1] * sr + cm[2] * cr
-        return [round((cm[0] + go[0]) / 100, 5), round((z + go[2]) / 100, 5),
-                round((y + go[1]) / 100, 5)]
+    go, pitch = graphic_frame(pkg)
+    at = BM.body_frame(go, pitch)       # Blueprint cm (x, y fwd, z up) -> body frame m (x, y up, z fwd)
 
     def scene(name):
         """A scene component's RelativeLocation, or None when the Blueprint has no such component."""
@@ -263,6 +268,200 @@ def extract_paths(paks, wanted, out_dir):
         subprocess.run(['node', os.path.join(ECC.TORQUE, 'ooz_unpack.mjs'), job_path],
                        check=True, cwd=ECC.TORQUE, stdout=subprocess.DEVNULL)
     return found
+
+
+def is_body_mesh_path(path, folder):
+    """A mesh the body is drawn from, in a car's vehicle folder (`folder`, ending in /): every
+    skeletal mesh of Deformable/ (the body and its panels; a skeleton asset there is not one) and
+    DeformableCollider/SK_ColliderSkin (whose bones the panels hang from)."""
+    rest = path[len(folder):] if path.startswith(folder) else None
+    return rest is not None and (rest == 'DeformableCollider/SK_ColliderSkin' or (
+        re.fullmatch(r'Deformable/SK_[^/]+', rest) is not None and not is_skeleton_path(path)))
+
+
+# USCS_Node's properties by their unversioned index (the engine's schema) and how each is stored
+SCS_NODE = {0: ('ComponentClass', 'object'), 1: ('ComponentTemplate', 'object'), 3: ('AttachToName', 'name'),
+            4: ('ParentComponentOrVariableName', 'name'), 5: ('ParentComponentOwnerClassName', 'name'),
+            6: ('bIsParentComponentNative', 'bool'), 7: ('ChildNodes', 'objects'), 9: ('VariableGuid', 'guid'),
+            10: ('InternalVariableName', 'name')}
+
+
+def scs_nodes(pkg, label):
+    """A Blueprint's construction-script nodes: [{property: value}], ComponentTemplate as the name of
+    the template's export. Asserted, naming `label`: only the properties of SCS_NODE, no zero mask,
+    every value read up to the export's 4-byte trailer."""
+    out = []
+    for i, e in enumerate(pkg.exports):
+        if e[2] != 'SCS_Node':
+            continue
+        b = bytes(pkg.export_bytes(i)[1])
+        try:
+            frs, o = _fragments(b)
+        except ValueError as err:
+            raise AssertionError(f'{label}: SCS_Node {i}: {err}')
+        node = {}
+        for idx in (k for start, n in frs for k in range(start, start + n)):
+            assert idx in SCS_NODE, f'{label}: SCS_Node {i} has property {idx}'
+            name, kind = SCS_NODE[idx]
+            if kind == 'object':
+                v = struct.unpack_from('<i', b, o)[0]
+                node[name] = pkg.exports[v - 1][2] if v > 0 else v
+                o += 4
+            elif kind == 'name':
+                node[name] = pkg.name(*struct.unpack_from('<II', b, o))
+                o += 8
+            elif kind == 'bool':
+                node[name] = bool(b[o])
+                o += 1
+            elif kind == 'guid':
+                o += 16
+            else:
+                n = struct.unpack_from('<i', b, o)[0]
+                node[name] = list(struct.unpack_from(f'<{n}i', b, o + 4))
+                o += 4 + 4 * n
+        assert o == len(b) - 4, f'{label}: SCS_Node {i}: read to {o} of {len(b)} bytes'
+        out.append(node)
+    return out
+
+
+# A skeletal mesh component's properties, by their unversioned index: the classes from the most
+# derived to UActorComponent (SkeletalMeshComponent, SkinnedMeshComponent, MeshComponent,
+# PrimitiveComponent, SceneComponent, ActorComponent), as reflect.json has them out of acr.exe.
+SKELETAL_COMPONENT = ['0x1492962d0', '0x149162390', '0x149279aa0', '0x1491ae910', '0x14915b7e0', '0x149254c00']
+RELATIVE = {235: 'RelativeLocation', 236: 'RelativeRotation', 237: 'RelativeScale3D'}
+
+
+def skeletal_component(pkg, export, label):
+    """A skeletal mesh component's template, decoded: {property: value}; None when the export does
+    not read as one (another kind of component: no SkeletalMesh and SkinnedAsset, or values that do
+    not end at the export's 8-byte trailer)."""
+    from udecode import Dec, R, schema
+    props = [p for a in SKELETAL_COMPONENT for p in schema(R[a]['props'])]
+    assert all(props[i]['name'] == n for i, n in RELATIVE.items()), \
+        [props[i]['name'] for i in RELATIVE]
+    i = next(k for k, e in enumerate(pkg.exports) if e[2] == export)
+    a, blob = pkg.export_bytes(i)
+    pres, o = read_header(pkg.d, a)
+    if not {69, 70} <= {idx for idx, _ in pres} or max(idx for idx, _ in pres) >= len(props):
+        return None
+    dec, got = Dec(pkg.d, pkg.names), {}
+    try:
+        for idx, zero in pres:
+            if zero:
+                got[props[idx]['name']] = 0
+                continue
+            got[props[idx]['name']], o = dec.value(props[idx], o)
+    except (KeyError, IndexError, ValueError, NotImplementedError, struct.error):
+        return None
+    return got if o == a + len(blob) - 8 else None
+
+
+# The panel components that do carry a transform of their own (ACR 0.7), each left out of the
+# placement as the wire-floor research left it: a light 0.7 mm sideways, the Fiat 131's rear lights
+# 12.8 mm back and its mirror 0.5 mm out, the 206's doors turned by up to 3.2 degrees about their
+# hinge bones. None of them moves any number of the underside: applied in Unreal's way, they leave
+# every value of the three cars equal to 0.1 mm. Any other transform, or one of these changed, stops
+# the build (assert_unmoved).
+KNOWN_COMPONENT_OFFSETS = {
+    ('fiat-131-abarth-1976', 'Lights_FL_Component_GEN_VARIABLE'): {'RelativeLocation': [-0.066627, 0.0, 0.0]},
+    ('fiat-131-abarth-1976', 'Lights_RL_Component_GEN_VARIABLE'): {'RelativeLocation': [0.0, -1.282806, 0.0]},
+    ('fiat-131-abarth-1976', 'Lights_RR_Component_GEN_VARIABLE'): {'RelativeLocation': [0.0, -1.282806, 0.0]},
+    ('fiat-131-abarth-1976', 'Mirror_L_Component_GEN_VARIABLE'): {'RelativeLocation': [0.051016, 0.0, 0.0]},
+    ('mini-cooper-s-1964', 'Lights_FL_Component_GEN_VARIABLE'): {'RelativeLocation': [-0.066627, 0.0, 0.0]},
+    ('peugeot-206-wrc-1999', 'Door_FL_Component_GEN_VARIABLE'): {'RelativeRotation': [-1.798, 0.082, -3.191]},
+    ('peugeot-206-wrc-1999', 'Door_FR_Component_GEN_VARIABLE'): {'RelativeRotation': [1.798, -0.082, -3.191]},
+}
+
+
+def assert_unmoved(component, where, known=None):
+    """A component placed only by what it hangs from: no relative location or rotation (beyond
+    1e-3 cm or degree, the float noise some templates hold), scale 1 (within 1e-6); `known`:
+    {property: value} it is allowed instead (KNOWN_COMPONENT_OFFSETS), within 1e-5."""
+    known = known or {}
+    for name in ('RelativeLocation', 'RelativeRotation'):
+        v = component.get(name, [0, 0, 0])
+        want = known.get(name, [0, 0, 0])
+        tolerance = 1e-5 if name in known else 1e-3
+        assert all(abs(x - w) < tolerance for x, w in zip(v, want)), f'{where} has {name} {v}'
+    s = component.get('RelativeScale3D', [1, 1, 1])
+    assert all(abs(x - 1) < 1e-6 for x in s), f'{where} has RelativeScale3D {s}'
+
+
+def underside_of(slug, bc, avatar, folder, meshes):
+    """The underside of the car's body (body_mesh.underside), from the game's own meshes.
+
+    `bc`: the car's Blueprint; `avatar`: its parent Blueprint (BC_CarAvatar); `folder`: its vehicle
+    folder (ending in /); `meshes`: {game path: file} of its body meshes (is_body_mesh_path).
+
+    Placement, from the Blueprints' construction scripts: DeformableCollider (SK_ColliderSkin) hangs
+    from the car's root; Deformable/SK_Body and every panel hang from that skin's bones, each from
+    the bone of its own root bone's name. A panel's vertices are local to that bone (its reference
+    pose in the skin, composed from the skin's root); SK_Body's root bone is the skin's root, so its
+    vertices are in the Blueprint's frame. Then Blueprint cm -> the physics body, body_frame's way.
+
+    Asserted, naming the car: exactly one SK_Body, hung like the panels; DeformableCollider under the
+    root with no socket; neither it (in either Blueprint) nor the skeletal mesh components that hang
+    from the panels' bones move what they hold (assert_unmoved), but for KNOWN_COMPONENT_OFFSETS,
+    left out of the placement; every panel taken has such a component. A panel whose root bone is not a bone something hangs from under DeformableCollider is
+    left out and printed (the Stratos' bonnet light pod, hung off the hood with an offset of its own)."""
+    nodes = scs_nodes(bc, slug)
+    under = [n for n in nodes if n.get('ParentComponentOrVariableName') == 'DeformableCollider']
+    attach = {n['AttachToName'] for n in under if 'AttachToName' in n}
+    collider = [n for n in scs_nodes(avatar, 'BC_CarAvatar') if n.get('InternalVariableName') == 'DeformableCollider']
+    assert len(collider) == 1 and collider[0].get('ParentComponentOrVariableName') == 'Root' \
+        and collider[0].get('bIsParentComponentNative') and 'AttachToName' not in collider[0], \
+        f'{slug}: DeformableCollider in BC_CarAvatar: {collider}'
+    for pkg, where in ((avatar, 'BC_CarAvatar'), (bc, slug)):
+        if any(e[2] == 'DeformableCollider_GEN_VARIABLE' for e in pkg.exports):
+            c = skeletal_component(pkg, 'DeformableCollider_GEN_VARIABLE', where)
+            assert c is not None, f'{where}: DeformableCollider_GEN_VARIABLE does not read as a skeletal mesh component'
+            assert_unmoved(c, f'{where}: DeformableCollider')
+        else:
+            assert where == slug, 'BC_CarAvatar has no DeformableCollider template'
+
+    skin_path = folder + 'DeformableCollider/SK_ColliderSkin'
+    assert skin_path in meshes, f'{slug}: no {skin_path}'
+    skin = read_mesh(meshes[skin_path], skin_path, f'{slug} {skin_path}')
+    bodies = [p for p in meshes if p == folder + 'Deformable/SK_Body']
+    assert len(bodies) == 1, f'{slug}: {len(bodies)} SK_Body in {folder}Deformable'
+    body, panels, roots = None, [], set()
+    for path in sorted(p for p in meshes if p != skin_path):
+        mesh = read_mesh(meshes[path], path, f'{slug} {path}')
+        root = mesh['bones'][0][0]
+        if root not in attach:
+            print(f'{slug}: {path.rsplit("/", 1)[-1]} left out: its root bone {root} is not a bone '
+                  f'anything hangs from under DeformableCollider')
+            assert path != bodies[0], f'{slug}: SK_Body hangs from {root}, not a bone under DeformableCollider'
+            continue
+        q, t = BM.bone_transform(skin['bones'], root, f'{slug} {skin_path}')
+        placed = BM.place(mesh['positions'], q, t)
+        if path == bodies[0]:
+            body = placed
+        else:
+            panels.append(placed)
+        roots.add(root)
+    seen = set()
+    for root in sorted(roots):
+        held = [n for n in under if n.get('AttachToName') == root and isinstance(n.get('ComponentTemplate'), str)]
+        comps = [(n['ComponentTemplate'], skeletal_component(bc, n['ComponentTemplate'], slug)) for n in held]
+        comps = [(name, c) for name, c in comps if c is not None]
+        assert comps, f'{slug}: no skeletal mesh component hangs from {root}'
+        for name, c in comps:
+            assert_unmoved(c, f'{slug}: {name}', KNOWN_COMPONENT_OFFSETS.get((slug, name)))
+            seen.add((slug, name))
+    missing = sorted(k for k in KNOWN_COMPONENT_OFFSETS if k[0] == slug and k not in seen)
+    assert not missing, f'{slug}: the known component offsets {missing} are gone'
+    u = BM.underside(body, panels, BM.body_frame(*graphic_frame(bc)))
+    BM.check_underside(u, slug)
+    return u
+
+
+def read_mesh(file, path, label):
+    """body_mesh.read_mesh on a mesh asset's export of the asset's own name."""
+    pkg = Package(open(file, 'rb').read())
+    found = [i for i, e in enumerate(pkg.exports) if e[2] == path.rsplit('/', 1)[-1]]
+    assert len(found) == 1, f'{label}: {len(found)} exports named as the asset'
+    return BM.read_mesh(bytes(pkg.export_bytes(found[0])[1]), pkg.names, label)
 
 
 def part_sockets(slug, skeletons):
@@ -370,10 +569,10 @@ def car_data(path):
     return car
 
 
-def build(slug, paths, tables, db, skeletons, car_row):
+def build(slug, paths, tables, db, skeletons, car_row, folder, meshes, avatar):
     sockets = part_sockets(slug, skeletons)
-    body = body_from_blueprint(Package(open(paths[CAR_BLUEPRINTS[slug]], 'rb').read()),
-                               {part: s[0] for part, s in sockets.items()})
+    bc = Package(open(paths[CAR_BLUEPRINTS[slug]], 'rb').read())
+    body = body_from_blueprint(bc, {part: s[0] for part, s in sockets.items()})
     # the engine and the gearbox inside the car: inside the box that encloses its collision boxes
     for part in PART_SOCKETS:
         for k in range(3):
@@ -387,6 +586,8 @@ def build(slug, paths, tables, db, skeletons, car_row):
         del body['gearbox']
         print(f'{slug}: no gearbox: {PART_SOCKETS["gearbox"]} is in {sockets["gearbox"][1]}, '
               f'not in the body\'s skeleton {sockets["engine"][1]}')
+    # the underside of the body, from the game's own body mesh
+    body['underside'] = underside_of(slug, bc, avatar, folder, meshes)
     pkg = Package(open(paths[ECC.CAR_MAP[slug]], 'rb').read())
     car = car_data(paths[CAR_ASSET[slug]])
     engine = engine_of(slug, car_row, body, car)
@@ -631,9 +832,22 @@ def main():
         os.makedirs(skel_dir)
         skel = extract_paths(args.paks, lambda p: is_skeleton_path(p) and any(p.startswith(f) for f in folders.values()),
                              skel_dir)
+        # the meshes each body is drawn from, and the cars' parent Blueprint (where DeformableCollider
+        # is added), as every car Blueprint's name table names it
+        parents = {n for slug in slugs for n in Package(open(paths[CAR_BLUEPRINTS[slug]], 'rb').read()).names
+                   if re.fullmatch(r'/Game/.*/BC_CarAvatar', n)}
+        assert len(parents) == 1, f"the cars' parent Blueprint: {sorted(parents)}"
+        parent = parents.pop()
+        mesh_dir = os.path.join(tmp, 'meshes')
+        os.makedirs(mesh_dir)
+        meshes = extract_paths(args.paks, lambda p: p == parent or any(is_body_mesh_path(p, f) for f in folders.values()),
+                               mesh_dir)
+        assert parent in meshes, f'no {parent} in the game'
+        avatar = Package(open(meshes.pop(parent), 'rb').read())
         for slug in slugs:
             build(slug, paths, tables, db, {p: f for p, f in skel.items() if p.startswith(folders[slug])},
-                  cars[SAVE_IDS[slug]])
+                  cars[SAVE_IDS[slug]], folders[slug],
+                  {p: f for p, f in meshes.items() if p.startswith(folders[slug])}, avatar)
 
 
 if __name__ == '__main__':
