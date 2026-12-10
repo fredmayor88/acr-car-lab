@@ -54,7 +54,7 @@ The examples are from the Gearing page (`…/gears/`).
 | Line | Where | English | Spanish | Japanese |
 | --- | --- | --- | --- | --- |
 | `{0} {1}` | size and type, then turbo | 2.0 L inline-4 turbo | 2.0 L 4 en línea turbo | 2.0 L 直列4気筒ターボ |
-| `{0} {1}, {2}` | the same, then the place of the engine | 2.0 L inline-4 turbo, front-mounted | 2.0 L 4 en línea turbo, delantero | 2.0 L 直列4気筒ターボ、フロントエンジン |
+| `{0} {1}, {2}` | the same, then the place of the engine | 2.0 L inline-4 turbo, front-mounted | 2.0 L 4 en línea turbo, frontal | 2.0 L 直列4気筒ターボ、フロントエンジン |
 | `{0}, {1}, {2}` | size and type, the supercharger, the place | 1.8 L inline-4, supercharger and turbo, mid-mounted | 1.8 L 4 en línea, compresor volumétrico y turbo, central | 1.8 L 直列4気筒、スーパーチャージャー＋ターボ、ミッドシップ |
 | `{0}, {1}` | two parts of the engine line | 2.4 L V6, mid-mounted | 2.4 L V6, central | 2.4 L V型6気筒、ミッドシップ |
 
