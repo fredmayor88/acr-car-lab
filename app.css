@@ -4,6 +4,8 @@
      take var(). The one indexed list, the gear-set colours, lives in js/gearing.js. */
   --bg:#F5F2EB; --fg:#30353A; --fg-strong:#212529; --muted:#7B858E;
   --data:#7A583B; --accent:#148FAC; --slide:#D9580B; --warn:#9C3B2E; --ok:#2F8F5B; --brake:#D0321F; --gforce:#9A7400; --throttle:#2E9E55;
+  /* round 103 (A11): the opacity of a wheel's spin and lock fill on the Stratos panel: stronger on the light ground */
+  --slip-fill:.85;
   /* warning text on the page ground: brand red in light; in dark the tooltip's red mix */
   --warn-text:#9C3B2E;
   /* text only: Steel and Deep Cyan darkened until text clears 4.5:1 on ground and panel.
@@ -36,6 +38,7 @@
     color-scheme:dark;
     --bg:#212529; --fg:#D5D3CE; --fg-strong:#F5F2EB; --muted:#A6ABAF;
     --data:#B89873; --accent:#25C4E2; --slide:#FF8A1F; --warn:#9C3B2E; --ok:#57C785; --brake:#FF4A36; --gforce:#F2C230; --throttle:#3CCF6E;
+    --slip-fill:.6;
     --muted-text:#A6ABAF; --accent-text:#25C4E2;
     --link-text:#25C4E2; --link-line:transparent;
     --line:rgba(245,242,235,.13);
@@ -51,6 +54,7 @@
   color-scheme:dark;
   --bg:#212529; --fg:#D5D3CE; --fg-strong:#F5F2EB; --muted:#A6ABAF;
   --data:#B89873; --accent:#25C4E2; --slide:#FF8A1F; --warn:#9C3B2E; --ok:#57C785; --brake:#FF4A36; --gforce:#F2C230; --throttle:#3CCF6E;
+  --slip-fill:.6;
   --muted-text:#A6ABAF; --accent-text:#25C4E2;
   --link-text:#25C4E2; --link-line:transparent;
   --line:rgba(245,242,235,.13);
@@ -765,7 +769,7 @@ body.vresizing,body.vresizing *{cursor:ns-resize !important;user-select:none}
 /* fix 2: the drawing at its own size (page.js PANEL.W x PANEL.H) in every state: the sheet's `svg{width:100%;height:auto}`
    would size it by the row, which is as wide as the drawing, the strip and the details together, so it grew to the row
    and pushed the strip and the details out of the box */
-.readout.panel .readsvg{display:block;flex:none;align-self:flex-start;width:360px;height:120px}
+.readout.panel .readsvg{display:block;flex:none;align-self:flex-start;width:336px;height:122px}
 /* round 100: the weight trail's checkboxes stand a few px over the drawing, in the box's top padding (page.js
    TRAIL_LIFT): shown there, not cut at the drawing's top edge. Nothing else of the drawing reaches out of it */
 .readout.panel .readsvg{overflow:visible}
@@ -797,10 +801,12 @@ body.vresizing,body.vresizing *{cursor:ns-resize !important;user-select:none}
 .readout.panel .readmore:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 /* the details' first head is Spring: right-aligned as the other value heads (the table's second head is its Suspension) */
 .readout.panel .readdetails .simtable thead th:nth-child(2){text-align:right;padding-left:0}
-/* fix 1: no band over the drawing; the fold button stays in the box's top left corner and the ? stands under it, in the
-   drawing's left column (PANEL.left in page.js); under the warning, at the top of that column */
-.readout.panel ~ #readout-helpbtn{left:10px;top:29px}
-.readout.panel.offsetup ~ #readout-helpbtn{top:calc(7px + var(--readwarn-h, 24px))}
+/* round 103 (A9, A10): open, the fold button sits exactly in the box's top left corner, on its inner edges (inside the
+   1 px border; its own 2 px corner, the box's, so nothing of it shows outside the box), and the ? in its bottom left
+   corner, 4 px from the inner left and bottom edges (the wrapper is as tall as the box: 1 px border + 4 px), with or
+   without the warning. The rear bars' numbers lie in the rows between the two buttons. Folded: as before */
+.readout.panel:has(> .readpanel) ~ #readout-fold{left:1px;top:1px}
+.readout.panel ~ #readout-helpbtn{left:5px;top:auto;bottom:5px}
 /* the help's headings (page.js helpNode): a small heading with a line over it */
 .boxhelp .helphead{margin:10px 0 6px;padding-top:8px;border-top:1px solid var(--line);font-size:11.5px;font-weight:600;color:var(--muted-text)}
 /* the drawing's parts, in the page's colours so both themes work. Each suspension bar: its track, the stops' zones faint

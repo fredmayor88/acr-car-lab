@@ -1449,7 +1449,10 @@ test('drive round 60: the table collapses to a short bar with its button, which 
   assert.equal(decl('#readout-fold', 'pointer-events'), 'auto');
   const fw = Number.parseFloat(decl('#readout-fold', 'width'));
   assert.equal(Number.parseFloat(decl('#readout-fold', 'height')), 18);
-  assert.ok(!rules.some(([s, b]) => s.includes('#readout-fold') && s !== '#readout-fold' && /(^|;)(top|left|position|margin)/.test(b)), 'no other rule moves it');
+  // round 103 (A10): only the open graphical panel moves it, into the box's top left corner
+  const PANEL_OPEN = '.readout.panel:has(> .readpanel) ~ #readout-fold';
+  assert.ok(!rules.some(([s, b]) => s.includes('#readout-fold') && s !== '#readout-fold' && s !== PANEL_OPEN && /(^|;)(top|left|position|margin)/.test(b)), 'no other rule moves it');
+  assert.deepEqual([decl(PANEL_OPEN, 'left'), decl(PANEL_OPEN, 'top')], ['1px', '1px']);
   // the ? moves right by the button's width and a 4 px gap
   assert.equal(Number.parseFloat(decl('#readout-helpbtn', 'left')), 10 + fw + 4);
   // the open warning line starts after the button and is as high as the head row; the bar's line too
@@ -4455,18 +4458,20 @@ async function tipPage(car = 'lancia-stratos') {
   const S = { replay: {} }, CHART_OPEN = { gg: true, slide: true, susp: true }, cleared = [];
   // the car's body on screen at (300, 200), as drawn (150 x 64 px); the panel in the box
   const body100 = { getBoundingClientRect: () => ({ left: 300, top: 200, width: 150, height: 64, right: 450, bottom: 264 }) };
-  const readoutKept = { shape: { body: body100 }, layout: '' };
+  // round 103: and the wheels' spin or lock the panel last drew (shape.slip, WHEELS' order)
+  const readoutKept = { shape: { body: body100, slip: [] }, layout: '' };
   const TRAIL_SHOW = { trail: true, whole: false };
   const names = ['document', '$', 'RP', 'S', 'slug', 'CHART_OPEN', 'readoutKept', 'TRAIL_SHOW', 'WHEELS', 'ggPlace', 'slidePlace',
     'travelAtShare', 'signed', 'drawGG', 'drawSlide', 'drawSusp', 'clearTrail'];
   const values = [document, sel => els[sel.slice(1)] ?? null, RP, S, car, CHART_OPEN, readoutKept, TRAIL_SHOW, WHEELS, ggPlace, slidePlace,
     travelAtShare, new Function(`${constSrc('signed')}return signed;`)(), () => {}, () => {}, () => {}, () => cleared.push('car')];
   const code = `${src.match(/\nconst NEW_PANEL_CARS = [^;]*;/)[0]}\n${src.match(/\nconst newPanel = [^;]*;/)[0]}\n${src.match(/\nconst suspOn = [^;]*;/)[0]}\n`
-    + `${constSrc('PANEL')}${constSrc('carAt')}${constSrc('suspLayout')}${constSrc('suspAt')}${constSrc('latLast')}`
+    + `${constSrc('PANEL')}${constSrc('carAt')}${constSrc('wheelBox')}${constSrc('SLIP_MOST')}${body('slipText')}\n`
+    + `${constSrc('suspLayout')}${constSrc('suspAt')}${constSrc('latLast')}`
     + `${body('latText')}\n${body('longText')}\n${body('travelText')}\n${body('showCharts')}\n`
     + `${body('clearGG')}\n${body('clearSlide')}\n${body('clearSusp')}\n${body('trailDoubleClick')}\n${TIP_SECTION()}\n`
     + 'return { chartTipMove, chartTipLeave, carTipMove, chartTipText, carTipText, carTipAt, hideChartTip, showCharts, tipPlace, suspLayout,'
-    + ' clearGG, clearSlide, clearSusp, trailDoubleClick, owner: () => tipOwner, TIP_GAP };';
+    + ' clearGG, clearSlide, clearSusp, trailDoubleClick, owner: () => tipOwner, TIP_GAP, carTipAgain, wheelAt, wheelBox, slipText, PANEL };';
   const api = pageFunction(...names, code)(...values);
   // a canvas of a chart at (x, y) on screen, w x h px
   const canvas = (id, x, y, w, h) => ({ id, getBoundingClientRect: () => ({ left: x, top: y, width: w, height: h }) });
@@ -4879,4 +4884,94 @@ test('drive round 101 fix 1 (amendment): the arrow over the panel\'s car, set an
   assert.ok(css.indexOf('#view{display:block;') < rule && rule > 0 && rule < active, 'the hand, then the arrow, then grabbing');
   assert.equal([...css.matchAll(/overcar/g)].length, 1, 'one rule');
   assert.equal([...src.matchAll(/'overcar'/g)].length, 2, 'set and read in carCursor only');
+});
+
+// ------------------------------------------------------------------ round 103: each wheel's spin and lock on the Stratos panel
+
+test('drive round 103: the tooltip on a wheel: its letters and its spin or lock, inside its block grown by 2 px, in place of the car\'s; none without a drive', async () => {
+  const p = await tipPage(), P = p.PANEL;
+  const view = p.view;
+  // the drawing 1:1 on screen, the car's body at (300, 200): a place (x, y) of the drawing is (300 + x - carX, 200 + y - carY)
+  const at = (x, y) => p.ev(view, 300 + x - P.carX, 200 + y - P.carY);
+  const carText = (x, y) => p.carTipText((x - P.carX) / P.carW, 1 - (y - P.carY) / P.carH);
+  // A7: each block wheelW x wheelH (32 x 10), its middle wheelX (30) px in from the nose or the rear end, on the body's
+  // edge line; FL, FR at the nose, the left ones at the top
+  const box = (front, top) => ({ x: (front ? P.carX + P.carW - P.wheelX : P.carX + P.wheelX) - P.wheelW / 2,
+    y: (top ? P.carY : P.carY + P.carH) - P.wheelH / 2, w: P.wheelW, h: P.wheelH });
+  assert.deepEqual([0, 1, 2, 3].map(k => p.wheelBox(k)), [box(true, true), box(true, false), box(false, true), box(false, false)]);
+  assert.deepEqual(p.wheelBox(0), { x: 185, y: 17, w: 32, h: 10 });
+  const mid = k => { const b = p.wheelBox(k); return [b.x + b.w / 2, b.y + b.h / 2]; };
+  p.readoutKept.shape.slip = [0.35, -1, 0.004, Number.NaN];
+  const texts = [0, 1, 2, 3].map(k => { p.carTipMove(at(...mid(k))); return p.tip.hidden ? null : p.tip.textContent; });
+  assert.deepEqual(texts, ['FL spin 35%', 'FR lock 100%', 'RL 0%', 'RR in the air']);
+  assert.equal(p.owner(), 'car', 'the car\'s tooltip, so the arrow and its hiding are the car\'s');
+  assert.equal(p.arrow(), true, 'the arrow over a wheel too');
+  // the 2 px round the block, also where it leaves the body (over its top edge)
+  const b = p.wheelBox(0), [cx, cy] = mid(0);
+  for (const [x, y] of [[b.x - 2, cy], [b.x + b.w + 2, cy], [cx, b.y - 2], [cx, b.y + b.h + 2]]) {
+    p.carTipMove(at(x, y));
+    assert.equal(p.tip.textContent, 'FL spin 35%', `${x}, ${y}: inside the margin`);
+  }
+  p.carTipMove(at(cx, b.y - 2.1));
+  assert.equal(p.tip.hidden, true, 'beyond the margin, off the body: none');
+  p.carTipMove(at(b.x - 2.1, cy));
+  assert.equal(p.tip.textContent, carText(b.x - 2.1, cy), 'beyond the margin, on the body: the car\'s');
+  assert.equal(p.tip.textContent, 'Front 68% / Left 100%');
+  p.carTipMove(at(P.carX + P.carW / 2, P.carY + P.carH / 2));
+  assert.equal(p.tip.textContent, 'Front 50% / Left 50%', 'the car\'s everywhere else');
+  // the number never above 999; a value that rounds to 0
+  p.readoutKept.shape.slip = [12, -0.004, -0.006, 9.994];
+  assert.deepEqual([0, 1, 2, 3].map(k => p.carTipAt(300 + mid(k)[0] - P.carX, 200 + mid(k)[1] - P.carY)),
+    ['FL spin 999%', 'FR 0%', 'RL lock 1%', 'RR spin 999%']);
+  // a button held: none
+  p.carTipMove(Object.assign(at(cx, cy), { buttons: 1 }));
+  assert.equal(p.tip.hidden, true);
+  // no drive: the car's own rule (inside the body only, its shares)
+  p.S.replay = null;
+  p.carTipMove(at(cx, cy + 2));
+  assert.equal(p.tip.textContent, carText(cx, cy + 2), 'on the body: the car\'s');
+  p.carTipMove(at(cx, b.y + 1));
+  assert.equal(p.tip.hidden, true, 'off the body: none');
+  // the letters outside tr, as the suspension chart's: one template of the letters, a space and the value's text
+  assert.ok(TIP_SECTION().includes('if (k >= 0) return `${WHEEL_LETTERS[WHEELS[k].join(\' \')]} ${slipText(parts.shape.slip[k])}`;'));
+  assert.ok(src.includes('\nconst WHEEL_TIP_PX = 2;\n'));
+});
+
+test('drive round 103: a wheel\'s tooltip follows the moment drawn under a still mouse, written only when it changed', async () => {
+  const p = await tipPage(), P = p.PANEL, b = p.wheelBox(0);
+  const ev = p.ev(p.view, 300 + b.x + b.w / 2 - P.carX, 200 + b.y + b.h / 2 - P.carY);
+  p.readoutKept.shape.slip = [0.35, 0, 0, 0];
+  p.carTipMove(ev);
+  assert.equal(p.tip.textContent, 'FL spin 35%');
+  const writes = p.tip.writes;
+  p.readoutKept.shape.slip = [-0.5, 0, 0, 0];
+  p.carTipAgain();
+  assert.equal(p.tip.textContent, 'FL lock 50%');
+  // the same text: neither the text nor the place written again
+  p.tip.style.transform = 'unchanged';
+  p.carTipAgain();
+  assert.equal(p.tip.writes, writes + 1, 'the same text: not written again');
+  assert.equal(p.tip.style.transform, 'unchanged', 'nor moved');
+  // hidden (the mouse left, the panel folded, the replay closed): nothing shown again
+  p.hideChartTip();
+  p.carTipAgain();
+  assert.equal(p.tip.hidden, true);
+  // a chart's tooltip is not the car's: left alone
+  p.RP.gg = { W: 150, H: 150, edge: 1.5 };
+  p.chartTipMove(p.ev(p.canvas('replaygg', 0, 0, 150, 150), 75, 75));
+  p.carTipAgain();
+  assert.equal(p.tip.textContent, '0.00 / 0.00');
+  // drawMoment asks after drawing the panel; the panel keeps each wheel's value for it (updatePanel)
+  assert.ok(body('drawMoment').includes('  drawReadout(snap, arb, frontShareAround(...weight), leftShareAround(...weight));\n  carTipAgain();'));
+  assert.match(body('updatePanel'), /shape\.slip\[k\] = c\.slip;\n {4}slipFill\(shape\.fills\[k\], wheelBox\(k\), c\.slip\);/);
+});
+
+test('drive round 103: drawMoment gives each corner its spin or lock at the record drawn, on the panel\'s cars only, from the setup\'s free radii', () => {
+  const d = body('drawMoment');
+  assert.ok(d.includes('  if (newPanel()) {\n    const slips = wheelSlip(R.cols, slipRadii());\n'
+    + '    for (const c of snap) c.slip = slips[mo.index * 4 + WHEELS.findIndex(([w, side]) => w === c.w && side === c.side)];\n  }\n'));
+  assert.ok(src.includes("\nconst slipRadii = () => WHEELS.map(([w]) => S.measures[w].tyre.radius);\n"));
+  assert.equal([...src.matchAll(/\bwheelSlip\(/g)].length, 1, 'worked out in drawMoment only (cached per drive and radii)');
+  // no marks of the whole drive (A4)
+  assert.ok(!/slipPeaks|SLIP_HOLD_S|rpeak/.test(src + tele));
 });

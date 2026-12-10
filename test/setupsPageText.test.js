@@ -1380,7 +1380,7 @@ test('drive round 98: one switch, NEW_PANEL_CARS: the Stratos gets the graphical
   const calls = name => [...src.matchAll(new RegExp(`\\b${name}\\(`, 'g'))].length;
   assert.equal(calls('renderReadout'), 2, 'defined, and called by drawReadout');
   assert.equal(calls('renderPanel'), 2, 'defined, and called by drawReadout');
-  assert.equal(calls('newPanel'), 6, 'asked by drawReadout, by layout for the details panel\'s kept choice, (round 99) by suspOn for the suspension chart, (round 100) by trailOn and trailDoubleClick for the weight trail, and (round 101) by carTipAt for the car\'s tooltip');
+  assert.equal(calls('newPanel'), 7, 'asked by drawReadout, by layout for the details panel\'s kept choice, (round 99) by suspOn for the suspension chart, (round 100) by trailOn and trailDoubleClick for the weight trail, (round 101) by carTipAt for the car\'s tooltip, and (round 103) by drawMoment for the wheels\' spin and lock');
   assert.match(src, /\n  if \(newPanel\(\)\) setReadoutDetails\(localStorage\.getItem\(READOUT_DETAILS_KEY\) === 'open', false\);\n/);
   assert.match(body('drawReadout'), /const panel = newPanel\(\);\n  \$\('#readout'\)\?\.classList\.toggle\('panel', panel\);/);
   assert.equal(calls('syncReadoutHelp'), 2, 'the table\'s help: renderReadout only');
@@ -1428,7 +1428,7 @@ test('drive round 98: the main panel on the Stratos: four bars standing in two l
   const page = await panelPage();
   page.draw(panelSnap(), { front: 10, rear: 20 });
   const svg = page.svg();
-  assert.deepEqual(svg.attrs, { class: 'readsvg', width: '360', height: '120', viewBox: '0 0 360 120' });
+  assert.deepEqual(svg.attrs, { class: 'readsvg', width: '336', height: '122', viewBox: '0 0 336 122' });
   const groups = svg.kids.filter(k => k.tag === 'g');
   assert.deepEqual(groups.map(g => g.attrs['aria-label']), ['Front left', 'Front right', 'Rear left', 'Rear right',
     "Share of the car's weight on the rear tyres and on the front tyres. The thin mark is the share at rest.",
@@ -1446,9 +1446,10 @@ test('drive round 98: the main panel on the Stratos: four bars standing in two l
   }
   // round 100: the car's cross at rest, dashed lines and dot in the layer over the drawing (and the weight trail's canvas)
   assert.deepEqual(groups[6].kids.slice(1).map(k => k.attrs.class), ['rwheel', 'rwheel', 'rwheel', 'rwheel', 'rbody', 'rglass']);
-  assert.deepEqual(page.top().kids.map(k => k.attrs.class), ['rglow', 'rcross', 'rdash', 'rdash', 'rdot']);
+  // round 103: under them, each wheel's spin and lock fill, its clip in the defs first
+  assert.deepEqual(page.top().kids.map(k => k.tag === 'defs' ? 'defs' : k.attrs.class), ['defs', 'rslip', 'rslip', 'rslip', 'rslip', 'rglow', 'rcross', 'rdash', 'rdash', 'rdot']);
   // the widths: the spring's at most 0.4 of the bar (18 px), reached by the stiffest of the four; spring and stop together at most all of it
-  const mids = { front: 291 + 9, rear: 75 + 9 }, bars = groups.slice(0, 4), w = ['front', 'front', 'rear', 'rear'];
+  const mids = { front: 267 + 9, rear: 51 + 9 }, bars = groups.slice(0, 4), w = ['front', 'front', 'rear', 'rear'];
   const springs = bars.map((g, i) => reach(withClass(g, 'rspring')[0], mids[w[i]]));
   assert.ok(springs.every(r => r <= 3.6 + 1e-9 && r >= 0.03 * 9 - 1e-9), springs.join());
   assert.ok(Math.abs(Math.max(...springs) - 3.6) < 0.01, 'the stiffest spring: 0.4 of the bar');
@@ -1474,34 +1475,58 @@ test('drive round 98: the main panel on the Stratos: four bars standing in two l
   assert.deepEqual(withClass(svg, 'rnum').map(text), ['+20 mm', '0 mm', '0 mm', '0 mm', '50%', '50%', '50%', '50%']);
 });
 
-test('drive round 98 fix 1: no band over the bars: they start at the top, the fold button and the ? stand in a column of their own at the left, nothing under them', async () => {
+test('drive round 98 fix 1, round 103 (A9, A10): no band over the bars: they start at the top; open, the fold button in the box\'s top left corner and the ? in its bottom left corner, the rear bars\' numbers clear between them', async () => {
   const P = panelConst();
   const page = await panelPage();
   page.draw(panelSnap());
   const svg = page.svg(), tracks = svg.kids.filter(k => k.tag === 'g').slice(0, 4).map(g => withClass(g, 'rtrack')[0].attrs);
-  // the bars keep their size, the top pair at the very top
-  assert.equal(P.top, 0);
-  assert.deepEqual(tracks.map(t => [t.y, t.width, t.height]), [['0', '18', '48'], ['56', '18', '48'], ['0', '18', '48'], ['56', '18', '48']]);
-  // the button column: the fold button 10 px in from the box's border edge (its content starts 1 + 9 px in) and 18 px
-  // wide, so x 0..18 of the drawing; the ? under it, the same x; nothing of the drawing left of PANEL.left (24)
-  const cssOf = (sel, prop) => decls(sel, prop).at(-1);
-  assert.equal(cssOf('#readout-fold', 'left'), '10px');
-  assert.equal(cssOf('#readout-fold', 'width'), '18px');
-  assert.equal(cssOf('.readout.panel ~ #readout-helpbtn', 'left'), '10px');
-  assert.equal(cssOf('.readout.panel ~ #readout-helpbtn', 'top'), '29px', 'under the fold button (7 + 18 + 4)');
-  assert.equal(cssOf('.readout.panel.offsetup ~ #readout-helpbtn', 'top'), 'calc(7px + var(--readwarn-h, 24px))', 'under the warning: the top of the column');
-  assert.equal(cssOf('.readout', 'padding'), '6px 9px');
+  // the bars keep their size, the top pair at the top (round 103: 2 px lower, the drawing 2 px taller)
+  assert.equal(P.top, 2);
+  assert.deepEqual(tracks.map(t => [t.y, t.width, t.height]), [['2', '18', '48'], ['58', '18', '48'], ['2', '18', '48'], ['58', '18', '48']]);
+  // A9: no column of the buttons' own: the drawing starts at the box's padding, 24 px narrower, everything 24 px left
+  assert.deepEqual([P.left, P.W, P.rearX, P.carX, P.latX, P.frontX], [0, 336, 51, 81, 243, 267]);
   const xs = find(svg, k => k.tag === 'rect').map(k => Number(k.attrs.x)).filter(Number.isFinite);
-  assert.ok(Math.min(...xs) >= P.left && P.left >= 18 + 6, String(Math.min(...xs)));
-  // the rear bars' numbers, right-aligned at the bar, the longest (+100 mm, 11 px monospace: 6.6 px a character) clear of the column
-  const ch = 6.6, longest = charUnitsOf('+100 mm') * ch;
-  for (const n of withClass(svg, 'rnum').slice(0, 4).filter(n => n.attrs['text-anchor'] === 'end')) assert.ok(Number(n.attrs.x) - longest >= 18 + 4, n.attrs.x);
+  assert.equal(Math.min(...xs), P.rearX, 'the rear bars first');
+  // the box in the wrapper (which is as tall as it): its 1 px border, its padding 6 px 9 px, so the drawing at (10, 7);
+  // closed details and no warning, 1 + 6 + H + 6 + 1 px tall
+  const cssOf = (sel, prop) => decls(sel, prop).at(-1), px = v => Number.parseFloat(v);
+  assert.equal(cssOf('.readout', 'padding'), '6px 9px');
+  assert.match(decls('.readout', 'border')[0], /^1px solid /);
+  const border = 1, at = { x: border + 9, y: border + 6 }, boxH = 2 * at.y + P.H;
+  // A10: open, the fold button's top and left on the box's inner edges, its own 2 px corner the box's; folded, as before
+  const fold = { left: px(cssOf('.readout.panel:has(> .readpanel) ~ #readout-fold', 'left')), top: px(cssOf('.readout.panel:has(> .readpanel) ~ #readout-fold', 'top')),
+    w: px(cssOf('#readout-fold', 'width')), h: px(cssOf('#readout-fold', 'height')) };
+  assert.deepEqual(fold, { left: border, top: border, w: 18, h: 18 }, 'open: exactly in the corner, inside the border');
+  assert.equal(cssOf('#readout-fold', 'border-radius'), '2px');
+  assert.equal(cssOf('.readout', 'border-radius'), '2px', 'the box\'s own corner');
+  assert.deepEqual([cssOf('#readout-fold', 'left'), cssOf('#readout-fold', 'top')], ['10px', '7px'], 'folded: as before');
+  // A10: the ? 4 px from the box's inner left edge and 4 px from its inner bottom edge, with or without the warning
+  const help = { left: px(cssOf('.readout.panel ~ #readout-helpbtn', 'left')), bottom: px(cssOf('.readout.panel ~ #readout-helpbtn', 'bottom')),
+    w: px(decls('.minihelp', 'width')[0]), h: px(decls('.minihelp', 'height')[0]) };
+  assert.deepEqual(help, { left: border + 4, bottom: border + 4, w: 18, h: 18 });
+  assert.equal(cssOf('.readout.panel ~ #readout-helpbtn', 'top'), 'auto', 'from the bottom, not the top (nor the warning\'s top rule)');
+  assert.equal(decls('.readout.panel.offsetup ~ #readout-helpbtn', 'top').length, 0, 'no rule of its own under the warning');
+  // A9: the clear space, in the drawing's px, with the longest number ("−000 mm", 7 characters of 6.6 px, a box 11 px
+  // high around its middle): at least 2 px between the fold button and the top rear number, and between the bottom
+  // rear number and the ?; the ? clear of the rear weight number ("100%") and of the rear bars
+  const ch = 6.6, half = 5.5, longest = charUnitsOf('−000 mm') * ch;
+  const rearNums = withClass(svg, 'rnum').slice(0, 4).filter(n => n.attrs['text-anchor'] === 'end');
+  assert.deepEqual(rearNums.map(n => Number(n.attrs.y)), [P.top + P.barH / 2, P.top + P.barH + P.gap + P.barH / 2]);
+  const foldBottom = fold.top + fold.h - at.y, helpTop = boxH - help.bottom - help.h - at.y, helpRight = help.left + help.w - at.x;
+  const [topNum, bottomNum] = rearNums.map(n => [Number(n.attrs.y) - half, Number(n.attrs.y) + half]);
+  assert.ok(topNum[0] - foldBottom >= 2, `${topNum[0] - foldBottom} px under the fold button`);
+  assert.ok(helpTop - bottomNum[1] >= 2, `${helpTop - bottomNum[1]} px over the ?`);
+  assert.deepEqual([topNum[0] - foldBottom, helpTop - bottomNum[1]], [8.5, 18.5], 'as measured');
+  for (const n of rearNums) assert.ok(Number(n.attrs.x) - longest >= 0, 'the longest number inside the drawing');
+  const rearWeight = withClass(svg, 'rnum').find(n => n.attrs['text-anchor'] === 'end' && Number(n.attrs.y) === P.longY + P.longH / 2);
+  assert.ok(Number(rearWeight.attrs.x) - charUnitsOf('100%') * ch > helpRight, 'the ? clear of the rear weight number');
+  assert.ok(P.rearX > helpRight, 'and of the rear bars');
   // as short as its content: under the bars only the front-to-rear weight bar and its numbers, clear of the rear bars
-  const barsEnd = 2 * P.barH + P.gap, numTop = P.longY + P.longH / 2 - 5.5;
+  const barsEnd = P.top + 2 * P.barH + P.gap, numTop = P.longY + P.longH / 2 - 5.5;
   assert.ok(numTop > barsEnd && P.longY + P.longH / 2 + 5.5 <= P.H && P.H - (P.longY + P.longH) <= 2, `${numTop} ${P.H}`);
   assert.ok(P.carY - 8 - 5.5 >= 0, 'the left share number inside the top');
   // the car in the middle of the bars' height
-  assert.equal(P.carY + P.carH / 2, barsEnd / 2);
+  assert.equal(P.carY + P.carH / 2, (P.top + barsEnd) / 2);
 });
 
 /** Fix 1 of round 98: whether a circle of radius r at (x, y) lies inside the rounded rectangle of the car's body. */
@@ -1523,14 +1548,15 @@ test('drive round 98: the dot sits where the weight is: all of it on the front i
       across: [across.attrs.x1, across.attrs.y1, across.attrs.x2, across.attrs.y2], nums: withClass(svg, 'rnum').slice(4).map(text),
       now: withClass(svg, 'rnow').slice(4).map((n, i) => [n.attrs.display, i ? n.attrs.y : n.attrs.x]) };
   };
-  // the car spans x 105..255 (nose right) and y 20..84 (its left side up); the lines of now are 2 px, held 1 px inside
-  assert.deepEqual(dotAt(0.5, 0.5), { dot: ['inline', '180.0', '52.0'], down: ['180.0', '52.0', '180.0', '110'],
-    across: ['180.0', '52.0', '267', '52.0'], nums: ['50%', '50%', '50%', '50%'], now: [['inline', '179.0'], ['inline', '51.0']] });
+  // the car spans x 81..231 (nose right) and y 22..86 (its left side up; round 103: 2 px lower); the lines of now are
+  // 2 px, held 1 px inside
+  assert.deepEqual(dotAt(0.5, 0.5), { dot: ['inline', '156.0', '54.0'], down: ['156.0', '54.0', '156.0', '112'],
+    across: ['156.0', '54.0', '243', '54.0'], nums: ['50%', '50%', '50%', '50%'], now: [['inline', '155.0'], ['inline', '53.0']] });
   // fix 1: the whole dot inside the outline, held by its radius (4 px), in a rounded corner (12 px) by the corner's arc
-  assert.deepEqual(dotAt(1, 0.5).dot, ['inline', '251.0', '52.0']);
-  assert.deepEqual(dotAt(0.5, 0).dot, ['inline', '180.0', '80.0']);
-  assert.deepEqual(dotAt(1, 1).dot, ['inline', '248.7', '26.3']);
-  assert.deepEqual(dotAt(0, 0).dot, ['inline', '111.3', '77.7']);
+  assert.deepEqual(dotAt(1, 0.5).dot, ['inline', '227.0', '54.0']);
+  assert.deepEqual(dotAt(0.5, 0).dot, ['inline', '156.0', '82.0']);
+  assert.deepEqual(dotAt(1, 1).dot, ['inline', '224.7', '28.3']);
+  assert.deepEqual(dotAt(0, 0).dot, ['inline', '87.3', '79.7']);
   for (let f = 0; f <= 1; f += 0.05) for (let l = 0; l <= 1; l += 0.05) {
     const [, cx, cy] = dotAt(f, l).dot;
     assert.ok(insideBody(P, Number(cx), Number(cy), P.dotR), `${f} ${l}: ${cx},${cy}`);
@@ -1551,14 +1577,14 @@ test('drive round 98: the dot sits where the weight is: all of it on the front i
   // all of the weight on the front and on the left: the lines of now 1 px inside the car's ends, the dashes on them,
   // beside the dot held in the rounded corner
   const full = onNow(1, 1);
-  assert.deepEqual(full.now, [['inline', '253.0'], ['inline', '20.0']]);
-  assert.deepEqual(full.down, ['254.0', '26.3', '254.0', '110']);
-  assert.deepEqual(full.across, ['248.7', '21.0', '267', '21.0']);
-  assert.deepEqual(onNow(0, 0).down.slice(0, 1), ['106.0']);
-  assert.deepEqual(onNow(0.5, 1).across, ['180.0', '21.0', '267', '21.0'], 'all on the left: on the top line');
-  assert.deepEqual(onNow(0.5, 1).dot.slice(1), ['180.0', '24.0'], 'the dot held by its radius');
-  assert.deepEqual(onNow(0.5, 0.96).across, ['180.0', '22.6', '267', '22.6'], 'a left share over 94 %: on its line, the dot held under it');
-  assert.deepEqual(onNow(0.5, 0.96).dot.slice(1), ['180.0', '24.0']);
+  assert.deepEqual(full.now, [['inline', '229.0'], ['inline', '22.0']]);
+  assert.deepEqual(full.down, ['230.0', '28.3', '230.0', '112']);
+  assert.deepEqual(full.across, ['224.7', '23.0', '243', '23.0']);
+  assert.deepEqual(onNow(0, 0).down.slice(0, 1), ['82.0']);
+  assert.deepEqual(onNow(0.5, 1).across, ['156.0', '23.0', '243', '23.0'], 'all on the left: on the top line');
+  assert.deepEqual(onNow(0.5, 1).dot.slice(1), ['156.0', '26.0'], 'the dot held by its radius');
+  assert.deepEqual(onNow(0.5, 0.96).across, ['156.0', '24.6', '243', '24.6'], 'a left share over 94 %: on its line, the dot held under it');
+  assert.deepEqual(onNow(0.5, 0.96).dot.slice(1), ['156.0', '26.0']);
   assert.equal(withClass(page.top(), 'rdot')[0].attrs.r, String(P.dotR));
   assert.equal(withClass(page.svg(), 'rbody')[0].attrs.rx, String(P.carR));
   assert.deepEqual(dotAt(0.584, 0.25).nums, ['42%', '58%', '25%', '75%'], 'rear, front; left at the top, right at the bottom');
@@ -1589,14 +1615,14 @@ test('drive round 98: from moment to moment only the moving parts are written, t
   assert.equal(svg.kids, kids, 'the drawing kept');
   assert.equal(box.kids[0], row);
   assert.equal(box.replaced, placed, 'the box not set again');
-  assert.deepEqual(svg.attrs, { class: 'readsvg', width: '360', height: '120', viewBox: '0 0 360 120' });
+  assert.deepEqual(svg.attrs, { class: 'readsvg', width: '336', height: '122', viewBox: '0 0 336 122' });
   assert.deepEqual(page.profiles, ['front', 'rear'], 'no stiffness worked out again');
   // the bar's line of now: compressed is up, held 1 px inside the bar's ends
   const nowY = () => Number(withClass(page.svg(), 'rnow')[0].attrs.y);
   page.draw(panelSnap(0.5));
-  assert.equal(nowY(), 0, 'past the bump end: at the top, 2 px inside the bar (0..48)');
+  assert.equal(nowY(), 2, 'past the bump end: at the top, 2 px inside the bar (2..50)');
   page.draw(panelSnap(-0.5));
-  assert.equal(nowY(), 46);
+  assert.equal(nowY(), 48);
   // a setting that is not the axle's ring, spring rate or toe: nothing worked out again
   const tyres = page.pageS({ values: { ...stratosS().values, 'Wheels.Front.TyrePressure': 30, 'Wheels.Rear.Camber': -1 } });
   page.set({ S: tyres });
@@ -1673,9 +1699,9 @@ test('drive round 98: the details button opens the table\'s numbers beside the p
   assert.deepEqual([more.textContent, more.title, more.attrs['aria-label'], more.attrs['aria-expanded'], details.hidden],
     ['◂', 'Hide the details', 'Hide the details', 'true', false]);
   const table = details.kids[0];
-  assert.deepEqual(find(table, k => k.tag === 'thead')[0].kids[0].kids.map(text), ['', 'Spring', 'Stiffness', 'Tyre: load, squash', 'Stops']);
-  // Stiffness: as wide as "0000.0 kN/m" (11) and 2ch of gap
-  assert.deepEqual(find(table, k => k.tag === 'col').map(c => c.attrs.style), ['width:10ch', 'width:10ch', 'width:13ch', 'width:20ch', 'width:16ch']);
+  assert.deepEqual(find(table, k => k.tag === 'thead')[0].kids[0].kids.map(text), ['', 'Spring', 'Stiffness', 'Tyre: load, squash', 'Stops', 'Spin / lock']);
+  // Stiffness: as wide as "0000.0 kN/m" (11) and 2ch of gap; round 103: Spin / lock as wide as its head (11) and 2ch
+  assert.deepEqual(find(table, k => k.tag === 'col').map(c => c.attrs.style), ['width:10ch', 'width:10ch', 'width:13ch', 'width:20ch', 'width:16ch', 'width:13ch']);
   const rows = find(table, k => k.tag === 'tbody')[0].kids;
   assert.deepEqual(rows.map(r => text(r.kids[0])), ['Front left', 'Front right', 'Rear left', 'Rear right']);
   assert.equal(text(details.kids[1]), 'Anti-roll bars: front 12 kg, rear 4 kg');
@@ -1765,7 +1791,7 @@ test('drive round 98 fix 2: the drawing keeps its one size in every state; drawi
   const states = [];
   const look = (name, open) => {
     const box = page.box, svg = page.svg();
-    assert.deepEqual([svg.attrs.width, svg.attrs.height, svg.attrs.viewBox], ['360', '120', '0 0 360 120'], name);
+    assert.deepEqual([svg.attrs.width, svg.attrs.height, svg.attrs.viewBox], ['336', '122', '0 0 336 122'], name);
     const row = box.kids.at(-1);
     assert.equal(row.attrs.class, 'readpanel', `${name}: the row last in the box, under any warning`);
     assert.deepEqual(row.kids.map(k => k.attrs.class), ['readmain', 'readmore', 'readdetails'], `${name}: drawing, strip, details`);
@@ -1804,7 +1830,7 @@ test('drive round 98 fix 2: no spare room at the right: the numbers\' rooms just
   assert.equal(charUnits('−000 mm'), 7);
   assert.equal(PANEL.num, Math.ceil(7 * 0.602 * 11));
   assert.match(decls('.readsvg text', 'font').at(-1), /^11px "SF Mono",Menlo,Consolas,monospace$/);
-  // the rear numbers end 4 px before their bars, their room from the button column; the front ones start 4 px after
+  // the rear numbers end 4 px before their bars, their room from the drawing's left edge (round 103: no button column); the front ones start 4 px after
   // theirs, and the drawing ends where their room does
   const anchor = n => [n.attrs['text-anchor'], Number(n.attrs.x)];
   for (const n of nums.filter(n => n.attrs['text-anchor'] === 'end')) assert.deepEqual(anchor(n), ['end', PANEL.rearX - 4]);
@@ -1823,8 +1849,8 @@ test('drive round 98 fix 2: no spare room at the right: the numbers\' rooms just
   assert.equal(cssOf('.readout.panel .readdetails', 'margin-right'), '9px');
   assert.equal(cssOf('.readout.panel:has(> .readpanel) > .readwarn', 'padding-right'), '9px');
   assert.equal(cssOf('.readout.panel .readmore', 'margin-right'), undefined);
-  // the widths: closed 9 + 360 + 4 + 15 + 0 and the border (390); open, + 10 + the table + 9
-  assert.equal(1 + 9 + PANEL.W + 4 + 15 + 0 + 1, 390);
+  // the widths: closed 9 + 336 + 4 + 15 + 0 and the border (366; round 103: 24 px narrower); open, + 10 + the table + 9
+  assert.equal(1 + 9 + PANEL.W + 4 + 15 + 0 + 1, 366);
 });
 
 test('drive round 98 fix 1: the panel\'s help: the intro, then the main panel\'s lines and the details panel\'s, each under its heading', async () => {
@@ -1834,7 +1860,7 @@ test('drive round 98 fix 1: the panel\'s help: the intro, then the main panel\'s
   const rest = items();
   assert.deepEqual(rest.map(l => l.slice(0, 22)), [
     'These values are worke', '# Main panel', 'Suspension: how far th', 'The bar next to the nu', 'The inner part of the ', "Weight: the dot in the",
-    'Trail: while the drive', '# Details panel', 'Spring: the force of t', 'Stiffness: how stiff t', 'Tyre: the load on the ', 'Stops: the force of a ', 'Anti-roll bars: what e',
+    'Trail: while the drive', 'Wheels: in a replay, a', '# Details panel', 'Spring: the force of t', 'Stiffness: how stiff t', 'Spin / lock: how much ', 'Tyre: the load on the ', 'Stops: the force of a ', 'Anti-roll bars: what e',
     'kg is the weight of th', "The dampers' forces ar"]);
   for (const k of page.help.kids.filter(k => k.tag === 'h4')) assert.equal(k.attrs.class, 'helphead', 'its own element and class');
   assert.ok(rest.includes('The bar next to the number: where the wheel is in its whole travel, droop stop at the bottom, bump stop at the top. '
@@ -1887,15 +1913,15 @@ test('drive round 100: the two checkboxes over the Stratos car: off at first, ke
   const { checks } = page.parts();
   const sizes = () => JSON.stringify([page.svg().attrs, page.box.kids.map(k => k.attrs.class), page.box.kids.at(-1).kids.map(k => k.attrs.class)]);
   const atRest = sizes();
-  // the last thing of the drawing, a foreignObject in its own px: as wide as the car, 16 px high (the drawing's top to the
-  // car's wheels), lifted 4 px into the box's top padding (6 px; the owner: "very slightly up"), so it ends 4 px over the
-  // wheels; between the two pairs of bars and clear of the left share's number ("100%", 4 characters of 6.6 px, centred)
+  // the last thing of the drawing, a foreignObject in its own px: as wide as the car, 16 px high, lifted 4 px into the
+  // box's top padding (6 px; the owner: "very slightly up"), so it ends 5 px over the wheels (round 103: the bigger
+  // wheels and everything else 2 px lower, the room where it was); between the two pairs of bars and clear of the left share's number ("100%", 4 characters of 6.6 px, centred)
   assert.equal(page.svg().kids.at(-1), checks);
   assert.equal(checks.tag, 'foreignObject');
   const room = ['x', 'y', 'width', 'height'].map(k => Number(checks.attrs[k]));
-  assert.deepEqual(room, [P.carX, -4, P.carW, P.carY - 4]);
+  assert.deepEqual(room, [P.carX, -4, P.carW, 16]);
   const wheelsTop = Math.min(...withClass(page.svg(), 'rwheel').map(w => Number(w.attrs.y)));
-  assert.equal(room[1] + room[3], wheelsTop - 4, '4 px over the top of the wheels');
+  assert.equal(room[1] + room[3], wheelsTop - 5, '5 px over the top of the wheels');
   const pad = Number.parseFloat(decls('.readout', 'padding').at(-1));
   assert.ok(room[1] < 0 && -room[1] <= pad - 2, 'inside the top padding of the box, clear of its border');
   assert.equal(decls('.readout.panel .readsvg', 'overflow').at(-1), 'visible', 'shown over the top edge of the drawing, not cut');
@@ -1936,7 +1962,7 @@ test('drive round 100: the two checkboxes over the Stratos car: off at first, ke
   assert.equal(cssOf('.readsvg .readchecks label', 'pointer-events'), 'auto');
   assert.equal(cssOf('.readout.panel .rtrail', 'pointer-events'), 'none');
   for (const prop of ['display', 'align-items', 'gap', 'cursor']) assert.equal(cssOf('.readsvg .readchecks label', prop), cssOf('.ggbar label', prop), prop);
-  assert.equal(cssOf('.readsvg .readchecks', 'line-height'), `${P.carY - 4}px`);
+  assert.equal(cssOf('.readsvg .readchecks', 'line-height'), '16px', "the room's height");
   assert.equal(cssOf('.readsvg .readchecks', 'height'), '100%');
 });
 
@@ -2066,14 +2092,14 @@ test('drive round 100: the weight trail: nothing worked out while both are off; 
   frame(0.66);
   assert.equal(dbl('view', 150, 80), 2);
   // a place at the car's edge: held inside its outline as the dot is (all of the weight on the front and on the left: the
-  // dot's 248.7, 26.3 in the corner's arc)
+  // dot's 224.7, 28.3 in the corner's arc)
   st.pts.front[30] = 1;
   st.pts.left[30] = 1;
   const edgeAt = st.off.log.length;
   frame(1.5);
   assert.deepEqual(marked(), [30], 'cleared, then a jump: its target');
   const [[, ex, ey]] = logged(st.off.log, 'arc', edgeAt);
-  assert.ok(Math.abs(ex + P.carX - 248.7) < 0.05 && Math.abs(ey + P.carY - 26.3) < 0.05, `${ex},${ey}`);
+  assert.ok(Math.abs(ex + P.carX - 224.7) < 0.05 && Math.abs(ey + P.carY - 28.3) < 0.05, `${ex},${ey}`);
   assert.ok(insideBody(P, ex + P.carX, ey + P.carY, P.dotR));
   // greyed with the drawing for a drive that does not fit the setup: the checkboxes inside it, the canvas and the layer
   // over it by their own rules
@@ -2144,7 +2170,7 @@ test('drive round 100: the stacking, bottom to top: the drawing with the car\'s 
   assert.deepEqual(car.kids.slice(1).map(k => k.attrs.class), ['rwheel', 'rwheel', 'rwheel', 'rwheel', 'rbody', 'rglass']);
   assert.equal(find(parts.svg, k => k.tag === 'canvas').length, 0);
   // the layer over the canvas: the cross at rest (its soft backing under it), the dashed lines, the dot, in that order; of the drawing's size
-  assert.deepEqual(parts.top.kids.map(k => k.attrs.class), ['rglow', 'rcross', 'rdash', 'rdash', 'rdot']);
+  assert.deepEqual(parts.top.kids.map(k => k.tag === 'defs' ? 'defs' : k.attrs.class), ['defs', 'rslip', 'rslip', 'rslip', 'rslip', 'rglow', 'rcross', 'rdash', 'rdash', 'rdot']);
   for (const k of ['width', 'height', 'viewBox']) assert.equal(parts.top.attrs[k], parts.svg.attrs[k], k);
   assert.equal(parts.top.attrs['aria-hidden'], 'true', 'the car\'s label stays on the car in the drawing');
   // the canvas: at the car's body, in px; in it the faint layer first, the bright one over it
@@ -2225,7 +2251,8 @@ test('drive round 100 fix 1 (amendments 3, 4): the cross at rest is one path in 
   assert.equal(crosses.length, 1, 'one path');
   const glows = page.top().kids.filter(k => k.attrs.class === 'rglow');
   assert.equal(glows.length, 1, 'one backing');
-  assert.deepEqual(page.top().kids.slice(0, 2), [glows[0], crosses[0]], 'the backing under the cross, both under the dashed lines and the dot');
+  // round 103: after the wheels' clips and fills
+  assert.deepEqual(page.top().kids.slice(5, 7), [glows[0], crosses[0]], 'the backing under the cross, both under the dashed lines and the dot');
   const d = crosses[0].attrs.d;
   assert.equal(glows[0].attrs.d, d, 'the same path');
   assert.match(d, /^M[\d.]+,[\d.]+H[\d.]+M[\d.]+,[\d.]+V[\d.]+$/);
@@ -2239,4 +2266,117 @@ test('drive round 100 fix 1 (amendments 3, 4): the cross at rest is one path in 
   // one look in every state: no rule touches the cross or its backing but their own; no halo left
   for (const [sel] of cssRules().filter(([s]) => /rcross|rglow/.test(s))) assert.ok(['.readsvg .rglow', '.readsvg .rcross'].includes(sel), sel);
   assert.ok(!/rhalo/.test(css));
+});
+
+// ------------------------------------------------------------------ round 103: each wheel's spin and lock on the Stratos panel
+
+/** Round 103: the four corners of a moment with each wheel's spin or lock (WHEELS' order: FL, FR, RL, RR). */
+const slipSnap = slips => panelSnap().map((c, k) => ({ ...c, slip: slips[k] }));
+
+test('drive round 103: each wheel a meter: a fill from its middle, toward the nose for a spin, the rear for a lock, half the wheel at 100%, softened by the theme opacity --slip-fill, clipped to the wheel; none for no value, 0 or no drive', async () => {
+  const P = panelConst(), page = await panelPage();
+  page.set({ S: page.pageS({ replay: { check: null } }) });
+  page.draw(slipSnap([0.35, -1, 2.5, 0]), { front: 0, rear: 0 });
+  const top = page.top(), [defs, ...fills] = top.kids.slice(0, 5);
+  assert.equal(defs.tag, 'defs');
+  // A7: each block wheelW x wheelH px (32 x 10), its middle where it was (wheelX, 30 px in from the body's nose and rear
+  // end, on the body's edge line: half outside, half inside), corner radius 2; A8: the car 2 px lower (carY 22)
+  assert.deepEqual([P.wheelX, P.wheelW, P.wheelH, P.carY], [30, 32, 10, 22]);
+  const mids = { front: P.carX + P.carW - P.wheelX, rear: P.carX + P.wheelX };
+  assert.deepEqual(mids, { front: 201, rear: 111 }, 'the middles where they were (30 px in; A9: the car 24 px further left)');
+  const x = w => String(mids[w] - P.wheelW / 2), yTop = String(P.carY - P.wheelH / 2), yBottom = String(P.carY + P.carH - P.wheelH / 2);
+  const size = [String(P.wheelW), String(P.wheelH), '2'];
+  const wheels = withClass(page.svg(), 'rwheel').map(r => [r.attrs.x, r.attrs.y, r.attrs.width, r.attrs.height, r.attrs.rx].map(String));
+  assert.deepEqual(wheels, [[x('rear'), yTop, ...size], [x('front'), yTop, ...size], [x('rear'), yBottom, ...size], [x('front'), yBottom, ...size]], 'RL, FL, RR, FR');
+  assert.deepEqual(wheels[1].slice(0, 2), ['185', '17']);
+  // each fill clipped to its wheel's rounded block: a clipPath of the same rect
+  const blocks = { 0: [x('front'), yTop], 1: [x('front'), yBottom], 2: [x('rear'), yTop], 3: [x('rear'), yBottom] };
+  for (const [k, fill] of fills.entries()) {
+    const clip = defs.kids[k], id = clip.attrs.id;
+    assert.equal(clip.tag, 'clipPath');
+    assert.equal(fill.attrs['clip-path'], `url(#${id})`);
+    assert.deepEqual(['x', 'y', 'width', 'height', 'rx'].map(a => String(clip.kids[0].attrs[a])), [...blocks[k], ...size]);
+    assert.deepEqual([fill.attrs.y, fill.attrs.height].map(String), [blocks[k][1], size[1]], 'the wheel\'s whole height');
+  }
+  const look = f => [f.attrs.display, f.attrs.x, f.attrs.width, f.attrs.style];
+  const half = P.wheelW / 2, at = v => v.toFixed(1);
+  // FL spins 35%: from the middle (201) toward the nose, 0.35 of half the wheel (16 px), in the throttle's colour softened
+  assert.deepEqual(look(fills[0]), ['inline', at(mids.front), at(0.35 * half), 'fill:var(--throttle);fill-opacity:var(--slip-fill)']);
+  assert.deepEqual(look(fills[0]).slice(1, 3), ['201.0', '5.6']);
+  // FR locked: the rear half, in the brake's colour
+  assert.deepEqual(look(fills[1]), ['inline', at(mids.front - half), at(half), 'fill:var(--brake);fill-opacity:var(--slip-fill)']);
+  // RL spins 250%: held at the wheel's front end
+  assert.deepEqual(look(fills[2]), ['inline', at(mids.rear), at(half), 'fill:var(--throttle);fill-opacity:var(--slip-fill)']);
+  // RR 0: no fill
+  assert.equal(fills[3].attrs.display, 'none');
+  // in the air (no value): no fill; a lock of 40%: toward the rear
+  page.draw(slipSnap([Number.NaN, -0.4, 0.001, 0]), { front: 0, rear: 0 });
+  assert.equal(fills[0].attrs.display, 'none', 'in the air');
+  assert.deepEqual(look(fills[1]), ['inline', at(mids.front - 0.4 * half), at(0.4 * half), 'fill:var(--brake);fill-opacity:var(--slip-fill)']);
+  assert.equal(fills[2].attrs.display, 'none', 'too small to see');
+  // the same moment again: nothing written
+  const writes = () => fills.reduce((n, f) => n + f.writes, 0), written = writes();
+  page.draw(slipSnap([Number.NaN, -0.4, 0.001, 0]), { front: 0, rear: 0 });
+  assert.equal(writes(), written);
+  // no drive (the car at rest, press and lift): no fill
+  page.set({ S: page.pageS() });
+  page.draw();
+  assert.ok(fills.every(f => f.attrs.display === 'none'));
+  // the colours given inline from one place; A11: the opacity the theme's --slip-fill, set in every block that sets the
+  // theme's colours: stronger on the light ground (.85) than on the dark (.6); no constant of its own in the script
+  assert.ok(src.includes("const SLIP_COLOURS = { spin: '--throttle', lock: '--brake' };\n"));
+  assert.ok(!src.includes('SLIP_FILL_OPACITY'));
+  const themes = css.split('}').filter(b => b.includes('--brake:#'));
+  assert.equal(themes.length, 3, 'light, the OS\'s dark, the forced dark');
+  assert.deepEqual(themes.map(b => b.match(/--slip-fill:([^;]+);/)?.[1]), ['.85', '.6', '.6']);
+  assert.ok(!/rslip/.test(css), 'no rule of the sheet over the fill');
+  // the layer: the readtop svg, over the body and the weight trail's points, under the cross, the dashed lines and the dot
+  assert.deepEqual(top.kids.map(k => (k.tag === 'defs' ? 'defs' : k.attrs.class)), ['defs', 'rslip', 'rslip', 'rslip', 'rslip', 'rglow', 'rcross', 'rdash', 'rdash', 'rdot']);
+  assert.equal(top.attrs.class, 'readsvg readtop');
+});
+
+test('drive round 103: the details\' Spin / lock column, last: the wheel\'s value, the dash without a drive, as wide as its longest text in each language', async () => {
+  const page = await panelPage();
+  page.details(true);
+  page.draw(slipSnap([0.35, -1, 0.004, Number.NaN]), { front: 0, rear: 0 });
+  const table = page.parts().details.kids[0], rows = find(table, k => k.tag === 'tbody')[0].kids;
+  assert.equal(text(find(table, k => k.tag === 'thead')[0].kids[0].kids.at(-1)), 'Spin / lock');
+  assert.deepEqual(rows.map(r => text(r.kids.at(-1))), ['—', '—', '—', '—'], 'no drive: the dash');
+  page.set({ S: page.pageS({ replay: { check: null } }) });
+  page.draw(slipSnap([0.35, -1, 0.004, Number.NaN]), { front: 0, rear: 0 });
+  assert.deepEqual(rows.map(r => text(r.kids.at(-1))), ['spin 35%', 'lock 100%', '0%', 'in the air']);
+  page.draw(slipSnap([12, -0.004, -0.006, 9.994]), { front: 0, rear: 0 });
+  assert.deepEqual(rows.map(r => text(r.kids.at(-1))), ['spin 999%', '0%', 'lock 1%', 'spin 999%'], 'never above 999');
+  // 'Spin / lock' (11) and 2ch of gap: wider than 'in the air' (10) and 'spin 999%' (9)
+  assert.equal(find(table, k => k.tag === 'col').at(-1).attrs.style, 'width:13ch');
+  // in Japanese: the widest of the head, 'スピン 999%', 'ロック 999%' and '浮いている', counted with wide characters as two
+  await withTable({ 'Spin / lock': 'スピン / ロック', 'spin {0}%': 'スピン {0}%', 'lock {0}%': 'ロック {0}%', 'in the air': '浮いている' }, async () => {
+    const ja = await panelPage();
+    ja.details(true);
+    ja.draw(slipSnap([0, 0, 0, 0]), { front: 0, rear: 0 });
+    const t = ja.parts().details.kids[0];
+    assert.equal(find(t, k => k.tag === 'col').at(-1).attrs.style, 'width:17ch', 'スピン / ロック is 15');
+    assert.equal(text(find(t, k => k.tag === 'thead')[0].kids[0].kids.at(-1)), 'スピン / ロック');
+  });
+});
+
+test('drive round 103: the help: the wheels\' paragraph after the Trail one, the column\'s after Stiffness; their Japanese', async () => {
+  const page = await panelPage();
+  page.draw();
+  const lines = helpLines(page.help);
+  const trail = lines.findIndex(l => l.startsWith('Trail: ')), stiff = lines.findIndex(l => l.startsWith('Stiffness: '));
+  assert.equal(lines[trail + 1], 'Wheels: in a replay, a wheel fills toward the front of the car when it spins, and toward the rear when it locks. '
+    + 'A wheel filled to its end is 100%: a locked wheel stands still, and a spinning wheel turns twice as fast as the ground under it moves.');
+  assert.equal(lines[stiff + 1], "Spin / lock: how much faster (spin) or slower (lock) the wheel turns than the ground under it moves, in percent of the ground's speed. "
+    + 'Below 20 km/h, spin is in percent of 20 km/h.');
+  assert.ok(!/average|two thin marks|largest spin/i.test(lines.join(' ')), 'no average; no marks of the whole drive (A4)');
+  const ja = JSON.parse(readFileSync(new URL('../lang/ja.json', import.meta.url), 'utf8'));
+  for (const [k, v] of [['Spin / lock', 'スピン / ロック'], ['spin {0}%', 'スピン {0}%'], ['lock {0}%', 'ロック {0}%'], ['in the air', '浮いている'],
+    ['Wheels: in a replay, a wheel fills toward the front of the car when it spins, and toward the rear when it locks.', 'ホイール：リプレイでは、ホイールが空転すると車の前へ、ロックすると後ろへ塗りが伸びます。'],
+    ['A wheel filled to its end is 100%: a locked wheel stands still, and a spinning wheel turns twice as fast as the ground under it moves.',
+      '端まで塗られると100%です。ロックしたホイールは止まっていて、空転するホイールは下の路面の2倍の速さで回っています。'],
+    ["Spin / lock: how much faster (spin) or slower (lock) the wheel turns than the ground under it moves, in percent of the ground's speed.",
+      'スピン / ロック：ホイールが下の路面より速く回る（スピン）、または遅く回る（ロック）度合いで、路面の速さに対する割合（%）です。'],
+    ['Below 20 km/h, spin is in percent of 20 km/h.', '20 km/h 未満では、スピンは 20 km/h に対する割合です。']]) assert.equal(ja[k], v, k);
+  assert.equal(ja['Below 20 km/h it is in percent of 20 km/h.'], undefined, 'the earlier sentence not used (A6)');
 });

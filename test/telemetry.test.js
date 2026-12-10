@@ -2291,3 +2291,116 @@ test('round 100: weightPoints: per piece of ggPoints, the front and left shares 
   assert.deepEqual(Array.from(v.left, x => (Number.isNaN(x) ? null : x)), [4 / 6, null, null, null, 4 / 6]);
   assert.deepEqual(weightPoints({ n: 0, t: new Float64Array(0), wheelLoad: new Float32Array(0) }, 0.5).front.length, 0, 'no records, no pieces');
 });
+
+// ------------------------------------------------------------------ round 103: each wheel's spin and lock
+
+/**
+ * Round 103: a made-up drive for wheelSlip: n records `dt` s apart; per record i and wheel k the contact point's
+ * velocity ground(i, k) (m/s, x y z: the point moves by it from record i - 1 to record i), the heading heading(i, k), the
+ * wheel's speed omega(i, k) (rad/s) and its load load(i, k) (N). By default: the ground moving forward (+z) at 20 m/s, the
+ * heading to the rear, the wheels rolling on it with a radius of 0.3 m, loaded.
+ */
+function slipCols(n, { ground: g = () => [0, 0, 20], heading = () => [0, 0, -1], omega = () => 20 / 0.3, load = () => 3000, dt = 0.005 } = {}) {
+  const t = new Float64Array(n), P = new Float32Array(n * 12), H = new Float32Array(n * 12), W = new Float32Array(n * 4), L = new Float32Array(n * 4);
+  const at = [0, 1, 2, 3].map(k => [k, 0, 0]);
+  for (let i = 0; i < n; i++) {
+    t[i] = i * dt;
+    for (let k = 0; k < 4; k++) {
+      if (i > 0) g(i, k).forEach((v, d) => { at[k][d] += v * dt; });
+      at[k].forEach((v, d) => { P[i * 12 + 3 * k + d] = v; });
+      heading(i, k).forEach((v, d) => { H[i * 12 + 3 * k + d] = v; });
+      W[i * 4 + k] = omega(i, k);
+      L[i * 4 + k] = load(i, k);
+    }
+  }
+  return { n, t, tyreContactPoint: P, tyreContactHeading: H, wheelAngularSpeed: W, wheelLoad: L };
+}
+const R03 = [0.3, 0.3, 0.3, 0.3];
+
+test('round 103: wheelSlip: rolling 0, locked -1, twice the ground\'s speed +1; a spin below 20 km/h a share of 20 km/h, a lock below 3 km/h of 3 km/h; backwards and opposite ways by the larger speed', async () => {
+  const tele = await import('../js/setups/telemetry.js'), { wheelSlip, SLIP_SPAN_S, SLIP_SPIN_FLOOR_MS, SLIP_LOCK_FLOOR_MS } = tele;
+  assert.equal(SLIP_SPAN_S, 0.025);
+  assert.equal(SLIP_SPIN_FLOOR_MS, 20 / 3.6);
+  assert.equal(SLIP_LOCK_FLOOR_MS, 3 / 3.6);
+  assert.ok(!('SLIP_FLOOR_MS' in tele), 'one floor per side (A6)');
+  const near = (a, b, what, tol = 1e-4) => assert.ok(Math.abs(a - b) <= tol, `${what}: ${a} against ${b}`);
+  const at = (cols, i = 20, k = 0) => wheelSlip(cols, R03)[i * 4 + k];
+  // ω for a rim speed of u m/s
+  const w = u => u / 0.3;
+  const out = wheelSlip(slipCols(40), R03);
+  assert.ok(out instanceof Float32Array && out.length === 160);
+  for (let k = 0; k < 4; k++) near(at(slipCols(40), 20, k), 0, `rolling straight, wheel ${k}`);
+  near(at(slipCols(40, { omega: () => 0 })), -1, 'locked');
+  near(at(slipCols(40, { omega: () => w(40) })), 1, 'twice the ground\'s speed');
+  near(at(slipCols(40, { omega: () => w(10) })), -0.5, 'half the ground\'s speed');
+  // a spin below 20 km/h: a share of 20 km/h; a wheel at 10 km/h on ground standing still is +0.5; a standing car 0
+  near(at(slipCols(40, { ground: () => [0, 0, 0], omega: () => w(10 / 3.6) })), 0.5, "the spin's floor");
+  near(at(slipCols(40, { ground: () => [0, 0, 0], omega: () => 0 })), 0, 'standing');
+  near(at(slipCols(40, { ground: () => [0, 0, 1 / 3.6], omega: () => w(5 / 3.6) })), 4 / 20, 'a spin at 1 km/h: a share of 20 km/h');
+  // A6: a lock below 3 km/h only is a share of 3 km/h: a locked wheel reads -1 at 30, 10 and 3 km/h, -0.5 at 1.5 km/h
+  for (const kmh of [30, 10, 3]) near(at(slipCols(40, { ground: () => [0, 0, kmh / 3.6], omega: () => 0 })), -1, `locked at ${kmh} km/h`);
+  near(at(slipCols(40, { ground: () => [0, 0, 1.5 / 3.6], omega: () => 0 })), -0.5, 'locked at 1.5 km/h');
+  near(at(slipCols(40, { ground: () => [0, 0, 10 / 3.6], omega: () => w(5 / 3.6) })), -0.5, "half the ground's speed at 10 km/h: -0.5, not -0.25");
+  // the two sides meet at 0 where |u| = |v|, either way round
+  near(at(slipCols(40, { ground: () => [0, 0, 1], omega: () => w(1) })), 0, '|u| = |v|');
+  near(at(slipCols(40, { ground: () => [0, 0, 1], omega: () => w(1.0001) })), 0, 'just over', 1e-3);
+  near(at(slipCols(40, { ground: () => [0, 0, 1], omega: () => w(0.9999) })), 0, 'just under', 1e-3);
+  // driving backwards (ground and wheel both backwards), the wheels spinning: positive
+  near(at(slipCols(40, { ground: () => [0, 0, -8], omega: () => w(-16) })), 1, 'backwards, spinning');
+  near(at(slipCols(40, { ground: () => [0, 0, -10], omega: () => w(-5) })), -0.5, 'backwards, braking');
+  // opposite ways (A1): the larger speed decides, the size is the sum
+  near(at(slipCols(40, { ground: () => [0, 0, 10], omega: () => w(-15) })), 2.5, 'the wheel faster: spin, the sum');
+  near(at(slipCols(40, { ground: () => [0, 0, -2], omega: () => w(15) })), 17 / SLIP_SPIN_FLOOR_MS, 'rolling back slowly, the wheel spinning forward: spin');
+  near(at(slipCols(40, { ground: () => [0, 0, 10], omega: () => w(-2) })), -1.2, 'the wheel slower: lock, the sum');
+  // a locked wheel whose speed rocks around 0 record by record stays a lock, within 1% of -100%
+  const rock = wheelSlip(slipCols(200, { ground: () => [0, 0, 12], omega: i => (i % 2 ? 0.1 : -0.1) }), R03);
+  for (let i = 0; i < 200; i++) assert.ok(Math.abs(rock[i * 4] + 1) <= 0.01, `record ${i}: ${rock[i * 4]}`);
+});
+
+test('round 103: wheelSlip: the ground\'s speed along the wheel from the contact point over ±0.025 s, the heading to the rear; one-sided at the ends; none in the air', async () => {
+  const { wheelSlip, SLIP_LOCK_FLOOR_MS } = await import('../js/setups/telemetry.js');
+  const near = (a, b, what, tol = 1e-4) => assert.ok(Math.abs(a - b) <= tol, `${what}: ${a} against ${b}`);
+  const w = u => u / 0.3;
+  // the heading's sign: the heading points to the wheel's rear, so the ground's speed is minus the projection; turned
+  // round, the ground seems to move backwards and the wheel's forward speed is against it
+  const spin = slipCols(40, { omega: () => w(30) }), turned = slipCols(40, { omega: () => w(30), heading: () => [0, 0, 1] });
+  near(wheelSlip(spin, R03)[80], 0.5, 'spin');
+  near(wheelSlip(turned, R03)[80], 2.5, 'the heading turned round: (30 + 20) / 20');
+  near(wheelSlip(slipCols(40, { omega: () => w(10), heading: () => [0, 0, 1] }), R03)[80], -1.5, 'and a slower wheel: (10 + 20) / 20, a lock');
+  // a steered wheel: the ground's speed along the wheel, not along the car
+  const a = 30 * Math.PI / 180, steer = { heading: () => [-Math.sin(a), 0, -Math.cos(a)] };
+  near(wheelSlip(slipCols(40, { ...steer, omega: () => w(20 * Math.cos(a)) }), R03)[80], 0, 'rolling along the wheel');
+  near(wheelSlip(slipCols(40, { ...steer, omega: () => w(20) }), R03)[80], 1 / Math.cos(a) - 1, 'the car\'s speed is faster than the wheel\'s ground');
+  // the span: at least 0.025 s each way (records 5 ms apart: 5 records); near the ends what there is, one-sided. With
+  // the ground speeding up (record i reached at 4 i m/s) and the wheel locked under 3 km/h, -slip × 3 km/h is the speed
+  const acc = slipCols(30, { ground: i => [0, 0, 4 * i * 0.005], omega: () => 0 }), S = wheelSlip(acc, R03), z = i => acc.tyreContactPoint[i * 12 + 2];
+  const v = (i, from, to) => (z(to) - z(from)) / (acc.t[to] - acc.t[from]);
+  near(-S[0] * SLIP_LOCK_FLOOR_MS, v(0, 0, 5), 'the first record: it and the one 0.025 s after', 1e-3);
+  near(-S[2 * 4] * SLIP_LOCK_FLOOR_MS, v(2, 0, 7), 'the third: from the first', 1e-3);
+  near(-S[10 * 4] * SLIP_LOCK_FLOOR_MS, v(10, 5, 15), 'the middle: 0.025 s each way', 1e-3);
+  near(-S[29 * 4] * SLIP_LOCK_FLOOR_MS, v(29, 24, 29), 'the last: it and the one 0.025 s before', 1e-3);
+  assert.ok(Number.isNaN(wheelSlip(slipCols(1), R03)[0]), 'one record: no span');
+  near(wheelSlip(slipCols(2), R03)[0], 0, 'two records: one span');
+  // a wheel in the air at records 18 to 22: no value there, nor at a record whose span starts or ends there (13 to 27),
+  // the other wheels kept
+  const air = wheelSlip(slipCols(40, { load: (i, k) => (i >= 18 && i <= 22 && k === 0 ? 0 : 3000) }), R03);
+  for (let i = 0; i < 40; i++) {
+    assert.equal(Number.isNaN(air[i * 4]), i >= 13 && i <= 27, `record ${i}`);
+    assert.ok(Number.isFinite(air[i * 4 + 1]), `the other wheel at ${i}`);
+  }
+  // a number that is not finite: none
+  assert.ok(Number.isNaN(wheelSlip(slipCols(40, { omega: i => (i === 20 ? Number.NaN : w(20)) }), R03)[80]));
+  // the radius: each wheel its own
+  const radii = wheelSlip(slipCols(40), [0.3, 0.15, 0.6, 0.3]);
+  near(radii[80], 0, 'r 0.3'); near(radii[81], -0.5, 'r 0.15'); near(radii[82], 1, 'r 0.6');
+});
+
+test('round 103: wheelSlip is worked out once per drive and radii', async () => {
+  const { wheelSlip } = await import('../js/setups/telemetry.js');
+  const cols = slipCols(40), first = wheelSlip(cols, R03);
+  assert.strictEqual(wheelSlip(cols, [0.3, 0.3, 0.3, 0.3]), first, 'the same radii: the same array');
+  const other = wheelSlip(cols, [0.3, 0.3, 0.3, 0.31]);
+  assert.notStrictEqual(other, first, 'other radii: another');
+  assert.ok(other[83] > 0.03 && Math.abs(first[83]) < 1e-4);
+  assert.notStrictEqual(wheelSlip(slipCols(40), R03), first, 'another drive: another');
+});

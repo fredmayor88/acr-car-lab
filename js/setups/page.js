@@ -26,7 +26,7 @@ import { connectFailure, createCompanion, permissionState, refusalText, saveChan
 import * as store from './store.js';
 import { RECORD_BYTES, columns, driveLine, drives, noDriveText, otherCarLine, dragSpan, followSpan, gAt, gearText, ggClamp, ggPoints, ggScale, ggSpan, ground, join, mapAround, mapPick, marks, keyForReplay, typingIn, mapPan, mapReach, mapZoom, panSpan, playKey,
   playStep, driveLengthM, distanceText, sidewaysScore, slideAt, slidePoints, slideBlock, slideRing, slideScale, slides, speedStep, travel, wheelStates, wheelTurns, zoomSpan,
-  ggPieceStarts, ggPlace, pileOffsets, slidePlace, travelDotUnit, travelDots, travelTimes, weightPoints } from './telemetry.js';
+  ggPieceStarts, ggPlace, pileOffsets, slidePlace, travelDotUnit, travelDots, travelTimes, weightPoints, wheelSlip } from './telemetry.js';
 import { DRIVE_FILE_EXT, DriveFileError, decodeDrive, driveFileName, encodeDrive, readDriveSetup } from './drivefile.js';
 import { acceptedValues, driveSetupChoice, driveSetupOwn } from './drivesetup.js';
 import { decodeShare, encodeShare } from './sharelink.js';
@@ -1282,9 +1282,15 @@ function readoutHelpLines(mode, panel = false) {
       // round 100: the two checkboxes over the car and the double-click on it
       sentences(tr('Trail: while the drive plays, the weight dot leaves a dot at each place it has been.'),
         tr("Whole drive: the dot's places over the whole drive, faint."), tr('Double-click the car to clear the trail.')),
+      // round 103: each wheel's spin and lock on the car
+      sentences(tr('Wheels: in a replay, a wheel fills toward the front of the car when it spins, and toward the rear when it locks.'),
+        tr('A wheel filled to its end is 100%: a locked wheel stands still, and a spinning wheel turns twice as fast as the ground under it moves.')),
       { head: tr('Details panel') },
       spring,
       tr('Stiffness: how stiff the suspension is at the wheel at this moment, with the spring, the levers and a stop when the wheel is on it.'),
+      // round 103: the Spin / lock column
+      sentences(tr("Spin / lock: how much faster (spin) or slower (lock) the wheel turns than the ground under it moves, in percent of the ground's speed."),
+        tr('Below 20 km/h, spin is in percent of 20 km/h.')),
       tyre, stops, arbs, units, dampers,
     ];
   }
@@ -1522,6 +1528,22 @@ function syncPanelHelp() {
 
 // fix 1 of round 98: the longest stiffness the details show (four digits before the point), for its column's width
 const STIFFNESS_WIDEST = '0000.0 kN/m';
+// round 103: the most percent a wheel's spin or lock is written with (slipText): never wider than three digits
+const SLIP_MOST = 999;
+// round 103: the colours of a wheel's spin and lock fill on the panel's car: the throttle's and the brake's, given inline
+// as the charts give their marks' colours (app.css :root), softened over the wheel's grey block to the theme's
+// --slip-fill opacity (A11: stronger on the light theme)
+const SLIP_COLOURS = { spin: '--throttle', lock: '--brake' };
+
+/** Round 103: a wheel's spin or lock (wheelSlip's value) as the details panel and the wheel's tooltip write it: whole
+ *  percents of its size, at most SLIP_MOST, "spin 35%" or "lock 100%"; "0%" for one that rounds to 0; "in the air" for
+ *  none (not a number). */
+function slipText(v) {
+  if (!Number.isFinite(v)) return tr('in the air');
+  const p = Math.min(SLIP_MOST, Math.round(100 * Math.abs(v)));
+  if (p === 0) return '0%';
+  return v > 0 ? tr('spin {0}%', p) : tr('lock {0}%', p);
+}
 let panelLook = null; // what panelWords worked out, once
 /**
  * Round 98: the graphical panel's words, once: the table's (readoutWords) without its Suspension column, whose head is
@@ -1532,10 +1554,13 @@ let panelLook = null; // what panelWords worked out, once
 function panelWords() {
   if (panelLook) return panelLook;
   const table = readoutWords(), atRest = tr('The thin mark is the share at rest.'), stiffness = tr('Stiffness');
+  // round 103: the Spin / lock column, last: as wide as its head or its longest text (slipText) and 2ch of gap
+  const slip = tr('Spin / lock'), slipWidest = [slip, tr('spin {0}%', SLIP_MOST), tr('lock {0}%', SLIP_MOST), table.air];
   const [names, , spring, ...rest] = table.widths;
   return panelLook = {
-    ...table, heads: [table.heads[1], stiffness, ...table.heads.slice(2)], folded: table.heads[0],
-    widths: [names, spring, `${Math.max(charUnits(stiffness), charUnits(STIFFNESS_WIDEST)) + 2}ch`, ...rest],
+    ...table, heads: [table.heads[1], stiffness, ...table.heads.slice(2), slip], folded: table.heads[0],
+    widths: [names, spring, `${Math.max(charUnits(stiffness), charUnits(STIFFNESS_WIDEST)) + 2}ch`, ...rest,
+      `${Math.max(...slipWidest.map(charUnits)) + 2}ch`],
     car: tr("Weight: the dot in the car shows where the car's weight is."),
     // round 100: the car's words while a drive is loaded, when a double-click on it clears the weight trail
     carDrive: sentences(tr("Weight: the dot in the car shows where the car's weight is."), tr('Double-click to clear.')),
@@ -1556,15 +1581,29 @@ function panelWords() {
  * svg ends at the front room's end, W = frontX + barW + 4 + num). The bar of the share front to
  * rear is under the car, its numbers at its ends, under the bars' bottom. The two weight bars span exactly the car's
  * body, the room of the dot, so the dot's dashed lines run straight down and right to their lines of now. carR: the
- * body's corner radius; dotR: the dot's.
+ * body's corner radius; dotR: the dot's. Round 103: the wheels' blocks wheelW x wheelH px, their middles wheelX px in
+ * from the body's ends (wheelBox); the drawing 2 px taller and everything in it 2 px lower (top 2), the checkboxes' room
+ * where it was, so the bigger wheels leave it the same room. Round 103 (A9): the buttons' column goes (left 0): the
+ * fold button stays in the box's top left corner, the ? stands in its bottom left corner (app.css), and the rear bars'
+ * numbers lie in the rows between the two; the drawing 24 px narrower and everything in it 24 px further left.
  */
-const PANEL = { W: 360, H: 120, top: 0, left: 24, num: 47, barW: 18, barH: 48, gap: 8, rearX: 75, frontX: 291,
-  carX: 105, carY: 20, carW: 150, carH: 64, carR: 12, latX: 267, latW: 8, longY: 110, longH: 8, dotR: 4 };
+const PANEL = { W: 336, H: 122, top: 2, left: 0, num: 47, barW: 18, barH: 48, gap: 8, rearX: 51, frontX: 267,
+  carX: 81, carY: 22, carW: 150, carH: 64, carR: 12, latX: 243, latW: 8, longY: 112, longH: 8, dotR: 4, wheelX: 30, wheelW: 32, wheelH: 10 };
 /** Round 100 (drawPanel's, round 98): where the weight's shares put the dot in the drawing, before dotInCar holds it inside
  *  the car's outline: all front, the nose; all left, the top. The one rule of the dot and of the weight trail's points.
  *  Round 101: and its inverse, for the car's tooltip: the share on the front tyres at x, on the left tyres at y. */
 const carAt = { x: f => PANEL.carX + f * PANEL.carW, y: l => PANEL.carY + (1 - l) * PANEL.carH,
   front: x => (x - PANEL.carX) / PANEL.carW, left: y => 1 - (y - PANEL.carY) / PANEL.carH };
+/** Round 103 (drawPanel's wheels, round 98): the block of wheel k (WHEELS' order: front left, front right, rear left, rear
+ *  right) in the drawing, wheelW x wheelH px, its middle wheelX px from the body's nose (the front ones) or rear end (the
+ *  rear ones) and on the body's edge line (the left ones at the top), half outside, half inside. The one rule of the
+ *  wheels, their spin and lock fill and their tooltip. -> { x, y, w, h } */
+const wheelBox = k => {
+  const P = PANEL, mid = k < 2 ? P.carX + P.carW - P.wheelX : P.carX + P.wheelX, edge = k % 2 === 0 ? P.carY : P.carY + P.carH;
+  return { x: mid - P.wheelW / 2, y: edge - P.wheelH / 2, w: P.wheelW, h: P.wheelH };
+};
+/** Round 103: the four tyres' free radii of the setup on screen (m), in WHEELS' order: what wheelSlip takes. */
+const slipRadii = () => WHEELS.map(([w]) => S.measures[w].tyre.radius);
 const SVG_NS = 'http://www.w3.org/2000/svg';
 /** Round 98: h for the elements of an svg. */
 const sv = (tag, attrs = {}, ...kids) => {
@@ -1608,9 +1647,10 @@ function readoutParts() {
   const row = h('div', { class: 'readpanel' }, main, more, details);
   const check = (id, key, label, title) => h('label', { title },
     h('input', { type: 'checkbox', id, checked: TRAIL_SHOW[key], onchange: e => setTrailShow(key, e.target.checked) }), label);
-  // the checkboxes' room, as wide as the car: as high as from the top of the drawing to the top of the car's wheels, lifted
-  // TRAIL_LIFT px into the box's top padding (app.css lets the drawing show it), so a gap stays over the wheels
-  const checks = sv('foreignObject', { x: P.carX, y: -TRAIL_LIFT, width: P.carW, height: P.carY - 4, display: 'none' },
+  // the checkboxes' room, as wide as the car, lifted TRAIL_LIFT px into the box's top padding (app.css lets the drawing
+  // show it): 16 px high, from y -4 to 12, as before round 103; the drawing's contents stand PANEL.top lower, so a gap of
+  // 5 px stays over the bigger wheels
+  const checks = sv('foreignObject', { x: P.carX, y: -TRAIL_LIFT, width: P.carW, height: P.carY - P.top - 4, display: 'none' },
     h('div', { class: 'readchecks' }, check('weighttrail', 'trail', look.trail, look.trailTip), check('weightwhole', 'whole', look.whole)));
   return readoutKept = { row, main, svg, trail, top, more, details, checks, shape: null, profiles: {}, layout: null, cells: null };
 }
@@ -1645,7 +1685,8 @@ function axleKey(w) {
  * rests. -> what updatePanel moves: { key, axles, bars: { 'front 1': { w, stops, rest, y, now, num }, ... }, at, dot,
  * down, across, longNow, latNow, num }; round 100: and car, carTitle, body: the car's group, its title and its body. The
  * cross, the dashed lines and the dot are drawn into the layer over the weight trail's canvas (readoutParts' top); the
- * checkboxes last in the drawing
+ * checkboxes last in the drawing. Round 103: and under the cross in that layer, each wheel's spin and lock fill (fills),
+ * clipped to its block; slip: the values updatePanel last drew, for the wheels' tooltip
  */
 function drawPanel(parts, look, restTyre) {
   const key = `${axleKey('front')} ${axleKey('rear')}`;
@@ -1707,18 +1748,27 @@ function drawPanel(parts, look, restTyre) {
   const text = (x, y, anchor) => sv('text', { class: 'rnum', x, y, 'text-anchor': anchor, 'dominant-baseline': 'central' });
   const num = { rear: text(P.carX - 6, P.longY + P.longH / 2, 'end'), front: text(P.carX + P.carW + 6, P.longY + P.longH / 2, 'start'),
     left: text(P.latX + P.latW / 2, P.carY - 8, 'middle'), right: text(P.latX + P.latW / 2, P.carY + P.carH + 8, 'middle') };
-  const wheel = (x, top) => sv('rect', { class: 'rwheel', x, y: (top ? P.carY : P.carY + P.carH) - 4, width: 24, height: 8, rx: 2 });
+  const wheel = k => { const b = wheelBox(k); return sv('rect', { class: 'rwheel', x: b.x, y: b.y, width: b.w, height: b.h, rx: 2 }); };
+  // round 103: over each wheel, in the layer over the weight trail (readoutParts' top), its spin or lock fill from its
+  // middle (updatePanel sets it), clipped to the wheel's rounded block (a clipPath of the same rect)
+  const slips = WHEELS.map((_, k) => {
+    const b = wheelBox(k), id = `rslipclip${k}`;
+    const fill = sv('rect', { class: 'rslip', y: b.y, height: b.h, 'clip-path': `url(#${id})`, display: 'none' });
+    return { clip: sv('clipPath', { id }, sv('rect', { x: b.x, y: b.y, width: b.w, height: b.h, rx: 2 })), fill };
+  });
   const glass = P.carX + 0.66 * P.carW;
   // round 100: the car's label and title, which renderPanel gives the double-click while a drive is loaded
   const carTitle = sv('title', {}, look.car), body = sv('rect', { class: 'rbody', x: P.carX, y: P.carY, width: P.carW, height: P.carH, rx: P.carR });
   const car = sv('g', { role: 'img', 'aria-label': look.car }, carTitle,
-    wheel(P.carX + 18, true), wheel(P.carX + P.carW - 42, true), wheel(P.carX + 18, false), wheel(P.carX + P.carW - 42, false),
+    wheel(2), wheel(0), wheel(3), wheel(1),
     body, sv('path', { class: 'rglass', d: `M${fix1(glass)},${P.carY + 8}Q${fix1(glass + 9)},${P.carY + P.carH / 2} ${fix1(glass)},${P.carY + P.carH - 8}` }));
   // round 100: the cross at rest, the dashed lines and the dot in the layer over the weight trail's canvas (readoutParts)
   // fix 1 (amendments 3, 4): the cross in the box's own colour (app.css), so it reads over the points, over a soft
   // backing of the same path in the points' colour, so it also reads on the bare body
   const crossD = `M${fix1(fx - 5)},${fix1(ly)}H${fix1(fx + 5)}M${fix1(fx)},${fix1(ly - 5)}V${fix1(ly + 5)}`;
-  parts.top.replaceChildren(sv('path', { class: 'rglow', d: crossD }), sv('path', { class: 'rcross', d: crossD }), down, across, dot);
+  // round 103: the wheels' spin and lock first, so the cross, the dashed lines and the dot lie over them
+  parts.top.replaceChildren(sv('defs', {}, ...slips.map(s => s.clip)), ...slips.map(s => s.fill),
+    sv('path', { class: 'rglow', d: crossD }), sv('path', { class: 'rcross', d: crossD }), down, across, dot);
   parts.svg.replaceChildren(...groups, ...nums,
     sv('g', { role: 'img', 'aria-label': look.longTip }, sv('title', {}, look.longTip),
       sv('rect', { class: 'rtrack', x: P.carX, y: P.longY, width: P.carW, height: P.longH, rx: 2 }),
@@ -1730,7 +1780,8 @@ function drawPanel(parts, look, restTyre) {
     // the car last: wheels, body, windscreen (round 100: its cross at rest, dashed lines and dot in the layer over the
     // drawing and the trail, so over the weight bars too); then the two checkboxes, in the room over it
     car, parts.checks);
-  return parts.shape = { key, axles: S.axles, bars, at, dot, down, across, longNow, latNow, num, car, carTitle, body };
+  return parts.shape = { key, axles: S.axles, bars, at, dot, down, across, longNow, latNow, num, car, carTitle, body,
+    fills: slips.map(s => s.fill), slip: [] };
 }
 
 /**
@@ -1754,7 +1805,8 @@ function dotInCar(x, y) {
  * numbers. Only these move, and each is written only when it changed. A line of now is held 1 px inside its bar's ends,
  * so its 2 px are whole there too; the dot is held inside the car's outline (dotInCar), its dashed lines run straight
  * down and right to the weight bars, each on its bar's line of now (fix 2: beside the dot where it is held). No share: no line in its bar and dashes for its numbers, and no dot and no
- * dashed lines (the cross stays).
+ * dashed lines (the cross stays). Round 103: each corner's spin or lock (its slip, wheelSlip's value; none without a
+ * drive) as its wheel's fill (slipFill), kept in shape.slip for the wheel's tooltip.
  */
 function updatePanel(shape, snap, front, left) {
   const P = PANEL, hold = (v, a, b) => Math.max(a + 1, Math.min(b - 1, v));
@@ -1763,6 +1815,10 @@ function updatePanel(shape, snap, front, left) {
     const yNow = hold(bar.y(travelBar(bar.stops, bar.rest, bar.rest + c.fromRest, bar.rest).now), bar.y(1), bar.y(0));
     put(bar.now, 'y', fix1(yNow - 1));
     putText(bar.num, travelText(c.fromRest * 1000));
+    // round 103: the wheel's spin or lock, kept for its tooltip (carTipAt) and drawn as its fill
+    const k = WHEELS.findIndex(([w, side]) => w === c.w && side === c.side);
+    shape.slip[k] = c.slip;
+    slipFill(shape.fills[k], wheelBox(k), c.slip);
   }
   if (front === undefined) front = frontShare(snap);
   if (left === undefined) left = leftShare(snap);
@@ -1789,20 +1845,36 @@ function updatePanel(shape, snap, front, left) {
 }
 
 /**
+ * Round 103: a wheel's fill on the panel's car for its spin or lock s (wheelSlip's value at the moment shown; none: not a
+ * number), the wheel's block b (wheelBox): from the block's middle toward the nose (right) for a spin, toward the rear
+ * (left) for a lock, min(1, |s|) of half the block's length, so a fully locked wheel has its rear half filled; in the
+ * throttle's colour for a spin and the brake's for a lock, at the theme's --slip-fill opacity over the wheel's grey. No value, or one
+ * under a twentieth of a px: no fill. Each attribute written only when it changed.
+ */
+function slipFill(el, b, s) {
+  const len = Number.isFinite(s) ? Math.min(1, Math.abs(s)) * b.w / 2 : 0, mid = b.x + b.w / 2;
+  if (len < 0.05) { put(el, 'display', 'none'); return; }
+  put(el, 'x', fix1(s > 0 ? mid : mid - len));
+  put(el, 'width', fix1(len));
+  put(el, 'style', `fill:var(${s > 0 ? SLIP_COLOURS.spin : SLIP_COLOURS.lock});fill-opacity:var(--slip-fill)`);
+  put(el, 'display', 'inline');
+}
+
+/**
  * Fix 1 of round 98: the details panel's table, made once, the first time it is drawn open, then kept: its columns, its
  * head, a row per wheel with a cell per value, and the anti-roll bars' line under it. -> { rows: in WHEELS' order, each
- * { w, side, spring, stiff, tyre, stop }, arb }
+ * { w, side, spring, stiff, tyre, stop, slip (round 103: the last column, Spin / lock) }, arb }
  */
 function detailCells(parts, look) {
   if (parts.cells) return parts.cells;
-  const rows = WHEELS.map(([w, side]) => ({ w, side, spring: h('td', {}), stiff: h('td', {}), tyre: h('td', {}), stop: h('td', {}) }));
+  const rows = WHEELS.map(([w, side]) => ({ w, side, spring: h('td', {}), stiff: h('td', {}), tyre: h('td', {}), stop: h('td', {}), slip: h('td', {}) }));
   const arb = h('p', { class: 'arbline' });
   parts.details.replaceChildren(
     h('table', { class: 'simtable' },
       // each column at least as wide as its longest text can be (readoutWords, panelWords), so the panel keeps its size
       h('colgroup', {}, ...look.widths.map(w => h('col', { style: `width:${w}` }))),
       h('thead', {}, h('tr', {}, h('th', {}, ''), ...look.heads.map(t => h('th', {}, t)))),
-      h('tbody', {}, ...rows.map(r => h('tr', {}, h('th', {}, look.names[r.w][r.side > 0 ? 0 : 1]), r.spring, r.stiff, r.tyre, r.stop)))),
+      h('tbody', {}, ...rows.map(r => h('tr', {}, h('th', {}, look.names[r.w][r.side > 0 ? 0 : 1]), r.spring, r.stiff, r.tyre, r.stop, r.slip)))),
     arb);
   return parts.cells = { rows, arb };
 }
@@ -1886,6 +1958,8 @@ function renderPanel(snap, arb, front, left) {
       () => (c.airborne ? [h('span', { class: 'air' }, look.air)] : [`${load}, `, h('span', { class: 'sq' }, squash)]));
     put(r.stop, 'class', stop ? 'onstop' : 'dim');
     putText(r.stop, stop || '—');
+    // round 103: the wheel's spin or lock at the moment shown (slipText); no drive: the dash of the weight's numbers
+    putText(r.slip, S.replay && c.slip !== undefined ? slipText(c.slip) : '—');
   }
   putText(cells.arb, tr('Anti-roll bars: front {0}, rear {1}', kn(arb.front), kn(arb.rear)));
 }
@@ -3567,9 +3641,16 @@ function drawMoment() {
   // the weight bar: the share averaged over WEIGHT_WINDOW_S around the record drawn, from the recorded loads (the Tyre
   // column keeps the moment's own); round 98: and the left tyres' share, for the graphical panel's
   const weight = [R.cols.t, R.cols.wheelLoad, mo.index, WEIGHT_WINDOW_S];
+  // round 103: each wheel's spin or lock at the record drawn, from the tyres' free radii of the setup on screen, for the
+  // graphical panel's wheels, its details and the wheels' tooltip (worked out once per drive and radii: wheelSlip)
+  if (newPanel()) {
+    const slips = wheelSlip(R.cols, slipRadii());
+    for (const c of snap) c.slip = slips[mo.index * 4 + WHEELS.findIndex(([w, side]) => w === c.w && side === c.side)];
+  }
   // round 100: the weight trail's pieces the time passed, marked as the G chart's are, before the panel draws them
   trailMoment(R);
   drawReadout(snap, arb, frontShareAround(...weight), leftShareAround(...weight));
+  carTipAgain(); // round 103: a wheel's tooltip follows the moment drawn
   // gear, speed, revs and the g of the record drawn (the slide angle is drawn by the view, at the arrow); the text is set only when it changed
   const dash = [['gear', gearText(R.cols.gear[mo.index])], ['speed', `${Math.round(R.cols.speedKmh[mo.index])} km/h`],
     ['revs', `${Math.round(R.cols.rpms[mo.index])} rpm`], ['long', longText(g.long)], ['lat', latText(g.lat)]];
@@ -4330,9 +4411,36 @@ function carTipAt(clientX, clientY) {
   const parts = readoutKept;
   if (!newPanel() || !parts?.shape || parts.layout === null || document.getElementById('readout')?.hidden) return null;
   const r = parts.shape.body.getBoundingClientRect();
-  if (!r.width || !r.height || clientX < r.left || clientX > r.right || clientY < r.top || clientY > r.bottom) return null;
+  if (!r.width || !r.height) return null;
   const x = PANEL.carX + (clientX - r.left) * PANEL.carW / r.width, y = PANEL.carY + (clientY - r.top) * PANEL.carH / r.height;
+  // round 103: while a drive is loaded, over a wheel's block grown by WHEEL_TIP_PX on every side (in the drawing's px),
+  // the wheel's letters and its spin or lock at the moment drawn (updatePanel keeps it), in place of the car's
+  const k = S.replay ? wheelAt(x, y) : -1;
+  if (k >= 0) return `${WHEEL_LETTERS[WHEELS[k].join(' ')]} ${slipText(parts.shape.slip[k])}`;
+  if (clientX < r.left || clientX > r.right || clientY < r.top || clientY > r.bottom) return null;
   return carTipText(carAt.front(x), carAt.left(y));
+}
+
+// round 103: how far round a wheel's block its tooltip shows (px of the drawing)
+const WHEEL_TIP_PX = 2;
+/** Round 103: the wheel (WHEELS' index) whose block, grown by WHEEL_TIP_PX on every side, holds the place (x, y) of the
+ *  drawing; -1 for none. */
+function wheelAt(x, y) {
+  return WHEELS.findIndex((_, k) => {
+    const b = wheelBox(k), m = WHEEL_TIP_PX;
+    return x >= b.x - m && x <= b.x + b.w + m && y >= b.y - m && y <= b.y + b.h + m;
+  });
+}
+
+// round 103: where the mouse was when the car's tooltip was last shown (carTipMove), for carTipAgain; null: not shown
+let carTipPlace = null;
+/** Round 103: the moment drawn changed (drawMoment) with the car's tooltip showing: its text again at the same place, so
+ *  a wheel's tooltip follows the drive as it plays under a still mouse; written only when it changed. */
+function carTipAgain() {
+  if (tipOwner !== 'car' || !carTipPlace) return;
+  const text = carTipAt(...carTipPlace);
+  if (text === null) hideChartTip('car');
+  else if (text !== document.getElementById('charttip')?.textContent) showChartTip('car', text, ...carTipPlace);
 }
 
 /** Round 101: the mouse moved on a chart's canvas (its pointermove): its value there shown, or the tooltip hidden. Fix 1:
@@ -4360,7 +4468,10 @@ function carTipMove(e) {
   if (e.pointerType !== 'mouse') return;
   const text = e.target?.id === 'view' && !e.buttons ? carTipAt(e.clientX, e.clientY) : null;
   if (text === null) hideChartTip('car');
-  else showChartTip('car', text, e.clientX, e.clientY);
+  else {
+    showChartTip('car', text, e.clientX, e.clientY);
+    carTipPlace = [e.clientX, e.clientY];
+  }
 }
 
 /**

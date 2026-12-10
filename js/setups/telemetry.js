@@ -1255,6 +1255,61 @@ export function wheelTurns(cols) {
   return out;
 }
 
+// ------------------------------------------------------------------ round 103: each wheel's spin and lock
+
+export const SLIP_SPAN_S = 0.025; // wheelSlip: the ground's speed from the records at least this long before and after (s)
+export const SLIP_SPIN_FLOOR_MS = 20 / 3.6; // wheelSlip: below this ground speed a spin is a share of this speed (m/s)
+export const SLIP_LOCK_FLOOR_MS = 3 / 3.6; // wheelSlip: below this ground speed a lock is a share of this speed (m/s)
+const SLIPS = new WeakMap(); // cols -> { key: the radii, out: wheelSlip }
+
+/**
+ * Round 103: how much faster (spin, positive) or slower (lock, negative) each wheel turns than the ground under it moves,
+ * per record and wheel (the field's order: front left, front right, rear left, rear right), as a share of the ground's
+ * speed: 1 is a wheel turning twice as fast as the ground moves, -1 a wheel standing still on moving ground. radii: the
+ * four tyres' free radii (m), in the same order.
+ * - u: the wheel's rim speed, wheelAngularSpeed × r (positive forward).
+ * - v: the ground's speed along the wheel: how far the wheel's tyreContactPoint moved from the record at least
+ *   SLIP_SPAN_S before record i to the one at least SLIP_SPAN_S after it (near the drive's ends the first or the last
+ *   record, so one-sided at the ends; the same record twice: no value), over the time between them, projected on the
+ *   wheel's tyreContactHeading at record i; the heading points to the wheel's rear, so v is minus the projection.
+ * - (|u| − |v|) / den with u and v the same way or one of them 0; the opposite ways, (|u| + |v|) / den with the sign of
+ *   |u| − |v|: the larger speed decides, a wheel outrunning the ground spins, a wheel the ground outruns locks (so a
+ *   locked wheel whose speed rocks around 0 stays about −1). den = max(|v|, floor), the floor by the same side: a spin
+ *   (|u| > |v|) SLIP_SPIN_FLOOR_MS, a lock (|u| < |v|) SLIP_LOCK_FLOOR_MS, so a wheel standing still on ground moving at
+ *   3 km/h or more reads exactly −1 and a standing car fades to 0. |u| = |v|: 0.
+ * NaN for a wheel in the air (wheelLoad not above 0 at record i or at either record of the span) and where a number
+ * it needs is not finite. -> Float32Array(4 n), worked out once per cols and radii (the last radii asked are kept).
+ */
+export function wheelSlip(cols, radii) {
+  const key = radii.join(' '), kept = SLIPS.get(cols);
+  if (kept?.key === key) return kept.out;
+  const n = cols.n, T = cols.t, L = cols.wheelLoad, W = cols.wheelAngularSpeed, P = cols.tyreContactPoint, H = cols.tyreContactHeading;
+  const out = new Float32Array(4 * n).fill(Number.NaN);
+  let a = 0, b = 0; // the span's two records, both moving on with i
+  for (let i = 0; i < n; i++) {
+    // a: the last record at least SLIP_SPAN_S before i (none: the first); b: the first at least SLIP_SPAN_S after (none: the last)
+    while (a + 1 <= i && T[a + 1] <= T[i] - SLIP_SPAN_S + 1e-9) a++; // 1e-9: rounding of t
+    if (b < i) b = i;
+    while (b < n - 1 && T[b] < T[i] + SLIP_SPAN_S - 1e-9) b++;
+    const dt = T[b] - T[a];
+    if (a === b || !(dt > 0)) continue;
+    for (let k = 0; k < 4; k++) {
+      if (!(L[i * 4 + k] > 0 && L[a * 4 + k] > 0 && L[b * 4 + k] > 0)) continue;
+      const u = W[i * 4 + k] * radii[k];
+      let along = 0;
+      for (let d = 0; d < 3; d++) along += (P[b * 12 + 3 * k + d] - P[a * 12 + 3 * k + d]) / dt * H[i * 12 + 3 * k + d];
+      const v = -along, U = Math.abs(u), V = Math.abs(v);
+      // the side: the larger of the two decides, also the opposite ways (A1: a locked wheel rocking around 0 stays a lock),
+      // and the floor of the divisor is that side's (A6)
+      const den = Math.max(V, U > V ? SLIP_SPIN_FLOOR_MS : SLIP_LOCK_FLOOR_MS);
+      const s = (u * v >= 0 ? U - V : Math.sign(U - V) * (U + V)) / den;
+      if (Number.isFinite(s)) out[i * 4 + k] = s;
+    }
+  }
+  SLIPS.set(cols, { key, out });
+  return out;
+}
+
 // ------------------------------------------------------------------ the timeline's zoom
 
 /** The timeline's visible span zoomed by `factor` (< 1: in) around the time `at`, which keeps its
