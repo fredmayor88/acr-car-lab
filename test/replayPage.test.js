@@ -1538,13 +1538,13 @@ test('drive round 96: the ? stands under the warning however many lines it takes
   let sized = 0, fitted = 0, susp = 0;
   const f = pageFunction('sizeView', 'fitHelps', 'fitSusp', `${body('readoutResized')}\nreturn readoutResized;`)(
     () => { sized++; }, () => { fitted++; }, () => { susp++; });
-  for (const n of [1, 2, 3, 4]) f([{ target: { id: 'readout' } }]);
+  f([{ target: { id: 'readout' } }]);
   assert.equal(sized, 0, 'the panel alone does not size the view');
   f([{ target: { id: 'replaybar' } }]);
   assert.equal(sized, 1, 'the replay row does');
   // round 96 fix 1: whatever changed size, the open help panels are fitted again, and the big suspension chart
-  assert.equal(fitted, 5, 'at every call');
-  assert.equal(susp, 5);
+  assert.equal(fitted, 2, 'at every call');
+  assert.equal(susp, 2);
   // the ? is placed from the box's bottom (round 103, A9), so it stands under the warning whatever its height; nothing is
   // handed over for it
   assert.match(css, /#readout-helpbtn\{position:absolute;left:5px;bottom:5px;pointer-events:auto\}/);
@@ -2682,13 +2682,13 @@ test('drive round 60: each chart box has a strip along its left side that collap
   const el = id => ({ id, hidden: false, focus() { focused = id; } });
   let focused = null, drawn = [];
   const els = Object.fromEntries(['replayggbox', 'ggtab', 'ggstrip', 'replayslidebox', 'slidetab', 'slidestrip'].map(id => [id, el(id)]));
-  // round 99: the page's own CHARTS and CHART_OPEN; the suspension chart's box and tab stand in, off (suspOn) on this car
+  // round 99: the page's own CHARTS and CHART_OPEN; the suspension chart's box and tab stand in
   const susp = { replaysuspbox: el('replaysuspbox'), susptab: el('susptab') };
   const doc = { getElementById: id => els[id] ?? null, activeElement: null };
-  const make = replay => new Function('document', 'localStorage', '$', 'S', 'GG_KEY', 'SLIDE_KEY', 'SUSP_KEY', 'drawGG', 'drawSlide', 'drawSusp', 'suspOn', 'hideChartTip',
+  const make = replay => new Function('document', 'localStorage', '$', 'S', 'GG_KEY', 'SLIDE_KEY', 'SUSP_KEY', 'drawGG', 'drawSlide', 'drawSusp', 'hideChartTip',
     `${src.match(/\nconst CHARTS = [^;]*;/)[0]}\n${src.match(/\nconst CHART_OPEN = [^\n]*\n/)[0]}\n${body('setChartOpen')}\n${body('showCharts')}\nreturn { setChartOpen, showCharts, CHART_OPEN };`)(
     doc, ls, sel => els[sel.slice(1)] ?? susp[sel.slice(1)], { replay }, 'acr-car-lab-ggchart', 'acr-car-lab-slidechart', 'acr-car-lab-suspchart',
-    () => drawn.push('gg'), () => drawn.push('slide'), () => drawn.push('susp'), () => false, () => {});
+    () => drawn.push('gg'), () => drawn.push('slide'), () => drawn.push('susp'), () => {});
   // nothing kept: both collapsed; no drive: neither the boxes nor the tabs
   let f = make(null);
   f.showCharts();
@@ -3076,7 +3076,7 @@ test('drive round 102: the README describes the panel of values on every car: th
     assert.ok(!readme.includes(gone), gone);
   }
   // the Spin / lock percent as the panel's help says it
-  assert.ok(readme.includes('how much faster (spin) or slower (lock) the wheel turns than the ground under it moves, in percent of the ground\'s speed (below 20 km/h, in percent of 20 km/h)'));
+  assert.ok(readme.includes('how much faster (spin) or slower (lock) the wheel turns than the ground under it moves, in percent of the ground\'s speed (below 20 km/h, a spin is in percent of 20 km/h)'));
 });
 
 // ------------------------------------------------------------------ round 65: the setup's values are locked while a drive is loaded
@@ -3293,15 +3293,15 @@ test('drive round 84: the numbers of a weight bar, whole percents in fields of t
   assert.ok(body('updatePanel').includes('putText(el, text.trim())'));
 });
 
-test('drive round 84 (round 102): the anti-roll bars\' line under the details: a row that wraps, adding nothing to their width, greyed off the setup; the old weight bar\'s styles gone', () => {
+test('drive round 84 (round 102): the anti-roll bars\' line under the details: one text that wraps, adding nothing to their width, greyed off the setup; the old weight bar\'s styles gone', () => {
   const rules = [...css.replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{}]+)\{([^}]*)\}/g)].map(m => [m[1].trim(), m[2]]);
   const decl = (sel, prop) => {
     const m = rules.filter(([s]) => s.split(',').map(x => x.trim()).includes(sel)).map(([, b]) => b.match(new RegExp(`(?:^|;)${prop}:([^;]+)`))).find(Boolean);
     return m && m[1].trim();
   };
   const line = '.readout .arbline';
-  assert.equal(decl(line, 'display'), 'flex');
-  assert.equal(decl(line, 'flex-wrap'), 'wrap');
+  // fix 1: one text, a block that wraps it; the flex row that set the old weight bar beside the text is gone
+  for (const prop of ['display', 'flex-wrap', 'align-items', 'column-gap', 'row-gap']) assert.equal(decl(line, prop), undefined, prop);
   assert.equal(decl(line, 'width'), '0');
   assert.equal(decl(line, 'min-width'), '100%');
   assert.equal(decl(line, 'font'), '11px "SF Mono",Menlo,Consolas,monospace', 'monospace, as before');

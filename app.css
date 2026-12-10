@@ -554,7 +554,7 @@ a.act{text-decoration:none}
 .readout[hidden]{display:none}
 /* the anti-roll bars' line under the details' table. Width 0 and at least the whole width: the line adds nothing to the
    details' width, so the table alone decides it and the line wraps inside it */
-.readout .arbline{margin:4px 0 0;font:11px "SF Mono",Menlo,Consolas,monospace;color:var(--muted-text);display:flex;flex-wrap:wrap;align-items:center;column-gap:3ch;row-gap:2px;width:0;min-width:100%}
+.readout .arbline{margin:4px 0 0;font:11px "SF Mono",Menlo,Consolas,monospace;color:var(--muted-text);width:0;min-width:100%}
 /* a drive that does not fit the selected setup: the warning line over the panels, and the details' values greyed
    (spring force, stiffness, the tyre's load and squash, stops, spin or lock, anti-roll bars; the drawing below); only
    the row names, the head and the warning line stay. Each selector has three classes and a pseudo-class or more, so it
