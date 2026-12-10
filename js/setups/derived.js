@@ -393,6 +393,12 @@ export function travelBar(stops, rest, now, anchor = now) {
   return { droopZone: [0, d], bumpZone: [b, 1], rest: at(rest), now: at(now) };
 }
 
+/** Round 101: the inverse of travelBar's places, for the suspension chart's tooltip: the travel (m, bump +) at the share
+ *  s (0 to 1) of a bar from its droop end, the ends travelEnds' { lo, hi } (the bar's, as drawn). */
+export function travelAtShare(ends, s) {
+  return ends.lo + s * (ends.hi - ends.lo);
+}
+
 /**
  * Round 98: the steps along a travel bar at which stiffnessProfile works the stiffness out (m): 1 mm in the stops'
  * zones, so the start of a stop is a clear step and the rubber's rise is drawn as it is; 5 mm between them, where

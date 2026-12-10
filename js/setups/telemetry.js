@@ -861,6 +861,17 @@ export function ggClamp(lat, long, edge) {
   return d > edge ? [lat * edge / d, long * edge / d] : [lat, long];
 }
 
+/** Round 101: the inverse of the page's ggXY: the g values of the place (x, y) on a G chart of W x H px with the edge
+ *  `edge`, for the tooltip. The middle is 0 g, a place on the left a left turn (lat above 0), a place up speeding up
+ *  (long above 0). Only inside the chart's square (min(W, H) wide, about the middle), else null; between the edge's ring
+ *  and the square's corners the values go on past the edge (ggXY holds such a value on the ring). -> { lat, long } */
+export function ggPlace(x, y, W, H, edge) {
+  const half = Math.min(W, H) / 2;
+  if (!(half > 0) || !(edge > 0) || !(Math.abs(x - W / 2) <= half) || !(Math.abs(y - H / 2) <= half)) return null;
+  const k = half / edge;
+  return { lat: (W / 2 - x) / k, long: (H / 2 - y) / k };
+}
+
 // ------------------------------------------------------------------ round 99: the suspension chart
 
 const GG_STARTS = new WeakMap(); // cols -> ggPieceStarts
@@ -1026,6 +1037,19 @@ export function slideScale(points, aspect = 0) {
   }
   const step = slideRing(top);
   return Math.max(20, Math.ceil(top / step - 1e-9) * step);
+}
+
+/** Round 101: the inverse of the page's slideXY: what the place (x, y) on a sideways chart of W x H px with the edge
+ *  `edge` stands for, for the tooltip. The car is at (W / 2, H - 14); angle: the place's angle from the car's middle line
+ *  in degrees, below 0 on the left (a slide in a left turn), above 0 on the right; speed: the sideways speed its
+ *  distance from the car stands for, in km/h. Under the base line (behind the car) or beyond the edge's ring: null.
+ *  -> { angle, speed } */
+export function slidePlace(x, y, W, H, edge) {
+  const cx = W / 2, cy = H - 14, k = (cy - 8) / edge, dx = x - cx, dy = cy - y;
+  if (!(k > 0) || !(dy >= 0)) return null;
+  const speed = Math.hypot(dx, dy) / k;
+  if (!(speed <= edge)) return null;
+  return { angle: Math.atan2(dx, dy) * 180 / Math.PI, speed };
 }
 
 /** The distance the car drove, in metres: over the records after the first, with dt from 0 to 0.1 s

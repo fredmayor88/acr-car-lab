@@ -59,6 +59,14 @@ settings, the first sentence of the Final drive chart's caption names those sett
 today, but one may). Your translation of it must read well in both: in Japanese `{0}、{1}` does
 (2.4 L V型6気筒、ミッドシップ; フロントデフ、リアデフとセンターデフ).
 
+**The tooltips of the Setups page's charts.** The mouse over a chart shows the value under it in a
+small box. Each `{n}` is a value the page has already written in your language.
+
+| Line | Where | English | Japanese |
+| --- | --- | --- | --- |
+| `{0} / {1}` | the G chart: the sideways g (as in the Lat g box), then the forward g (as in the Long g box) | 0.56 R / +0.44 | 右 0.56 / +0.44 |
+| `{0} {1}% / {2} {3}%` | the car in the panel of values: the larger share front to rear, then the larger share left to right | Rear 62% / Left 55% | リア 62% / 左 55% |
+
 **Counts written as words.** `one`, `two` … `ten` are the number of cars in the note under
 "Rolling radius factor": "This factor was fitted … on two cars (A, B)". English writes a small
 number as a word; Japanese writes the digit, so `two` is `2`: "2車種（A, B）".

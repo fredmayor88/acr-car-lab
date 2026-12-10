@@ -14,7 +14,7 @@ import '../sitefooter.js';
 import { markSeen as markNewsSeen } from '../news.js';
 import { onThemeChange } from '../theme.js';
 import { Axle, WEIGHT_WINDOW_S, frontShare, frontShareAround, heldWidths, leftShare, leftShareAround, springWidth, stepZones, stiffnessAt,
-  stiffnessProfile, stopWidth, travelBar, travelEnds } from './derived.js';
+  stiffnessProfile, stopWidth, travelAtShare, travelBar, travelEnds } from './derived.js';
 import { charUnits } from '../svg.js';
 import { ORBIT_KEYS, View3D, layout as viewLayout } from './view3d.js';
 import { AxleSim, BodySim } from './dynamics.js';
@@ -26,7 +26,7 @@ import { connectFailure, createCompanion, permissionState, refusalText, saveChan
 import * as store from './store.js';
 import { RECORD_BYTES, columns, driveLine, drives, noDriveText, otherCarLine, dragSpan, followSpan, gAt, gearText, ggClamp, ggPoints, ggScale, ggSpan, ground, join, mapAround, mapPick, marks, keyForReplay, typingIn, mapPan, mapReach, mapZoom, panSpan, playKey,
   playStep, driveLengthM, distanceText, sidewaysScore, slideAt, slidePoints, slideBlock, slideRing, slideScale, slides, speedStep, travel, wheelStates, wheelTurns, zoomSpan,
-  ggPieceStarts, pileOffsets, travelDotUnit, travelDots, travelTimes, weightPoints } from './telemetry.js';
+  ggPieceStarts, ggPlace, pileOffsets, slidePlace, travelDotUnit, travelDots, travelTimes, weightPoints } from './telemetry.js';
 import { DRIVE_FILE_EXT, DriveFileError, decodeDrive, driveFileName, encodeDrive, readDriveSetup } from './drivefile.js';
 import { acceptedValues, driveSetupChoice, driveSetupOwn } from './drivesetup.js';
 import { decodeShare, encodeShare } from './sharelink.js';
@@ -1223,6 +1223,7 @@ let readoutOpen = true; // the table, or the short bar: set by setReadoutOpen, f
  */
 function setReadoutOpen(open, keep = true) {
   readoutOpen = open;
+  if (!open) hideChartTip('car'); // round 101: the car folded away takes its tooltip with it
   const btn = document.getElementById('readout-fold');
   if (btn) {
     const label = open ? tr('Hide the table') : tr('Show the table');
@@ -1560,8 +1561,10 @@ function panelWords() {
 const PANEL = { W: 360, H: 120, top: 0, left: 24, num: 47, barW: 18, barH: 48, gap: 8, rearX: 75, frontX: 291,
   carX: 105, carY: 20, carW: 150, carH: 64, carR: 12, latX: 267, latW: 8, longY: 110, longH: 8, dotR: 4 };
 /** Round 100 (drawPanel's, round 98): where the weight's shares put the dot in the drawing, before dotInCar holds it inside
- *  the car's outline: all front, the nose; all left, the top. The one rule of the dot and of the weight trail's points. */
-const carAt = { x: f => PANEL.carX + f * PANEL.carW, y: l => PANEL.carY + (1 - l) * PANEL.carH };
+ *  the car's outline: all front, the nose; all left, the top. The one rule of the dot and of the weight trail's points.
+ *  Round 101: and its inverse, for the car's tooltip: the share on the front tyres at x, on the left tyres at y. */
+const carAt = { x: f => PANEL.carX + f * PANEL.carW, y: l => PANEL.carY + (1 - l) * PANEL.carH,
+  front: x => (x - PANEL.carX) / PANEL.carW, left: y => 1 - (y - PANEL.carY) / PANEL.carH };
 const SVG_NS = 'http://www.w3.org/2000/svg';
 /** Round 98: h for the elements of an svg. */
 const sv = (tag, attrs = {}, ...kids) => {
@@ -2627,6 +2630,7 @@ function closeReplay() {
   RP.slide = null;
   RP.susp = null;
   RP.weight = null; // round 100
+  hideChartTip(); // round 101
   RP.zoom = null;
   RP.failed = null;
   RP.help = false;
@@ -3962,6 +3966,8 @@ function showCharts() {
   $('#slidetab').hidden = !(on && !CHART_OPEN.slide);
   $('#replaysuspbox').hidden = !(susp && CHART_OPEN.susp);
   $('#susptab').hidden = !(susp && !CHART_OPEN.susp);
+  // round 101: a chart collapsed or hidden takes its tooltip with it
+  for (const name of ['gg', 'slide', 'susp']) if ($(`#replay${name}box`).hidden) hideChartTip(name);
 }
 
 /** The texts of the row at place k (0 = the best) for a slide that starts `start` seconds after the drive's
@@ -4025,6 +4031,14 @@ const suspLayout = (W, H) => {
   // the left wheels (side 1) in the left column, the front axle in the top row
   const bars = WHEELS.map(([w, s]) => ({ x: s > 0 ? side : W - side - barW, y: w === 'front' ? y0 : y0 + barH + rowGap }));
   return { pitch, r, rows, most, barW, barH, bars };
+};
+
+/** Round 101: the inverse of drawSusp's places, for the tooltip: the bar of suspLayout's L that the place (x, y) is on (k,
+ *  in WHEELS' order) and the share of that bar's length from its droop end (s, 0 at its bottom edge, 1 at its top edge),
+ *  or null off the bars. */
+const suspAt = (L, x, y) => {
+  const k = L.bars.findIndex(b => x >= b.x && x <= b.x + L.barW && y >= b.y && y <= b.y + L.barH);
+  return k < 0 ? null : { k, s: 1 - (y - L.bars[k].y) / L.barH };
 };
 
 /** Round 99: the chart's state for the replay built last: each wheel's bar (standingBar, for the setup it was built
@@ -4220,6 +4234,114 @@ function setSuspSize(big, keep = true) {
   drawSusp();
 }
 
+// ------------------------------------------------------------------ round 101: the value under the mouse on the charts
+//
+// One small box over the view (#charttip, made once in layout, the last child of the stage), shown while the mouse is over
+// a chart's drawing and the chart has a value at that place: the G chart, the sideways chart, the suspension chart, and the
+// car of the main panel (newPanel). Its text is the value of the place, by the mapping the chart draws with, inverted
+// (ggPlace, slidePlace, suspAt with travelAtShare, carAt's front and left). It follows the mouse (pointermove, a mouse
+// only); its text is written only when it changed. The box lets the pointer through (app.css .charttip) and nothing here
+// stops an event or keeps its default, so a click, a double-click or the wheel reaches the chart as before. Hidden when
+// the mouse leaves, when the chart is collapsed or hidden (showCharts, setReadoutOpen), and when the replay closes.
+
+const TIP_GAP = 10; // px between the mouse and the tooltip's nearer corner
+// the chart whose value the tooltip shows now ('gg', 'slide', 'susp', 'car'), null while it is hidden
+let tipOwner = null;
+// the three charts' canvases, by id: the chart each one is
+const TIP_CHARTS = { replaygg: 'gg', replayslide: 'slide', replaysusp: 'susp' };
+// round 101: each suspension bar's wheel as the tooltip names it, in WHEELS' order: the same letters in every language
+const WHEEL_LETTERS = { 'front 1': 'FL', 'front -1': 'FR', 'rear 1': 'RL', 'rear -1': 'RR' };
+
+/** Round 101: where the tooltip of w x h px goes in the stage of W x H px, the mouse at (x, y) from the stage's top left
+ *  corner: TIP_GAP right of the mouse and TIP_GAP above it; on the mouse's other side where it would leave the stage on
+ *  that side, and then held inside the stage. -> [left, top] */
+const tipPlace = (x, y, w, h, W, H) => {
+  const left = x + TIP_GAP + w <= W ? x + TIP_GAP : x - TIP_GAP - w, top = y - TIP_GAP - h >= 0 ? y - TIP_GAP - h : y + TIP_GAP;
+  return [Math.max(0, Math.min(W - w, left)), Math.max(0, Math.min(H - h, top))];
+};
+
+/** Round 101: the tooltip shown with `text` for the chart `owner`, at the mouse (clientX, clientY). */
+function showChartTip(owner, text, clientX, clientY) {
+  const tip = document.getElementById('charttip'), stage = tip?.parentElement;
+  if (!tip || !stage) return;
+  tipOwner = owner;
+  if (tip.textContent !== text) tip.textContent = text;
+  if (tip.hidden) tip.hidden = false;
+  const s = stage.getBoundingClientRect();
+  const [left, top] = tipPlace(clientX - s.left, clientY - s.top, tip.offsetWidth, tip.offsetHeight, s.width, s.height);
+  tip.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
+}
+
+/** Round 101: the tooltip hidden: whoever shows it (no owner given), or only while the chart `owner` shows it. */
+function hideChartTip(owner = null) {
+  if (tipOwner === null || (owner !== null && owner !== tipOwner)) return;
+  tipOwner = null;
+  const tip = document.getElementById('charttip');
+  if (tip) tip.hidden = true;
+}
+
+/** Round 101: the text of the chart `name` ('gg', 'slide' or 'susp') at the place (x, y) px of its canvas, for the size
+ *  it was last drawn at; null where it has no value there (or is not drawn). */
+function chartTipText(name, x, y) {
+  if (name === 'gg') {
+    const gg = RP.gg, p = gg?.W ? ggPlace(x, y, gg.W, gg.H, gg.edge) : null;
+    return p ? tr('{0} / {1}', latText(p.lat), longText(p.long)) : null;
+  }
+  if (name === 'slide') {
+    const sl = RP.slide, p = sl?.edge ? slidePlace(x, y, sl.W, sl.H, sl.edge) : null;
+    return p ? tr('{0}° {1} / {2} km/h', Math.round(Math.abs(p.angle)), p.angle > 0 ? tr('R') : tr('L'), Math.round(p.speed)) : null;
+  }
+  // the suspension chart: on the cars of newPanel only, over a bar only
+  const st = RP.susp, at = suspOn() && st?.L ? suspAt(st.L, x, y) : null;
+  if (!at) return null;
+  const { rest, ends } = st.bars[at.k], [w, side] = WHEELS[at.k];
+  return `${WHEEL_LETTERS[`${w} ${side}`]} ${travelText((travelAtShare(ends, at.s) - rest) * 1000)}`;
+}
+
+/** Round 101: the car's tooltip for the shares on the front tyres and on the left tyres: for each axis only the larger
+ *  share, on the side the place is on, in whole percents that add up to 100 as the weight bars' numbers (shareTexts);
+ *  at exactly 50 %, Front and Left. */
+function carTipText(front, left) {
+  const f = Math.round(100 * front), l = Math.round(100 * left);
+  return tr('{0} {1}% / {2} {3}%', f >= 50 ? tr('Front') : tr('Rear'), f >= 50 ? f : 100 - f, l >= 50 ? tr('Left') : tr('Right'), l >= 50 ? l : 100 - l);
+}
+
+/** Round 101: the car's tooltip at the mouse (clientX, clientY): only on the car of newPanel, the main panel in the box
+ *  and shown, and the mouse inside the car body's rectangle; the place in the drawing from the body's own rectangle on
+ *  screen. -> the text, or null */
+function carTipAt(clientX, clientY) {
+  const parts = readoutKept;
+  if (!newPanel() || !parts?.shape || parts.layout === null || document.getElementById('readout')?.hidden) return null;
+  const r = parts.shape.body.getBoundingClientRect();
+  if (!r.width || !r.height || clientX < r.left || clientX > r.right || clientY < r.top || clientY > r.bottom) return null;
+  const x = PANEL.carX + (clientX - r.left) * PANEL.carW / r.width, y = PANEL.carY + (clientY - r.top) * PANEL.carH / r.height;
+  return carTipText(carAt.front(x), carAt.left(y));
+}
+
+/** Round 101: the mouse moved on a chart's canvas (its pointermove): its value there shown, or the tooltip hidden. */
+function chartTipMove(e) {
+  if (e.pointerType !== 'mouse') return;
+  const c = e.currentTarget, name = TIP_CHARTS[c.id], r = c.getBoundingClientRect();
+  const text = chartTipText(name, e.clientX - r.left, e.clientY - r.top);
+  if (text === null) hideChartTip(name);
+  else showChartTip(name, text, e.clientX, e.clientY);
+}
+
+/** Round 101: the mouse left a chart's canvas: its tooltip hidden. */
+function chartTipLeave(e) {
+  hideChartTip(TIP_CHARTS[e.currentTarget.id]);
+}
+
+/** Round 101: the mouse moved on the view stage: the car's tooltip. The main panel lets the pointer through to the 3D view,
+ *  so over the car the view is the event's target, as for the car's double-click (trailDoubleClick); with nothing between
+ *  the mouse and the view, and no button held (a drag of the view passing over the car shows nothing). */
+function carTipMove(e) {
+  if (e.pointerType !== 'mouse') return;
+  const text = e.target?.id === 'view' && !e.buttons ? carTipAt(e.clientX, e.clientY) : null;
+  if (text === null) hideChartTip('car');
+  else showChartTip('car', text, e.clientX, e.clientY);
+}
+
 /**
  * The map: the line driven in this drive around the car, seen from above. The car is in the
  * middle with its nose up (the map turns around it), RP.mapRadius from it to the middle of each
@@ -4395,7 +4517,6 @@ function layout() {
                         'aria-controls': 'susp-help', 'aria-label': tr('What the suspension chart shows'), onclick: () => toggleBoxHelp('susp-helpbtn', 'susp-help') }, '?'),
                       h('button', { type: 'button', class: 'ggsize', id: 'suspsize', onclick: () => setSuspSize(!$('#replaysuspbox').classList.contains('big')) }))),
                   h('canvas', { class: 'replaysusp', id: 'replaysusp', role: 'img',
-                    title: sentences(tr("Each wheel's travel, compressed is up."), tr('Double-click to clear.')),
                     'aria-label': tr('Chart of the suspension travel used in the part of the drive played so far') }),
                   h('div', { class: 'boxhelp', id: 'susp-help', hidden: true },
                     h('p', {}, tr('The chart shows how much of its travel each wheel uses.')),
@@ -4429,7 +4550,6 @@ function layout() {
                       'aria-controls': 'gg-help', 'aria-label': tr('What the G chart shows'), onclick: () => toggleBoxHelp('gg-helpbtn', 'gg-help') }, '?'),
                     h('button', { type: 'button', class: 'ggsize', id: 'ggsize', onclick: () => setGGSize(!$('#replayggbox').classList.contains('big')) }))),
                 h('canvas', { class: 'replaygg', id: 'replaygg', role: 'img',
-                  title: sentences(tr('Sideways g across, forward g up (braking is down).'), tr('Double-click to clear.')),
                   'aria-label': tr('G-G chart of the part of the drive played so far') }),
                 h('div', { class: 'boxhelp', id: 'gg-help', hidden: true },
                   h('p', {}, sentences(tr('The chart shows the g on the car.'),
@@ -4454,7 +4574,6 @@ function layout() {
                       'aria-controls': 'slide-help', 'aria-label': tr('What the sideways chart shows'), onclick: () => toggleBoxHelp('slide-helpbtn', 'slide-help') }, '?'),
                     h('button', { type: 'button', class: 'ggsize', id: 'slidesize', onclick: () => setSlideSize(!$('#replayslidebox').classList.contains('big')) }))),
                 h('canvas', { class: 'replayslide', id: 'replayslide', role: 'img',
-                  title: sentences(tr('Slides in left turns are on the left, in right turns on the right.'), tr('Double-click to clear.')),
                   'aria-label': tr('Sideways chart of the part of the drive played so far') }),
                 h('div', { class: 'slidescore', id: 'slidescore' }, ...withNodes(tr('Sideways score: {0}'), h('span', { id: 'slidescoreval' }, '–')),
                   h('button', { type: 'button', class: 'ggsize', id: 'slidelistbtn', 'aria-controls': 'slidelist', 'aria-expanded': 'false',
@@ -4521,7 +4640,9 @@ function layout() {
                 h('button', { type: 'button', class: 'readfold', id: 'readout-fold', 'aria-controls': 'readout', onclick: () => setReadoutOpen(!readoutOpen) }),
                 h('button', { type: 'button', class: 'minihelp', id: 'readout-helpbtn', 'aria-expanded': 'false',
                   'aria-controls': 'readout-help', 'aria-label': tr('What the table shows'), onclick: () => toggleBoxHelp('readout-helpbtn', 'readout-help') }, '?'),
-                h('div', { class: 'boxhelp', id: 'readout-help', hidden: true }))),
+                h('div', { class: 'boxhelp', id: 'readout-help', hidden: true })),
+              // round 101: the value under the mouse on a chart, over everything in the stage (showChartTip)
+              h('div', { class: 'charttip', id: 'charttip', hidden: true, 'aria-hidden': 'true' })),
             h('div', { class: 'replaybar', id: 'replaybar' }),
             resizeBar())),
         h('section', { class: 'measures', id: 'measures' }),
@@ -4565,6 +4686,13 @@ function layout() {
   $('#replaygg').addEventListener('dblclick', clearGG);
   $('#replayslide').addEventListener('dblclick', clearSlide);
   $('#replaysusp').addEventListener('dblclick', clearSusp);
+  // round 101: the value under the mouse on each chart (a mouse only); the car's on the stage, as its double-click
+  for (const id of Object.keys(TIP_CHARTS)) {
+    $(`#${id}`).addEventListener('pointermove', chartTipMove, { passive: true });
+    $(`#${id}`).addEventListener('pointerleave', chartTipLeave, { passive: true });
+  }
+  $('.viewstage').addEventListener('pointermove', carTipMove, { passive: true });
+  $('.viewstage').addEventListener('pointerleave', () => hideChartTip('car'), { passive: true });
   // any click or touch on the 3D view: turning it, moving it, or lifting the car by a handle
   $('#view').addEventListener('pointerdown', () => trackEvent('setups-click-wireframe'));
   view.onGrab = (x, z) => SIM.sim?.grab(x, z);

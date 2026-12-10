@@ -664,14 +664,14 @@ return { longText, latText };`)(
 
 test('drive round 7: the chart box is built in layout with its exact titles and labels, hidden at first', () => {
   const l = shown(body('layout'));
-  assert.ok(srcShown.includes("'Sideways g across, forward g up (braking is down). Double-click to clear.'"));
   assert.ok(srcShown.includes("'G-G chart of the part of the drive played so far'"));
   assert.ok(srcShown.includes("'Make the chart bigger'"));
   assert.ok(srcShown.includes("'Make the chart smaller'"));
   assert.match(l, /h\('div', \{ class: 'replayggbox', id: 'replayggbox', hidden: true \}/);
   assert.match(l, /id: 'ggwhole'[^]*'Whole drive'/);
   assert.match(l, /id: 'ggsize'/);
-  assert.match(l, /h\('canvas', \{ class: 'replaygg', id: 'replaygg', role: 'img',\s*title: 'Sideways g across, forward g up \(braking is down\)\. Double-click to clear\.',\s*'aria-label': 'G-G chart of the part of the drive played so far' \}\)/);
+  // round 101: no title (the tooltip shows the value under the mouse), its label stays
+  assert.match(l, /h\('canvas', \{ class: 'replaygg', id: 'replaygg', role: 'img',\s*'aria-label': 'G-G chart of the part of the drive played so far' \}\)/);
   // header first (checkbox left, button right), the canvas under it; the box is in the stage, not in the column that lets the pointer through
   assert.ok(l.indexOf("id: 'ggwhole'") < l.indexOf("id: 'ggsize'") && l.indexOf("id: 'ggsize'") < l.indexOf("id: 'replaygg'"));
   assert.ok(l.indexOf("id: 'replayggbox'") < l.indexOf("class: 'viewctl viewopts'"));
@@ -1399,7 +1399,7 @@ test('drive round 60: the table collapses to a short bar with its button, which 
   assert.match(lay, /setReadoutOpen\(localStorage\.getItem\(READOUT_KEY\) !== 'closed', false\);/);
   assert.equal([...src.matchAll(/localStorage\.setItem\(READOUT_KEY/g)].length, 1, 'stored in setReadoutOpen only');
   // setReadoutOpen run on stand-ins: the two states of the button, the wrapper's class, the help closed, the choice, a redraw
-  const fn = pageFunction('document', 'localStorage', 'READOUT_KEY', 'drawReadout', 'lastReadout', // round 98: the redraw asks drawReadout
+  const fn = pageFunction('document', 'localStorage', 'READOUT_KEY', 'drawReadout', 'lastReadout', 'hideChartTip', // round 98: the redraw asks drawReadout
     `let readoutOpen = true;\n${body('setReadoutOpen')}\nreturn { set: setReadoutOpen, open: () => readoutOpen };`);
   const attrs = {}, btn = { textContent: '', title: '', setAttribute: (k, v) => { attrs[k] = v; } };
   const helpAttrs = {}, help = { hidden: false }, helpBtn = { setAttribute: (k, v) => { helpAttrs[k] = v; } };
@@ -1408,7 +1408,8 @@ test('drive round 60: the table collapses to a short bar with its button, which 
   const kept = {}, store = { setItem: (k, v) => { kept[k] = v; } };
   let redraws = 0;
   const last = ['snap', 'arb'];
-  const f = fn(doc, store, 'acr-car-lab-readout', (...a) => { redraws++; assert.deepEqual(a, last); }, last);
+  const hidden = []; // round 101: the car's tooltip hidden when the table folds
+  const f = fn(doc, store, 'acr-car-lab-readout', (...a) => { redraws++; assert.deepEqual(a, last); }, last, o => hidden.push(o));
   f.set(false);
   assert.equal(f.open(), false);
   assert.deepEqual([btn.textContent, btn.title, attrs['aria-label'], attrs['aria-expanded']], ['▾', 'Show the table', 'Show the table', 'false']);
@@ -1417,7 +1418,9 @@ test('drive round 60: the table collapses to a short bar with its button, which 
   assert.equal(helpAttrs['aria-expanded'], 'false');
   assert.equal(kept['acr-car-lab-readout'], 'closed');
   assert.equal(redraws, 1, 'drawn again as the bar, with the numbers drawn last');
+  assert.deepEqual(hidden, ['car'], "round 101: folded, the car's tooltip goes");
   f.set(true);
+  assert.deepEqual(hidden, ['car'], 'opened: nothing hidden');
   assert.deepEqual([btn.textContent, btn.title, attrs['aria-label'], attrs['aria-expanded']], ['▴', 'Hide the table', 'Hide the table', 'true']);
   assert.ok(!classes.has('folded'));
   assert.equal(kept['acr-car-lab-readout'], 'open');
@@ -2017,7 +2020,8 @@ test('drive round 42: the sideways box is built in layout beside the G chart box
   assert.ok(bar.includes("'aria-controls': 'slide-help'") && bar.includes("'aria-label': 'What the sideways chart shows'") && bar.includes("'aria-expanded': 'false'"));
   assert.match(bar, /onclick: \(\) => toggleBoxHelp\('slide-helpbtn', 'slide-help'\)/);
   assert.match(bar, /onclick: \(\) => setSlideSize\(!\$\('#replayslidebox'\)\.classList\.contains\('big'\)\)/);
-  assert.match(box, /h\('canvas', \{ class: 'replayslide', id: 'replayslide', role: 'img',\s*title: 'Slides in left turns are on the left, in right turns on the right\. Double-click to clear\.',\s*'aria-label': 'Sideways chart of the part of the drive played so far' \}\)/);
+  // round 101: no title (the tooltip shows the value under the mouse), its label stays
+  assert.match(box, /h\('canvas', \{ class: 'replayslide', id: 'replayslide', role: 'img',\s*'aria-label': 'Sideways chart of the part of the drive played so far' \}\)/);
   assert.ok(box.indexOf("id: 'replayslide'") < box.indexOf("id: 'slidescore'"), 'the score line under the canvas');
   // round 88: the words and the value's span are one key, put together by withNodes
   assert.match(box, /h\('div', \{ class: 'slidescore', id: 'slidescore' \}, \.\.\.withNodes\('Sideways score: \{0\}', h\('span', \{ id: 'slidescoreval' \}, '–'\)\),/);
@@ -2722,10 +2726,10 @@ test('drive round 60: each chart box has a strip along its left side that collap
   // round 99: the page's own CHARTS and CHART_OPEN; the suspension chart's box and tab stand in, off (suspOn) on this car
   const susp = { replaysuspbox: el('replaysuspbox'), susptab: el('susptab') };
   const doc = { getElementById: id => els[id] ?? null, activeElement: null };
-  const make = replay => new Function('document', 'localStorage', '$', 'S', 'GG_KEY', 'SLIDE_KEY', 'SUSP_KEY', 'drawGG', 'drawSlide', 'drawSusp', 'suspOn',
+  const make = replay => new Function('document', 'localStorage', '$', 'S', 'GG_KEY', 'SLIDE_KEY', 'SUSP_KEY', 'drawGG', 'drawSlide', 'drawSusp', 'suspOn', 'hideChartTip',
     `${src.match(/\nconst CHARTS = [^;]*;/)[0]}\n${src.match(/\nconst CHART_OPEN = [^\n]*\n/)[0]}\n${body('setChartOpen')}\n${body('showCharts')}\nreturn { setChartOpen, showCharts, CHART_OPEN };`)(
     doc, ls, sel => els[sel.slice(1)] ?? susp[sel.slice(1)], { replay }, 'acr-car-lab-ggchart', 'acr-car-lab-slidechart', 'acr-car-lab-suspchart',
-    () => drawn.push('gg'), () => drawn.push('slide'), () => drawn.push('susp'), () => false);
+    () => drawn.push('gg'), () => drawn.push('slide'), () => drawn.push('susp'), () => false, () => {});
   // nothing kept: both collapsed; no drive: neither the boxes nor the tabs
   let f = make(null);
   f.showCharts();
@@ -3778,8 +3782,8 @@ test('drive round 84c follow-up 1: the G chart\'s help is its two lines, the axe
     'The chart shows the g on the car. Left and right is sideways g, up is speeding up, down is braking.',
     'Double-click the G chart to clear the part you have played.',
   ]);
-  // the canvas's own title stays as it was
-  assert.ok(shown(body('layout')).includes("title: 'Sideways g across, forward g up (braking is down). Double-click to clear.'"));
+  // round 101: the canvas's own title is gone (the tooltip shows the value under the mouse); the help holds what it said
+  assert.ok(!shown(body('layout')).includes("'Sideways g across, forward g up (braking is down). Double-click to clear.'"));
 
   // what the chart draws: ggXY puts positive long (accelerating, gAt) up and positive lat (a left turn) left
   const ggXY = new Function('ggClamp', `${src.slice(src.indexOf('const ggXY = '), src.indexOf('\n};\n', src.indexOf('const ggXY = ')) + 3)}\nreturn ggXY;`)((lat, long) => [lat, long]);
@@ -3982,7 +3986,8 @@ test('drive round 99: the suspension chart\'s box is built in layout under the m
   assert.match(bar, /checked: localStorage\.getItem\(SUSP_WHOLE_KEY\) !== 'hidden',\s*onchange: e => \{\s*localStorage\.setItem\(SUSP_WHOLE_KEY, e\.target\.checked \? 'shown' : 'hidden'\);\s*if \(RP\.susp\) RP\.susp\.cloudStale = true;\s*drawSusp\(\);/);
   assert.ok(bar.includes("'aria-controls': 'susp-help', 'aria-label': 'What the suspension chart shows', onclick: () => toggleBoxHelp('susp-helpbtn', 'susp-help') }, '?')"));
   assert.match(bar, /onclick: \(\) => setSuspSize\(!\$\('#replaysuspbox'\)\.classList\.contains\('big'\)\)/);
-  assert.match(box, /h\('canvas', \{ class: 'replaysusp', id: 'replaysusp', role: 'img',\s*title: 'Each wheel\\'s travel, compressed is up\. Double-click to clear\.',\s*'aria-label': 'Chart of the suspension travel used in the part of the drive played so far' \}\)/);
+  // round 101: no title (the tooltip shows the value under the mouse), its label stays
+  assert.match(box, /h\('canvas', \{ class: 'replaysusp', id: 'replaysusp', role: 'img',\s*'aria-label': 'Chart of the suspension travel used in the part of the drive played so far' \}\)/);
   assert.deepEqual(boxHelpLines('susp-help', "class: 'replayboxes'"), [
     'The chart shows how much of its travel each wheel uses.',
     'Each bar is one wheel, seen from above with the front of the car at the top.',
@@ -4070,12 +4075,12 @@ test('drive round 99: the suspension chart is there only with a drive on a car o
   const ids = ['replayggbox', 'ggtab', 'ggstrip', 'replayslidebox', 'slidetab', 'slidestrip', 'replaysuspbox', 'susptab', 'suspstrip'];
   const make = (replay, car) => {
     const els = Object.fromEntries(ids.map(id => [id, el(id)])), drawn = [];
-    const f = new Function('document', 'localStorage', '$', 'S', 'slug', 'GG_KEY', 'SLIDE_KEY', 'SUSP_KEY', 'drawGG', 'drawSlide', 'drawSusp',
+    const f = new Function('document', 'localStorage', '$', 'S', 'slug', 'GG_KEY', 'SLIDE_KEY', 'SUSP_KEY', 'drawGG', 'drawSlide', 'drawSusp', 'hideChartTip',
       `${src.match(/\nconst NEW_PANEL_CARS = [^;]*;/)[0]}\n${src.match(/\nconst newPanel = [^;]*;/)[0]}\n${src.match(/\nconst suspOn = [^;]*;/)[0]}\n`
       + `${src.match(/\nconst CHARTS = [^;]*;/)[0]}\n${src.match(/\nconst CHART_OPEN = [^\n]*\n/)[0]}\n${body('setChartOpen')}\n${body('showCharts')}\n`
       + 'return { setChartOpen, showCharts, CHART_OPEN };')(
       { getElementById: id => els[id] ?? null, activeElement: null }, ls, sel => els[sel.slice(1)], { replay }, car,
-      'acr-car-lab-ggchart', 'acr-car-lab-slidechart', 'acr-car-lab-suspchart', () => drawn.push('gg'), () => drawn.push('slide'), () => drawn.push('susp'));
+      'acr-car-lab-ggchart', 'acr-car-lab-slidechart', 'acr-car-lab-suspchart', () => drawn.push('gg'), () => drawn.push('slide'), () => drawn.push('susp'), () => {});
     f.showCharts();
     return { ...f, els, drawn, susp: () => [els.replaysuspbox.hidden, els.susptab.hidden] };
   };
@@ -4403,4 +4408,373 @@ test('drive round 100: drawMoment marks the weight trail\'s pieces before the pa
   assert.match(body('trailXY'), /dotInCar\(carAt\.x\(f\), carAt\.y\(l\)\)/);
   assert.match(body('drawPanel'), /\n {2}const at = carAt;\n/);
   assert.ok(!/average/i.test(shown(body('readoutHelpLines'))), 'no visible text says average');
+});
+
+// ------------------------------------------------------------------ round 101: the value under the mouse on the charts
+
+/** Round 101: a top-level const's whole statement, from `const name = ` to the `;` that ends a line with every bracket
+ *  closed (the consts read here hold no string or comment with a bracket in it). */
+function constSrc(name) {
+  const at = src.indexOf(`\nconst ${name} = `);
+  assert.ok(at >= 0, `const ${name} exists`);
+  let depth = 0;
+  for (let i = at + 1; i < src.length; i++) {
+    const c = src[i];
+    if ('([{'.includes(c)) depth++;
+    else if (')]}'.includes(c)) depth--;
+    else if (c === ';' && depth === 0 && src[i + 1] === '\n') return `${src.slice(at, i + 1)}\n`;
+  }
+  throw new Error(`const ${name}: no end`);
+}
+/** Round 101: the section of the tooltip, as it stands in the page. */
+const TIP_SECTION = () => src.slice(src.indexOf('// ------------------------------------------------------------------ round 101: the value under the mouse'),
+  src.indexOf('/**\n * The map: the line driven'));
+
+/**
+ * Round 101: the tooltip's section of page.js run on stand-ins, with the page's own latText, longText, travelText,
+ * suspLayout, suspAt, PANEL, carAt, CHARTS, showCharts, clearGG, clearSlide, clearSusp and trailDoubleClick. The stage at
+ * (100, 50), 800 x 400 px; the tip 80 x 18 px, counting the writes of its text. `car`: the page's slug.
+ */
+async function tipPage(car = 'lancia-stratos') {
+  const { ggPlace, slidePlace } = await import('../js/setups/telemetry.js');
+  const { travelAtShare } = await import('../js/setups/derived.js');
+  const { WHEELS } = await import('../js/setups/replay.js');
+  const stage = { getBoundingClientRect: () => ({ left: 100, top: 50, width: 800, height: 400 }) };
+  let textNow = '';
+  const tip = { hidden: true, style: {}, offsetWidth: 80, offsetHeight: 18, parentElement: stage, writes: 0,
+    get textContent() { return textNow; }, set textContent(v) { textNow = v; tip.writes++; } };
+  const box = id => ({ id, hidden: false });
+  const els = { charttip: tip, readout: { hidden: false }, ...Object.fromEntries(['replayggbox', 'ggtab', 'replayslidebox', 'slidetab',
+    'replaysuspbox', 'susptab'].map(id => [id, box(id)])) };
+  const document = { getElementById: id => els[id] ?? null };
+  const RP = { gg: null, slide: null, susp: null, weight: null };
+  const S = { replay: {} }, CHART_OPEN = { gg: true, slide: true, susp: true }, cleared = [];
+  // the car's body on screen at (300, 200), as drawn (150 x 64 px); the panel in the box
+  const body100 = { getBoundingClientRect: () => ({ left: 300, top: 200, width: 150, height: 64, right: 450, bottom: 264 }) };
+  const readoutKept = { shape: { body: body100 }, layout: '' };
+  const TRAIL_SHOW = { trail: true, whole: false };
+  const names = ['document', '$', 'RP', 'S', 'slug', 'CHART_OPEN', 'readoutKept', 'TRAIL_SHOW', 'WHEELS', 'ggPlace', 'slidePlace',
+    'travelAtShare', 'signed', 'drawGG', 'drawSlide', 'drawSusp', 'clearTrail'];
+  const values = [document, sel => els[sel.slice(1)] ?? null, RP, S, car, CHART_OPEN, readoutKept, TRAIL_SHOW, WHEELS, ggPlace, slidePlace,
+    travelAtShare, new Function(`${constSrc('signed')}return signed;`)(), () => {}, () => {}, () => {}, () => cleared.push('car')];
+  const code = `${src.match(/\nconst NEW_PANEL_CARS = [^;]*;/)[0]}\n${src.match(/\nconst newPanel = [^;]*;/)[0]}\n${src.match(/\nconst suspOn = [^;]*;/)[0]}\n`
+    + `${constSrc('PANEL')}${constSrc('carAt')}${constSrc('suspLayout')}${constSrc('suspAt')}${constSrc('latLast')}`
+    + `${body('latText')}\n${body('longText')}\n${body('travelText')}\n${body('showCharts')}\n`
+    + `${body('clearGG')}\n${body('clearSlide')}\n${body('clearSusp')}\n${body('trailDoubleClick')}\n${TIP_SECTION()}\n`
+    + 'return { chartTipMove, chartTipLeave, carTipMove, chartTipText, carTipText, carTipAt, hideChartTip, showCharts, tipPlace, suspLayout,'
+    + ' clearGG, clearSlide, clearSusp, trailDoubleClick, owner: () => tipOwner, TIP_GAP };';
+  const api = pageFunction(...names, code)(...values);
+  // a canvas of a chart at (x, y) on screen, w x h px
+  const canvas = (id, x, y, w, h) => ({ id, getBoundingClientRect: () => ({ left: x, top: y, width: w, height: h }) });
+  // a mouse event: nothing may stop it or keep its default
+  const ev = (target, clientX, clientY, more = {}) => ({ pointerType: 'mouse', currentTarget: target, target, clientX, clientY, buttons: 0,
+    preventDefault() { throw new Error('preventDefault'); }, stopPropagation() { throw new Error('stopPropagation'); }, ...more });
+  return { ...api, tip, els, RP, S, CHART_OPEN, readoutKept, TRAIL_SHOW, cleared, canvas, ev };
+}
+
+test('drive round 101: each inverse mapping undoes the chart\'s own mapping on a grid of places, the edges included', async () => {
+  const { ggPlace, ggClamp, slidePlace } = await import('../js/setups/telemetry.js');
+  const { travelAtShare, travelBar, travelEnds } = await import('../js/setups/derived.js');
+  const { WHEELS } = await import('../js/setups/replay.js');
+  const near = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-9, `${what}: ${a} against ${b}`);
+  // the G chart: the page's ggXY, inside the ring a round trip; between the ring and the square's corners on the ring in the
+  // same direction; outside the square nothing
+  const ggXY = new Function('ggClamp', `${constSrc('ggXY')}return ggXY;`)(ggClamp);
+  for (const [W, H, edge] of [[150, 150, 1.5], [300, 300, 2], [160, 150, 1]]) {
+    const half = Math.min(W, H) / 2;
+    for (let i = 0; i <= 10; i++) for (let j = 0; j <= 10; j++) {
+      const x = W / 2 - half + i * half / 5, y = H / 2 - half + j * half / 5, p = ggPlace(x, y, W, H, edge);
+      assert.ok(p, `${x}, ${y}: inside the square`);
+      const [X, Y] = ggXY(p.lat, p.long, W, H, edge);
+      if (Math.hypot(p.lat, p.long) <= edge) { near(X, x, 'x'); near(Y, y, 'y'); continue; }
+      near(Math.atan2(Y - H / 2, X - W / 2), Math.atan2(y - H / 2, x - W / 2), 'beyond the ring: the same direction');
+    }
+    assert.equal(ggPlace(W / 2 - half - 0.5, H / 2, W, H, edge), null);
+    assert.equal(ggPlace(W / 2, H / 2 + half + 0.5, W, H, edge), null);
+    // and from the values: a left turn on the left, speeding up up
+    const [x, y] = ggXY(0.56, -0.44, W, H, edge), p = ggPlace(x, y, W, H, edge);
+    near(p.lat, 0.56, 'lat'); near(p.long, -0.44, 'long');
+  }
+  // the sideways chart: the page's slideXY. From the values (going forwards, inside the picture) to the place and back:
+  // the place's angle is the slide angle, its distance the sideways speed; from a place off the middle line to the values
+  // and back: the same place
+  const slideXY = new Function(`${constSrc('slideXY')}return slideXY;`)();
+  for (const [W, H, edge] of [[150, 128, 20], [300, 278, 50], [220, 198, 40]]) {
+    const cx = W / 2, cy = H - 14, k = (cy - 8) / edge;
+    for (let a = -80; a <= 80; a += 10) for (const v of [0.5, edge / 3, edge / 2]) {
+      const side = Math.sign(a) * v, ahead = a === 0 ? 30 : v / Math.tan(Math.abs(a) * Math.PI / 180);
+      const [x, y] = slideXY(side, ahead, W, H, edge);
+      if (x <= 2 || x >= W - 2) continue; // held at the picture's side border
+      const p = slidePlace(x, y, W, H, edge);
+      near(p.angle, a === 0 ? 0 : a, `${a}°`);
+      near(p.speed, a === 0 ? 0 : v, `${a}°, ${v} km/h`);
+    }
+    for (let i = 0; i <= 12; i++) for (let j = 0; j <= 12; j++) {
+      const x = 2 + i * (W - 4) / 12, y = 2 + j * (cy - 2) / 12, p = slidePlace(x, y, W, H, edge);
+      if (Math.hypot(x - cx, cy - y) / k > edge) { assert.equal(p, null, `${x}, ${y}: beyond the edge`); continue; }
+      if (x === cx) continue; // the middle line: only the car's own place is drawn there
+      const t = Math.tan(Math.abs(p.angle) * Math.PI / 180), side = Math.sign(p.angle) * p.speed, ahead = t ? p.speed / t : 0;
+      const [X, Y] = slideXY(side, ahead, W, H, edge);
+      near(X, x, `${x}, ${y}: x`); near(Y, y, `${x}, ${y}: y`);
+    }
+    // the base line and the ring belong to the chart; under the base line and past the ring nothing
+    assert.ok(slidePlace(cx - 10, cy, W, H, edge));
+    assert.ok(slidePlace(cx, cy - (cy - 8), W, H, edge));
+    assert.equal(slidePlace(cx - 10, cy + 0.5, W, H, edge), null, 'under the base line');
+    assert.equal(slidePlace(cx, cy - (cy - 8) - 0.5, W, H, edge), null, 'past the ring');
+  }
+  // the suspension chart: the page's suspLayout and drawSusp's place of a share (barY), travelBar's share of a travel
+  const suspLayout = new Function('WHEELS', `${constSrc('suspLayout')}return suspLayout;`)(WHEELS);
+  const suspAt = new Function(`${constSrc('suspAt')}return suspAt;`)();
+  assert.match(body('drawSusp'), /const barY = \(k, s\) => L\.bars\[k\]\.y \+ \(1 - s\) \* L\.barH;/);
+  const barY = (L, k, s) => L.bars[k].y + (1 - s) * L.barH;
+  const stops = { droopEnd: -0.09, droop: -0.07, bump: 0.08, bumpEnd: 0.11 }, rest = 0.01, ends = travelEnds(stops, rest);
+  for (const [W, H] of [[150, 150], [300, 300], [220, 220]]) {
+    const L = suspLayout(W, H);
+    for (const [k, b] of L.bars.entries()) for (let j = 0; j <= 20; j++) for (const x of [b.x, b.x + L.barW / 2, b.x + L.barW]) {
+      const y = b.y + j * L.barH / 20, at = suspAt(L, x, y);
+      assert.equal(at.k, k, `${W}: bar ${k}`);
+      near(barY(L, k, at.s), y, 'the share back to its place');
+      near(travelBar(stops, rest, travelAtShare(ends, at.s), rest).now, at.s, 'the travel back to its share');
+    }
+    // between the bars, and just off a bar's edge: nothing
+    const [a, b] = L.bars;
+    assert.equal(suspAt(L, (a.x + L.barW + b.x) / 2, a.y + L.barH / 2), null);
+    assert.equal(suspAt(L, a.x - 0.5, a.y + 1), null);
+    assert.equal(suspAt(L, a.x + 1, a.y + L.barH + 0.5), null, 'between the rows');
+  }
+  // the panel's car: carAt and its inverse, the body's corners included
+  const { PANEL, carAt } = new Function(`${constSrc('PANEL')}${constSrc('carAt')}return { PANEL, carAt };`)();
+  for (let i = 0; i <= 10; i++) {
+    const x = PANEL.carX + i * PANEL.carW / 10, y = PANEL.carY + i * PANEL.carH / 10;
+    near(carAt.x(carAt.front(x)), x, 'x'); near(carAt.y(carAt.left(y)), y, 'y');
+    near(carAt.front(carAt.x(i / 10)), i / 10, 'front'); near(carAt.left(carAt.y(i / 10)), i / 10, 'left');
+  }
+  assert.equal(carAt.front(PANEL.carX + PANEL.carW), 1, 'the nose: all front');
+  assert.equal(carAt.left(PANEL.carY), 1, 'the top: all left');
+});
+
+test('drive round 101: the tooltips\' texts, in the owner\'s formats, each one key', async () => {
+  const p = await tipPage();
+  // the G chart: lateral as the gear box writes it, then longitudinal; the middle 0.00 / 0.00
+  p.RP.gg = { W: 150, H: 150, edge: 1.5 }; // 50 px per g
+  assert.equal(p.chartTipText('gg', 75 + 28, 75 - 22), '0.56 R / +0.44');
+  assert.equal(p.chartTipText('gg', 75 - 28, 75 + 22), '0.56 L / −0.44');
+  assert.equal(p.chartTipText('gg', 75, 75), '0.00 / 0.00');
+  assert.equal(p.chartTipText('gg', -1, 75), null, 'outside the square');
+  // the sideways chart: whole degrees with the side (a place on the left a slide in a left turn), whole km/h
+  p.RP.slide = { W: 200, H: 150, edge: 50 }; // the car at (100, 136), 2.56 px per km/h
+  const at = (deg, v) => [100 + Math.sin(deg * Math.PI / 180) * v * 2.56, 136 - Math.cos(deg * Math.PI / 180) * v * 2.56];
+  assert.equal(p.chartTipText('slide', ...at(-12, 35)), '12° L / 35 km/h');
+  assert.equal(p.chartTipText('slide', ...at(30.4, 20.6)), '30° R / 21 km/h');
+  assert.equal(p.chartTipText('slide', ...at(0, 10)), '0° L / 10 km/h', 'on the middle line: L, as the car\'s ties go to Left');
+  assert.equal(p.chartTipText('slide', 100, 140), null, 'under the triangle');
+  assert.equal(p.chartTipText('slide', ...at(10, 51)), null, 'past the edge');
+  p.RP.slide.edge = null;
+  assert.equal(p.chartTipText('slide', ...at(-12, 35)), null, 'not drawn yet');
+  // the suspension chart: the wheel's two letters, then its travel from rest as the panel writes it; between the bars nothing
+  const L = p.suspLayout(150, 150), ends = { lo: 0, hi: 0.2 };
+  p.RP.susp = { L, bars: [0, 1, 2, 3].map(() => ({ rest: 0.1, ends })) };
+  const y = (k, s) => L.bars[k].y + (1 - s) * L.barH, mid = k => L.bars[k].x + L.barW / 2;
+  assert.deepEqual([0, 1, 2, 3].map(k => p.chartTipText('susp', mid(k), y(k, 0.66))), ['FL +32 mm', 'FR +32 mm', 'RL +32 mm', 'RR +32 mm']);
+  assert.equal(p.chartTipText('susp', mid(2), y(2, 0.25)), 'RL −50 mm');
+  assert.equal(p.chartTipText('susp', mid(0), y(0, 0.5)), 'FL 0 mm');
+  assert.equal(p.chartTipText('susp', (L.bars[0].x + L.barW + L.bars[1].x) / 2, y(0, 0.5)), null, 'between the bars');
+  // the car: for each axis only the larger share, front or rear first, whole percents adding up to 100; 50 % is Front, Left
+  assert.equal(p.carTipText(0.38, 0.55), 'Rear 62% / Left 55%');
+  assert.equal(p.carTipText(0.71, 0.2), 'Front 71% / Right 80%');
+  assert.equal(p.carTipText(0.5, 0.5), 'Front 50% / Left 50%');
+  assert.equal(p.carTipText(0.496, 0.504), 'Front 50% / Left 50%', 'rounded to 50: Front and Left');
+  assert.equal(p.carTipText(0.494, 0.494), 'Rear 51% / Right 51%');
+  // one key each, the separator inside it; the letters of the wheels outside tr; the car's words passed in
+  const sec = TIP_SECTION();
+  assert.ok(sec.includes("tr('{0} / {1}', latText(p.lat), longText(p.long))"));
+  assert.ok(sec.includes("tr('{0}° {1} / {2} km/h', Math.round(Math.abs(p.angle)), p.angle > 0 ? tr('R') : tr('L'), Math.round(p.speed))"));
+  assert.ok(sec.includes("tr('{0} {1}% / {2} {3}%', f >= 50 ? tr('Front') : tr('Rear'), f >= 50 ? f : 100 - f, l >= 50 ? tr('Left') : tr('Right'), l >= 50 ? l : 100 - l)"));
+  assert.ok(sec.includes("const WHEEL_LETTERS = { 'front 1': 'FL', 'front -1': 'FR', 'rear 1': 'RL', 'rear -1': 'RR' };"));
+  assert.ok(!/tr\('F[LR]'|tr\('R[LR]'/.test(src), 'the wheels\' letters are the same in every language');
+  const ja = JSON.parse(readFileSync(new URL('../lang/ja.json', import.meta.url), 'utf8'));
+  for (const [k, v] of [['{0} / {1}', '{0} / {1}'], ['{0}° {1} / {2} km/h', '{0}° {1} / {2} km/h'], ['{0} {1}% / {2} {3}%', '{0} {1}% / {2} {3}%'],
+    ['Left', '左'], ['Right', '右'], ['Front', 'フロント'], ['Rear', 'リア'], ['L', '左'], ['R', '右']]) assert.equal(ja[k], v, k);
+  assert.ok(!/average/i.test(sec.replace(/\/\/[^\n]*|\/\*[^]*?\*\//g, '')), 'no visible text says average');
+});
+
+test('drive round 101: the tooltip shows on a move over a chart, follows the mouse, hides on leave, on collapse and when the replay closes', async () => {
+  const p = await tipPage();
+  p.RP.gg = { W: 150, H: 150, edge: 1.5 };
+  const gg = p.canvas('replaygg', 110, 300, 150, 150);
+  p.chartTipMove(p.ev(gg, 110 + 75 + 28, 300 + 75 - 22));
+  assert.equal(p.tip.hidden, false);
+  assert.equal(p.tip.textContent, '0.56 R / +0.44');
+  assert.equal(p.owner(), 'gg');
+  // TIP_GAP right of and above the mouse, from the stage's top left corner (100, 50)
+  assert.equal(p.tip.style.transform, `translate(${213 - 100 + p.TIP_GAP}px, ${353 - 50 - p.TIP_GAP - 18}px)`);
+  // the same text again: not written again; another place: moved
+  const writes = p.tip.writes;
+  p.chartTipMove(p.ev(gg, 110 + 75 + 28, 300 + 75 - 22));
+  assert.equal(p.tip.writes, writes, 'the text set only when it changed');
+  p.chartTipMove(p.ev(gg, 110 + 75, 300 + 75));
+  assert.equal(p.tip.textContent, '0.00 / 0.00');
+  assert.equal(p.tip.writes, writes + 1);
+  // a touch: nothing
+  p.chartTipMove(p.ev(gg, 110 + 10, 300 + 10, { pointerType: 'touch' }));
+  assert.equal(p.tip.textContent, '0.00 / 0.00');
+  // leaving the chart hides it; leaving another chart does not
+  p.chartTipLeave(p.ev(p.canvas('replayslide', 0, 0, 1, 1), 0, 0));
+  assert.equal(p.tip.hidden, false, 'another chart\'s leave');
+  p.chartTipLeave(p.ev(gg, 0, 0));
+  assert.equal(p.tip.hidden, true);
+  assert.equal(p.owner(), null);
+  // collapsed: showCharts hides the box and the tooltip with it; another chart collapsed leaves it
+  p.chartTipMove(p.ev(gg, 110 + 75, 300 + 75));
+  p.CHART_OPEN.slide = false;
+  p.showCharts();
+  assert.equal(p.tip.hidden, false, 'the sideways chart collapsed: the G chart\'s tooltip stays');
+  p.CHART_OPEN.gg = false;
+  p.showCharts();
+  assert.equal(p.tip.hidden, true, 'the G chart collapsed: its tooltip goes');
+  // the replay closed: the boxes hidden, the tooltip with them, and closeReplay hides it whoever shows it
+  p.CHART_OPEN.gg = true;
+  p.showCharts();
+  p.chartTipMove(p.ev(gg, 110 + 75, 300 + 75));
+  p.S.replay = null;
+  p.showCharts();
+  assert.equal(p.tip.hidden, true);
+  assert.match(body('closeReplay'), /\n {2}hideChartTip\(\); \/\/ round 101\n/);
+  p.chartTipMove(p.ev(gg, 110 + 75, 300 + 75));
+  p.hideChartTip();
+  assert.equal(p.tip.hidden, true, 'no owner given: hidden whoever shows it');
+  // a place with no value on the chart hides it
+  p.chartTipMove(p.ev(gg, 110 + 75, 300 + 75));
+  p.RP.gg = null;
+  p.chartTipMove(p.ev(gg, 110 + 75, 300 + 75));
+  assert.equal(p.tip.hidden, true, 'no value there: hidden');
+  // the listeners: on each chart's canvas, a mouse's move and leave, passive; the car's on the stage
+  const l = body('layout');
+  assert.match(l, /for \(const id of Object\.keys\(TIP_CHARTS\)\) \{\n {4}\$\(`#\$\{id\}`\)\.addEventListener\('pointermove', chartTipMove, \{ passive: true \}\);\n {4}\$\(`#\$\{id\}`\)\.addEventListener\('pointerleave', chartTipLeave, \{ passive: true \}\);\n {2}\}/);
+  assert.match(l, /\$\('\.viewstage'\)\.addEventListener\('pointermove', carTipMove, \{ passive: true \}\);\n {2}\$\('\.viewstage'\)\.addEventListener\('pointerleave', \(\) => hideChartTip\('car'\), \{ passive: true \}\);/);
+  assert.ok(src.includes("const TIP_CHARTS = { replaygg: 'gg', replayslide: 'slide', replaysusp: 'susp' };"), 'not the map');
+  // one element for the page, the last in the stage, hidden at first
+  assert.match(l, /h\('div', \{ class: 'boxhelp', id: 'readout-help', hidden: true \}\)\),\n {14}\/\/ round 101[^\n]*\n {14}h\('div', \{ class: 'charttip', id: 'charttip', hidden: true, 'aria-hidden': 'true' \}\)\),\n {12}h\('div', \{ class: 'replaybar'/);
+  assert.equal([...src.matchAll(/class: 'charttip'/g)].length, 1, 'made once');
+});
+
+test('drive round 101: the tooltip stays inside the view stage, flipped to the mouse\'s other side near an edge', async () => {
+  const p = await tipPage(), g = p.TIP_GAP;
+  assert.deepEqual(p.tipPlace(100, 100, 80, 18, 800, 400), [100 + g, 100 - g - 18], 'up and right');
+  assert.deepEqual(p.tipPlace(790, 100, 80, 18, 800, 400), [790 - g - 80, 100 - g - 18], 'near the right edge: left of the mouse');
+  assert.deepEqual(p.tipPlace(100, 5, 80, 18, 800, 400), [100 + g, 5 + g], 'near the top: under the mouse');
+  assert.deepEqual(p.tipPlace(795, 395, 80, 18, 800, 400), [795 - g - 80, 395 - g - 18], 'the bottom right corner: left of the mouse, above it');
+  assert.deepEqual(p.tipPlace(30, 3, 80, 18, 60, 40), [0, 3 + g], 'a stage narrower than the tooltip: held at its left edge');
+  assert.deepEqual(p.tipPlace(30, 3, 20, 18, 60, 15), [30 + g, 0], 'one lower than the tooltip: held at its top edge');
+});
+
+test('drive round 101: the car\'s tooltip, from the view under the panel, inside the body only; a double-click on each chart still clears with the tooltip showing', async () => {
+  const p = await tipPage();
+  const view = { id: 'view' };
+  // the car's body at (300, 200), 150 x 64: rear 62 %, left 55 %
+  p.carTipMove(p.ev(view, 300 + 0.38 * 150, 200 + 0.45 * 64));
+  assert.equal(p.tip.hidden, false);
+  assert.equal(p.tip.textContent, 'Rear 62% / Left 55%');
+  assert.equal(p.owner(), 'car');
+  p.carTipMove(p.ev(view, 300 + 75, 200 + 32));
+  assert.equal(p.tip.textContent, 'Front 50% / Left 50%', 'the middle');
+  // the corners of its rectangle, and just off it
+  p.carTipMove(p.ev(view, 450, 264));
+  assert.equal(p.tip.textContent, 'Front 100% / Right 100%');
+  p.carTipMove(p.ev(view, 300, 200));
+  assert.equal(p.tip.textContent, 'Rear 100% / Left 100%');
+  p.carTipMove(p.ev(view, 299, 230));
+  assert.equal(p.tip.hidden, true, 'off the body');
+  // something between the mouse and the view (a chart box over the car), a button held (a drag of the view), a touch: none
+  for (const e of [p.ev({ id: 'replaygg' }, 375, 232), p.ev(view, 375, 232, { buttons: 1 }), p.ev(view, 375, 232, { pointerType: 'touch' })]) {
+    p.carTipMove(e);
+    assert.equal(p.tip.hidden, true);
+  }
+  // with or without a drive
+  p.S.replay = null;
+  p.carTipMove(p.ev(view, 375, 232));
+  assert.equal(p.tip.textContent, 'Front 50% / Left 50%');
+  assert.equal(p.tip.hidden, false, 'no drive: shown too');
+  // a chart's move does not take the car's tooltip away, and the car's leave only its own
+  p.S.replay = {};
+  p.chartTipLeave(p.ev(p.canvas('replaygg', 0, 0, 1, 1), 0, 0));
+  assert.equal(p.tip.hidden, false);
+  // the double-click on the car still clears the trail with the tooltip showing, and the tooltip stays
+  p.trailDoubleClick(Object.assign(p.ev(view, 375, 232), { preventDefault() {}, stopPropagation() {} }));
+  assert.deepEqual(p.cleared, ['car']);
+  assert.equal(p.tip.hidden, false);
+  // folded or hidden, or the table on another car: none
+  p.readoutKept.layout = null;
+  p.carTipMove(p.ev(view, 375, 232));
+  assert.equal(p.tip.hidden, true, 'folded');
+  p.readoutKept.layout = '';
+  p.els.readout.hidden = true;
+  assert.equal(p.carTipAt(375, 232), null, 'the box hidden');
+  p.els.readout.hidden = false;
+  assert.equal(p.carTipAt(375, 232), 'Front 50% / Left 50%');
+  // each chart's double-click clears with its tooltip showing (the tooltip lets the pointer through: app.css)
+  p.RP.gg = { W: 150, H: 150, edge: 1.5, seen: new Uint8Array([1, 1]) };
+  p.RP.slide = { W: 200, H: 150, edge: 50, seen: new Uint8Array([1, 1]) };
+  const L = p.suspLayout(150, 150);
+  p.RP.susp = { L, bars: [0, 1, 2, 3].map(() => ({ rest: 0.1, ends: { lo: 0, hi: 0.2 } })), seen: new Uint8Array([1, 1]), played: [new Float64Array([1])] };
+  for (const [id, x, y, clear] of [['replaygg', 75, 75, p.clearGG], ['replayslide', 100, 100, p.clearSlide],
+    ['replaysusp', L.bars[0].x + 2, L.bars[0].y + 2, p.clearSusp]]) {
+    p.chartTipMove(p.ev(p.canvas(id, 0, 0, 200, 150), x, y));
+    assert.equal(p.tip.hidden, false, id);
+    const st = { replaygg: p.RP.gg, replayslide: p.RP.slide, replaysusp: p.RP.susp }[id];
+    clear();
+    assert.deepEqual([...st.seen], [0, 0], `${id}: cleared`);
+    assert.equal(p.tip.hidden, false, `${id}: the tooltip stays`);
+  }
+  for (const [id, f] of [['replaygg', 'clearGG'], ['replayslide', 'clearSlide'], ['replaysusp', 'clearSusp']]) {
+    assert.ok(body('layout').includes(`$('#${id}').addEventListener('dblclick', ${f});`), id);
+  }
+  assert.ok(body('layout').includes("$('.viewstage').addEventListener('dblclick', trailDoubleClick, { capture: true });"));
+  // the box: opaque, over every box in the view, letting the pointer through, the numbers' font, hidden by [hidden]
+  assert.match(css, /\.charttip\{position:absolute;left:0;top:0;z-index:7;pointer-events:none;white-space:nowrap;[^}]*font:11\.5px "SF Mono",Menlo,Consolas,"Hiragino Sans","Yu Gothic UI","Meiryo",monospace;[^}]*background:var\(--surface\);border:1px solid var\(--line\)/);
+  assert.match(css, /\.charttip\[hidden\]\{display:none\}/);
+  const z = [...css.matchAll(/z-index:(\d+)/g)].map(m => Number(m[1])).filter(v => v < 50);
+  assert.equal(Math.max(...z), 7, 'above every box over the view (the page\'s own tip box, 50, is fixed and not in the stage)');
+  // nothing in the section stops an event or keeps its default
+  assert.ok(!/preventDefault|stopPropagation/.test(TIP_SECTION()));
+});
+
+test('drive round 101: nothing of the suspension chart\'s or the car\'s tooltip on another car', async () => {
+  const p = await tipPage('alfa-romeo-gta-1300-junior-1972');
+  const L = p.suspLayout(150, 150);
+  p.RP.susp = { L, bars: [0, 1, 2, 3].map(() => ({ rest: 0.1, ends: { lo: 0, hi: 0.2 } })) };
+  assert.equal(p.chartTipText('susp', L.bars[0].x + 2, L.bars[0].y + 2), null);
+  p.carTipMove(p.ev({ id: 'view' }, 375, 232));
+  assert.equal(p.tip.hidden, true);
+  assert.equal(p.carTipAt(375, 232), null);
+  // the G chart's and the sideways chart's are every car's
+  p.RP.gg = { W: 150, H: 150, edge: 1.5 };
+  assert.equal(p.chartTipText('gg', 75, 75), '0.00 / 0.00');
+  // and on the Stratos the same places give them
+  const s = await tipPage();
+  s.RP.susp = p.RP.susp;
+  assert.equal(s.chartTipText('susp', L.bars[0].x + 2, L.bars[0].y + 2).slice(0, 3), 'FL ');
+  assert.equal(s.carTipAt(375, 232), 'Front 50% / Left 50%');
+});
+
+test('drive round 101: the four drawing areas lose their title; their help panels hold what the titles said; labels stay', () => {
+  const l = shown(body('layout'));
+  for (const id of ['replaygg', 'replayslide', 'replaysusp']) {
+    const canvas = l.slice(l.indexOf(`h('canvas', { class: '${id}', id: '${id}'`), l.indexOf('}),', l.indexOf(`id: '${id}'`)));
+    assert.ok(canvas.length > 0 && !canvas.includes('title:'), id);
+    assert.ok(canvas.includes("'aria-label':"), `${id}: its label stays`);
+  }
+  for (const gone of ['Sideways g across, forward g up (braking is down).', 'Slides in left turns are on the left, in right turns on the right.',
+    "Each wheel's travel, compressed is up."]) assert.ok(!srcShown.includes(gone), gone);
+  // what each title said, in its chart's help: the axes, the sides of the turns, up compressed; and the double-click
+  assert.ok(boxHelpLines('gg-help', "id: 'slidetab'").join(' ').includes('Left and right is sideways g, up is speeding up, down is braking.'));
+  assert.ok(boxHelpLines('gg-help', "id: 'slidetab'").includes('Double-click the G chart to clear the part you have played.'));
+  const slide = boxHelpLines('slide-help', "class: 'viewctl viewopts'").join(' ');
+  assert.ok(slide.includes('to the left in a left turn, to the right in a right turn.') && slide.includes('Double-click the sideways chart to clear the part you have played.'));
+  const susp = boxHelpLines('susp-help', "class: 'replayboxes'").join(' ');
+  assert.ok(susp.includes('how much of its travel each wheel uses') && susp.includes('Up is compressed, down is extended.') && susp.includes('Double-click the chart to clear the part you have played.'));
+  // the car's title stays (the box lets the pointer through, so it is the drawing's text, never a browser tooltip)
+  assert.match(body('drawPanel'), /const carTitle = sv\('title', \{\}, look\.car\)/);
+  assert.match(body('renderPanel'), /putText\(shape\.carTitle, carText\);/);
 });

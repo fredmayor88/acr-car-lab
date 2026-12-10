@@ -1181,6 +1181,9 @@ const WORDLESS_KEYS = {
   '{0} {1}': { 'js/charts/powerTorque.js': 1 },
   '{0} {1}, {2}': { 'js/charts/powerTorque.js': 1 },
   '{0}, {1}, {2}': { 'js/charts/powerTorque.js': 1 },
+  // round 101: the tooltips of the G chart and of the panel's car on the Setups page
+  '{0} / {1}': { 'js/setups/page.js': 1 },
+  '{0} {1}% / {2} {3}%': { 'js/setups/page.js': 1 },
 };
 const wordless = key => !/\p{L}/u.test(key.replace(/\{\d+\}/g, ''));
 

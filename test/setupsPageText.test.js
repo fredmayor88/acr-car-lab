@@ -1380,7 +1380,7 @@ test('drive round 98: one switch, NEW_PANEL_CARS: the Stratos gets the graphical
   const calls = name => [...src.matchAll(new RegExp(`\\b${name}\\(`, 'g'))].length;
   assert.equal(calls('renderReadout'), 2, 'defined, and called by drawReadout');
   assert.equal(calls('renderPanel'), 2, 'defined, and called by drawReadout');
-  assert.equal(calls('newPanel'), 5, 'asked by drawReadout, by layout for the details panel\'s kept choice, (round 99) by suspOn for the suspension chart, and (round 100) by trailOn and trailDoubleClick for the weight trail');
+  assert.equal(calls('newPanel'), 6, 'asked by drawReadout, by layout for the details panel\'s kept choice, (round 99) by suspOn for the suspension chart, (round 100) by trailOn and trailDoubleClick for the weight trail, and (round 101) by carTipAt for the car\'s tooltip');
   assert.match(src, /\n  if \(newPanel\(\)\) setReadoutDetails\(localStorage\.getItem\(READOUT_DETAILS_KEY\) === 'open', false\);\n/);
   assert.match(body('drawReadout'), /const panel = newPanel\(\);\n  \$\('#readout'\)\?\.classList\.toggle\('panel', panel\);/);
   assert.equal(calls('syncReadoutHelp'), 2, 'the table\'s help: renderReadout only');

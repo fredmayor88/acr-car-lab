@@ -927,6 +927,12 @@ body.vresizing,body.vresizing *{cursor:ns-resize !important;user-select:none}
 .boxhelp[hidden]{display:none}
 .boxhelp p{margin:0 0 6px}
 .boxhelp p:last-child{margin:0}
+/* round 101: the value under the mouse on a chart (page.js showChartTip): a small box over every box in the view, placed
+   from the stage's top left corner by its transform; it lets the pointer through, so the chart under it gets every event */
+.charttip{position:absolute;left:0;top:0;z-index:7;pointer-events:none;white-space:nowrap;padding:2px 6px;
+  font:11.5px "SF Mono",Menlo,Consolas,"Hiragino Sans","Yu Gothic UI","Meiryo",monospace;color:var(--fg-strong);
+  background:var(--surface);border:1px solid var(--line);border-radius:2px}
+.charttip[hidden]{display:none}
 /* round 96 fix 1: a help panel never runs out of the view: page.js (fitHelps) gives one over the 3D view a max-height
    and a max-width when its text needs more room than it has there, and its text scrolls in it; the wheel over it scrolls
    it and nothing under it, and stops at its ends (contain). The timeline's, in the flow under it, at most half the
