@@ -4936,7 +4936,7 @@ test('drive round 103: the tooltip on a wheel: its letters and its spin or lock,
   p.carTipMove(at(cx, b.y + 1));
   assert.equal(p.tip.hidden, true, 'off the body: none');
   // the letters outside tr, as the suspension chart's: one template of the letters, a space and the value's text
-  assert.ok(TIP_SECTION().includes('if (k >= 0) return `${WHEEL_LETTERS[WHEELS[k].join(\' \')]} ${slipText(parts.shape.slip[k])}`;'));
+  assert.ok(TIP_SECTION().includes('if (carTipOnWheel) return `${WHEEL_LETTERS[WHEELS[k].join(\' \')]} ${slipText(parts.shape.slip[k])}`;'));
   assert.ok(src.includes('\nconst WHEEL_TIP_PX = 2;\n'));
 });
 
@@ -4987,9 +4987,16 @@ test('drive round 104: the row and the tab\'s numbers in the gear box\'s look, o
     assert.ok(at >= 0, sel);
     return css.slice(at + sel.length + 2, css.indexOf('}', at));
   };
-  // the values: the gear box's numbers' font and colour
-  const numbers = rule('.replaydash .v').match(/font:[^;]*;color:[^;]*/)[0];
-  assert.ok(rule('.glat,.glong').startsWith(numbers), 'the numbers\' font and the strong colour');
+  // the values: the gear box's numbers' font family and colour, at the tooltip's number size (round 105: 11.5 px, not 12 px)
+  const numbers = rule('.replaydash .v').match(/font:[^;]*;/)[0].replace('font:12px', 'font:11.5px');
+  assert.ok(rule('.glat,.glong').startsWith(numbers), 'the numbers font');
+  // round 105 (9): bright in the open row only; the tab's numbers take the tab's own colour (no colour rule of theirs)
+  assert.equal(rule('.ggnow .glat,.ggnow .glong'), 'color:var(--fg-strong)');
+  const tabRules = cssRules().filter(([sel, b]) => /color/.test(b) && sel.split(',').some(x => !x.includes('.ggnow') && (/(^|\s)\.(glat|glong)$/.test(x.trim()) || /ggtab/.test(x))));
+  assert.deepEqual(tabRules, [], 'no colour rule reaches the tab\'s numbers');
+  assert.ok(!/fg-strong|font-weight/.test(rule('.glat,.glong') + rule('.charttab .glat') + rule('.charttab .glong')));
+  assert.ok(rule('.glat,.glong').startsWith('font:11.5px "SF Mono",Menlo,Consolas,monospace;'));
+  assert.match(css, /\.charttip\{[^}]*font:11\.5px "SF Mono",Menlo,Consolas,/, 'the same size as the tooltip');
   // the row: the gear box's labels' size and muted colour; one line, never wrapping; under the bar's kind of line
   const row = rule('.ggnow');
   for (const part of ['display:flex', 'font-size:11.5px', 'color:var(--muted-text)', 'white-space:nowrap', 'border-bottom:1px solid var(--line)']) {
@@ -5002,13 +5009,14 @@ test('drive round 104: the row and the tab\'s numbers in the gear box\'s look, o
   assert.equal(rule('.ggnow .glong'), 'text-align:right');
   // the tab: one line already (.charttab nowrap); lat right-aligned by the muted dot, long left-aligned
   assert.match(rule('.charttab'), /white-space:nowrap/);
-  assert.equal(rule('.charttab .gdot'), 'color:var(--muted-text)');
+  assert.equal(rule('.charttab .gdot'), 'display:inline-block;width:14px;text-align:center;color:var(--muted-text)');
   assert.equal(rule('.charttab .glat'), 'text-align:right');
   assert.equal(rule('.charttab .glong'), 'text-align:left');
   // the gap after the name (the tab's own gap and the numbers' margin) wider than the gaps around the dot
   const px = (text, name) => Number(text.match(new RegExp(String.raw`(?:^|;)${name}:(\d+)px`))[1]);
   const nums = rule('.charttab .ggnums');
-  assert.ok(px(rule('.charttab'), 'gap') + px(nums, 'margin-left') > 2 * px(nums, 'gap'), 'name to numbers wider than number to number');
+  assert.ok(px(rule('.charttab'), 'gap') + px(nums, 'margin-left') > 0, 'name to numbers wider than number to number');
+  assert.equal(/(?:^|;)gap:0(?:;|$)/.test(nums), true, 'round 105: no space between the numbers\' rooms and the dot\'s box');
   // the canvas keeps its sizes
   assert.match(css, /\.replaygg\{display:block;width:150px;aspect-ratio:1;/);
   assert.match(css, /\.replayggbox\.big \.replaygg\{width:min\(300px, max\(150px, calc\(100cqw - 180px\)\)\)\}/);
@@ -5024,4 +5032,110 @@ test('drive round 104: drawMoment writes the row and the tab whether the chart i
   assert.match(dash, /if \(v && v\.textContent !== text\) v\.textContent = text;/);
   // the chart's own tooltip as it was
   assert.ok(src.includes("tr('{0} / {1}', latText(p.lat), longText(p.long))"));
+});
+
+// ------------------------------------------------------------------ drive round 105: small fixes after rounds 103 and 104
+
+test('drive round 105 fix 1: a wheel has no tooltip without a slip to show: the car\'s own rule; in the air only for NaN', async () => {
+  const p = await tipPage(), P = p.PANEL, b = p.wheelBox(0);
+  const [mx, my] = [b.x + b.w / 2, b.y + b.h / 2];
+  const ev = p.ev(p.view, 300 + mx - P.carX, 200 + my - P.carY);
+  // a drive loaded, the panel with no slip yet (or the replay failed: the car at rest, slip undefined)
+  p.readoutKept.shape.slip = [];
+  p.carTipMove(ev);
+  assert.equal(p.tip.textContent, p.carTipText((mx - P.carX) / P.carW, 1 - (my - P.carY) / P.carH), 'the car\'s tooltip');
+  p.readoutKept.shape.slip = [undefined, 0, 0, 0];
+  p.carTipMove(ev);
+  assert.ok(!p.tip.textContent.includes('FL') && !p.tip.textContent.includes('air'));
+  // a wheel in the air: NaN says it
+  p.readoutKept.shape.slip = [Number.NaN, 0, 0, 0];
+  p.carTipMove(ev);
+  assert.equal(p.tip.textContent, 'FL in the air');
+});
+
+test('drive round 105 fix 2: the refresh at each frame does nothing unless the mouse was over a wheel, and reads no layout then', async () => {
+  const p = await tipPage(), P = p.PANEL, b = p.wheelBox(0);
+  const wheel = p.ev(p.view, 300 + b.x + b.w / 2 - P.carX, 200 + b.y + b.h / 2 - P.carY);
+  const bodyEv = p.ev(p.view, 375, 232);
+  let reads = 0;
+  const rect = p.readoutKept.shape.body.getBoundingClientRect;
+  p.readoutKept.shape.body.getBoundingClientRect = () => { reads++; return rect(); };
+  p.readoutKept.shape.slip = [0.35, 0, 0, 0];
+  // the mouse over the body, off the wheels: a frame reads no layout and writes no text
+  p.carTipMove(bodyEv);
+  const [r0, w0] = [reads, p.tip.writes];
+  p.carTipAgain();
+  p.carTipAgain();
+  assert.deepEqual([reads, p.tip.writes], [r0, w0], 'no layout read, no text built');
+  // over a wheel: it follows the drive
+  p.carTipMove(wheel);
+  p.readoutKept.shape.slip = [-0.5, 0, 0, 0];
+  const r1 = reads;
+  p.carTipAgain();
+  assert.ok(reads > r1);
+  assert.equal(p.tip.textContent, 'FL lock 50%');
+  // hidden: the place is gone, so a frame reads nothing, even if the tooltip is shown by another place's move later
+  p.hideChartTip('car');
+  const r2 = reads;
+  p.carTipAgain();
+  assert.equal(reads, r2);
+  p.carTipMove(wheel);
+  p.hideChartTip();
+  p.carTipMove(bodyEv); // the car's tooltip again, now off a wheel
+  const r3 = reads;
+  p.carTipAgain();
+  assert.equal(reads, r3, 'the place of the wheel was cleared by the hide and not kept by the move over the body');
+  // the close of the replay clears it as well
+  assert.match(body('closeReplay'), /\n {2}hideChartTip\(\); \/\/ round 101\n {2}carTipPlace = null; \/\/ round 105\n/);
+  assert.match(body('hideChartTip'), /tipOwner = null;\n {2}carTipPlace = null; \/\/ round 105\n/);
+});
+
+test('drive round 105 fix 3: a fill narrower than 0.5 px is not drawn', () => {
+  const attrs = {}, el = { getAttribute: k => attrs[k] ?? null, setAttribute: (k, v) => { attrs[k] = v; } };
+  const { slipFill, SLIP_COLOURS } = pageFunction('put', 'fix1', 'SLIP_COLOURS', `${body('slipFill')}\nreturn { slipFill, SLIP_COLOURS };`)(
+    (e, k, v) => { if (e.getAttribute(k) !== v) e.setAttribute(k, v); }, v => v.toFixed(1), { spin: '--throttle', lock: '--brake' });
+  assert.ok(SLIP_COLOURS);
+  const b = { x: 0, y: 0, w: 32, h: 10 }; // half of it: 16 px; 0.4 px is a share of 0.025, 0.6 px of 0.0375
+  slipFill(el, b, 0.4 / 16);
+  assert.equal(attrs.display, 'none', '0.4 px hidden');
+  slipFill(el, b, 0.6 / 16);
+  assert.equal(attrs.display, 'inline', '0.6 px shown');
+  assert.equal(attrs.width, '0.6');
+  slipFill(el, b, -0.4 / 16);
+  assert.equal(attrs.display, 'none', 'a lock too');
+  slipFill(el, b, 0);
+  assert.equal(attrs.display, 'none');
+});
+
+test('drive round 105 fix 4: the Spin / lock cells are greyed with the other columns while the setup is not the drive\'s', () => {
+  const rules = cssRules().filter(([sel]) => sel.includes('.offsetup'));
+  const names = rules.filter(([, b]) => b.includes('opacity:.55') && b.includes('var(--muted-text)')).flatMap(([sel]) => sel.split(',').map(s => s.trim()));
+  // the table's cells: its first cell is the name's th, the values from the second, Spin / lock the sixth
+  for (const n of [2, 3, 4, 5, 6]) assert.ok(names.includes(`.readout.offsetup .simtable td:nth-child(${n})`), `cell ${n}`);
+  assert.match(body('detailCells'), /h\('th', \{\}, look\.names\[r\.w\]\[r\.side > 0 \? 0 : 1\]\), r\.spring, r\.stiff, r\.tyre, r\.stop, r\.slip/);
+});
+
+test('drive round 105 fix 7: the tab\'s dot is a box of 14 px of its own with its glyph centred, no gap round it', () => {
+  assert.equal(cssDecl('.charttab .gdot', 'display'), 'inline-block');
+  assert.equal(cssDecl('.charttab .gdot', 'width'), '14px');
+  assert.equal(cssDecl('.charttab .gdot', 'text-align'), 'center');
+  assert.equal(cssDecl('.charttab .ggnums', 'gap'), '0');
+  // the rooms hold no padding or margin of their own that would make the two sides differ
+  for (const sel of ['.charttab .glat', '.charttab .glong']) assert.ok(!/padding|margin/.test(css.match(new RegExp(`\\n${sel.replace(/\./g, '\\.')}\\{[^}]*\\}`))[0]), sel);
+});
+
+test('drive round 105 fix 8: the values at 11.5 px, and the open row\'s contents at most 146 px (font-file measure) in English and in Japanese', () => {
+  assert.equal(cssDecl('.glat', 'font').split(' ')[0], '11.5px');
+  // Measured with fontTools from the Windows font files, no kerning: Consolas advance 1126/2048 em, 11.5 px
+  const ch = 1126 / 2048 * 11.5;
+  const labels = { en: 25.08 + 35.35, ja: 19.39 + 30.89 }; // Segoe UI / Yu Gothic UI at 11.5 px: Lat g + Long g, 横G + 前後G
+  const rooms = { en: 6 + 5, ja: 7 + 5 }; // gRooms (round 104's test): in ch
+  const ggnow = cssDecl('.ggnow', 'padding'), pad = Number.parseFloat(ggnow.split(' ')[1]);
+  const gap = cssDecl('.ggnow', 'gap'), inner = cssDecl('.ggnow>span', 'gap');
+  assert.deepEqual([ggnow, gap, inner], ['2px 3px', '3px', '3px'], 'the row\'s spacing: 3 px padding, 3 px gaps');
+  const spacing = 2 * pad + Number.parseFloat(gap) + 2 * Number.parseFloat(inner);
+  for (const lang of ['en', 'ja']) {
+    const width = labels[lang] + rooms[lang] * ch + spacing;
+    assert.ok(width <= 146, `${lang}: ${width.toFixed(2)} px`);
+  }
 });

@@ -1849,11 +1849,11 @@ function updatePanel(shape, snap, front, left) {
  * number), the wheel's block b (wheelBox): from the block's middle toward the nose (right) for a spin, toward the rear
  * (left) for a lock, min(1, |s|) of half the block's length, so a fully locked wheel has its rear half filled; in the
  * throttle's colour for a spin and the brake's for a lock, at the theme's --slip-fill opacity over the wheel's grey. No value, or one
- * under a twentieth of a px: no fill. Each attribute written only when it changed.
+ * under half a px: no fill (round 105: it showed as a faint hairline). Each attribute written only when it changed.
  */
 function slipFill(el, b, s) {
   const len = Number.isFinite(s) ? Math.min(1, Math.abs(s)) * b.w / 2 : 0, mid = b.x + b.w / 2;
-  if (len < 0.05) { put(el, 'display', 'none'); return; }
+  if (len < 0.5) { put(el, 'display', 'none'); return; }
   put(el, 'x', fix1(s > 0 ? mid : mid - len));
   put(el, 'width', fix1(len));
   put(el, 'style', `fill:var(${s > 0 ? SLIP_COLOURS.spin : SLIP_COLOURS.lock});fill-opacity:var(--slip-fill)`);
@@ -2707,6 +2707,7 @@ function closeReplay() {
   RP.susp = null;
   RP.weight = null; // round 100
   hideChartTip(); // round 101
+  carTipPlace = null; // round 105
   RP.zoom = null;
   RP.failed = null;
   RP.help = false;
@@ -4371,6 +4372,7 @@ function showChartTip(owner, text, clientX, clientY) {
 function hideChartTip(owner = null) {
   if (tipOwner === null || (owner !== null && owner !== tipOwner)) return;
   tipOwner = null;
+  carTipPlace = null; // round 105
   carCursor(false);
   const tip = document.getElementById('charttip');
   if (tip) tip.hidden = true;
@@ -4426,8 +4428,10 @@ function carTipAt(clientX, clientY) {
   const x = PANEL.carX + (clientX - r.left) * PANEL.carW / r.width, y = PANEL.carY + (clientY - r.top) * PANEL.carH / r.height;
   // round 103: while a drive is loaded, over a wheel's block grown by WHEEL_TIP_PX on every side (in the drawing's px),
   // the wheel's letters and its spin or lock at the moment drawn (updatePanel keeps it), in place of the car's
+  // round 105: only while the panel has a slip for it (a number, or NaN for in the air); none yet: the car's tooltip
   const k = S.replay ? wheelAt(x, y) : -1;
-  if (k >= 0) return `${WHEEL_LETTERS[WHEELS[k].join(' ')]} ${slipText(parts.shape.slip[k])}`;
+  carTipOnWheel = k >= 0 && parts.shape.slip[k] !== undefined;
+  if (carTipOnWheel) return `${WHEEL_LETTERS[WHEELS[k].join(' ')]} ${slipText(parts.shape.slip[k])}`;
   if (clientX < r.left || clientX > r.right || clientY < r.top || clientY > r.bottom) return null;
   return carTipText(carAt.front(x), carAt.left(y));
 }
@@ -4443,12 +4447,14 @@ function wheelAt(x, y) {
   });
 }
 
-// round 103: where the mouse was when the car's tooltip was last shown (carTipMove), for carTipAgain; null: not shown
-let carTipPlace = null;
+// round 103: where the mouse was when the car's tooltip was last shown (carTipMove), for carTipAgain; round 105: only
+// when it was on a wheel (carTipAt says so in carTipOnWheel), the one text that changes under a still mouse; null: else,
+// and cleared when the tooltip hides and when the replay closes
+let carTipPlace = null, carTipOnWheel = false;
 /** Round 103: the moment drawn changed (drawMoment) with the car's tooltip showing: its text again at the same place, so
  *  a wheel's tooltip follows the drive as it plays under a still mouse; written only when it changed. */
 function carTipAgain() {
-  if (tipOwner !== 'car' || !carTipPlace) return;
+  if (tipOwner !== 'car' || !carTipPlace) return; // round 105: no place kept unless over a wheel: no layout read
   const text = carTipAt(...carTipPlace);
   if (text === null) hideChartTip('car');
   else if (text !== document.getElementById('charttip')?.textContent) showChartTip('car', text, ...carTipPlace);
@@ -4481,7 +4487,7 @@ function carTipMove(e) {
   if (text === null) hideChartTip('car');
   else {
     showChartTip('car', text, e.clientX, e.clientY);
-    carTipPlace = [e.clientX, e.clientY];
+    carTipPlace = carTipOnWheel ? [e.clientX, e.clientY] : null;
   }
 }
 

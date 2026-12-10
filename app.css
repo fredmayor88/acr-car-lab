@@ -574,7 +574,7 @@ a.act{text-decoration:none}
    (the box starts 20 px in: 20 px kept at the right too), so on a narrow view, where the table runs out of the view, the
    warning still wraps inside what is seen */
 .readout > .readwarn{box-sizing:border-box;width:0;min-width:min(100%, calc(100cqw - 40px));padding-left:22px;line-height:18px;padding-bottom:6px}
-.readout.offsetup .simtable td:nth-child(2),.readout.offsetup .simtable td:nth-child(3),.readout.offsetup .simtable td:nth-child(4),.readout.offsetup .simtable td:nth-child(5),
+.readout.offsetup .simtable td:nth-child(2),.readout.offsetup .simtable td:nth-child(3),.readout.offsetup .simtable td:nth-child(4),.readout.offsetup .simtable td:nth-child(5),.readout.offsetup .simtable td:nth-child(6),
 .readout.offsetup .arbline{color:var(--muted-text);opacity:.55}
 .readout.offsetup .simtable .air{color:var(--muted-text)}
 .readout.offsetup .simtable td.onstop{color:var(--muted-text);font-weight:400}
@@ -587,8 +587,9 @@ a.act{text-decoration:none}
 #readout-help{left:0;top:100%;margin-top:6px;width:360px;pointer-events:auto}
 .readout[hidden] ~ .minihelp,.readout[hidden] ~ .boxhelp{display:none}
 /* round 60: the button that collapses the table to a short bar and opens it again: in the box's top left corner, on the
-   first 18 px text line (the head row's, the warning's or the bar's, 7..25 px), at the same place in every state, so two
-   clicks without moving the pointer close and open the table. The ? is 4 px to its right. Fix 1: the small triangle is
+   first 18 px text line (the head row's, the warning's or the bar's, 7..25 px), the place of the folded bar (here). Round 105:
+   the main panel open moves it to the box's own corner (.readout.panel:has(> .readpanel) ~ #readout-fold, below), so
+   there a click that folds it and a click that opens it again are not at the same place. The ? is 4 px to its right. Fix 1: the small triangle is
    drawn at 17px, about as big as the + of a chart's size button, centred */
 #readout-fold{position:absolute;left:10px;top:7px;pointer-events:auto;width:18px;height:18px;box-sizing:border-box;padding:0;
   display:flex;align-items:center;justify-content:center;
@@ -916,10 +917,13 @@ body.vresizing,body.vresizing *{cursor:ns-resize !important;user-select:none}
 /* round 104: the g of the moment on the G chart. Each value in the gear box's numbers' font and strong colour, in a room
    page.js (gRooms) makes as wide as its longest text, so nothing moves while it changes. Collapsed, on the tab after the
    name: lat right-aligned (its letter stands still by the dot), the muted dot, long left-aligned (its sign stands
-   still); the gap after the name (4 + 9 px) wider than between the numbers (3 px each side of the dot) */
-.glat,.glong{font:12px "SF Mono",Menlo,Consolas,monospace;color:var(--fg-strong);white-space:nowrap}
-.charttab .ggnums{display:inline-flex;align-items:baseline;gap:3px;margin-left:9px}
-.charttab .gdot{color:var(--muted-text)}
+   still); the gap after the name (4 + 9 px) wider than between the numbers. Round 105: the values at the tooltip's 11.5px; the dot a box of its own,
+   14 px wide with its glyph centred and no gap round it, so the clear space on its two sides is the same */
+.glat,.glong{font:11.5px "SF Mono",Menlo,Consolas,monospace;white-space:nowrap}
+/* round 105: bright in the open row only; on the collapsed tab they take the tab's own text colour */
+.ggnow .glat,.ggnow .glong{color:var(--fg-strong)}
+.charttab .ggnums{display:inline-flex;align-items:baseline;gap:0;margin-left:9px}
+.charttab .gdot{display:inline-block;width:14px;text-align:center;color:var(--muted-text)}
 .charttab .glat{text-align:right}
 .charttab .glong{text-align:left}
 /* open: a row of its own between the bar and the canvas, the labels in the gear box's look (muted, 11.5px), lat then
