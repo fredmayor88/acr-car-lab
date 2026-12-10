@@ -1398,7 +1398,7 @@ function renderReadout(snap, arb, share) {
     snap = [];
     for (const w of ['front', 'rear']) for (const side of [1, -1]) {
       const M = S.measures[w], load = S.axles[w].load;
-      snap.push({ w, side, fromRest: 0, force: load, tyre: restTyre(w), squash: M.squash,
+      snap.push({ w, side, fromRest: 0, tyre: restTyre(w), squash: M.squash,
         // at the wheel, as the simulation reports them: the rubber's force × its motion ratio
         stops: { bump: M.m.bump?.compression > 0 ? M.m.bump.share * load : 0, droop: M.m.droop?.compression > 0 ? M.m.droop.share * load : 0 } });
     }
@@ -1446,7 +1446,7 @@ function renderReadout(snap, arb, share) {
     const tyre = c.airborne ? [h('span', { class: 'air' }, look.air)]
       : [`${force(c.tyre)}, `, h('span', { class: 'sq' }, `${(c.squash * 1000).toFixed(1)} mm`)];
     // the Suspension cell: the number right-aligned in its own field, so the bars all start at the same place
-    return h('tr', {}, h('th', {}, name), h('td', {}, h('span', { class: 'tnum' }, travel), bar(c)), h('td', {}, force(c.force)),
+    return h('tr', {}, h('th', {}, name), h('td', {}, h('span', { class: 'tnum' }, travel), bar(c)), h('td', {}, force(springShown(snap, c))),
       h('td', {}, ...tyre),
       h('td', { class: stop ? 'onstop' : 'dim' }, stop || '—'));
   };
@@ -1958,7 +1958,7 @@ function renderPanel(snap, arb, front, left) {
     snap = [];
     for (const w of ['front', 'rear']) for (const side of [1, -1]) {
       const M = S.measures[w], load = S.axles[w].load;
-      snap.push({ w, side, fromRest: 0, force: load, tyre: restTyre(w), squash: M.squash,
+      snap.push({ w, side, fromRest: 0, tyre: restTyre(w), squash: M.squash,
         // at the wheel, as the simulation reports them: the rubber's force × its motion ratio
         stops: { bump: M.m.bump?.compression > 0 ? M.m.bump.share * load : 0, droop: M.m.droop?.compression > 0 ? M.m.droop.share * load : 0 } });
     }
@@ -2001,7 +2001,7 @@ function renderPanel(snap, arb, front, left) {
     // what the rubber stops carry (under 5 N: not touching, as far as anyone can tell)
     const stop = c.stops?.bump > 5 ? tr('bump {0}', kn(c.stops.bump)) : c.stops?.droop > 5 ? tr('droop {0}', kn(c.stops.droop)) : '';
     const load = force(c.tyre), squash = `${(c.squash * 1000).toFixed(1)} mm`;
-    putText(r.spring, force(c.force));
+    putText(r.spring, force(springShown(snap, c)));
     putText(r.stiff, k === null ? '—' : `${(k / 1000).toFixed(1)} kN/m`);
     fill(r.tyre, c.airborne ? 'air' : `${load}|${squash}`,
       () => (c.airborne ? [h('span', { class: 'air' }, look.air)] : [`${load}, `, h('span', { class: 'sq' }, squash)]));
@@ -3639,6 +3639,37 @@ function forcesAt(w, travel, other) {
   if (!RP.forces.has(w)) RP.forces.set(w, new Map());
   const ax = S.axles[w], a = ax.values(axleValues(w, S.current.values));
   return wheelForces(ax, { ring: a.ring, k: a.k, rod: rodOf(w) }, travel, other, RP.forces.get(w));
+}
+
+// Round 108: the spring kept apart from the stops, the damper and the bar, in the three modes (kept per axle until its
+// ring, spring rate or steering rod changes; the key is the setup's own, so no replay is needed)
+const SPRING = { cache: new Map(), key: {} };
+
+/**
+ * What the spring alone holds at the wheel (N) at this travel, the other wheel of the axle at `other`: replay.js
+ * wheelForces' spring, for the setup on screen. The one rule behind the Spring value at rest, in press and lift and in a replay.
+ */
+function springForce(w, travel, other) {
+  const ax = S.axles[w], a = ax.values(axleValues(w, S.current.values)), rod = rodOf(w);
+  const key = `${a.ring} ${a.k} ${rod}`;
+  if (SPRING.key[w] !== key || SPRING.axle?.[w] !== ax) {
+    SPRING.cache.set(w, new Map());
+    SPRING.key[w] = key;
+    (SPRING.axle ??= {})[w] = ax;
+  }
+  return wheelForces(ax, { ring: a.ring, k: a.k, rod }, travel, other, SPRING.cache.get(w)).spring;
+}
+
+/**
+ * The Spring value of a wheel of snap (the four corners the table or the panel shows): from the wheel's travel and its
+ * axle's other wheel's: the snapshot's own travel (press and lift), else the travel at rest and the change from it (a
+ * replay, the car at rest).
+ */
+function springShown(snap, c) {
+  const rest = S.measures[c.w].m.travel;
+  const travelOf = k => k.travel ?? rest + k.fromRest;
+  const other = snap.find(k => k.w === c.w && k.side !== c.side) ?? c;
+  return springForce(c.w, travelOf(c), travelOf(other));
 }
 
 /** The moment at the run's time, in the 3D view and its read-out. */

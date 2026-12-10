@@ -1857,7 +1857,7 @@ test('drive round 36: the tyre\'s load and squash each line up, inside the one c
   assert.match(b, /const tyre = c\.airborne \? \[h\('span', \{ class: 'air' \}, look\.air\)\]\s*: \[`\$\{force\(c\.tyre\)\}, `, h\('span', \{ class: 'sq' \}, `\$\{\(c\.squash \* 1000\)\.toFixed\(1\)\} mm`\)\];/);
   assert.equal(readoutLook().air, 'in the air', 'round 88: the words from readoutWords');
   assert.match(b, /h\('td', \{\}, \.\.\.tyre\)/, 'one cell, the fourth');
-  assert.ok(b.indexOf("h('th', {}, name), h('td', {}, h('span', { class: 'tnum' }, travel), bar(c)), h('td', {}, force(c.force)),") > 0, 'the cells before it (round 64: the bar in the Suspension cell)');
+  assert.ok(b.indexOf("h('th', {}, name), h('td', {}, h('span', { class: 'tnum' }, travel), bar(c)), h('td', {}, force(springShown(snap, c))),") > 0, 'the cells before it (round 64: the bar in the Suspension cell)');
   assert.ok(b.indexOf('h(\'td\', {}, ...tyre)') < b.indexOf("class: stop ? 'onstop' : 'dim'"), 'Stops stays the fifth');
   // css: the squash's place is fixed, right-aligned, and holds "50.0 mm" (7 characters)
   const rules = [...css.replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{}]+)\{([^}]*)\}/g)].map(m => [m[1].trim(), m[2]]);
@@ -3111,7 +3111,7 @@ test('drive round 62: the view\'s help and the README name the keys', () => {
 test('drive round 64: each wheel\'s travel bar lies in its row, in the Suspension cell after the signed number', () => {
   const r = body('renderReadout');
   // the Suspension cell: the number in its own field, then the bar of the same wheel
-  assert.ok(r.includes("h('th', {}, name), h('td', {}, h('span', { class: 'tnum' }, travel), bar(c)), h('td', {}, force(c.force)),"),
+  assert.ok(r.includes("h('th', {}, name), h('td', {}, h('span', { class: 'tnum' }, travel), bar(c)), h('td', {}, force(springShown(snap, c))),"),
     'the bar is in the Suspension cell, after the number');
   // the bar's places come from the pure travelBar (derived.js), with the stops of the axle, the travel at rest and now
   assert.match(src, /^import \{ Axle, WEIGHT_WINDOW_S, frontShare, frontShareAround, [^}]*\btravelBar\b[^}]*\} from '\.\/derived\.js';$/m); // round 84 and its follow-up 1: and the weight bar's share; round 98: and the panel's
@@ -3464,7 +3464,7 @@ test('drive round 84: the weight bar is built on the anti-roll bars\' line, afte
     'the anti-roll text first, then the weight');
   // the share now from the corners the table shows, the share at rest from the rest rows' tyre loads
   assert.match(r, /const restTyre = w => S\.axles\[w\]\.load \+ S\.axles\[w\]\.unsprungMass \* 9\.81;/);
-  assert.match(r, /snap\.push\(\{ w, side, fromRest: 0, force: load, tyre: restTyre\(w\), squash: M\.squash,/);
+  assert.match(r, /snap\.push\(\{ w, side, fromRest: 0, tyre: restTyre\(w\), squash: M\.squash,/);
   const w = r.slice(r.indexOf('const weight = () => {'), r.indexOf('\n  };', r.indexOf('const weight = () => {')));
   assert.ok(w.length > 0, 'a builder for the weight');
   assert.ok(w.includes("const now = share === undefined ? frontShare(snap) : share, rest = frontShare(['front', 'front', 'rear', 'rear'].map(w => ({ w, tyre: restTyre(w) })));")); // follow-up 1: or the share given
@@ -3560,7 +3560,7 @@ test('drive round 84: the readout drawn on a stand-in document: at rest the line
   const S = { measures: { front: M, rear: M }, axles: { front: axle(3100), rear: axle(2300) }, replay: null };
   // round 88: with readoutWords, the table's words and widths
   const make = open => pageFunction('document', '$', 'S', 'travelBar', 'frontShare', 'travelText', 'checkText', 'syncReadoutHelp', 'readoutOpen',
-    'charUnits', `let lastReadout;\n${hSrc}\n${READOUT_WORDS()}${body('shareTexts')}\n${body('renderReadout')}\nreturn renderReadout;`)(
+    'charUnits', `let lastReadout;\nconst springShown = (snap, c) => c.force ?? S.axles[c.w].load; // these tests lay the table out; the Spring rule has its own\n${hSrc}\n${READOUT_WORDS()}${body('shareTexts')}\n${body('renderReadout')}\nreturn renderReadout;`)(
     doc, sel => (sel === '#readout' ? box : undefined), S, travelBar, frontShare, d => `${d} mm`, () => '', () => {}, open, charUnits);
   const find = (n, cls) => (typeof n !== 'object' ? null
     : n.className.split(' ').includes(cls) ? n : n.kids.reduce((f, k) => f ?? find(k, cls), null));
@@ -3844,7 +3844,7 @@ test('drive round 84 follow-up 1: drawn on a stand-in document, the bar shows th
   const S = { measures: { front: M, rear: M }, axles: { front: axle(3100), rear: axle(2300) }, replay: null };
   // round 88: with readoutWords, the table's words and widths
   const page = pageFunction('document', '$', 'S', 'travelBar', 'frontShare', 'travelText', 'checkText', 'syncReadoutHelp', 'readoutOpen',
-    'charUnits', `let lastReadout;\n${hSrc}\n${READOUT_WORDS()}${body('shareTexts')}\n${body('renderReadout')}\n`
+    'charUnits', `let lastReadout;\nconst springShown = (snap, c) => c.force ?? S.axles[c.w].load; // these tests lay the table out; the Spring rule has its own\n${hSrc}\n${READOUT_WORDS()}${body('shareTexts')}\n${body('renderReadout')}\n`
     + 'return { render: renderReadout, last: () => lastReadout };')(
     doc, sel => (sel === '#readout' ? box : undefined), S, travelBar, frontShare, v => `${v} mm`, () => '', () => {}, true, charUnits);
   const find = (n, cls) => (typeof n !== 'object' ? null

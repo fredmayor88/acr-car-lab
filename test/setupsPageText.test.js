@@ -552,7 +552,7 @@ async function readoutPage() {
   const $ = sel => (sel === '#readout' ? box : sel === '#units' ? { checked: now.kN } : null);
   const draw = run(['$', 'h', 'travelBar', 'frontShare', 'checkText', 'syncReadoutHelp', 'signed', 'charUnits'],
     [$, h, travelBar, frontShare, () => now.warn, () => {}, signed, charUnits],
-    `let lastReadout = [];\nlet S, readoutOpen;\n${optional('readoutLook', 'SQUASH_CH', 'readoutWords')}${body('travelText')}\n`
+    `let lastReadout = [];\nlet S, readoutOpen;\nconst springShown = (snap, c) => c.force ?? S.axles[c.w].load; // these tests lay the table out; the Spring rule has its own\n${optional('readoutLook', 'SQUASH_CH', 'readoutWords')}${body('travelText')}\n`
     + `${body('shareTexts')}\n${body('renderReadout')}\n`
     + 'return (s, open, args) => { S = s; readoutOpen = open; renderReadout(...args); };');
   return (S, args = [], { kN = false, open = true, warn = '' } = {}) => {
@@ -1308,7 +1308,8 @@ function stratosS(values = {}, replay = null) {
 async function panelPage(car = 'lancia-stratos', given = stratosS(), stored = {}) {
   const derived = await import('../js/setups/derived.js');
   const tele = await import('../js/setups/telemetry.js');
-  const { WHEELS } = await import('../js/setups/replay.js');
+  const replayJs = await import('../js/setups/replay.js');
+  const { WHEELS } = replayJs;
   const { charUnits } = await import('../js/svg.js');
   const profiles = [], worked = [];
   const stiffnessProfile = (axle, s, ends) => { profiles.push(axle.which ?? axle); return derived.stiffnessProfile(axle, s, ends); };
@@ -1326,7 +1327,7 @@ async function panelPage(car = 'lancia-stratos', given = stratosS(), stored = {}
     src.indexOf('/**\n * Called by a ResizeObserver'));
   const names = ['$', 'h', 'document', 'localStorage', 'WHEELS', 'charUnits', 'signed', 'checkText', 'fitHelps', 'stiffnessProfile',
     ...['travelBar', 'travelEnds', 'frontShare', 'leftShare', 'stepZones', 'heldWidths', 'springWidth', 'stopWidth', 'stiffnessAt'],
-    'RP', 'window', 'getComputedStyle', 'weightPoints', 'ggSpan', 'WEIGHT_WINDOW_S', 'GG_DOT'];
+    'RP', 'window', 'getComputedStyle', 'weightPoints', 'ggSpan', 'WEIGHT_WINDOW_S', 'GG_DOT', 'wheelForces'];
   // round 100: the weight trail's canvas a recording one
   // fix 1: in the page while the box holds it
   const el = (tag, ...rest) => {
@@ -1338,9 +1339,10 @@ async function panelPage(car = 'lancia-stratos', given = stratosS(), stored = {}
   const style = e => ({ getPropertyValue: k => ((e.isConnected === false && !now.outReads) || now.theme === null ? '' : `${now.theme}${k}`) });
   const values = [$, el, document, localStorage, WHEELS, charUnits, signed, () => now.warn, () => {}, stiffnessProfile,
     ...['travelBar', 'travelEnds', 'frontShare', 'leftShare', 'stepZones', 'heldWidths', 'springWidth', 'stopWidth', 'stiffnessAt'].map(n => derived[n]),
-    RP, { devicePixelRatio: 1 }, style, weightPoints, tele.ggSpan, derived.WEIGHT_WINDOW_S, 1.5];
+    RP, { devicePixelRatio: 1 }, style, weightPoints, tele.ggSpan, derived.WEIGHT_WINDOW_S, 1.5, replayJs.wheelForces];
   const api = run(names, values,
     `let lastReadout = [];\nlet S, slug, readoutOpen = true;\n${constant('cap')}${body('axleValues')}\n${body('rodOf')}\n`
+    + `${constant('SPRING')}${body('springForce')}\n${body('springShown')}\n`
     + `${optional('readoutLook', 'SQUASH_CH', 'readoutWords')}${body('travelText')}\n${body('shareTexts')}\n${body('renderReadout')}\n`
     + `${body('readoutHelpLines')}\n${body('helpNode')}\nlet readoutHelpMode = null;\n${body('syncReadoutHelp')}\n${section}\n`
     + 'return { draw: (...a) => drawReadout(...a), details: open => setReadoutDetails(open), parts: () => readoutKept,'
@@ -2642,4 +2644,148 @@ test('drive round 107: the panel\'s help gets the pedals\' line right after the 
   assert.equal(ja['The brake and throttle pedals as two bars in the Suspension panel, while a drive is played'], undefined, 'no title of its own: the checkbox is not on this car');
   assert.ok(!src.includes('as two bars in the Suspension panel'));
   assert.ok(src.includes("title: tr('The brake and throttle pedals as two bars next to the car, while a drive is played') },"), 'the other cars\' title as it was');
+});
+
+// ------------------------------------------------------------------ round 108: the Spring value is the spring alone, in every mode
+
+/** Round 108: a car as the page holds it on its first stored setup (stratosS for any car). */
+function carS(slug, values = {}) {
+  const json = p => JSON.parse(readFileSync(new URL(`../${p}`, import.meta.url), 'utf8'));
+  const data = json(`setups-data/${slug}.json`), game = json(`setups-data/${slug}.game.json`).car;
+  game.rideRef = data.body.pickup
+    ? { front: data.body.pickup.front[1] - game.baseY.front, rear: data.body.pickup.rear[1] - game.baseY.rear } : null;
+  return { game, values: { ...data.setups[0].values, ...values }, replay: null };
+}
+
+/** Round 108: what a replay shows for the wheel (replay.js wheelForces, the setup as forcesAt takes it), in kN as text. */
+async function springKN(S, w, travel, other) {
+  const { wheelForces } = await import('../js/setups/replay.js');
+  const ax = S.axles[w], A = cap(w), v = S.current.values;
+  const a = ax.values({ ring: v[`Suspensions.${A}.AdjusterRing`], k: v[`Suspensions.${A}.SpringStiffness`], camber: v[`Wheels.${A}.Camber`], toe: v[`Wheels.${A}.Toe`] });
+  const rod = ax.hasToe ? ax.rodSign * (a.toe || 0) : 0;
+  const spring = wheelForces(ax, { ring: a.ring, k: a.k, rod }, travel, other).spring;
+  return { spring, text: `${(spring / 1000).toFixed(2)} kN` };
+}
+
+/** Round 108: the four Spring cells of what the page drew, in kN: the old table's, or the panel's details table's. */
+async function springCells(slug, S, snap, panel) {
+  const page = await panelPage(slug, carS(slug));
+  page.set({ S });
+  page.now.kN = true;
+  if (panel) { page.details(true); page.draw(snap, { front: 0, rear: 0 }); }
+  else {
+    const box = page.draw(snap, { front: 0, rear: 0 });
+    return find(box, k => k.tag === 'tbody')[0].kids.map(r => text(r.kids[2]));
+  }
+  return find(page.parts().details.kids[0], k => k.tag === 'tbody')[0].kids.map(r => text(r.kids[1]));
+}
+
+/** Round 108: the body simulation of a car on its stored setup, as buildSim makes it, not welded (so it can be lifted). */
+async function bodyFor(slug) {
+  const { AxleSim, BodySim } = await import('../js/setups/dynamics.js');
+  const page = await panelPage(slug, carS(slug));
+  const S = page.pageS(), v = S.current.values, sims = {};
+  for (const w of ['front', 'rear']) {
+    const A = cap(w);
+    sims[w] = new AxleSim(S.axles[w], { ring: v[`Suspensions.${A}.AdjusterRing`], k: v[`Suspensions.${A}.SpringStiffness`], toe: v[`Wheels.${A}.Toe`] ?? 0,
+      slowBump: v[`Dampers.${A}.SlowBump`], slowRebound: v[`Dampers.${A}.SlowRebound`], fastBump: v[`Dampers.${A}.FastBump`], fastRebound: v[`Dampers.${A}.FastRebound`],
+      arb: v[`Axles.${A}.ARBStiffness`] ?? 0 }, S.measures[w].m.travel);
+  }
+  const game = carS(slug).game, wb = game.wheelbase;
+  const sim = new BodySim(game, sims, { zf: wb * (1 - game.frontWeight), zr: -wb * game.frontWeight }, { welded: false });
+  return { S, sim, game, wb };
+}
+
+/** Round 108: the sim with one corner (x, z) pulled by `lift` and let go on for a while: its snapshot. */
+function held(sim, x, z, lift) {
+  sim.grab(x, z);
+  sim.pull(lift);
+  for (let i = 0; i < 40; i++) sim.advance(0.05);
+  return sim.snapshot();
+}
+
+test('drive round 108: press and lift, a wheel hanging in the air: the Spring value is not negative and is the replay\'s for the snapshot\'s travels, in the table and in the panel', async () => {
+  for (const [slug, panel] of [['lancia-stratos', true], ['alfa-romeo-gta-1300-junior-1972', false], ['mini-cooper-s-1964', false]]) {
+    const { S, sim, game } = await bodyFor(slug);
+    const snap = held(sim, game.track.front / 2, sim.corners[0].z, 0.2);
+    const air = snap.findIndex(c => c.airborne);
+    assert.ok(air >= 0, `${slug}: a wheel is in the air`);
+    assert.ok(snap[air].force < 0, `${slug}: the simulation's force on it is negative, as it was shown (${snap[air].force})`);
+    const shown = await springCells(slug, S, snap, panel);
+    for (const [i, c] of snap.entries()) {
+      const other = snap.find(k => k.w === c.w && k.side !== c.side);
+      const want = await springKN(S, c.w, c.travel, other.travel);
+      assert.equal(shown[i], want.text, `${slug} ${c.w} ${c.side}`);
+      assert.ok(!shown[i].startsWith('-'), `${slug} ${c.w} ${c.side}: never negative, a spring does not pull (${shown[i]})`);
+    }
+  }
+});
+
+test('drive round 108: press and lift, a wheel pressed onto its bump stop: the Spring value is the spring alone, not the stop\'s force with it', async () => {
+  for (const [slug, panel] of [['lancia-stratos', true], ['alfa-romeo-gta-1300-junior-1972', false]]) {
+    const { S, sim, game } = await bodyFor(slug);
+    const z = sim.corners[0].z;
+    let snap = null;
+    for (const press of [-0.06, -0.1, -0.16, -0.24, -0.3]) {
+      snap = held(sim, game.track.front / 2, z, press);
+      if (snap.some(c => c.stops.bump > 200)) break;
+    }
+    const on = snap.findIndex(c => c.stops.bump > 200);
+    assert.ok(on >= 0, `${slug}: a wheel on its bump stop`);
+    const shown = await springCells(slug, S, snap, panel);
+    const c = snap[on], other = snap.find(k => k.w === c.w && k.side !== c.side);
+    const want = await springKN(S, c.w, c.travel, other.travel);
+    assert.equal(shown[on], want.text, slug);
+    // the simulation's force holds the stop too: the value shown is below it by about the stop's force
+    assert.ok(c.force - want.spring > 0.5 * c.stops.bump, `${slug}: ${c.force} N in the simulation, the spring ${want.spring} N`);
+  }
+});
+
+test('drive round 108: at rest, the Spring value is the replay\'s at the travel at rest: the sprung load only where no stop touches and the axle has no extra', async () => {
+  const rows = [['alpine-a110-1-8-1973', false], ['lancia-fulvia-coupe-hf-1970', false], ['mini-cooper-s-1964', false], ['lancia-stratos', true], ['skoda-fabia-rs-rally2-2022', false]];
+  const seen = { differs: 0, same: 0 };
+  for (const [slug, panel] of rows) {
+    const page = await panelPage(slug, carS(slug));
+    const S = page.pageS();
+    const shown = await springCells(slug, S, undefined, panel);
+    for (const [i, w] of ['front', 'front', 'rear', 'rear'].entries()) {
+      const want = await springKN(S, w, S.measures[w].m.travel, S.measures[w].m.travel);
+      assert.equal(shown[i], want.text, `${slug} ${w}`);
+      if (Math.abs(want.spring - S.axles[w].load) > 20) { seen.differs++; assert.notEqual(shown[i], `${(S.axles[w].load / 1000).toFixed(2)} kN`, `${slug} ${w}: not the sprung load`); }
+      else { seen.same++; assert.ok(Math.abs(want.spring - S.axles[w].load) < 0.01 * S.axles[w].load, `${slug} ${w}: the sprung load, as before`); }
+    }
+  }
+  assert.ok(seen.differs >= 3 && seen.same >= 6, JSON.stringify(seen));
+});
+
+test('drive round 108: a live axle: the other wheel\'s travel is given, so the same wheel travel shows another Spring value when the other wheel moved', async () => {
+  const slug = 'alfa-romeo-gta-1300-junior-1972';
+  const page = await panelPage(slug, carS(slug));
+  const S = page.pageS(), rest = S.measures.rear.m.travel;
+  const at = (left, right) => ['front', 'front', 'rear', 'rear'].map((w, i) => ({ w, side: i % 2 ? -1 : 1, fromRest: 0, travel: S.measures[w].m.travel + (w === 'rear' ? (i % 2 ? right : left) : 0),
+    tyre: 1800, squash: 0.0094, stops: { bump: 0, droop: 0 } }));
+  const level = (await springCells(slug, S, at(0.012, 0.012), false))[2];
+  const tilted = (await springCells(slug, S, at(0.012, -0.012), false))[2];
+  assert.equal(level, (await springKN(S, 'rear', rest + 0.012, rest + 0.012)).text);
+  assert.equal(tilted, (await springKN(S, 'rear', rest + 0.012, rest - 0.012)).text);
+  assert.notEqual(level, tilted, 'the same travel, the other wheel elsewhere: another value');
+});
+
+test('drive round 108: a replay\'s corners (no travel, the change from rest) show the same value as before: the replay\'s spring at the wheel\'s travel', async () => {
+  const slug = 'alfa-romeo-gta-1300-junior-1972';
+  const page = await panelPage(slug, carS(slug));
+  const S = page.pageS();
+  const snap = [0.01, -0.004, 0.02, 0.0].map((d, i) => ({ w: i < 2 ? 'front' : 'rear', side: i % 2 ? -1 : 1, fromRest: d, force: 1, tyre: 1800, squash: 0.0094, stops: { bump: 0, droop: 0 } }));
+  const shown = await springCells(slug, S, snap, false);
+  for (const [i, c] of snap.entries()) {
+    const m = S.measures[c.w].m.travel, other = snap.find(k => k.w === c.w && k.side !== c.side);
+    assert.equal(shown[i], (await springKN(S, c.w, m + c.fromRest, m + other.fromRest)).text);
+  }
+});
+
+test('drive round 108: only the shown value changes: the snapshot keeps its force, both displays use springShown, nothing else reads it', () => {
+  assert.match(readFileSync(new URL('../js/setups/dynamics.js', import.meta.url), 'utf8'), /fromRest: this\.travel\(c\) - c\.rest, force: F\[i\], wheel: c\.u,/);
+  assert.ok(body('renderReadout').includes("h('td', {}, force(springShown(snap, c))),"));
+  assert.ok(body('renderPanel').includes('putText(r.spring, force(springShown(snap, c)));'));
+  assert.ok(!/\bc\.force\b|\.force\)/.test(`${body('renderReadout')}${body('renderPanel')}`.replace(/b\.force|d\.force/g, '')), 'neither display reads the snapshot\'s force');
 });
