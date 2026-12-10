@@ -1543,13 +1543,15 @@ function panelWords() {
  * stand one over the other in a column of their own at the left, `left` px wide with its gap. Right of it: the rear
  * wheels' bars, the car seen from above (nose right, its left side up, the bars' height in the middle), the bar of the
  * share left to right beside it, the front wheels' bars; in each pair the left wheel's bar over the right wheel's, its
- * travel's number on its outer side, anchored at the bar in a room for "+100 mm" (num). The bar of the share front to
+ * travel's number on its outer side, 4 px from the bar, in a room (num) just wide enough for the longest it can be,
+ * "−000 mm": 7 characters of the stack's widest font (0.602 em at 11 px, 46.4 px), whole px up (fix 2: no wider; the
+ * svg ends at the front room's end, W = frontX + barW + 4 + num). The bar of the share front to
  * rear is under the car, its numbers at its ends, under the bars' bottom. The two weight bars span exactly the car's
  * body, the room of the dot, so the dot's dashed lines run straight down and right to their lines of now. carR: the
  * body's corner radius; dotR: the dot's.
  */
-const PANEL = { W: 366, H: 120, top: 0, left: 24, num: 50, barW: 18, barH: 48, gap: 8, rearX: 78, frontX: 294,
-  carX: 108, carY: 20, carW: 150, carH: 64, carR: 12, latX: 270, latW: 8, longY: 110, longH: 8, dotR: 4 };
+const PANEL = { W: 360, H: 120, top: 0, left: 24, num: 47, barW: 18, barH: 48, gap: 8, rearX: 75, frontX: 291,
+  carX: 105, carY: 20, carW: 150, carH: 64, carR: 12, latX: 267, latW: 8, longY: 110, longH: 8, dotR: 4 };
 const SVG_NS = 'http://www.w3.org/2000/svg';
 /** Round 98: h for the elements of an svg. */
 const sv = (tag, attrs = {}, ...kids) => {
@@ -1709,8 +1711,8 @@ function dotInCar(x, y) {
  * Round 98: the main panel at one moment, from the corners (snap) and the weight's shares (none given: the corners'
  * own): each bar's line of now and its number, the dot, its two dashed lines, the weight bars' lines of now and their
  * numbers. Only these move, and each is written only when it changed. A line of now is held 1 px inside its bar's ends,
- * so its 2 px are whole there too; the dot is held inside the car's outline (dotInCar), its dashed lines run from it
- * straight down and right to the weight bars. No share: no line in its bar and dashes for its numbers, and no dot and no
+ * so its 2 px are whole there too; the dot is held inside the car's outline (dotInCar), its dashed lines run straight
+ * down and right to the weight bars, each on its bar's line of now (fix 2: beside the dot where it is held). No share: no line in its bar and dashes for its numbers, and no dot and no
  * dashed lines (the cross stays).
  */
 function updatePanel(shape, snap, front, left) {
@@ -1726,18 +1728,23 @@ function updatePanel(shape, snap, front, left) {
   const [rearNum, frontNum] = shareTexts(front), [rightNum, leftNum] = shareTexts(left);
   for (const [el, text] of [[shape.num.rear, rearNum], [shape.num.front, frontNum], [shape.num.left, leftNum], [shape.num.right, rightNum]]) putText(el, text.trim());
   const show = (el, on) => put(el, 'display', on ? 'inline' : 'none');
-  show(shape.longNow, front !== null);
-  if (front !== null) put(shape.longNow, 'x', fix1(hold(shape.at.x(front), P.carX, P.carX + P.carW) - 1));
-  show(shape.latNow, left !== null);
-  if (left !== null) put(shape.latNow, 'y', fix1(hold(shape.at.y(left), P.carY, P.carY + P.carH) - 1));
-  const both = front !== null && left !== null;
+  // the weight bars' lines of now: their middles, held 1 px inside the car's length and width (whole numbers there)
+  const xNow = front === null ? null : Math.round(hold(shape.at.x(front), P.carX, P.carX + P.carW) * 10) / 10;
+  const yNow = left === null ? null : Math.round(hold(shape.at.y(left), P.carY, P.carY + P.carH) * 10) / 10;
+  show(shape.longNow, xNow !== null);
+  if (xNow !== null) put(shape.longNow, 'x', fix1(xNow - 1));
+  show(shape.latNow, yNow !== null);
+  if (yNow !== null) put(shape.latNow, 'y', fix1(yNow - 1));
+  const both = xNow !== null && yNow !== null;
   for (const el of [shape.dot, shape.down, shape.across]) show(el, both);
   if (!both) return;
   const [x, y] = dotInCar(shape.at.x(front), shape.at.y(left)).map(fix1);
   put(shape.dot, 'cx', x);
   put(shape.dot, 'cy', y);
-  for (const [k, v] of [['x1', x], ['y1', y], ['x2', x], ['y2', String(P.longY)]]) put(shape.down, k, v);
-  for (const [k, v] of [['x1', x], ['y1', y], ['x2', String(P.latX)], ['y2', y]]) put(shape.across, k, v);
+  // fix 2: each dashed line straight, on its bar's line of now, from level with the dot to the bar: where the dot is held
+  // inside the outline (near an edge) it runs a few px beside the dot, and always ends on the line of now
+  for (const [k, v] of [['x1', fix1(xNow)], ['y1', y], ['x2', fix1(xNow)], ['y2', String(P.longY)]]) put(shape.down, k, v);
+  for (const [k, v] of [['x1', x], ['y1', fix1(yNow)], ['x2', String(P.latX)], ['y2', fix1(yNow)]]) put(shape.across, k, v);
 }
 
 /**

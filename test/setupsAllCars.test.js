@@ -475,6 +475,48 @@ test('drive round 98 fix 1: the stiffness at a travel, from the profile: the rat
   assert.ok(stiffnessAt(prof, stops.bump + 0.005) > 2 * m.wheelRate);
 });
 
+test('drive round 98 fix 2: the stiffness at a travel never takes a stop\'s before the wheel is on it, and takes it from where it touches', () => {
+  // a spring of 30 kN/m, a bump stop that adds 400 kN/m from 60 mm and a droop stop that adds 400 kN/m from -80 mm down
+  const axle = { forces: t => ({ wheel: 30000 * (t + 0.1) + 4e5 * Math.max(0, t - 0.06) - 4e5 * Math.max(0, -0.08 - t),
+    spring: 30000 * (t + 0.1) / 1.25, mrS: 1.25 }) };
+  const ends = { lo: -0.1, droop: -0.08, bump: 0.06, hi: 0.1 };
+  const p = stiffnessProfile(axle, { ring: 0, k: 1, rod: 0 }, ends);
+  assert.deepEqual(p.touch.map(i => p.at[i]), [-0.08, 0.06], 'the stops\' starts');
+  const near = (t, want, msg) => assert.ok(Math.abs(stiffnessAt(p, t) / want - 1) < 0.01, `${msg}: ${stiffnessAt(p, t)} against ${want}`);
+  // 1 mm short of each stop, and anywhere between them: the spring alone (the steps' middles straddle each start)
+  near(0.059, 30000, '1 mm short of the bump stop');
+  near(0.0599, 30000, '0.1 mm short of the bump stop');
+  near(-0.079, 30000, '1 mm short of the droop stop');
+  near(-0.0799, 30000, '0.1 mm short of the droop stop');
+  for (let t = -0.0795; t < 0.06; t += 0.0025) near(t, 30000, `free at ${t}`);
+  // at the start and beyond: the stop's stiffness, all of it
+  for (const t of [0.06, 0.0605, 0.065, 0.1, 1]) near(t, 430000, `on the bump stop at ${t}`);
+  for (const t of [-0.08, -0.0805, -0.09, -0.1, -1]) near(t, 430000, `on the droop stop at ${t}`);
+  // a stop's start held at the bar's end (no steps on that stop): the next piece's steps
+  const flat = stiffnessProfile(axle, { ring: 0, k: 1, rod: 0 }, { lo: -0.08, droop: -0.09, bump: 0.06, hi: 0.1 });
+  assert.equal(flat.touch[0], 0);
+  assert.ok(Math.abs(stiffnessAt(flat, -0.08) / 30000 - 1) < 0.01 && Math.abs(stiffnessAt(flat, -0.5) / 30000 - 1) < 0.01);
+  // the wrong way round (the starts met half way): nothing between, each side its stop's
+  const crossed = stiffnessProfile(axle, { ring: 0, k: 1, rod: 0 }, { lo: -0.1, droop: 0.05, bump: -0.05, hi: 0.1 });
+  assert.equal(crossed.touch[0], crossed.touch[1]);
+  assert.ok(Number.isFinite(stiffnessAt(crossed, 0)) && Number.isFinite(stiffnessAt(crossed, 0.001)) && Number.isFinite(stiffnessAt(crossed, -0.001)));
+  // on the cars: 1 mm short of a stop the spring alone (within 1 %), at its start and beyond stiffer
+  for (const [slug, w] of [['lancia-stratos', 'front'], ['lancia-stratos', 'rear'], ['mini-cooper-s-1964', 'front']]) {
+    const ax = load(slug).axles[w], m = ax.measure({}, 0.3), stops = ax.stopTravels(), e = travelEnds(stops, m.travel);
+    const q = stiffnessProfile(ax, { ring: ax.ring0, k: ax.k0, rod: 0 }, e);
+    const springAt = t => q.spring[q.at.findIndex(x => x > t) - 1];
+    for (const [side, start, dir] of [['bump', e.bump, 1], ['droop', e.droop, -1]]) {
+      if (stops[side] === null || start <= e.lo || start >= e.hi) continue;
+      const short = start - dir * 0.001;
+      // (the spring alone may be 0 there: the Stratos' front spring carries no force near full droop)
+      assert.ok(Math.abs(stiffnessAt(q, short) - springAt(short)) <= 0.01 * Math.abs(springAt(short)) + 1e-6, `${slug} ${w} ${side}: 1 mm short, ${stiffnessAt(q, short)} against ${springAt(short)}`);
+      for (const t of [start, start + dir * 0.0005, start + dir * 0.002]) {
+        assert.ok(stiffnessAt(q, t) > stiffnessAt(q, short) * 1.05 + 1000, `${slug} ${w} ${side}: on it at ${t}, ${stiffnessAt(q, t)} against ${stiffnessAt(q, short)}`);
+      }
+    }
+  }
+});
+
 test('drive round 98: the widths of the two layers: the spring in proportion up to 0.4, what the stops add in proportion up to 0.6', () => {
   const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-12, `${msg}: ${a} against ${b}`);
   assert.deepEqual(BAR_LAYERS, { spring: 0.4, stops: 0.6 });

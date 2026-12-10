@@ -506,9 +506,10 @@ function rgba(colour) {
 }
 
 /**
- * The colour the page gives the view's area: the canvas is transparent over its panel, whose
- * background (--surface) is see-through in the light theme, over the page's (--bg). An opaque
- * surface, or one it cannot read, is returned as given.
+ * The colour the page gives the view's area: the canvas is transparent over its panel's
+ * background (--surface), laid over the page's (--bg) when it is see-through. Both themes' surfaces
+ * are opaque now (drive round 98 fix 1), so it is the surface itself; an opaque surface, or one it
+ * cannot read, is returned as given.
  */
 export function backdropColour(surface, bg) {
   const s = rgba(surface), b = rgba(bg);

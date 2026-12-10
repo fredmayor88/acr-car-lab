@@ -882,11 +882,14 @@ test('drive round 82 follow-up 2: the background behind the view, its panel\'s s
   // the themes' own values. Drive round 98 fix 1: the light surface is opaque, the very colour its old see-through white
   // made over the paper, so the view's background is the same and the boxes over the view hide what is under them
   const css = readFileSync(new URL('../app.css', import.meta.url), 'utf8');
-  assert.match(css, /--surface:#FBFAF7;/);
-  assert.match(css, /--bg:#F5F2EB;/);
-  assert.equal(backdropColour('rgba(255,255,255,.62)', '#F5F2EB'), 'rgb(251, 250, 247)');
-  assert.deepEqual([0xFB, 0xFA, 0xF7], [251, 250, 247]);
-  assert.equal(backdropColour('#FBFAF7', '#F5F2EB'), '#FBFAF7', 'opaque: itself');
+  // (fix 2: the page's own values, read from the light :root, the sheet's first)
+  const light = name => css.match(new RegExp(`--${name}:([^;]+);`))[1];
+  const surface = light('surface'), bg = light('bg');
+  assert.equal(bg, '#F5F2EB');
+  assert.match(surface, /^#[0-9A-F]{6}$/i, 'opaque: no alpha');
+  const rgb = hex => `rgb(${[1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
+  assert.equal(rgb(surface), backdropColour('rgba(255,255,255,.62)', bg), 'what the old white made over the page\'s paper');
+  assert.equal(backdropColour(surface, bg), surface, 'the view\'s background: the surface itself');
   // every --surface of the sheet is opaque now: the light one and the two dark ones (unchanged)
   assert.deepEqual([...css.matchAll(/--surface:([^;]+);/g)].map(m => m[1]), ['#FBFAF7', '#30353A', '#30353A']);
 });

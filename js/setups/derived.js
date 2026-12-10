@@ -409,7 +409,8 @@ export const STIFFNESS_STEP = { stops: 0.001, free: 0.005 };
  * travelBar) and each piece into equal steps no longer than STIFFNESS_STEP's, so a stop's start is the end of a
  * step. -> { at: the travels (m), lo first and hi last, rate: the stiffness (N/m) over each step, rate[i] from at[i]
  * to at[i + 1]; spring: the same for the spring alone at the wheel, d(spring x mrS)/dt, no stops: equal to rate where
- * no stop touches }. Where forces throws (beyond what the links reach) a step takes the nearest step's that has one
+ * no stop touches; touch: [the index in `at` where the droop stop starts to touch, the bump stop's] (fix 2 of round
+ * 98, for stiffnessAt) }. Where forces throws (beyond what the links reach) a step takes the nearest step's that has one
  * (none has: 0). The rubber's force stays put from 70 % to 85 % of its length (rubberForce), so there `rate` falls
  * back to the spring's: the values are the real ones (the drawing holds its width there, heldWidths). Slow, a few
  * hundred Axle.forces: worked out once per setup.
@@ -417,10 +418,11 @@ export const STIFFNESS_STEP = { stops: 0.001, free: 0.005 };
 export function stiffnessProfile(axle, s, ends) {
   const { lo, hi } = ends;
   const [d, b] = stopStarts(ends);
-  const at = [lo];
+  const at = [lo], touch = [];
   for (const [from, to, step] of [[lo, d, STIFFNESS_STEP.stops], [d, b, STIFFNESS_STEP.free], [b, hi, STIFFNESS_STEP.stops]]) {
     const n = Math.ceil((to - from) / step - 1e-9);
     for (let i = 1; i <= n; i++) at.push(i === n ? to : from + (to - from) * i / n);
+    touch.push(at.length - 1); // where this piece ends: the droop stop's start, the bump stop's start, hi
   }
   // each travel's force at the wheel, the whole and the spring's alone; null beyond what the links reach
   const f = at.map(t => {
@@ -445,22 +447,35 @@ export function stiffnessProfile(axle, s, ends) {
       spring[i] = spring[has[j]];
     }
   }
-  return { at: Float64Array.from(at), rate, spring };
+  return { at: Float64Array.from(at), rate, spring, touch: touch.slice(0, 2) };
 }
 
 /**
  * Fix 1 of round 98: the stiffness at the wheel (N/m) at travel t (m, as the profile's `at`), from a stiffnessProfile:
  * its real `rate` (not the drawing's held widths). Each step's rate stands at the step's middle, and between two
  * middles it goes in a straight line from the one to the other; before the first middle the first step's, after the
- * last the last step's. -> a number, or null for a t that is not a finite number or a profile without steps
+ * last the last step's. Fix 2: never across a stop's start (the profile's `touch`: the indices in `at` where the droop
+ * stop and the bump stop start to touch). The bar is three pieces, on the droop stop (t at its start or below), between
+ * the stops, and on the bump stop (t at its start or above), and t takes only its own piece's steps: none of a stop's
+ * stiffness before the wheel is on it, all of it from where it touches. A piece without steps (a stop's start held at
+ * the bar's end): the nearest one that has some. No `touch`: one piece. -> a number, or null for a t that is not a
+ * finite number or a profile without steps
  */
 export function stiffnessAt(profile, t) {
-  const { at, rate } = profile, n = rate.length;
+  const { at, rate, touch } = profile, n = rate.length;
   if (!n || !Number.isFinite(t)) return null;
+  let s = 0, e = n - 1;
+  if (touch) {
+    const [iD, iB] = touch, pieces = [[0, iD - 1], [iD, iB - 1], [iB, n - 1]];
+    const g = t <= at[iD] ? 0 : t >= at[iB] ? 2 : 1;
+    // its own piece, else the nearest with steps (from the middle one, the droop side first)
+    const order = [[0, 1, 2], [1, 0, 2], [2, 1, 0]][g];
+    [s, e] = pieces[order.find(k => pieces[k][1] >= pieces[k][0])];
+  }
   const mid = i => (at[i] + at[i + 1]) / 2;
-  if (t <= mid(0)) return rate[0];
-  if (t >= mid(n - 1)) return rate[n - 1];
-  let lo = 0, hi = n - 1; // mid(lo) < t < mid(hi)
+  if (t <= mid(s)) return rate[s];
+  if (t >= mid(e)) return rate[e];
+  let lo = s, hi = e; // mid(lo) < t < mid(hi)
   while (hi - lo > 1) {
     const m = (lo + hi) >> 1;
     if (mid(m) <= t) lo = m; else hi = m;

@@ -759,13 +759,22 @@ body.vresizing,body.vresizing *{cursor:ns-resize !important;user-select:none}
    with it; the main panel keeps its width and place. Fix 1: the three are the row's three flex items, side by side, so
    none lies over another; the drawing and the details stand at the top, the button stretches over the row's height */
 .readout.panel .readpanel{display:flex;align-items:stretch}
-.readout.panel .readsvg{display:block;flex:none;align-self:flex-start}
-.readout.panel .readdetails{flex:none;align-self:flex-start;margin-left:10px}
+/* fix 2: the drawing at its own size (page.js PANEL.W x PANEL.H) in every state: the sheet's `svg{width:100%;height:auto}`
+   would size it by the row, which is as wide as the drawing, the strip and the details together, so it grew to the row
+   and pushed the strip and the details out of the box */
+.readout.panel .readsvg{display:block;flex:none;align-self:flex-start;width:360px;height:120px}
+.readout.panel .readdetails{flex:none;align-self:flex-start;margin-left:10px;margin-right:9px}
+/* fix 2: the strip at the box's right border when the details are closed (the box's right padding taken off while the
+   drawing's row is in it, and given back to the warning over it); open, the details keep the box's padding (9 px) as
+   their margin. Folded (the short line, no row): the box's padding as before */
+.readout.panel:has(> .readpanel){padding-right:0}
+.readout.panel:has(> .readpanel) > .readwarn{padding-right:9px}
 .readout.panel .readdetails[hidden]{display:none}
 /* the details button, fix 1: a strip of its own between the two panels over the row's whole height, in the look of the
-   charts' strips (.chartstrip): 15 px, a line between it and the drawing, and one between it and the open details; over
-   anything near it (z-index), so nothing lies over it. The box lets the pointer through, the button takes it */
-.readout.panel .readmore{position:relative;z-index:1;flex:none;width:15px;margin-left:6px;padding:0;box-sizing:border-box;border:0;
+   charts' strips (.chartstrip): 15 px (fix 2: 4 px after the drawing, whose numbers' room ends at its edge), a line
+   between it and the drawing, and one between it and the open details; the arrow centred in it; over anything near it
+   (z-index), so nothing lies over it. The box lets the pointer through, the button takes it */
+.readout.panel .readmore{position:relative;z-index:1;flex:none;width:15px;margin-left:4px;padding:0;box-sizing:border-box;border:0;
   border-left:1px solid var(--line);display:flex;align-items:center;justify-content:center;
   font:17px/1 -apple-system,"Segoe UI","Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif;color:var(--muted-text);background:var(--surface);
   cursor:pointer;pointer-events:auto}

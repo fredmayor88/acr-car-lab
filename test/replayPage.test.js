@@ -1535,8 +1535,9 @@ test('drive round 96: the warning never makes the table wider; it wraps, and eac
   // folded: the warning on lines of its own under the word; the bar at most 74ch, and never wider than the view shows
   assert.equal(decl('.readbar', 'max-width'), 'min(74ch, calc(100cqw - 62px))');
   assert.equal(decl('.readbar', 'flex-wrap'), 'wrap');
-  // nothing holds the height or cuts the text, in either state
-  assert.ok(!rules.some(([s, b]) => /readout|readwarn|readbar/.test(s) && !/simtable|wbar|tbar|wnum|wtext|wshare|arbline|helpbtn|readout-help|readout-fold|readoutwrap/.test(s)
+  // nothing holds the height or cuts the text, in either state (drive round 98 fix 2: the graphical panel's drawing has
+  // its own fixed size, readsvg; the box around it still grows with the warning's lines)
+  assert.ok(!rules.some(([s, b]) => /readout|readwarn|readbar/.test(s) && !/simtable|wbar|tbar|wnum|wtext|wshare|arbline|helpbtn|readout-help|readout-fold|readoutwrap|^\.readout\.panel \.readsvg$/.test(s)
     && /(^|;)(height|max-height|overflow|text-overflow|white-space:nowrap)/.test(b)), 'no height and no overflow on the box, the warning or the bar');
   // the sizes: the table's width in English (66ch of Consolas at 11.5 px, 6.3 px each, and the bar's 90 px), the text after
   // the button's 22 px; a view 360 px wide (the warning held to 320 px); folded, 74ch of the sans text (about 6.4 px each)
