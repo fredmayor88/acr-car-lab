@@ -1136,3 +1136,24 @@ test('drive round 111: a scene whose car has no floor draws none and does not th
   assert.equal(buildScene(none).filter(s => s.kind === 'mark').length, 0);
   assert.deepEqual(rideLabels(none), []);
 });
+
+test('drive round 112 fix 1: a ride-height label never reads below 0 mm: the floor 3 mm under the ground reads "0 mm", 12.4 mm above reads "12 mm"', () => {
+  // the body's height at each wheel (what the page hands over while the body is pressed) put so the floor sits 3 mm
+  // under the ground at the front axle and 12.4 mm above it at the rear
+  const at = { front: -0.003, rear: 0.0124 };
+  const heights = w => ({ 1: at[w] - scene.car.rideRef[w], [-1]: at[w] - scene.car.rideRef[w] });
+  const pressed = { ...scene, axles: Object.fromEntries(['front', 'rear'].map(w => [w, { ...scene.axles[w], heights: heights(w) }])) };
+  const labels = rideLabels(pressed);
+  assert.deepEqual(labels.map(l => [l.axle, l.side, l.text]),
+    [['front', 1, '0 mm'], ['front', -1, '0 mm'], ['rear', 1, '12 mm'], ['rear', -1, '12 mm']]);
+  // only the text: the label stays half way up the real height, and the marker goes down to it
+  for (const l of labels) assert.ok(Math.abs(l.at[1] - at[l.axle] / 2) < 1e-12, `${l.axle} ${l.side}: ${l.at[1]}`);
+  const marks = buildScene(pressed).filter(s => s.kind === 'mark' && s.a[1] === 0 && s.a[2] === layout(scene).zf);
+  assert.equal(marks.length, 2);
+  for (const m of marks) assert.ok(Math.abs(m.b[1] - at.front) < 1e-12, `${m.b[1]}`);
+  // a hair under the ground, and exactly on it: "0 mm", never "-0 mm"
+  for (const h of [-0.0004, 0, -0]) {
+    const flat = { ...scene, axles: { ...pressed.axles, front: { ...scene.axles.front, heights: { 1: h - scene.car.rideRef.front, [-1]: h - scene.car.rideRef.front } } } };
+    assert.deepEqual(rideLabels(flat).filter(l => l.axle === 'front').map(l => l.text), ['0 mm', '0 mm'], `${h}`);
+  }
+});

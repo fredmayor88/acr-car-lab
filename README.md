@@ -212,15 +212,15 @@ How the numbers are made:
   body, with the ride-height markers from the ground up to it. In press and lift the body stops
   when that rectangle reaches the ground, at its four corners (`floorCorners` in
   `js/setups/derived.js`, `floorPoints` in `js/setups/page.js`), so what is drawn, where the body
-  stops and the ride heights are one plane. Ahead of the front axle and behind the rear one the
-  body can be lower than the drawn floor (on the Fabia by 30 mm at the front bumper); such a part
-  is not a stop, so it can go a little into the ground before the floor stops the body. Toward the
-  tail the body is higher than the floor on most cars, so there the stop comes earlier than the
-  body would touch. The collision boxes are only a drawing. The game's own ride-height pickup points (`body.pickup`, from the car's Blueprint) are
-  in the data but the page does not use them: ten cars have them, and they sit at heights that do
-  not compare between cars. The wheel centre sits at the tyre's radius less its squash under
-  the corner's weight (the tyre's vertical stiffness from the game at the setup's pressure), so
-  pressure moves the ride height a little too.
+  stops and the ride heights are one plane. Ahead of the front axle the body can be lower than the
+  drawn floor (on the Fabia by 30 mm at the front bumper); such a part is not a stop, so it can go
+  a little into the ground before the floor stops the body. Toward the tail the body is higher
+  than the floor on most cars, so there the stop comes earlier than the body would touch. The
+  collision boxes are only a drawing. The game's own ride-height pickup points (`body.pickup`,
+  from the car's Blueprint) are in the data but the page does not use them: ten cars have them,
+  and they sit at heights that do not compare between cars. The wheel centre sits at the tyre's
+  radius less its squash under the corner's weight (the tyre's vertical stiffness from the game at
+  the setup's pressure), so pressure moves the ride height a little too.
 - **Bump stops** are the game's, set up and worked as its code does (ACR 0.7): each suspension
   names a rubber stop (`DA_Bumpstop_NN`: length, base area, taper, two rubber constants) for bump
   and for droop, resolved through the package's imports, and how it is mounted. On the damper or

@@ -1106,8 +1106,9 @@ const RH_OUT = 0.1; // the ride-height marker's distance outboard of the tyre
 
 /**
  * Ride-height labels: per axle, one on each side, beside the marker outboard of the tyre: the floor's height
- * above the ground there (car.rideRef from the wheel centre), in whole mm. None for a car without rideRef.
- * -> [{ axle, side, at, text }]
+ * above the ground there (car.rideRef from the wheel centre), in whole mm. A ride height is a clearance: the text
+ * never reads below 0 mm (the floor pressed onto the ground sinks a few millimetres into it, the contact's give);
+ * `at` keeps the real height. None for a car without rideRef. -> [{ axle, side, at, text }]
  */
 export function rideLabels(scene) {
   const L = layout(scene);
@@ -1120,7 +1121,7 @@ export function rideLabels(scene) {
     for (const side of [1, -1]) {
       const y = (ax.heights?.[side] ?? L.bodyY(z0)) + scene.car.rideRef[which];
       out.push({ axle: which, side, at: [side * (half + ax.tyre.width / 2 + RH_OUT), y / 2, z0],
-        text: `${Math.round(y * 1000)} mm` });
+        text: `${Math.max(0, Math.round(y * 1000))} mm` });
     }
   }
   return out;

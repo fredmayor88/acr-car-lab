@@ -1153,7 +1153,9 @@ function pageSim(slug) {
 /**
  * A car pressed down on its centre line at z with the hand's largest force (grabMax), held 2 s in the page's small
  * steps: the floor's height above the ground at each axle, the lower of the two sides (what the ride-height labels show:
- * the floor's height at rest, plus how far the body moved there since its rest). -> { front, rear } (m)
+ * the floor's height at rest, plus how far the body moved there since its rest). -> { front, rear } (m), and `labels`:
+ * the ride-height labels the view draws then (rideLabels, with each wheel's body height as page.js simFrame hands it
+ * over from the snapshot).
  */
 function pressedFloor(slug, where) {
   const { scene, L, sim } = pageSim(slug);
@@ -1168,20 +1170,35 @@ function pressedFloor(slug, where) {
     const half = scene.car.track[w] / 2;
     out[w] = scene.axles[w].m.rideHeight + Math.min(moved(half, zz), moved(-half, zz));
   }
+  // simFrame: the body over the ground at each wheel, the static height moved by what the simulation did since its rest
+  const snap = sim.snapshot(), axles = {};
+  for (const w of ['front', 'rear']) {
+    const M = scene.axles[w], heights = {};
+    for (const c of snap.filter(q => q.w === w)) heights[c.side] = M.loadedRadius - M.m.travel + c.wheelFromRest - c.fromRest;
+    axles[w] = { ...M, heights };
+  }
+  out.labels = rideLabels({ car: scene.car, axles });
   return out;
 }
 
 const PRESSES = ['rear', 'front', 'middle'];
 
-test('drive round 112: on every car pressed fully down at the rear axle, the front axle or between them, the floor stays at the ground: no lower than −10 mm at either axle', () => {
-  const under = [];
+test('drive round 112: on every car pressed fully down at the rear axle, the front axle or between them, the floor stays at the ground: no lower than −10 mm at either axle, and (fix 1) no label below 0 mm', () => {
+  const under = [], negative = [];
   for (const slug of cars) {
     for (const where of PRESSES) {
-      const h = pressedFloor(slug, where);
+      const h = pressedFloor(slug, where), place = where === 'middle' ? 'middle' : `${where} axle`;
       for (const w of ['front', 'rear']) {
-        if (!(h[w] >= -0.010)) under.push(`${slug} pressed at the ${where === 'middle' ? 'middle' : `${where} axle`}: the floor at the ${w} axle ${(h[w] * 1000).toFixed(1)} mm`);
+        if (!(h[w] >= -0.010)) under.push(`${slug} pressed at the ${place}: the floor at the ${w} axle ${(h[w] * 1000).toFixed(1)} mm`);
+      }
+      // drive round 112 fix 1: a ride height is a clearance, so no label reads below 0 mm, though the floor is a few
+      // millimetres into the ground on eleven cars
+      assert.equal(h.labels.length, 4, slug);
+      for (const l of h.labels) {
+        if (!/^\d+ mm$/.test(l.text)) negative.push(`${slug} pressed at the ${place}: the ${l.axle} label ${l.side > 0 ? 'left' : 'right'} reads ${l.text}`);
       }
     }
   }
   assert.deepEqual(under, []);
+  assert.deepEqual(negative, []);
 });
