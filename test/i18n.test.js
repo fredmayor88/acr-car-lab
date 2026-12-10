@@ -1513,6 +1513,7 @@ const SETUPS_NOT_VISITOR_TEXT = new Map([
   ['joint {0}: type {1} is not modelled', 'thrown programming error'],
   ['joint {0}: unknown body', 'thrown programming error'],
   ['{0}: no solution (residual {1})', 'thrown programming error'],
+  ['bodyFloor: no centre-strip row between the axles', 'thrown programming error'],
   ['{0} (other side)', 'internal joint name'],
   ['Length {0} is not a whole number of {1}-byte records', 'thrown programming error'],
   ['12px "SF Mono",Menlo,Consolas,"Hiragino Sans","Yu Gothic UI","Meiryo",monospace', 'canvas font names'],

@@ -369,7 +369,8 @@ export function axleZ(car) {
  * touching the lowest point of the mesh's centre strip between the axles: y0 = the least (yCentre - slope z) over
  * the rows [z, yAll, yCentre] of body.underside.profile with a yCentre and z from the rear axle to the front axle
  * (axleZ). Its height in the body's frame at z is y0 + slope z; it spans the body, z from underside.zRear to
- * underside.zFront, x within ± underside.halfWidth. -> { y0, slope, zRear, zFront, halfWidth }
+ * underside.zFront, x within ± underside.halfWidth. -> { y0, slope, zRear, zFront, halfWidth }. Throws when no row
+ * qualifies (every centre value between the axles null, or the axles outside the profile): there is no floor to draw.
  */
 export function bodyFloor(body, car) {
   const u = body.underside, slope = body.floorSlope || 0, z = axleZ(car);
@@ -377,6 +378,7 @@ export function bodyFloor(body, car) {
   for (const [rz, , yc] of u.profile) {
     if (yc !== null && rz >= z.rear && rz <= z.front) y0 = Math.min(y0, yc - slope * rz);
   }
+  if (!Number.isFinite(y0)) throw new Error('bodyFloor: no centre-strip row between the axles');
   return { y0, slope, zRear: u.zRear, zFront: u.zFront, halfWidth: u.halfWidth };
 }
 

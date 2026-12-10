@@ -67,7 +67,9 @@ checked against the running game; what differs on the other cars is listed under
   shows or hides the three parts, boxes and pictograms, the driver and co-driver staying. **Collision boxes** (off at first) shows the boxes the game uses for the body
   hitting things (from the car's Blueprint), as a drawing only. The floor, one rectangle under the
   whole body, is the plane described under **Ride height** below; in press and lift the body stops
-  where its underside (the body mesh's) reaches the ground. **Dampers off** leaves the suspension dampers out (the tyres keep
+  where its underside (the body mesh's) reaches the ground. Ahead of the front axle and behind the
+  rear one the body can be lower than the drawn floor (on the Fabia by 30 mm at the front bumper),
+  so the body can stop a little before the drawn floor reaches the ground. **Dampers off** leaves the suspension dampers out (the tyres keep
   their own damping), to see the springs alone. **Float** (on at first) pins the 3D view to
   the top of the window (and to the visible part when zoomed) while the editor scrolls under it, at
   the same size unless it would not fit. The bar under the view drags it taller or shorter: down to

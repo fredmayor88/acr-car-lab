@@ -153,6 +153,25 @@ export class AxleSim {
   }
 }
 
+/**
+ * The ground's push on the body's floor in press and lift: FLOOR_K (N/m) and FLOOR_C (N s/m) per point for a floor of
+ * up to FLOOR_POINTS points (the four bottom corners of three collision boxes, the floor before drive round 111).
+ */
+export const FLOOR_K = 2e6;
+export const FLOOR_C = 3e4;
+export const FLOOR_POINTS = 12;
+
+/**
+ * Each floor point's stiffness and damping for a floor of n points (page.js floorPoints: the body mesh's underside,
+ * about 70 to 90 points per car): FLOOR_K and FLOOR_C shared out as over FLOOR_POINTS points, so the whole floor is as
+ * stiff and as damped on every car, however finely its underside is sampled. With FLOOR_POINTS or fewer, FLOOR_K and
+ * FLOOR_C themselves. -> { k, c }
+ */
+export function floorRates(n) {
+  const share = FLOOR_POINTS / Math.max(FLOOR_POINTS, n);
+  return { k: FLOOR_K * share, c: FLOOR_C * share };
+}
+
 export class BodySim {
   /**
    * car: gameData.loadCar; axles: { front: AxleSim, rear: AxleSim }; pos: { zf, zr } (axle z in the
@@ -195,9 +214,9 @@ export class BodySim {
     this.dampers = true; // false: the suspension dampers left out (the tyres keep their own damping)
     // the floor: points of the underside of the game's body mesh (page.js floorPoints), { x, z, h0 }
     // with h0 their height over the ground with the body at this frame's origin; they push back once
-    // they reach it
+    // they reach it, each with floorRates' share of the whole floor's stiffness and damping
     this.floor = opts.floor ?? [];
-    this.floorK = 2e6; this.floorC = 3e4;
+    ({ k: this.floorK, c: this.floorC } = floorRates(this.floor.length));
     this.floorForce = 0;
     this.grabK = (this.mass + this.corners.reduce((a, c) => a + c.m, 0)) * G / 0.08; // full weight at 8 cm
     this.grabC = 2 * Math.sqrt(this.grabK * this.mass / 3);

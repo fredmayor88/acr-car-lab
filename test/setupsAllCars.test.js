@@ -8,7 +8,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { Axle, CREW_KG, STIFFNESS_STEP, WEIGHT_WINDOW_S, frontShare, frontShareAround, heldWidths, leftShare, leftShareAround, rubberForce, sprungLoads, springForce,
   BAR_LAYERS, springWidth, stepZones, stiffnessAt, stiffnessProfile, stopWidth, travelBar, travelEnds, unsprungKg,
   axleZ, bodyFloor, floorAt, rideRefOf, undersidePoints } from '../js/setups/derived.js';
-import { AxleSim, BodySim } from '../js/setups/dynamics.js';
+import { AxleSim, BodySim, FLOOR_C, FLOOR_K, FLOOR_POINTS, floorRates } from '../js/setups/dynamics.js';
 import { buildScene, layout, rideLabels } from '../js/setups/view3d.js';
 import { check } from '../js/setups/model.js';
 
@@ -732,8 +732,9 @@ test('press and lift: every car settles where the static measurement puts it, an
   assert.ok(roll.self - still.self < 0.8 * (heave.self - still.self), 'softer in roll: the springs sit inboard of the wheels');
 });
 
-/** A body simulation of a car on its first setup, as the page builds it (positions from the data's front weight). */
-function bodyOf(slug) {
+/** A body simulation of a car on its first setup, as the page builds it (positions from the data's front weight); `opts`
+ *  BodySim's (a floor, welded). */
+function bodyOf(slug, opts = {}) {
   const { data, game, axles } = load(slug);
   const v = data.setups[0].values, sims = {};
   for (const w of ['front', 'rear']) {
@@ -742,7 +743,7 @@ function bodyOf(slug) {
       fastBump: v[`Dampers.${A}.FastBump`], fastRebound: v[`Dampers.${A}.FastRebound`], arb: v[`Axles.${A}.ARBStiffness`] }, axles[w].measure(g, 0.3).travel);
   }
   const wb = game.wheelbase;
-  return new BodySim(game, sims, { zf: wb * (1 - game.frontWeight), zr: -wb * game.frontWeight });
+  return new BodySim(game, sims, { zf: wb * (1 - game.frontWeight), zr: -wb * game.frontWeight }, opts);
 }
 
 test("the body simulation balances about where the sprung loads balance: the centre of the data for a car without a measured split, wheelbase × (measured share − data's share) from it for one with", () => {
@@ -965,6 +966,53 @@ test('drive round 111: bodyFloor on a hand-made body: the lowest centre value be
   // level when the body has no slope: the lowest centre value between the axles itself
   assert.equal(bodyFloor({ underside: body.underside }, car).y0, -0.32);
   assert.equal(bodyFloor({ underside: body.underside }, car).slope, 0);
+});
+
+test('drive round 111, fix 1: bodyFloor throws when no centre-strip row lies between the axles, rather than a floor at Infinity', () => {
+  const car = { wheelbase: 2.5, frontWeight: 0.52, baseY: { front: -0.05, rear: -0.04 } };
+  const of = profile => ({ underside: { zRear: -2.1, zFront: 1.9, halfWidth: 0.8, step: 0.1, profile } });
+  const message = { message: 'bodyFloor: no centre-strip row between the axles' };
+  // every centre value between the axles null (rows outside them do not count)
+  assert.throws(() => bodyFloor(of([[-1.8, -0.6, -0.6], [-0.5, -0.4, null], [0.6, -0.4, null], [1.6, -0.7, -0.5]]), car), message);
+  // the axles outside the profile
+  assert.throws(() => bodyFloor(of([[1.5, -0.4, -0.3], [1.6, -0.4, -0.3]]), car), message);
+  assert.throws(() => bodyFloor(of([]), car), message);
+  // one row between them is enough
+  assert.equal(bodyFloor(of([[-0.5, -0.4, null], [0.6, -0.4, -0.31]]), car).y0, -0.31);
+});
+
+test('drive round 111, fix 1: each floor point of press and lift gets the whole floor\'s stiffness and damping shared out as over 12 points', () => {
+  assert.deepEqual([FLOOR_K, FLOOR_C, FLOOR_POINTS], [2e6, 3e4, 12]);
+  assert.deepEqual(floorRates(4), { k: 2e6, c: 3e4 });
+  assert.deepEqual(floorRates(0), { k: 2e6, c: 3e4 });
+  assert.deepEqual(floorRates(12), { k: 2e6, c: 3e4 });
+  const r80 = floorRates(80);
+  assert.ok(Math.abs(r80.k - 2e6 * 12 / 80) < 1e-6 && Math.abs(r80.c - 3e4 * 12 / 80) < 1e-9, JSON.stringify(r80));
+  // the simulation takes them for its floor
+  const floor = n => Array.from({ length: n }, (_, i) => ({ x: i % 2 ? 0.7 : -0.7, z: 0, h0: 0.2 }));
+  for (const n of [4, 12, 80]) {
+    const sim = bodyOf('lancia-stratos', { floor: floor(n) });
+    assert.deepEqual({ k: sim.floorK, c: sim.floorC }, floorRates(n), `${n} points`);
+  }
+});
+
+test('drive round 111, fix 1: a body resting on its floor sinks in as far, and the floor carries as much, with 12 points as with 84 over the same footprint', () => {
+  // a flat floor 1.4 m wide and 3 m long, set 30 mm into the ground at the body's rest: two rows of 6 points, or of 42
+  const floor = per => [-0.7, 0.7].flatMap(x => Array.from({ length: per }, (_, i) => ({ x, z: -1.5 + 3 * i / (per - 1), h0: -0.03 })));
+  const rest = per => {
+    const sim = bodyOf('lancia-stratos', { floor: floor(per) });
+    for (let i = 0; i < 20; i++) sim.advance(0.05); // in the page's small steps (0.25 ms)
+    const sink = sim.floor.map(q => -(q.h0 + sim.bodyAt(q.x, q.z)));
+    return { n: sim.floor.length, sink: sink.reduce((a, b) => a + b, 0) / sink.length, force: sim.floorForce, weight: sim.weight };
+  };
+  const coarse = rest(6), fine = rest(42);
+  assert.deepEqual([coarse.n, fine.n], [12, 84]);
+  // it really rests on the floor: the floor lifts the body almost the whole 30 mm and sits a fraction of a millimetre
+  // in, carrying a good share of the weight (on the Stratos 0.07 mm and 3174 N)
+  assert.ok(coarse.sink > 1e-5 && coarse.sink < 0.001, `sinks ${coarse.sink}`);
+  assert.ok(coarse.force > 0.2 * coarse.weight && coarse.force < coarse.weight, `carries ${coarse.force} of ${coarse.weight}`);
+  assert.ok(Math.abs(fine.sink / coarse.sink - 1) < 0.03, `sinks ${fine.sink} against ${coarse.sink}`);
+  assert.ok(Math.abs(fine.force / coarse.force - 1) < 0.03, `carries ${fine.force} against ${coarse.force}`);
 });
 
 test('drive round 111: undersidePoints, the floor the body stops on in press and lift: two points per row with a centre value, at ± halfWidth', () => {
