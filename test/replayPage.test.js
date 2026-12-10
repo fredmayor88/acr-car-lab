@@ -638,12 +638,13 @@ test('drive round 6: the ground lines take the marks\' states, built and set wit
 
 // ------------------------------------------------------------------ drive round 7: g values and the g-g chart
 
-test('drive round 7: Long g and Lat g rows after Revs, from gAt at the moment\'s record', () => {
+test('drive round 7: the g of the moment, from gAt at the moment\'s record (round 104: on the G chart, not in the gear box)', () => {
   const l = shown(body('layout'));
-  assert.match(l, /\['revs', 'Revs'\], \['long', 'Long g'\], \['lat', 'Lat g'\]\]/);
+  // round 104: the gear box ends with Revs
+  assert.match(l, /\[\['gear', 'Gear'\], \['speed', 'Speed'\], \['revs', 'Revs'\]\]\.map/);
   const d = body('drawMoment');
   assert.match(d, /gAt\(R\.cols, mo\.index\)/);
-  assert.match(d, /\['long', longText\(g\.long\)\], \['lat', latText\(g\.lat\)\]/);
+  assert.match(d, /const latNow = latText\(g\.lat\), longNow = longText\(g\.long\);/);
   // lateral: two decimals and the side, a plain 0.00 under 0.005; longitudinal: signed, no sign for zero
   // round 88: latText looks its words up only when its value changed, in latLast (pageFunction)
   const text = pageFunction('signed', `${body('longText')}
@@ -2683,7 +2684,8 @@ test('drive round 59, round 60: opening the G chart or the sideways chart from i
   const l = shown(body('layout'));
   const cases = [
     // round 60: from the tab's click only; not the strip that collapses the box, not setChartOpen, not the kept choice
-    ['setups-gchart-on', "id: 'ggtab'", /onclick: \(\) => \{ setChartOpen\('gg', true\); trackEvent\('setups-gchart-on'\); \} \},\s*h\('span', \{ class: 'sign' \}, '▸'\), ' G chart'\)/],
+    // round 104: the tab's numbers follow the name
+    ['setups-gchart-on', "id: 'ggtab'", /onclick: \(\) => \{ setChartOpen\('gg', true\); trackEvent\('setups-gchart-on'\); \} \},\s*h\('span', \{ class: 'sign' \}, '▸'\), ' G chart',/],
     ['setups-sideways-chart-on', "id: 'slidetab'", /onclick: \(\) => \{ setChartOpen\('slide', true\); trackEvent\('setups-sideways-chart-on'\); \} \},\s*h\('span', \{ class: 'sign' \}, '▸'\), ' Sideways chart'\)/],
     ['setups-map-slides-on', "id: 'mapslides'", /localStorage\.setItem\(MAPSLIDES_KEY, e\.target\.checked \? '1' : '0'\); drawMap\(\); drawTimeline\(\); if \(e\.target\.checked\) trackEvent\('setups-map-slides-on'\); \} \}\), 'Slides'\)/],
   ];
@@ -2716,7 +2718,8 @@ test('drive round 60: each chart box has a strip along its left side that collap
     const text = name === 'gg' ? 'G chart' : 'Sideways chart';
     assert.ok(col.includes(`h('button', { type: 'button', class: 'charttab', id: '${tab}', hidden: true, 'aria-expanded': 'false', 'aria-controls': '${box}',\n                title: 'Show the ${title}', 'aria-label': 'Show the ${title}', onclick: () => { setChartOpen('${name}', true); trackEvent(`), tab);
     // fix 1: the sign in its own element, so it can be bigger than the name; the button's text is still "▸ G chart"
-    assert.ok(col.includes(`h('span', { class: 'sign' }, '▸'), ' ${text}'),`), `${tab}: the sign, then the name`);
+    // round 104: on the G chart's tab the numbers follow the name, in the same button
+    assert.ok(col.includes(`h('span', { class: 'sign' }, '▸'), ' ${text}'${name === 'gg' ? ',' : '),'}`), `${tab}: the sign, then the name`);
     // the strip: the box's first child, before its header
     const b = col.slice(col.indexOf(`h('div', { class: '${box}', id: '${box}', hidden: true },`));
     assert.match(b, new RegExp(String.raw`^h\('div', \{ class: '${box}', id: '${box}', hidden: true \},\s*h\('button', \{ type: 'button', class: 'chartstrip', id: '${strip}', 'aria-expanded': 'true', 'aria-controls': '${box}',\s*title: 'Hide the ${title}', 'aria-label': 'Hide the ${title}', onclick: \(\) => setChartOpen\('${name}', false\) \}, '◂'\),\s*h\('div', \{ class: 'ggbar' \}`), strip);
@@ -4974,4 +4977,51 @@ test('drive round 103: drawMoment gives each corner its spin or lock at the reco
   assert.equal([...src.matchAll(/\bwheelSlip\(/g)].length, 1, 'worked out in drawMoment only (cached per drive and radii)');
   // no marks of the whole drive (A4)
   assert.ok(!/slipPeaks|SLIP_HOLD_S|rpeak/.test(src + tele));
+});
+
+// ------------------------------------------------------------------ drive round 104: the g of the moment on the G chart
+
+test('drive round 104: the row and the tab\'s numbers in the gear box\'s look, on one line, the tab\'s gaps wider after the name', () => {
+  const rule = sel => {
+    const at = css.indexOf(`\n${sel}{`);
+    assert.ok(at >= 0, sel);
+    return css.slice(at + sel.length + 2, css.indexOf('}', at));
+  };
+  // the values: the gear box's numbers' font and colour
+  const numbers = rule('.replaydash .v').match(/font:[^;]*;color:[^;]*/)[0];
+  assert.ok(rule('.glat,.glong').startsWith(numbers), 'the numbers\' font and the strong colour');
+  // the row: the gear box's labels' size and muted colour; one line, never wrapping; under the bar's kind of line
+  const row = rule('.ggnow');
+  for (const part of ['display:flex', 'font-size:11.5px', 'color:var(--muted-text)', 'white-space:nowrap', 'border-bottom:1px solid var(--line)']) {
+    assert.ok(row.includes(part), part);
+  }
+  assert.ok(rule('.replaydash').includes('font-size:11.5px;color:var(--muted-text)'));
+  assert.match(rule('.ggnow>span'), /display:flex/);
+  // in the row lat left (its digits stand still when its side goes), long right (when its sign goes)
+  assert.equal(rule('.ggnow .glat'), 'text-align:left');
+  assert.equal(rule('.ggnow .glong'), 'text-align:right');
+  // the tab: one line already (.charttab nowrap); lat right-aligned by the muted dot, long left-aligned
+  assert.match(rule('.charttab'), /white-space:nowrap/);
+  assert.equal(rule('.charttab .gdot'), 'color:var(--muted-text)');
+  assert.equal(rule('.charttab .glat'), 'text-align:right');
+  assert.equal(rule('.charttab .glong'), 'text-align:left');
+  // the gap after the name (the tab's own gap and the numbers' margin) wider than the gaps around the dot
+  const px = (text, name) => Number(text.match(new RegExp(String.raw`(?:^|;)${name}:(\d+)px`))[1]);
+  const nums = rule('.charttab .ggnums');
+  assert.ok(px(rule('.charttab'), 'gap') + px(nums, 'margin-left') > 2 * px(nums, 'gap'), 'name to numbers wider than number to number');
+  // the canvas keeps its sizes
+  assert.match(css, /\.replaygg\{display:block;width:150px;aspect-ratio:1;/);
+  assert.match(css, /\.replayggbox\.big \.replaygg\{width:min\(300px, max\(150px, calc\(100cqw - 180px\)\)\)\}/);
+});
+
+test('drive round 104: drawMoment writes the row and the tab whether the chart is open or not; the tooltip stays lat / long', () => {
+  const d = body('drawMoment');
+  const dash = d.slice(d.indexOf('const latNow'), d.indexOf('// the map of the line driven'));
+  assert.match(dash, /\['gg-lat', latNow\], \['ggtab-lat', latNow\], \['gg-long', longNow\], \['ggtab-long', longNow\]/);
+  assert.equal([...dash.matchAll(/\blatText\(/g)].length, 1);
+  assert.equal([...dash.matchAll(/\blongText\(/g)].length, 1);
+  assert.doesNotMatch(dash, /CHART_OPEN|hidden|replayggbox|ggtab'\)/, 'no condition on the chart being open');
+  assert.match(dash, /if \(v && v\.textContent !== text\) v\.textContent = text;/);
+  // the chart's own tooltip as it was
+  assert.ok(src.includes("tr('{0} / {1}', latText(p.lat), longText(p.long))"));
 });

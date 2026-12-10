@@ -913,6 +913,23 @@ body.vresizing,body.vresizing *{cursor:ns-resize !important;user-select:none}
 .charttab:hover{color:var(--accent-text);border-color:var(--accent-edge)}
 .charttab:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .charttab[hidden]{display:none}
+/* round 104: the g of the moment on the G chart. Each value in the gear box's numbers' font and strong colour, in a room
+   page.js (gRooms) makes as wide as its longest text, so nothing moves while it changes. Collapsed, on the tab after the
+   name: lat right-aligned (its letter stands still by the dot), the muted dot, long left-aligned (its sign stands
+   still); the gap after the name (4 + 9 px) wider than between the numbers (3 px each side of the dot) */
+.glat,.glong{font:12px "SF Mono",Menlo,Consolas,monospace;color:var(--fg-strong);white-space:nowrap}
+.charttab .ggnums{display:inline-flex;align-items:baseline;gap:3px;margin-left:9px}
+.charttab .gdot{color:var(--muted-text)}
+.charttab .glat{text-align:right}
+.charttab .glong{text-align:left}
+/* open: a row of its own between the bar and the canvas, the labels in the gear box's look (muted, 11.5px), lat then
+   long on one line that never wraps; small gaps, so the small box holds it at the canvas's width (lat left-aligned and
+   long right-aligned: the digits stand still when a sign or a side comes and goes) */
+.ggnow{display:flex;align-items:baseline;justify-content:space-between;gap:3px;padding:2px 3px;font-size:11.5px;
+  color:var(--muted-text);border-bottom:1px solid var(--line);white-space:nowrap}
+.ggnow>span{display:flex;align-items:baseline;gap:3px}
+.ggnow .glat{text-align:left}
+.ggnow .glong{text-align:right}
 .ggbar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 6px;font-size:11.5px;
   color:var(--muted-text);border-bottom:1px solid var(--line)}
 .ggbar label{display:flex;align-items:center;gap:4px;cursor:pointer}

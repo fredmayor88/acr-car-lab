@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import * as i18n from '../js/i18n.js';
 import { rangeTip, check, decimals, isNumeric, format, options, step, parse } from '../js/setups/model.js';
 import { CompanionError, refusalText } from '../js/setups/companion.js';
+import { charUnits } from '../js/svg.js';
 
 const src = readFileSync(new URL('../js/setups/page.js', import.meta.url), 'utf8');
 
@@ -2379,4 +2380,126 @@ test('drive round 103: the help: the wheels\' paragraph after the Trail one, the
       'スピン / ロック：ホイールが下の路面より速く回る（スピン）、または遅く回る（ロック）度合いで、路面の速さに対する割合（%）です。'],
     ['Below 20 km/h, spin is in percent of 20 km/h.', '20 km/h 未満では、スピンは 20 km/h に対する割合です。']]) assert.equal(ja[k], v, k);
   assert.equal(ja['Below 20 km/h it is in percent of 20 km/h.'], undefined, 'the earlier sentence not used (A6)');
+});
+
+// ------------------------------------------------------------------ drive round 104: the g of the moment on the G chart
+
+/** Round 104: layout run on stand-ins, with the page's gRooms and charUnits: -> the tree under the page's root. */
+function gLayout() {
+  const root = keeper();
+  scoped(`${body('gRooms')}${body('layout')}`, { root, h: hListening, charUnits, localStorage: { getItem: () => null, setItem() {} }, RP: {} }, 'layout()');
+  return { kids: root.kids };
+}
+const byId = (tree, id) => find(tree, n => n.attrs?.id === id)[0];
+/** The page's own latText and longText, fresh (latLast is theirs). */
+const gTexts = () => scoped(`${constant('latLast')}${body('latText')}${body('longText')}`, { signed }, '{ latText, longText }');
+
+test('drive round 104: the gear box keeps Gear, Speed and Revs, and no g', () => {
+  const tree = gLayout();
+  const dash = byId(tree, 'replaydash');
+  assert.deepEqual(dash.kids.map(r => [text(r.kids[0]), r.kids[1].attrs.id]),
+    [['Gear', 'replaydash-gear'], ['Speed', 'replaydash-speed'], ['Revs', 'replaydash-revs']]);
+  assert.equal(find(tree, n => /^replaydash-(long|lat)$/.test(n.attrs?.id ?? '')).length, 0, 'no g rows left');
+  assert.ok(!/replaydash-(long|lat)/.test(src), 'nothing writes them');
+});
+
+test('drive round 104: open, the G chart has a row between its bar and its canvas: Lat g and its value, then Long g and its value', () => {
+  const tree = gLayout();
+  const box = byId(tree, 'replayggbox');
+  assert.deepEqual(box.kids.slice(0, 4).map(k => k.attrs.class), ['chartstrip', 'ggbar', 'ggnow', 'replaygg'], 'strip, bar, row, canvas');
+  // the bar as it was: Whole drive, ?, the size button
+  assert.deepEqual(find(box.kids[1], n => n.attrs?.id).map(n => n.attrs.id), ['ggwhole', 'gg-helpbtn', 'ggsize']);
+  const row = box.kids[2];
+  assert.equal(ser(row), '<div.ggnow><span><span>Lat g</span><span.glat></span></span><span><span>Long g</span><span.glong></span></span></div>');
+  assert.deepEqual(find(row, n => n.attrs?.id).map(n => n.attrs.id), ['gg-lat', 'gg-long']);
+});
+
+test('drive round 104: collapsed, the G chart\'s tab shows the two numbers after its name, lat, a dot, long; its title and label stay', () => {
+  const tab = byId(gLayout(), 'ggtab');
+  assert.equal(ser(tab), '<button.charttab><span.sign>▸</span> G chart<span.ggnums><span.glat></span><span.gdot>·</span><span.glong></span></span></button>');
+  assert.deepEqual(find(tab, n => n.attrs?.id && n !== tab).map(n => n.attrs.id), ['ggtab-lat', 'ggtab-long']);
+  assert.equal(tab.attrs.title, 'Show the G chart');
+  assert.equal(tab.attrs['aria-label'], 'Show the G chart');
+});
+
+/** Each value's room in the tree, by id: its min-width. */
+const roomsOf = tree => Object.fromEntries(['gg-lat', 'ggtab-lat', 'gg-long', 'ggtab-long'].map(id => [id, byId(tree, id).attrs.style]));
+/** Every text latText and longText make from -9.99 to +9.99 g, in hundredths. */
+const everyG = () => {
+  const { latText, longText } = gTexts(), lat = new Set(), long = new Set();
+  for (let c = -999; c <= 999; c++) { lat.add(latText(c / 100)); long.add(longText(c / 100)); }
+  return { lat: [...lat], long: [...long] };
+};
+
+test('drive round 104: each value has a room as wide as its longest text, the same whatever the value, in English and in Japanese', async () => {
+  const rooms = roomsOf(gLayout());
+  assert.deepEqual(rooms, { 'gg-lat': 'min-width:6ch', 'ggtab-lat': 'min-width:6ch', 'gg-long': 'min-width:5ch', 'ggtab-long': 'min-width:5ch' },
+    '0.00 R is 6, +0.00 is 5');
+  // no text the values make needs more room than that, and the longest fill it
+  const fits = (texts, units) => {
+    assert.ok(texts.every(t => charUnits(t) <= units), texts.find(t => charUnits(t) > units));
+    assert.equal(Math.max(...texts.map(charUnits)), units);
+  };
+  let all = everyG();
+  fits(all.lat, 6);
+  fits(all.long, 5);
+  // the rooms are worked out from the language's words, never from a value
+  assert.match(src, /\nfunction gRooms\(\) \{/);
+  const ja = JSON.parse(readFileSync(new URL('../lang/ja.json', import.meta.url), 'utf8'));
+  await withTable(ja, () => {
+    const tree = gLayout();
+    assert.deepEqual(roomsOf(tree), { 'gg-lat': 'min-width:7ch', 'ggtab-lat': 'min-width:7ch', 'gg-long': 'min-width:5ch', 'ggtab-long': 'min-width:5ch' },
+      '右 0.00 is 7 (a wide character is two)');
+    all = everyG();
+    assert.ok(all.lat.includes('右 0.76') && all.lat.includes('左 0.76'));
+    fits(all.lat, 7);
+    fits(all.long, 5);
+    // the words in Japanese
+    const row = byId(tree, 'replayggbox').kids[2];
+    assert.deepEqual(row.kids.map(p => text(p.kids[0])), [ja['Lat g'], ja['Long g']]);
+    assert.deepEqual([ja['Lat g'], ja['Long g']], ['横G', '前後G']);
+    assert.equal(ser(byId(tree, 'ggtab')), `<button.charttab><span.sign>▸</span> ${ja['G chart']}<span.ggnums><span.glat></span><span.gdot>·</span><span.glong></span></span></button>`);
+  });
+});
+
+/** Round 104: drawMoment run on stand-ins, the gear box's and the G chart's value elements counting what is written to
+ *  them and latText and longText counting their calls. -> { draw(g), writes, calls } */
+function gMoment() {
+  const writes = [], calls = { lat: 0, long: 0 }, els = {};
+  for (const id of ['replaydash-gear', 'replaydash-speed', 'replaydash-revs', 'gg-lat', 'ggtab-lat', 'gg-long', 'ggtab-long']) {
+    let now = '';
+    els[id] = { get textContent() { return now; }, set textContent(v) { now = v; writes.push([id, v]); } };
+  }
+  const real = gTexts();
+  let g = { long: 0, lat: 0 };
+  const R = { time: 0, states: [], replay: { at: () => ({ index: 0, pose: 'pose', wheels: [] }) },
+    cols: { n: 1, t: [0], gas: [0], brake: [0], gear: [2], speedKmh: [50], rpms: [5000] } };
+  const drawMoment = scoped(`${constant('GROUND_BESIDE_M')}${body('drawMoment')}`, {
+    S: { replay: R, measures: { front: {}, rear: {} }, axles: {}, current: { values: {} }, game: 'game' },
+    RP: { corners: {} }, view: { set() {} }, ground: () => null, drawReadout() {}, frontShareAround: () => 0.5, leftShareAround: () => 0.5,
+    gAt: () => g, gearText: n => String(n),
+    latText: v => { calls.lat++; return real.latText(v); }, longText: v => { calls.long++; return real.longText(v); },
+    document: { getElementById: id => els[id] ?? null },
+  }, 'drawMoment');
+  return { draw: next => { g = next; drawMoment(); }, writes, calls };
+}
+
+test('drive round 104: each moment makes the two texts once and writes them to the row and the tab, each only when it changed', () => {
+  const m = gMoment();
+  m.draw({ lat: -0.76, long: -0.55 });
+  assert.deepEqual(m.calls, { lat: 1, long: 1 }, 'each text made once for both places');
+  assert.deepEqual(m.writes, [['replaydash-gear', '2'], ['replaydash-speed', '50 km/h'], ['replaydash-revs', '5000 rpm'],
+    ['gg-lat', '0.76 R'], ['ggtab-lat', '0.76 R'], ['gg-long', '−0.55'], ['ggtab-long', '−0.55']]);
+  // the same moment again, or the same hundredths: nothing written
+  m.writes.length = 0;
+  m.draw({ lat: -0.76, long: -0.55 });
+  m.draw({ lat: -0.7601, long: -0.5501 });
+  assert.deepEqual(m.writes, []);
+  assert.deepEqual(m.calls, { lat: 3, long: 3 });
+  // only the long g changed: only its two places
+  m.draw({ lat: -0.76, long: 0.3 });
+  assert.deepEqual(m.writes, [['gg-long', '+0.30'], ['ggtab-long', '+0.30']]);
+  m.writes.length = 0;
+  m.draw({ lat: 0.12, long: 0.3 });
+  assert.deepEqual(m.writes, [['gg-lat', '0.12 L'], ['ggtab-lat', '0.12 L']]);
 });

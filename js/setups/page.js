@@ -3651,11 +3651,15 @@ function drawMoment() {
   trailMoment(R);
   drawReadout(snap, arb, frontShareAround(...weight), leftShareAround(...weight));
   carTipAgain(); // round 103: a wheel's tooltip follows the moment drawn
-  // gear, speed, revs and the g of the record drawn (the slide angle is drawn by the view, at the arrow); the text is set only when it changed
-  const dash = [['gear', gearText(R.cols.gear[mo.index])], ['speed', `${Math.round(R.cols.speedKmh[mo.index])} km/h`],
-    ['revs', `${Math.round(R.cols.rpms[mo.index])} rpm`], ['long', longText(g.long)], ['lat', latText(g.lat)]];
-  for (const [name, text] of dash) {
-    const v = document.getElementById(`replaydash-${name}`);
+  // gear, speed and revs of the record drawn (the slide angle is drawn by the view, at the arrow); round 104: the g of
+  // the record on the G chart, in its row (open) and on its tab (collapsed), each text made once for both, written
+  // whether the chart is open or not. A text is set only when it changed
+  const latNow = latText(g.lat), longNow = longText(g.long);
+  const dash = [['replaydash-gear', gearText(R.cols.gear[mo.index])], ['replaydash-speed', `${Math.round(R.cols.speedKmh[mo.index])} km/h`],
+    ['replaydash-revs', `${Math.round(R.cols.rpms[mo.index])} rpm`],
+    ['gg-lat', latNow], ['ggtab-lat', latNow], ['gg-long', longNow], ['ggtab-long', longNow]];
+  for (const [id, text] of dash) {
+    const v = document.getElementById(id);
     if (v && v.textContent !== text) v.textContent = text;
   }
   // the map of the line driven, around the record drawn
@@ -3702,6 +3706,13 @@ function latText(v) {
     latLast.text = v > 0 ? tr('{0} L', (c / 100).toFixed(2)) : tr('{0} R', (c / 100).toFixed(2));
   }
   return latLast.text;
+}
+
+/** Round 104: the rooms of the g values on the G chart (its row and its tab), as CSS widths: each as wide as its longest
+ *  text in the page's language, counted with charUnits (a wide character is two), so nothing moves while they change. */
+function gRooms() {
+  const units = texts => `${Math.max(...texts.map(charUnits))}ch`;
+  return { lat: units([tr('{0} L', '0.00'), tr('{0} R', '0.00')]), long: units(['+0.00', '−0.00']) };
 }
 
 // The words and numbers drawn on the charts' canvases: the page's sans-serif, with the fonts app.css gives Japanese
@@ -4580,6 +4591,7 @@ function drawMap() {
 // ------------------------------------------------------------------ rendering
 
 function layout() {
+  const rooms = gRooms();
   root.replaceChildren(
     h('div', { class: 'gamebar', id: 'status' }),
     h('div', { class: 'setgrid', id: 'grid' },
@@ -4666,7 +4678,11 @@ function layout() {
               h('div', { class: 'replayboxes', id: 'replayboxes' },
               h('button', { type: 'button', class: 'charttab', id: 'ggtab', hidden: true, 'aria-expanded': 'false', 'aria-controls': 'replayggbox',
                 title: tr('Show the G chart'), 'aria-label': tr('Show the G chart'), onclick: () => { setChartOpen('gg', true); trackEvent('setups-gchart-on'); } },
-                h('span', { class: 'sign' }, '▸'), ' ' + tr('G chart')),
+                h('span', { class: 'sign' }, '▸'), ' ' + tr('G chart'),
+                // round 104: collapsed, the g of the moment after the name: lat, a dot, long (the tooltip's order), no labels
+                h('span', { class: 'ggnums' },
+                  h('span', { class: 'glat', id: 'ggtab-lat', style: `min-width:${rooms.lat}` }), h('span', { class: 'gdot' }, '·'),
+                  h('span', { class: 'glong', id: 'ggtab-long', style: `min-width:${rooms.long}` }))),
               h('div', { class: 'replayggbox', id: 'replayggbox', hidden: true },
                 h('button', { type: 'button', class: 'chartstrip', id: 'ggstrip', 'aria-expanded': 'true', 'aria-controls': 'replayggbox',
                   title: tr('Hide the G chart'), 'aria-label': tr('Hide the G chart'), onclick: () => setChartOpen('gg', false) }, '◂'),
@@ -4681,6 +4697,11 @@ function layout() {
                     h('button', { type: 'button', class: 'minihelp', id: 'gg-helpbtn', 'aria-expanded': 'false',
                       'aria-controls': 'gg-help', 'aria-label': tr('What the G chart shows'), onclick: () => toggleBoxHelp('gg-helpbtn', 'gg-help') }, '?'),
                     h('button', { type: 'button', class: 'ggsize', id: 'ggsize', onclick: () => setGGSize(!$('#replayggbox').classList.contains('big')) }))),
+                // round 104: open, the g of the moment in a row of its own between the bar and the canvas: lat first, as
+                // the chart's across, then long
+                h('div', { class: 'ggnow' },
+                  h('span', {}, h('span', {}, tr('Lat g')), h('span', { class: 'glat', id: 'gg-lat', style: `min-width:${rooms.lat}` })),
+                  h('span', {}, h('span', {}, tr('Long g')), h('span', { class: 'glong', id: 'gg-long', style: `min-width:${rooms.long}` }))),
                 h('canvas', { class: 'replaygg', id: 'replaygg', role: 'img',
                   'aria-label': tr('G-G chart of the part of the drive played so far') }),
                 h('div', { class: 'boxhelp', id: 'gg-help', hidden: true },
@@ -4728,7 +4749,7 @@ function layout() {
               h('div', { class: 'viewctl viewopts' },
                 h('div', { class: 'warnbox', id: 'warnbox', hidden: true, role: 'status' }),
                 h('div', { class: 'replaydash', id: 'replaydash', hidden: true },
-                  ...[['gear', tr('Gear')], ['speed', tr('Speed')], ['revs', tr('Revs')], ['long', tr('Long g')], ['lat', tr('Lat g')]].map(([name, label]) =>
+                  ...[['gear', tr('Gear')], ['speed', tr('Speed')], ['revs', tr('Revs')]].map(([name, label]) =>
                     h('div', {}, h('span', {}, label), h('span', { class: 'v', id: `replaydash-${name}` })))),
                 h('div', { class: 'viewrow' },
                   h('label', { class: 'exag', id: 'pedalwrap', hidden: true,
