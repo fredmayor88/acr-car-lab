@@ -1243,10 +1243,12 @@ test('drive round 112 and 114: on every car, both surfaces, the default setups a
     'skoda-fabia-rs-rally2-2022 Gravel rings and springs at max: no rest found at the front and rear axle',
   ]);
   assert.equal(run.length, 20 * 4 - 3);
-  const high = [], under = [], negative = [];
+  const high = [], under = [], negative = [], weak = [];
   for (const { slug, surface, atMax, name } of run) {
     for (const where of PRESSES) {
       const h = pressedFloor(slug, where, surface, atMax), place = where === 'middle' ? 'middle' : `${where} axle`;
+      // round 114 fix 1: the hand at its lowest pushes with its whole force, so a shorter reach fails here
+      if (!(Math.abs(h.hand + HAND_FORCE_DOWN) < 1e-6 * HAND_FORCE_DOWN)) weak.push(`${name} pressed at the ${place}: the hand ${h.hand.toFixed(4)} × the weight, not −${HAND_FORCE_DOWN}`);
       for (const w of ['front', 'rear']) {
         if (!(h[w] >= -0.010)) under.push(`${name} pressed at the ${place}: the floor at the ${w} axle ${(h[w] * 1000).toFixed(1)} mm`);
         if ((where === w || where === 'middle') && !(h.high[w] <= 0.001)) {
@@ -1261,6 +1263,7 @@ test('drive round 112 and 114: on every car, both surfaces, the default setups a
       }
     }
   }
+  assert.deepEqual(weak, []);
   assert.deepEqual(high, []);
   assert.deepEqual(under, []);
   assert.deepEqual(negative, []);
