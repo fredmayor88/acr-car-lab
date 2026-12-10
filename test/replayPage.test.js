@@ -1011,6 +1011,9 @@ test('drive round 95: the skip buttons\' labels, titles, Japanese and README all
   assert.ok(row.includes(`skipButton(REPLAY_SKIP_S, \`+\${REPLAY_SKIP_S} s\`, 'replay-skipfwd', '${fwd}')`), fwd);
   const ja = JSON.parse(readFileSync(new URL('../lang/ja.json', import.meta.url), 'utf8'));
   assert.deepEqual([ja[back], ja[fwd]], [`${n}秒戻る（Ctrl+←）`, `${n}秒進む（Ctrl+→）`]);
+  const es = JSON.parse(readFileSync(new URL('../lang/es.json', import.meta.url), 'utf8'));
+  const segundos = `${n} segundo${n === 1 ? '' : 's'}`;
+  assert.deepEqual([es[back], es[fwd]], [`Atrás ${segundos} (Ctrl+flecha izquierda)`, `Adelante ${segundos} (Ctrl+flecha derecha)`]);
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
   assert.ok(readme.includes(`The -${n} s and +${n} s buttons jump ${seconds} back and forward, and so do Ctrl+Left and Ctrl+Right.`));
   assert.match(body('replayKeys'), /if \(skip\) skipBy\(dir \* REPLAY_SKIP_S\);/, 'the keys follow the constant');
@@ -3452,6 +3455,9 @@ test('drive round 94: the 3D view\'s help says what the ground beside the tracks
   // the Japanese says the same number, half width, a half-width space before m
   const ja = JSON.parse(readFileSync(new URL('../lang/ja.json', import.meta.url), 'utf8'));
   assert.ok(ja[sentence].includes(`${constant[1]} m`), ja[sentence]);
+  // and so does the Spanish, the number written as the code writes it
+  const es = JSON.parse(readFileSync(new URL('../lang/es.json', import.meta.url), 'utf8'));
+  assert.ok(es[sentence].includes(` ${constant[1]} m `), es[sentence]);
 });
 
 test('drive round 84c follow-up 1: the anti-roll bar\'s line is the 3D view\'s last line in both modes, the one app.css mutes', () => {
@@ -4264,6 +4270,9 @@ test('drive round 101: the tooltips\' texts, in the owner\'s formats, each one k
   const ja = JSON.parse(readFileSync(new URL('../lang/ja.json', import.meta.url), 'utf8'));
   for (const [k, v] of [['{0} / {1}', '{0} / {1}'], ['{0}° {1} / {2} km/h', '{0}° {1} / {2} km/h'], ['{0} {1}% / {2} {3}%', '{0} {1}% / {2} {3}%'],
     ['Left', '左'], ['Right', '右'], ['Front', 'フロント'], ['Rear', 'リア'], ['L', '左'], ['R', '右']]) assert.equal(ja[k], v, k);
+  const es = JSON.parse(readFileSync(new URL('../lang/es.json', import.meta.url), 'utf8'));
+  for (const [k, v] of [['{0} / {1}', '{0} / {1}'], ['{0}° {1} / {2} km/h', '{0}° {1} / {2} km/h'], ['{0} {1}% / {2} {3}%', '{0} {1}% / {2} {3}%'],
+    ['Left', 'Izquierda'], ['Right', 'Derecha'], ['Front', 'Frontal'], ['Rear', 'Trasero'], ['L', 'I'], ['R', 'D']]) assert.equal(es[k], v, k);
   assert.ok(!/average/i.test(sec.replace(/\/\/[^\n]*|\/\*[^]*?\*\//g, '')), 'no visible text says average');
 });
 
@@ -4778,13 +4787,16 @@ test('drive round 105 fix 8: the values at 11.5 px, and the open row\'s contents
   assert.equal(cssDecl('.glat', 'font').split(' ')[0], '11.5px');
   // Measured with fontTools from the Windows font files, no kerning: Consolas advance 1126/2048 em, 11.5 px
   const ch = 1126 / 2048 * 11.5;
-  const labels = { en: 25.08 + 35.35, ja: 19.39 + 30.89 }; // Segoe UI / Yu Gothic UI at 11.5 px: Lat g + Long g, 横G + 前後G
-  const rooms = { en: 6 + 5, ja: 7 + 5 }; // gRooms (round 104's test): in ch
+  // Segoe UI / Yu Gothic UI at 11.5 px: Lat g + Long g, G lat + G long, 横G + 前後G
+  const labels = { en: 25.08 + 35.35, es: 23.57 + 33.84, ja: 19.39 + 30.89 };
+  const rooms = { en: 6 + 5, es: 6 + 5, ja: 7 + 5 }; // gRooms (round 104's test): in ch
   const ggnow = cssDecl('.ggnow', 'padding'), pad = Number.parseFloat(ggnow.split(' ')[1]);
   const gap = cssDecl('.ggnow', 'gap'), inner = cssDecl('.ggnow>span', 'gap');
   assert.deepEqual([ggnow, gap, inner], ['2px 3px', '3px', '3px'], 'the row\'s spacing: 3 px padding, 3 px gaps');
   const spacing = 2 * pad + Number.parseFloat(gap) + 2 * Number.parseFloat(inner);
-  for (const lang of ['en', 'ja']) {
+  const es = JSON.parse(readFileSync(new URL('../lang/es.json', import.meta.url), 'utf8'));
+  assert.deepEqual([es['Lat g'], es['Long g']], ['G lat', 'G long'], 'the Spanish words measured here');
+  for (const lang of ['en', 'es', 'ja']) {
     const width = labels[lang] + rooms[lang] * ch + spacing;
     assert.ok(width <= 146, `${lang}: ${width.toFixed(2)} px`);
   }

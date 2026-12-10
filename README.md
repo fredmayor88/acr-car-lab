@@ -696,7 +696,11 @@ where they are written; the texts already in the generated HTML are translated o
 `translatePage()`. A text with no translation, or a file that does not load within 4 s, stays in
 English.
 
-The switcher is a row of small flags at the right end of the footer (`<site-footer>`). A click
+The site has English, Spanish (of Spain, `es`) and Japanese (`ja`). Any Spanish the browser asks
+for (`es`, `es-ES`, `es-MX`, `es-419`) gets Spanish on a first visit, as any Japanese gets Japanese.
+
+The switcher is a row of small flags at the right end of the footer (`<site-footer>`), in the
+order of `LANGS`: English, Español, 日本語. A click
 stores the choice and reloads the page, so nothing has to redraw itself. So that a visitor in
 another language never sees the English page first, every page carries a second inline script
 in its head, after the theme script (`LANG_HEAD` in `tools/car-lab/layout.py`; the hand-written
@@ -777,20 +781,23 @@ Rules for wrapping texts:
   `js/setups/` (`page.js` among them), and also fails on a literal that is one word with a capital
   and three letters or more (`Connect`): that tab has many one-word labels.
 - Stay English, never wrapped: names of cars, stages, tyre compounds, the game's setting names
-  (`Gear set` among them, see below) and the names of its default setups (they come from the
-  data, and players see them in English in the game), units (`km/h`, `rpm`, `Nm`, `hp`, `kg`,
+  and the names of its default setups where the page shows them from the car's data (the game
+  has them in Spanish, but the data gives them in English; a later version may show them in the
+  game's Spanish), units (`km/h`, `rpm`, `Nm`, `hp`, `kg`,
   `mm`, `°`), `ACR Car Lab`, `Assetto Corsa Rally`, `YouTube`, file names and formats. On the
   Setups tab that is everything the car's data gives as the game writes it: section and setting
   names, option labels, the surfaces where they are shown as the game's ids (`Tarmac`, `Gravel`,
   `Snow`, even though the Gearing tab's own surface labels are keys), and the words the page
   puts into the name of a setup it saves into the game (`Car Lab `, ` (edited)`).
-- `Gear set` is one of the game's labels, so it is English in every language: in the gear sets'
-  names (`Gear set 1`, from the data), and in the site's own label and sentences. Those are keys,
-  as every text of the site is, and every language's value writes `Gear set` as the label is. A
-  set's name inside an English sentence is lower case (`gear set 1`): that is the key
-  `gear set {0}`, which other languages write `Gear set {0}`, so a translation is never
-  lower-cased; a name the data spells any other way is shown as it is (`setInSentence` in
-  `js/charts/finalDrive.js`).
+- A sentence or label of the site's own that names one of the game's labels writes it as players
+  see it in the game in that language. `Gear set` is one: the gear sets' names (`Gear set 1`)
+  come from the data and stay as they are, and the site's own label and sentences are keys, as
+  every text of the site is. The game has Spanish, so Spanish writes its word, `Conjunto de
+  cambios`; the game has no Japanese, so Japanese writes `Gear set` as the label is (a test
+  checks both files). A set's name inside an English sentence is lower case (`gear set 1`): that
+  is the key `gear set {0}`, which Japanese writes `Gear set {0}` and Spanish `conjunto de cambios
+  {0}`, so a translation is never lower-cased; a name the data spells any other way is shown as
+  it is (`setInSentence` in `js/charts/finalDrive.js`).
 - Not wrapped: anything a program reads (drive files, share links, storage keys, tracking event
   names, CSS classes, `console` messages).
 - A name that must stay as it is, written in a page's HTML, carries `translate="no"` (on the
@@ -833,7 +840,7 @@ a language of `LANGS`.
 | `js/footer.js` | The footer's notes and links, and the car's changelog line built with the element maker it is handed. No DOM of its own. |
 | `js/sitefooter.js` | `<site-footer>`: the line that closes every page, from `footer.js`, and the language switcher at its right end. Every page holds only the tag. |
 | `js/i18n.js` | Languages: the list, the choice, the translation file's loading, `tr()` and `translatePage()`. Every entry module imports it first. See *Languages*. |
-| `lang/` | One translation file per language (`ja.json`), English text to translation, and a README for translators. |
+| `lang/` | One translation file per language (`es.json`, `ja.json`), English text to translation, and a README for translators. |
 | `tools/langKeys.mjs` | Lists every key the site uses and checks the language files against it; `--write` brings them in line. |
 | `js/theme.js` | Light and dark theme toggle, shared by every page. |
 | `js/news.js` | The one-time bar about the Setups tab, on every page that is not a Setups page. Gone for good once closed, followed or after any Setups page opens. It counts `news-setups-open` (the link) and `news-setups-close` (the close button). |

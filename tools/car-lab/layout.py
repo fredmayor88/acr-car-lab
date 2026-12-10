@@ -9,7 +9,7 @@ THEME_KEY = 'acr-car-lab-theme'
 # The site's language key, and the languages that have a file in lang/ (English is the source and
 # has none). js/i18n.js holds the same key and LANGS; test/i18n.test.js checks that they agree.
 LANG_KEY = 'acr-car-lab-lang'
-LANG_FILES = ('ja',)
+LANG_FILES = ('es', 'ja')
 
 # Runs before the stylesheet, on the line after the theme script: works out the language the way
 # js/i18n.js pickLang does (the address's ?lang=, the stored choice, each browser language by its

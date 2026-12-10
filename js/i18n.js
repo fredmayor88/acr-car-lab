@@ -21,16 +21,20 @@ const SVG_GB = '<clipPath id="flag-gb-red"><path d="M30,15h30v15zv15h-30zh-30v-1
   + '<path d="M0,0L60,30M60,0L0,30" stroke="#C8102E" stroke-width="4" clip-path="url(#flag-gb-red)"/>'
   + '<path d="M30,0v30M0,15h60" stroke="#fff" stroke-width="10"/>'
   + '<path d="M30,0v30M0,15h60" stroke="#C8102E" stroke-width="6"/>';
+// red, yellow, red, the yellow twice as tall as each red: 3.5, 7, 3.5 of 14. At this size the flag
+// has no coat of arms (the civil flag)
+const SVG_ES = '<rect width="20" height="14" fill="#AA151B"/><rect y="3.5" width="20" height="7" fill="#F1BF00"/>';
 // the disc's diameter is three fifths of the flag's height: 8.4 of 14
 const SVG_JP = '<rect width="20" height="14" fill="#fff"/><circle cx="10" cy="7" r="4.2" fill="#BC002D"/>';
 
 /**
- * The site's languages, English first. `name` is the language's own name, never translated.
- * `flag` is drawn by the switcher in a 20 x 14 px box: `viewBox` and the SVG `shapes` inside it
- * (the Union Jack is drawn 60 x 30 and stretched to the box).
+ * The site's languages, English first, in the switcher's order. `name` is the language's own name,
+ * never translated. `flag` is drawn by the switcher in a 20 x 14 px box: `viewBox` and the SVG
+ * `shapes` inside it (the Union Jack is drawn 60 x 30 and stretched to the box).
  */
 export const LANGS = Object.freeze([
   Object.freeze({ code: 'en', name: 'English', flag: Object.freeze({ viewBox: '0 0 60 30', shapes: SVG_GB }) }),
+  Object.freeze({ code: 'es', name: 'Español', flag: Object.freeze({ viewBox: '0 0 20 14', shapes: SVG_ES }) }),
   Object.freeze({ code: 'ja', name: '日本語', flag: Object.freeze({ viewBox: '0 0 20 14', shapes: SVG_JP }) }),
 ]);
 

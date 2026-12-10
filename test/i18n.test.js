@@ -13,8 +13,8 @@ const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'
 
 // --- the language list and the choice ------------------------------------------------------------
 
-test('LANGS: English first, then Japanese, each with its own name and a flag; frozen', () => {
-  assert.deepEqual(LANGS.map(l => [l.code, l.name]), [['en', 'English'], ['ja', '日本語']]);
+test('LANGS: English first, then Spanish, then Japanese, each with its own name and a flag; frozen', () => {
+  assert.deepEqual(LANGS.map(l => [l.code, l.name]), [['en', 'English'], ['es', 'Español'], ['ja', '日本語']]);
   assert.ok(Object.isFrozen(LANGS) && LANGS.every(l => Object.isFrozen(l) && Object.isFrozen(l.flag)));
   for (const l of LANGS) assert.match(l.flag.viewBox, /^0 0 \d+ \d+$/, l.code);
   assert.equal(STORAGE_KEY, 'acr-car-lab-lang');
@@ -34,6 +34,15 @@ test('pickLang: ja-JP is ja, an unknown language anywhere is skipped, nothing is
   assert.equal(pickLang({ browser: ['fr-FR', 'de'] }), 'en');
   assert.equal(pickLang({}), 'en');
   assert.equal(pickLang(), 'en');
+});
+
+test('pickLang: Spanish from the address, the stored choice or any Spanish of the browser (es, es-ES, es-419, es-MX)', () => {
+  assert.equal(pickLang({ query: 'es', stored: 'ja', browser: ['ja-JP'] }), 'es');
+  assert.equal(pickLang({ query: null, stored: 'es', browser: ['en-GB'] }), 'es');
+  for (const b of ['es', 'es-ES', 'es-419', 'es-MX', 'ES-es']) assert.equal(pickLang({ browser: [b] }), 'es', b);
+  assert.equal(pickLang({ browser: ['fr-FR', 'es-ES', 'ja-JP'] }), 'es', 'the first one the site has');
+  assert.equal(pickLang({ browser: ['ja-JP', 'es-ES'] }), 'ja');
+  assert.equal(pickLang({ query: 'en', stored: 'es', browser: ['es-ES'] }), 'en');
 });
 
 test('withoutLang takes only lang out of the query, every other parameter as it was', () => {
@@ -405,9 +414,27 @@ test('the language files hold every used key and nothing else, all translated, {
   }
 });
 
+test('the key check runs over every language file: a key missing from the second one fails it, and --write fills it', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'langkeys-'));
+  for (const d of ['js', 'data', 'lang']) mkdirSync(join(dir, d));
+  writeFileSync(join(dir, 'data', 'index.json'), '{"cars": []}');
+  writeFileSync(join(dir, 'js', 'a.js'), "import { tr } from './i18n.js';\ntr('Hello');\ntr('New');\n");
+  writeFileSync(join(dir, 'lang', 'es.json'), '{\n  "Hello": "Hola",\n  "New": "Nuevo"\n}\n');
+  writeFileSync(join(dir, 'lang', 'ja.json'), '{\n  "Hello": "こんにちは"\n}\n');
+  assert.deepEqual(langFiles(dir).map(f => f.split(/[\\/]/).pop()), ['es.json', 'ja.json']);
+  const lines = [];
+  assert.equal(main([], dir, l => lines.push(l)), 1);
+  assert.deepEqual(lines, ['lang/es.json: 2 keys, 0 missing, 0 unused, 0 empty, 0 written twice',
+    'lang/ja.json: 1 keys, 1 missing, 0 unused, 0 empty, 0 written twice', '  missing: New']);
+  lines.length = 0;
+  assert.equal(main(['--write'], dir, l => lines.push(l)), 0);
+  assert.equal(readFileSync(join(dir, 'lang', 'ja.json'), 'utf8'), '{\n  "Hello": "こんにちは",\n  "New": ""\n}\n');
+  assert.equal(readFileSync(join(dir, 'lang', 'es.json'), 'utf8'), '{\n  "Hello": "Hola",\n  "New": "Nuevo"\n}\n', 'the first file as it was');
+});
+
 test('the language file README tells a translator the rules', () => {
   const readme = read('lang/README.md');
-  for (const s of ['{0}', '<a>', '</a>', 'left', 'English']) assert.ok(readme.includes(s), s);
+  for (const s of ['{0}', '<a>', '</a>', 'left', 'English', '`es.json`', '`ja.json`']) assert.ok(readme.includes(s), s);
 });
 
 // --- switching -----------------------------------------------------------------------------------
@@ -619,6 +646,14 @@ test('canonical: ?lang=ja and the file loads: ./?lang=ja', async () => {
   assert.equal(await canonicalAfter({ search: '?lang=ja', marked: 'ja' }), './?lang=ja');
 });
 
+test('canonical: ?lang=es and the file loads: ./?lang=es, the page Spanish, its file asked for', async () => {
+  assert.equal(await canonicalAfter({ search: '?lang=es', marked: 'es' }), './?lang=es');
+  const { env, seen } = fakeLoad({ search: '?lang=es-ES', marked: 'es' });
+  assert.equal((await booted(env)).result, 'es');
+  assert.deepEqual([seen.root.lang, seen.stored[STORAGE_KEY]], ['es', 'es']);
+  assert.match(seen.fetched[0][0], /\/lang\/es\.json$/);
+});
+
 test('canonical: ?lang=JA-jp is read as ja: ./?lang=ja', async () => {
   assert.equal(await canonicalAfter({ search: '?x=1&lang=JA-jp', marked: 'ja' }), './?lang=ja');
 });
@@ -719,6 +754,15 @@ test('the head script: stored ja, ?lang=ja, browser ja-JP mark the page Japanese
   assert.deepEqual(runHead({ search: '?lang=en', stored: 'ja', browser: ['ja'] }), UNTOUCHED);
 });
 
+test('the head script knows es: stored es, ?lang=es, browser es-ES, es-419 or es-MX mark the page Spanish', () => {
+  const ES = { lang: 'es', data: 'es' };
+  assert.deepEqual(runHead({ stored: 'es', browser: ['ja-JP'] }), ES);
+  assert.deepEqual(runHead({ search: '?dev&lang=es', stored: 'ja' }), ES);
+  for (const b of ['es-ES', 'es-419', 'es-MX', 'es']) assert.deepEqual(runHead({ browser: [b] }), ES, b);
+  assert.deepEqual(runHead({ browser: ['fr-FR', 'es-ES', 'ja-JP'] }), ES);
+  assert.deepEqual(runHead({ search: '?lang=en', stored: 'es', browser: ['es-ES'] }), UNTOUCHED);
+});
+
 test('the head script: storage that throws, or none at all, breaks nothing', () => {
   assert.doesNotThrow(() => runHead({ storage: 'throws' }));
   assert.deepEqual(runHead({ storage: 'throws' }), UNTOUCHED);
@@ -727,9 +771,9 @@ test('the head script: storage that throws, or none at all, breaks nothing', () 
 });
 
 test('the head script picks what pickLang picks, for every mix of address, storage and browser', () => {
-  for (const query of [null, 'ja', 'en', 'fr']) {
-    for (const stored of [null, 'ja', 'en', 'de']) {
-      for (const browser of [[], ['ja-JP'], ['fr-FR', 'ja'], ['en-US', 'ja-JP'], ['de']]) {
+  for (const query of [null, 'ja', 'es', 'en', 'fr']) {
+    for (const stored of [null, 'ja', 'es', 'en', 'de']) {
+      for (const browser of [[], ['ja-JP'], ['fr-FR', 'ja'], ['en-US', 'ja-JP'], ['de'], ['es-419'], ['fr-FR', 'es-ES', 'ja']]) {
         const want = pickLang({ query, stored, browser });
         const got = runHead({ search: query === null ? '' : `?lang=${query}`, stored, browser });
         assert.deepEqual(got, want === 'en' ? UNTOUCHED : { lang: want, data: want },
@@ -758,29 +802,40 @@ test('the switcher: one named button per language, the one in force pressed', ()
   assert.equal(group.className, 'langs');
   assert.deepEqual([group.attrs.role, group.attrs['aria-label']], ['group', 'Language']);
   assert.deepEqual(group.children.map(b => [b.tag, b.type, b.attrs['aria-label'], b.attrs.title, b.attrs['aria-pressed']]),
-    [['button', 'button', 'English', 'English', 'true'], ['button', 'button', '日本語', '日本語', 'false']]);
+    [['button', 'button', 'English', 'English', 'true'], ['button', 'button', 'Español', 'Español', 'false'],
+      ['button', 'button', '日本語', '日本語', 'false']]);
+  const es = buildLangSwitcher(fakeDoc(), 'es', () => {});
+  assert.deepEqual(es.children.map(b => b.attrs['aria-pressed']), ['false', 'true', 'false']);
   const ja = buildLangSwitcher(fakeDoc(), 'ja', () => {});
-  assert.deepEqual(ja.children.map(b => b.attrs['aria-pressed']), ['false', 'true']);
+  assert.deepEqual(ja.children.map(b => b.attrs['aria-pressed']), ['false', 'false', 'true']);
 });
 
 test('the switcher: each button carries lang, so its name is read in its own language', () => {
-  for (const inForce of ['en', 'ja']) {
-    assert.deepEqual(buildLangSwitcher(fakeDoc(), inForce, () => {}).children.map(b => b.attrs.lang), ['en', 'ja']);
+  for (const inForce of ['en', 'es', 'ja']) {
+    assert.deepEqual(buildLangSwitcher(fakeDoc(), inForce, () => {}).children.map(b => b.attrs.lang), ['en', 'es', 'ja']);
   }
 });
 
 test('the switcher: a click on another language calls the reload path, on the one in force nothing', () => {
   const chosen = [];
-  const [en, ja] = buildLangSwitcher(fakeDoc(), 'en', code => chosen.push(code)).children;
+  const [en, es, ja] = buildLangSwitcher(fakeDoc(), 'en', code => chosen.push(code)).children;
   en.handlers.click();
   assert.deepEqual(chosen, []);
+  es.handlers.click();
   ja.handlers.click();
-  assert.deepEqual(chosen, ['ja']);
+  assert.deepEqual(chosen, ['es', 'ja']);
+  const fromEs = [];
+  buildLangSwitcher(fakeDoc(), 'es', code => fromEs.push(code)).children.forEach(b => b.handlers.click());
+  assert.deepEqual(fromEs, ['en', 'ja']);
 });
 
-test('the switcher draws each flag at 20 x 14: the Union Jack and Japan\'s red disc', () => {
-  const [en, ja] = buildLangSwitcher(fakeDoc(), 'en', () => {}).children;
-  for (const b of [en, ja]) {
+test('the switcher draws each flag at 20 x 14: the Union Jack, Spain\'s red and yellow and Japan\'s red disc', () => {
+  const [en, es, ja] = buildLangSwitcher(fakeDoc(), 'en', () => {}).children;
+  // red, yellow twice as tall, red: the yellow from 3.5 to 10.5 of 14
+  assert.match(es.innerHTML, /viewBox="0 0 20 14"/);
+  assert.match(es.innerHTML, /<rect width="20" height="14" fill="#AA151B"\/><rect y="3\.5" width="20" height="7" fill="#F1BF00"\/>/);
+  assert.equal(3.5 + 7 + 3.5, 14);
+  for (const b of [en, es, ja]) {
     assert.match(b.innerHTML, /^<svg class="flag" viewBox="[^"]+" width="20" height="14" preserveAspectRatio="none" aria-hidden="true" focusable="false">.*<\/svg>$/);
   }
   // blue field, white and red diagonals (the red counterchanged), white and red cross
@@ -1088,6 +1143,16 @@ test('lang/ja.json writes Gear set as the game does, in every value that names i
   assert.deepEqual(Object.keys(ja).filter(k => ja[k].includes('ギアセット')), []);
   assert.equal(ja['Gear set'], 'Gear set');
   assert.equal(ja['gear set {0}'], 'Gear set {0}');
+});
+
+test('lang/es.json names Gear set as the game\'s Spanish does, Conjunto de cambios, in every value that names it', () => {
+  const es = JSON.parse(read('lang/es.json'));
+  const naming = Object.keys(es).filter(k => /gear set/i.test(k));
+  assert.ok(naming.length >= 8, naming.join(' | '));
+  for (const key of naming) assert.match(es[key], /[Cc]onjuntos? de cambios/, key);
+  assert.deepEqual(Object.keys(es).filter(k => /Gear set|juego de marchas/.test(es[k])), []);
+  assert.equal(es['Gear set'], 'Conjunto de cambios');
+  assert.equal(es['gear set {0}'], 'conjunto de cambios {0}');
 });
 
 test('the changelog line and the names of the surfaces are read in the language in force', withGearing(async () => {

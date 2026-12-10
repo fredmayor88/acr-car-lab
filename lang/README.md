@@ -1,6 +1,7 @@
 # Translations
 
-Each file here holds the site's texts in one language: `ja.json` is Japanese.
+Each file here holds the site's texts in one language: `es.json` is Spanish (of Spain), `ja.json`
+is Japanese.
 
 Every line is one pair: the English text on the left, the translation on the right.
 
@@ -15,9 +16,16 @@ Every line is one pair: the English text on the left, the translation on the rig
   change.
 - **`<a>` and `</a>` mark the words that become a link.** Keep both, around the words of your
   translation that mean the same thing.
-- **These stay in English:** the names of cars, stages and tyre compounds; the names of the game's
-  settings and of its default setups (players see them in English in the game), and `Gear set`
-  is one of them: write `Gear set` and `Gear set 1` in your sentences, as the game does; units
+- **The game's own words.** Where a sentence names one of the game's labels (a setting of the setup
+  screen, a section, a tyre compound, a surface, a default setup), write it as players see it in
+  the game in your language. The game has Spanish: Spanish writes the game's Spanish exactly
+  (`Gear set` is `Conjunto de cambios`, `Camber` is `Ángulo de caída`, `Tarmac` is `Asfalto`),
+  and uses the game's words for the rest too (setup is `configuración`, stage `etapa`, replay
+  `repetición`). The game has no Japanese, so players see these labels in English: Japanese
+  writes `Gear set` and `Gear set 1` in its sentences, as the game does.
+- **These stay in English:** the names of cars, stages and tyre compounds, and of the game's
+  settings and default setups where the page shows them from its data (a later version shows them
+  in the game's Spanish); units
   such as `km/h`, `rpm`, `Nm`, `hp`, `kg`, `mm` and `°`; `ACR Car Lab`, `Assetto Corsa Rally`
   and `YouTube`; file names and file formats.
 - Keep the quotation marks, and the comma at the end of every line but the last one. A `"`
@@ -38,41 +46,44 @@ The examples are from the Gearing page (`…/gears/`).
 `{0}`, `{1}`, `{2}` is a word that is translated on its own line (`inline-4`, `turbo`,
 `mid-mounted` and the others).
 
-| Line | Where | English | Japanese |
-| --- | --- | --- | --- |
-| `{0} {1}` | size and type, then turbo | 2.0 L inline-4 turbo | 2.0 L 直列4気筒ターボ |
-| `{0} {1}, {2}` | the same, then the place of the engine | 2.0 L inline-4 turbo, front-mounted | 2.0 L 直列4気筒ターボ、フロントエンジン |
-| `{0}, {1}, {2}` | size and type, the supercharger, the place | 1.8 L inline-4, supercharger and turbo, mid-mounted | 1.8 L 直列4気筒、スーパーチャージャー＋ターボ、ミッドシップ |
-| `{0}, {1}` | two parts of the engine line | 2.4 L V6, mid-mounted | 2.4 L V型6気筒、ミッドシップ |
+| Line | Where | English | Spanish | Japanese |
+| --- | --- | --- | --- | --- |
+| `{0} {1}` | size and type, then turbo | 2.0 L inline-4 turbo | 2.0 L 4 en línea turbo | 2.0 L 直列4気筒ターボ |
+| `{0} {1}, {2}` | the same, then the place of the engine | 2.0 L inline-4 turbo, front-mounted | 2.0 L 4 en línea turbo, delantero | 2.0 L 直列4気筒ターボ、フロントエンジン |
+| `{0}, {1}, {2}` | size and type, the supercharger, the place | 1.8 L inline-4, supercharger and turbo, mid-mounted | 1.8 L 4 en línea, compresor volumétrico y turbo, central | 1.8 L 直列4気筒、スーパーチャージャー＋ターボ、ミッドシップ |
+| `{0}, {1}` | two parts of the engine line | 2.4 L V6, mid-mounted | 2.4 L V6, central | 2.4 L V型6気筒、ミッドシップ |
 
 **The list in the Final drive caption.** On the five cars whose final drive is made of several
 settings, the first sentence of the Final drive chart's caption names those settings in a list.
 `{0} and {1}` joins the last two items of the list, and `{0}, {1}` joins the ones before them.
 
-| Line | Where | English | Japanese |
-| --- | --- | --- | --- |
-| `{0} and {1}` | the last two items of that list | front diff and rear diff | フロントデフとリアデフ |
-| `{0}, {1}` | the items before them, in a list of three or more | front diff, rear diff and centre diff | フロントデフ、リアデフとセンターデフ |
-| `front diff`, `rear diff`, `centre diff`, `centre to front`, `centre to rear` | the settings' names inside that sentence (English writes them in small letters there; `Front diff` and the others with a capital are the labels of the controls) | Rows are front diff and rear diff on the same ratio. | 各行はフロントデフとリアデフを同じギア比にした組み合わせです。 |
+| Line | Where | English | Spanish | Japanese |
+| --- | --- | --- | --- | --- |
+| `{0} and {1}` | the last two items of that list | front diff and rear diff | el diferencial delantero y el diferencial trasero | フロントデフとリアデフ |
+| `{0}, {1}` | the items before them, in a list of three or more | front diff, rear diff and centre diff | el diferencial delantero, el diferencial trasero y el diferencial central | フロントデフ、リアデフとセンターデフ |
+| `front diff`, `rear diff`, `centre diff`, `centre to front`, `centre to rear` | the settings' names inside that sentence (English writes them in small letters there; `Front diff` and the others with a capital are the labels of the controls). Spanish writes them with their article (`el diferencial delantero`), so the sentence around them has none | Rows are front diff and rear diff on the same ratio. | Cada fila pone el diferencial delantero y el diferencial trasero en la misma relación. | 各行はフロントデフとリアデフを同じギア比にした組み合わせです。 |
 
 **`{0}, {1}` is used in both places**, the engine line and this list (no car has a list of three
-today, but one may). Your translation of it must read well in both: in Japanese `{0}、{1}` does
-(2.4 L V型6気筒、ミッドシップ; フロントデフ、リアデフとセンターデフ).
+today, but one may). Your translation of it must read well in both: in Spanish `{0}, {1}` does
+(2.4 L V6, central; el diferencial delantero, el diferencial trasero y el diferencial central),
+and in Japanese `{0}、{1}` does (2.4 L V型6気筒、ミッドシップ; フロントデフ、リアデフとセンターデフ).
 
 **The tooltips of the Setups page's charts.** The mouse over a chart shows the value under it in a
 small box. Each `{n}` is a value the page has already written in your language.
 
-| Line | Where | English | Japanese |
-| --- | --- | --- | --- |
-| `{0} / {1}` | the G chart: the sideways g (as in the Lat g box), then the forward g (as in the Long g box) | 0.56 R / +0.44 | 右 0.56 / +0.44 |
-| `{0} {1}% / {2} {3}%` | the car in the panel of values: the larger share front to rear, then the larger share left to right | Rear 62% / Left 55% | リア 62% / 左 55% |
+| Line | Where | English | Spanish | Japanese |
+| --- | --- | --- | --- | --- |
+| `{0} / {1}` | the G chart: the sideways g (as in the Lat g box), then the forward g (as in the Long g box) | 0.56 R / +0.44 | 0.56 D / +0.44 | 右 0.56 / +0.44 |
+| `{0} {1}% / {2} {3}%` | the car in the panel of values: the larger share front to rear, then the larger share left to right | Rear 62% / Left 55% | Trasero 62% / Izquierda 55% | リア 62% / 左 55% |
 
 **Counts written as words.** `one`, `two` … `ten` are the number of cars in the note under
 "Rolling radius factor": "This factor was fitted … on two cars (A, B)". English writes a small
-number as a word; Japanese writes the digit, so `two` is `2`: "2車種（A, B）".
+number as a word, and so does Spanish: `one` is `un` because it stands before `coche` ("en dos
+coches (A, B)"). Japanese writes the digit, so `two` is `2`: "2車種（A, B）".
 
 **A gear set's name and its number of gears.** `{0}  ({1}-speed)` (two spaces) is the name of a
 gear set in the "Gear set" menu and in the short line of settings at the top of a phone screen:
-"Gear set 1  (5-speed)", in Japanese "Gear set 1（5段）". `{0}   ({1}-speed)` (three spaces) is the
+"Gear set 1  (5-speed)", in Spanish "Gear set 1  (5 marchas)" (the name comes from the car's data,
+so it stays English this round), in Japanese "Gear set 1（5段）". `{0}   ({1}-speed)` (three spaces) is the
 same thing as the name of a lane in the chart "Where each gear tops out". They are two lines only
 because the spaces differ in English; translate both the same way.

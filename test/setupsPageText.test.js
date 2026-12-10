@@ -2378,6 +2378,19 @@ test('drive round 104: each value has a room as wide as its longest text, the sa
     assert.deepEqual([ja['Lat g'], ja['Long g']], ['横G', '前後G']);
     assert.equal(ser(byId(tree, 'ggtab')), `<button.charttab><span.sign>▸</span> ${ja['G chart']}<span.ggnums><span.glat></span><span.gdot>·</span><span.glong></span></span></button>`);
   });
+  // in Spanish: one narrow letter after the figure, so the rooms are the English ones
+  const es = JSON.parse(readFileSync(new URL('../lang/es.json', import.meta.url), 'utf8'));
+  await withTable(es, () => {
+    const tree = gLayout();
+    assert.deepEqual(roomsOf(tree), { 'gg-lat': 'min-width:6ch', 'ggtab-lat': 'min-width:6ch', 'gg-long': 'min-width:5ch', 'ggtab-long': 'min-width:5ch' },
+      '0.00 D is 6');
+    all = everyG();
+    assert.ok(all.lat.includes('0.76 D') && all.lat.includes('0.76 I'));
+    fits(all.lat, 6);
+    fits(all.long, 5);
+    const row = byId(tree, 'replayggbox').kids[2];
+    assert.deepEqual(row.kids.map(p => text(p.kids[0])), ['G lat', 'G long']);
+  });
 });
 
 /** Round 104: drawMoment run on stand-ins, the gear box's and the G chart's value elements counting what is written to
@@ -2446,6 +2459,10 @@ test('drive round 106: the details table is tighter: 1.5ch of gap, the names as 
   await check([9, 9.5, 12.5, 19.5, 15.5, 12.5], 78.5);
   const ja = { ...TABLE_WORDS, 'Tyre: load, squash': '荷重、つぶれ量', 'Spin / lock': 'スリップ', Stiffness: '剛性', 'spin {0}%': 'スピン {0}%', 'lock {0}%': 'ロック {0}%' };
   await withTable(ja, async () => { await check([8, 11.5, 12.5, 18.5, 18.5, 12.5], 81.5); });
+  // round 91: the Spanish of the language file, as wide as the English (Tras. izq., Muelle, Rigidez, Carga, deflexión,
+  // Topes with comp. 00.00 kN, Deslizamiento with patinaje 999%)
+  const es = JSON.parse(readFileSync(new URL('../lang/es.json', import.meta.url), 'utf8'));
+  await withTable(es, async () => { await check([8, 9.5, 12.5, 18.5, 15.5, 14.5], 78.5); });
 });
 
 // ------------------------------------------------------------------ round 107: the pedal bars in the graphical panel
@@ -3063,3 +3080,25 @@ test('drive round 102: every car draws right in Japanese: the details\' texts in
     assert.equal(text(shown[0].heads[1]), 'スプリング', slug);
   }
 }));
+
+test('round 91: every car draws right in Spanish (the language file): the details\' texts inside their columns at both ends of the travel', () =>
+  withTable(JSON.parse(readFileSync(new URL('../lang/es.json', import.meta.url), 'utf8')), async () => {
+    for (const slug of ['lancia-fulvia-coupe-hf-1970', 'mini-cooper-s-1964', 'peugeot-306-ii-maxi-1997', 'skoda-fabia-rs-rally2-2022']) {
+      const given = carS(slug), page = await panelPage(given);
+      const S = computedS(page, given).withDrive();
+      page.set({ S });
+      page.details(true);
+      const shown = [];
+      for (const kN of [false, true]) {
+        page.now.kN = kN;
+        for (const { snap, arb } of await endMoments(slug, page, S)) {
+          page.draw(snap, arb);
+          const table = page.parts().details.kids[0];
+          shown.push({ widths: find(table, k => k.tag === 'col').map(c => c.attrs.style),
+            heads: find(table, k => k.tag === 'thead')[0].kids[0].kids, rows: find(table, k => k.tag === 'tbody')[0].kids });
+        }
+      }
+      await detailsFit(shown);
+      assert.equal(text(shown[0].heads[1]), 'Muelle', slug);
+    }
+  }));

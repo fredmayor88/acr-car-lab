@@ -3,492 +3,861 @@
   <url>
     <loc>https://acr-car-lab.fredmayor.me/</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/?lang=es"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/?lang=ja"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/"/>
+  </url>
+  <url>
+    <loc>https://acr-car-lab.fredmayor.me/?lang=es</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/?lang=ja</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/alfa-romeo-gta-1300-junior-1972/gears/</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/alfa-romeo-gta-1300-junior-1972/gears/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/alfa-romeo-gta-1300-junior-1972/gears/?lang=es"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/alfa-romeo-gta-1300-junior-1972/gears/?lang=ja"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/alfa-romeo-gta-1300-junior-1972/gears/"/>
+  </url>
+  <url>
+    <loc>https://acr-car-lab.fredmayor.me/alfa-romeo-gta-1300-junior-1972/gears/?lang=es</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/alfa-romeo-gta-1300-junior-1972/gears/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/alfa-romeo-gta-1300-junior-1972/gears/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/alfa-romeo-gta-1300-junior-1972/gears/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/alfa-romeo-gta-1300-junior-1972/gears/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/alfa-romeo-gta-1300-junior-1972/gears/?lang=ja</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/alfa-romeo-gta-1300-junior-1972/gears/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/alfa-romeo-gta-1300-junior-1972/gears/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/alfa-romeo-gta-1300-junior-1972/gears/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/alfa-romeo-gta-1300-junior-1972/gears/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/alfa-romeo-gta-1300-junior-1972/setups/</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/alfa-romeo-gta-1300-junior-1972/setups/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/alfa-romeo-gta-1300-junior-1972/setups/?lang=es"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/alfa-romeo-gta-1300-junior-1972/setups/?lang=ja"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/alfa-romeo-gta-1300-junior-1972/setups/"/>
+  </url>
+  <url>
+    <loc>https://acr-car-lab.fredmayor.me/alfa-romeo-gta-1300-junior-1972/setups/?lang=es</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/alfa-romeo-gta-1300-junior-1972/setups/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/alfa-romeo-gta-1300-junior-1972/setups/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/alfa-romeo-gta-1300-junior-1972/setups/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/alfa-romeo-gta-1300-junior-1972/setups/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/alfa-romeo-gta-1300-junior-1972/setups/?lang=ja</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/alfa-romeo-gta-1300-junior-1972/setups/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/alfa-romeo-gta-1300-junior-1972/setups/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/alfa-romeo-gta-1300-junior-1972/setups/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/alfa-romeo-gta-1300-junior-1972/setups/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/alpine-a110-1-8-1973/gears/</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/alpine-a110-1-8-1973/gears/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/alpine-a110-1-8-1973/gears/?lang=es"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/alpine-a110-1-8-1973/gears/?lang=ja"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/alpine-a110-1-8-1973/gears/"/>
+  </url>
+  <url>
+    <loc>https://acr-car-lab.fredmayor.me/alpine-a110-1-8-1973/gears/?lang=es</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/alpine-a110-1-8-1973/gears/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/alpine-a110-1-8-1973/gears/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/alpine-a110-1-8-1973/gears/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/alpine-a110-1-8-1973/gears/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/alpine-a110-1-8-1973/gears/?lang=ja</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/alpine-a110-1-8-1973/gears/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/alpine-a110-1-8-1973/gears/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/alpine-a110-1-8-1973/gears/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/alpine-a110-1-8-1973/gears/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/alpine-a110-1-8-1973/setups/</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/alpine-a110-1-8-1973/setups/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/alpine-a110-1-8-1973/setups/?lang=es"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/alpine-a110-1-8-1973/setups/?lang=ja"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/alpine-a110-1-8-1973/setups/"/>
+  </url>
+  <url>
+    <loc>https://acr-car-lab.fredmayor.me/alpine-a110-1-8-1973/setups/?lang=es</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/alpine-a110-1-8-1973/setups/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/alpine-a110-1-8-1973/setups/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/alpine-a110-1-8-1973/setups/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/alpine-a110-1-8-1973/setups/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/alpine-a110-1-8-1973/setups/?lang=ja</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/alpine-a110-1-8-1973/setups/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/alpine-a110-1-8-1973/setups/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/alpine-a110-1-8-1973/setups/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/alpine-a110-1-8-1973/setups/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/audi-quattro-gr4-1981/gears/</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/audi-quattro-gr4-1981/gears/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/audi-quattro-gr4-1981/gears/?lang=es"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/audi-quattro-gr4-1981/gears/?lang=ja"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/audi-quattro-gr4-1981/gears/"/>
+  </url>
+  <url>
+    <loc>https://acr-car-lab.fredmayor.me/audi-quattro-gr4-1981/gears/?lang=es</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/audi-quattro-gr4-1981/gears/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/audi-quattro-gr4-1981/gears/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/audi-quattro-gr4-1981/gears/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/audi-quattro-gr4-1981/gears/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/audi-quattro-gr4-1981/gears/?lang=ja</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/audi-quattro-gr4-1981/gears/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/audi-quattro-gr4-1981/gears/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/audi-quattro-gr4-1981/gears/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/audi-quattro-gr4-1981/gears/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/audi-quattro-gr4-1981/setups/</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/audi-quattro-gr4-1981/setups/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/audi-quattro-gr4-1981/setups/?lang=es"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/audi-quattro-gr4-1981/setups/?lang=ja"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/audi-quattro-gr4-1981/setups/"/>
+  </url>
+  <url>
+    <loc>https://acr-car-lab.fredmayor.me/audi-quattro-gr4-1981/setups/?lang=es</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/audi-quattro-gr4-1981/setups/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/audi-quattro-gr4-1981/setups/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/audi-quattro-gr4-1981/setups/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/audi-quattro-gr4-1981/setups/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/audi-quattro-gr4-1981/setups/?lang=ja</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/audi-quattro-gr4-1981/setups/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/audi-quattro-gr4-1981/setups/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/audi-quattro-gr4-1981/setups/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/audi-quattro-gr4-1981/setups/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/citroen-xsara-wrc-2003/gears/</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/citroen-xsara-wrc-2003/gears/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/citroen-xsara-wrc-2003/gears/?lang=es"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/citroen-xsara-wrc-2003/gears/?lang=ja"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/citroen-xsara-wrc-2003/gears/"/>
+  </url>
+  <url>
+    <loc>https://acr-car-lab.fredmayor.me/citroen-xsara-wrc-2003/gears/?lang=es</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/citroen-xsara-wrc-2003/gears/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/citroen-xsara-wrc-2003/gears/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/citroen-xsara-wrc-2003/gears/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/citroen-xsara-wrc-2003/gears/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/citroen-xsara-wrc-2003/gears/?lang=ja</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/citroen-xsara-wrc-2003/gears/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/citroen-xsara-wrc-2003/gears/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/citroen-xsara-wrc-2003/gears/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/citroen-xsara-wrc-2003/gears/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/citroen-xsara-wrc-2003/setups/</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/citroen-xsara-wrc-2003/setups/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/citroen-xsara-wrc-2003/setups/?lang=es"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/citroen-xsara-wrc-2003/setups/?lang=ja"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/citroen-xsara-wrc-2003/setups/"/>
+  </url>
+  <url>
+    <loc>https://acr-car-lab.fredmayor.me/citroen-xsara-wrc-2003/setups/?lang=es</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/citroen-xsara-wrc-2003/setups/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/citroen-xsara-wrc-2003/setups/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/citroen-xsara-wrc-2003/setups/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/citroen-xsara-wrc-2003/setups/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/citroen-xsara-wrc-2003/setups/?lang=ja</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/citroen-xsara-wrc-2003/setups/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/citroen-xsara-wrc-2003/setups/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/citroen-xsara-wrc-2003/setups/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/citroen-xsara-wrc-2003/setups/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/fiat-124-abarth-rally-16v-1974/gears/</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/fiat-124-abarth-rally-16v-1974/gears/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/fiat-124-abarth-rally-16v-1974/gears/?lang=es"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/fiat-124-abarth-rally-16v-1974/gears/?lang=ja"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/fiat-124-abarth-rally-16v-1974/gears/"/>
+  </url>
+  <url>
+    <loc>https://acr-car-lab.fredmayor.me/fiat-124-abarth-rally-16v-1974/gears/?lang=es</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/fiat-124-abarth-rally-16v-1974/gears/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/fiat-124-abarth-rally-16v-1974/gears/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/fiat-124-abarth-rally-16v-1974/gears/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/fiat-124-abarth-rally-16v-1974/gears/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/fiat-124-abarth-rally-16v-1974/gears/?lang=ja</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/fiat-124-abarth-rally-16v-1974/gears/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/fiat-124-abarth-rally-16v-1974/gears/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/fiat-124-abarth-rally-16v-1974/gears/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/fiat-124-abarth-rally-16v-1974/gears/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/fiat-124-abarth-rally-16v-1974/setups/</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/fiat-124-abarth-rally-16v-1974/setups/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/fiat-124-abarth-rally-16v-1974/setups/?lang=es"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/fiat-124-abarth-rally-16v-1974/setups/?lang=ja"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/fiat-124-abarth-rally-16v-1974/setups/"/>
+  </url>
+  <url>
+    <loc>https://acr-car-lab.fredmayor.me/fiat-124-abarth-rally-16v-1974/setups/?lang=es</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/fiat-124-abarth-rally-16v-1974/setups/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/fiat-124-abarth-rally-16v-1974/setups/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/fiat-124-abarth-rally-16v-1974/setups/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/fiat-124-abarth-rally-16v-1974/setups/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/fiat-124-abarth-rally-16v-1974/setups/?lang=ja</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/fiat-124-abarth-rally-16v-1974/setups/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/fiat-124-abarth-rally-16v-1974/setups/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/fiat-124-abarth-rally-16v-1974/setups/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/fiat-124-abarth-rally-16v-1974/setups/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/fiat-131-abarth-1976/gears/</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/fiat-131-abarth-1976/gears/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/fiat-131-abarth-1976/gears/?lang=es"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/fiat-131-abarth-1976/gears/?lang=ja"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/fiat-131-abarth-1976/gears/"/>
+  </url>
+  <url>
+    <loc>https://acr-car-lab.fredmayor.me/fiat-131-abarth-1976/gears/?lang=es</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/fiat-131-abarth-1976/gears/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/fiat-131-abarth-1976/gears/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/fiat-131-abarth-1976/gears/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/fiat-131-abarth-1976/gears/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/fiat-131-abarth-1976/gears/?lang=ja</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/fiat-131-abarth-1976/gears/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/fiat-131-abarth-1976/gears/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/fiat-131-abarth-1976/gears/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/fiat-131-abarth-1976/gears/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/fiat-131-abarth-1976/setups/</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/fiat-131-abarth-1976/setups/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/fiat-131-abarth-1976/setups/?lang=es"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/fiat-131-abarth-1976/setups/?lang=ja"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/fiat-131-abarth-1976/setups/"/>
+  </url>
+  <url>
+    <loc>https://acr-car-lab.fredmayor.me/fiat-131-abarth-1976/setups/?lang=es</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/fiat-131-abarth-1976/setups/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/fiat-131-abarth-1976/setups/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/fiat-131-abarth-1976/setups/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/fiat-131-abarth-1976/setups/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/fiat-131-abarth-1976/setups/?lang=ja</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/fiat-131-abarth-1976/setups/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/fiat-131-abarth-1976/setups/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/fiat-131-abarth-1976/setups/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/fiat-131-abarth-1976/setups/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/hyundai-i20-rally2-2021/gears/</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/hyundai-i20-rally2-2021/gears/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/hyundai-i20-rally2-2021/gears/?lang=es"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/hyundai-i20-rally2-2021/gears/?lang=ja"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/hyundai-i20-rally2-2021/gears/"/>
+  </url>
+  <url>
+    <loc>https://acr-car-lab.fredmayor.me/hyundai-i20-rally2-2021/gears/?lang=es</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/hyundai-i20-rally2-2021/gears/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/hyundai-i20-rally2-2021/gears/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/hyundai-i20-rally2-2021/gears/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/hyundai-i20-rally2-2021/gears/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/hyundai-i20-rally2-2021/gears/?lang=ja</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/hyundai-i20-rally2-2021/gears/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/hyundai-i20-rally2-2021/gears/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/hyundai-i20-rally2-2021/gears/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/hyundai-i20-rally2-2021/gears/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/hyundai-i20-rally2-2021/setups/</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/hyundai-i20-rally2-2021/setups/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/hyundai-i20-rally2-2021/setups/?lang=es"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/hyundai-i20-rally2-2021/setups/?lang=ja"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/hyundai-i20-rally2-2021/setups/"/>
+  </url>
+  <url>
+    <loc>https://acr-car-lab.fredmayor.me/hyundai-i20-rally2-2021/setups/?lang=es</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/hyundai-i20-rally2-2021/setups/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/hyundai-i20-rally2-2021/setups/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/hyundai-i20-rally2-2021/setups/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/hyundai-i20-rally2-2021/setups/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/hyundai-i20-rally2-2021/setups/?lang=ja</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/hyundai-i20-rally2-2021/setups/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/hyundai-i20-rally2-2021/setups/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/hyundai-i20-rally2-2021/setups/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/hyundai-i20-rally2-2021/setups/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/lancia-037-evoluzione-2-1984/gears/</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/lancia-037-evoluzione-2-1984/gears/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/lancia-037-evoluzione-2-1984/gears/?lang=es"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/lancia-037-evoluzione-2-1984/gears/?lang=ja"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/lancia-037-evoluzione-2-1984/gears/"/>
+  </url>
+  <url>
+    <loc>https://acr-car-lab.fredmayor.me/lancia-037-evoluzione-2-1984/gears/?lang=es</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/lancia-037-evoluzione-2-1984/gears/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/lancia-037-evoluzione-2-1984/gears/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/lancia-037-evoluzione-2-1984/gears/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/lancia-037-evoluzione-2-1984/gears/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/lancia-037-evoluzione-2-1984/gears/?lang=ja</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/lancia-037-evoluzione-2-1984/gears/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/lancia-037-evoluzione-2-1984/gears/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/lancia-037-evoluzione-2-1984/gears/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/lancia-037-evoluzione-2-1984/gears/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/lancia-037-evoluzione-2-1984/setups/</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/lancia-037-evoluzione-2-1984/setups/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/lancia-037-evoluzione-2-1984/setups/?lang=es"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/lancia-037-evoluzione-2-1984/setups/?lang=ja"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/lancia-037-evoluzione-2-1984/setups/"/>
+  </url>
+  <url>
+    <loc>https://acr-car-lab.fredmayor.me/lancia-037-evoluzione-2-1984/setups/?lang=es</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/lancia-037-evoluzione-2-1984/setups/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/lancia-037-evoluzione-2-1984/setups/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/lancia-037-evoluzione-2-1984/setups/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/lancia-037-evoluzione-2-1984/setups/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/lancia-037-evoluzione-2-1984/setups/?lang=ja</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/lancia-037-evoluzione-2-1984/setups/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/lancia-037-evoluzione-2-1984/setups/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/lancia-037-evoluzione-2-1984/setups/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/lancia-037-evoluzione-2-1984/setups/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/lancia-delta-integrale-evoluzione-1992/gears/</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/lancia-delta-integrale-evoluzione-1992/gears/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/lancia-delta-integrale-evoluzione-1992/gears/?lang=es"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/lancia-delta-integrale-evoluzione-1992/gears/?lang=ja"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/lancia-delta-integrale-evoluzione-1992/gears/"/>
+  </url>
+  <url>
+    <loc>https://acr-car-lab.fredmayor.me/lancia-delta-integrale-evoluzione-1992/gears/?lang=es</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/lancia-delta-integrale-evoluzione-1992/gears/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/lancia-delta-integrale-evoluzione-1992/gears/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/lancia-delta-integrale-evoluzione-1992/gears/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/lancia-delta-integrale-evoluzione-1992/gears/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/lancia-delta-integrale-evoluzione-1992/gears/?lang=ja</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/lancia-delta-integrale-evoluzione-1992/gears/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/lancia-delta-integrale-evoluzione-1992/gears/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/lancia-delta-integrale-evoluzione-1992/gears/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/lancia-delta-integrale-evoluzione-1992/gears/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/lancia-delta-integrale-evoluzione-1992/setups/</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/lancia-delta-integrale-evoluzione-1992/setups/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/lancia-delta-integrale-evoluzione-1992/setups/?lang=es"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/lancia-delta-integrale-evoluzione-1992/setups/?lang=ja"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/lancia-delta-integrale-evoluzione-1992/setups/"/>
+  </url>
+  <url>
+    <loc>https://acr-car-lab.fredmayor.me/lancia-delta-integrale-evoluzione-1992/setups/?lang=es</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/lancia-delta-integrale-evoluzione-1992/setups/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/lancia-delta-integrale-evoluzione-1992/setups/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/lancia-delta-integrale-evoluzione-1992/setups/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/lancia-delta-integrale-evoluzione-1992/setups/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/lancia-delta-integrale-evoluzione-1992/setups/?lang=ja</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/lancia-delta-integrale-evoluzione-1992/setups/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/lancia-delta-integrale-evoluzione-1992/setups/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/lancia-delta-integrale-evoluzione-1992/setups/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/lancia-delta-integrale-evoluzione-1992/setups/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/lancia-delta-s4-1986/gears/</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/lancia-delta-s4-1986/gears/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/lancia-delta-s4-1986/gears/?lang=es"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/lancia-delta-s4-1986/gears/?lang=ja"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/lancia-delta-s4-1986/gears/"/>
+  </url>
+  <url>
+    <loc>https://acr-car-lab.fredmayor.me/lancia-delta-s4-1986/gears/?lang=es</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/lancia-delta-s4-1986/gears/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/lancia-delta-s4-1986/gears/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/lancia-delta-s4-1986/gears/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/lancia-delta-s4-1986/gears/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/lancia-delta-s4-1986/gears/?lang=ja</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/lancia-delta-s4-1986/gears/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/lancia-delta-s4-1986/gears/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/lancia-delta-s4-1986/gears/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/lancia-delta-s4-1986/gears/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/lancia-delta-s4-1986/setups/</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/lancia-delta-s4-1986/setups/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/lancia-delta-s4-1986/setups/?lang=es"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/lancia-delta-s4-1986/setups/?lang=ja"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/lancia-delta-s4-1986/setups/"/>
+  </url>
+  <url>
+    <loc>https://acr-car-lab.fredmayor.me/lancia-delta-s4-1986/setups/?lang=es</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/lancia-delta-s4-1986/setups/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/lancia-delta-s4-1986/setups/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/lancia-delta-s4-1986/setups/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/lancia-delta-s4-1986/setups/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/lancia-delta-s4-1986/setups/?lang=ja</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/lancia-delta-s4-1986/setups/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/lancia-delta-s4-1986/setups/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/lancia-delta-s4-1986/setups/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/lancia-delta-s4-1986/setups/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/lancia-delta-s4-evo2-italtecnica-2021/gears/</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/lancia-delta-s4-evo2-italtecnica-2021/gears/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/lancia-delta-s4-evo2-italtecnica-2021/gears/?lang=es"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/lancia-delta-s4-evo2-italtecnica-2021/gears/?lang=ja"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/lancia-delta-s4-evo2-italtecnica-2021/gears/"/>
+  </url>
+  <url>
+    <loc>https://acr-car-lab.fredmayor.me/lancia-delta-s4-evo2-italtecnica-2021/gears/?lang=es</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/lancia-delta-s4-evo2-italtecnica-2021/gears/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/lancia-delta-s4-evo2-italtecnica-2021/gears/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/lancia-delta-s4-evo2-italtecnica-2021/gears/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/lancia-delta-s4-evo2-italtecnica-2021/gears/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/lancia-delta-s4-evo2-italtecnica-2021/gears/?lang=ja</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/lancia-delta-s4-evo2-italtecnica-2021/gears/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/lancia-delta-s4-evo2-italtecnica-2021/gears/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/lancia-delta-s4-evo2-italtecnica-2021/gears/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/lancia-delta-s4-evo2-italtecnica-2021/gears/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/lancia-delta-s4-evo2-italtecnica-2021/setups/</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/lancia-delta-s4-evo2-italtecnica-2021/setups/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/lancia-delta-s4-evo2-italtecnica-2021/setups/?lang=es"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/lancia-delta-s4-evo2-italtecnica-2021/setups/?lang=ja"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/lancia-delta-s4-evo2-italtecnica-2021/setups/"/>
+  </url>
+  <url>
+    <loc>https://acr-car-lab.fredmayor.me/lancia-delta-s4-evo2-italtecnica-2021/setups/?lang=es</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/lancia-delta-s4-evo2-italtecnica-2021/setups/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/lancia-delta-s4-evo2-italtecnica-2021/setups/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/lancia-delta-s4-evo2-italtecnica-2021/setups/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/lancia-delta-s4-evo2-italtecnica-2021/setups/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/lancia-delta-s4-evo2-italtecnica-2021/setups/?lang=ja</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/lancia-delta-s4-evo2-italtecnica-2021/setups/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/lancia-delta-s4-evo2-italtecnica-2021/setups/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/lancia-delta-s4-evo2-italtecnica-2021/setups/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/lancia-delta-s4-evo2-italtecnica-2021/setups/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/lancia-fulvia-coupe-hf-1970/gears/</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/lancia-fulvia-coupe-hf-1970/gears/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/lancia-fulvia-coupe-hf-1970/gears/?lang=es"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/lancia-fulvia-coupe-hf-1970/gears/?lang=ja"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/lancia-fulvia-coupe-hf-1970/gears/"/>
+  </url>
+  <url>
+    <loc>https://acr-car-lab.fredmayor.me/lancia-fulvia-coupe-hf-1970/gears/?lang=es</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/lancia-fulvia-coupe-hf-1970/gears/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/lancia-fulvia-coupe-hf-1970/gears/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/lancia-fulvia-coupe-hf-1970/gears/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/lancia-fulvia-coupe-hf-1970/gears/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/lancia-fulvia-coupe-hf-1970/gears/?lang=ja</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/lancia-fulvia-coupe-hf-1970/gears/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/lancia-fulvia-coupe-hf-1970/gears/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/lancia-fulvia-coupe-hf-1970/gears/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/lancia-fulvia-coupe-hf-1970/gears/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/lancia-fulvia-coupe-hf-1970/setups/</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/lancia-fulvia-coupe-hf-1970/setups/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/lancia-fulvia-coupe-hf-1970/setups/?lang=es"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/lancia-fulvia-coupe-hf-1970/setups/?lang=ja"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/lancia-fulvia-coupe-hf-1970/setups/"/>
+  </url>
+  <url>
+    <loc>https://acr-car-lab.fredmayor.me/lancia-fulvia-coupe-hf-1970/setups/?lang=es</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/lancia-fulvia-coupe-hf-1970/setups/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/lancia-fulvia-coupe-hf-1970/setups/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/lancia-fulvia-coupe-hf-1970/setups/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/lancia-fulvia-coupe-hf-1970/setups/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/lancia-fulvia-coupe-hf-1970/setups/?lang=ja</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/lancia-fulvia-coupe-hf-1970/setups/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/lancia-fulvia-coupe-hf-1970/setups/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/lancia-fulvia-coupe-hf-1970/setups/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/lancia-fulvia-coupe-hf-1970/setups/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/lancia-stratos/gears/</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/lancia-stratos/gears/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/lancia-stratos/gears/?lang=es"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/lancia-stratos/gears/?lang=ja"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/lancia-stratos/gears/"/>
+  </url>
+  <url>
+    <loc>https://acr-car-lab.fredmayor.me/lancia-stratos/gears/?lang=es</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/lancia-stratos/gears/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/lancia-stratos/gears/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/lancia-stratos/gears/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/lancia-stratos/gears/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/lancia-stratos/gears/?lang=ja</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/lancia-stratos/gears/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/lancia-stratos/gears/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/lancia-stratos/gears/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/lancia-stratos/gears/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/lancia-stratos/setups/</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/lancia-stratos/setups/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/lancia-stratos/setups/?lang=es"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/lancia-stratos/setups/?lang=ja"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/lancia-stratos/setups/"/>
+  </url>
+  <url>
+    <loc>https://acr-car-lab.fredmayor.me/lancia-stratos/setups/?lang=es</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/lancia-stratos/setups/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/lancia-stratos/setups/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/lancia-stratos/setups/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/lancia-stratos/setups/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/lancia-stratos/setups/?lang=ja</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/lancia-stratos/setups/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/lancia-stratos/setups/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/lancia-stratos/setups/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/lancia-stratos/setups/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/mini-cooper-s-1964/gears/</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/mini-cooper-s-1964/gears/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/mini-cooper-s-1964/gears/?lang=es"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/mini-cooper-s-1964/gears/?lang=ja"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/mini-cooper-s-1964/gears/"/>
+  </url>
+  <url>
+    <loc>https://acr-car-lab.fredmayor.me/mini-cooper-s-1964/gears/?lang=es</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/mini-cooper-s-1964/gears/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/mini-cooper-s-1964/gears/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/mini-cooper-s-1964/gears/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/mini-cooper-s-1964/gears/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/mini-cooper-s-1964/gears/?lang=ja</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/mini-cooper-s-1964/gears/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/mini-cooper-s-1964/gears/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/mini-cooper-s-1964/gears/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/mini-cooper-s-1964/gears/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/mini-cooper-s-1964/setups/</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/mini-cooper-s-1964/setups/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/mini-cooper-s-1964/setups/?lang=es"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/mini-cooper-s-1964/setups/?lang=ja"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/mini-cooper-s-1964/setups/"/>
+  </url>
+  <url>
+    <loc>https://acr-car-lab.fredmayor.me/mini-cooper-s-1964/setups/?lang=es</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/mini-cooper-s-1964/setups/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/mini-cooper-s-1964/setups/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/mini-cooper-s-1964/setups/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/mini-cooper-s-1964/setups/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/mini-cooper-s-1964/setups/?lang=ja</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/mini-cooper-s-1964/setups/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/mini-cooper-s-1964/setups/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/mini-cooper-s-1964/setups/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/mini-cooper-s-1964/setups/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/peugeot-206-wrc-1999/gears/</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/peugeot-206-wrc-1999/gears/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/peugeot-206-wrc-1999/gears/?lang=es"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/peugeot-206-wrc-1999/gears/?lang=ja"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/peugeot-206-wrc-1999/gears/"/>
+  </url>
+  <url>
+    <loc>https://acr-car-lab.fredmayor.me/peugeot-206-wrc-1999/gears/?lang=es</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/peugeot-206-wrc-1999/gears/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/peugeot-206-wrc-1999/gears/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/peugeot-206-wrc-1999/gears/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/peugeot-206-wrc-1999/gears/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/peugeot-206-wrc-1999/gears/?lang=ja</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/peugeot-206-wrc-1999/gears/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/peugeot-206-wrc-1999/gears/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/peugeot-206-wrc-1999/gears/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/peugeot-206-wrc-1999/gears/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/peugeot-206-wrc-1999/setups/</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/peugeot-206-wrc-1999/setups/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/peugeot-206-wrc-1999/setups/?lang=es"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/peugeot-206-wrc-1999/setups/?lang=ja"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/peugeot-206-wrc-1999/setups/"/>
+  </url>
+  <url>
+    <loc>https://acr-car-lab.fredmayor.me/peugeot-206-wrc-1999/setups/?lang=es</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/peugeot-206-wrc-1999/setups/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/peugeot-206-wrc-1999/setups/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/peugeot-206-wrc-1999/setups/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/peugeot-206-wrc-1999/setups/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/peugeot-206-wrc-1999/setups/?lang=ja</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/peugeot-206-wrc-1999/setups/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/peugeot-206-wrc-1999/setups/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/peugeot-206-wrc-1999/setups/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/peugeot-206-wrc-1999/setups/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/peugeot-208-rally4/gears/</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/peugeot-208-rally4/gears/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/peugeot-208-rally4/gears/?lang=es"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/peugeot-208-rally4/gears/?lang=ja"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/peugeot-208-rally4/gears/"/>
+  </url>
+  <url>
+    <loc>https://acr-car-lab.fredmayor.me/peugeot-208-rally4/gears/?lang=es</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/peugeot-208-rally4/gears/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/peugeot-208-rally4/gears/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/peugeot-208-rally4/gears/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/peugeot-208-rally4/gears/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/peugeot-208-rally4/gears/?lang=ja</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/peugeot-208-rally4/gears/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/peugeot-208-rally4/gears/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/peugeot-208-rally4/gears/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/peugeot-208-rally4/gears/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/peugeot-208-rally4/setups/</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/peugeot-208-rally4/setups/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/peugeot-208-rally4/setups/?lang=es"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/peugeot-208-rally4/setups/?lang=ja"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/peugeot-208-rally4/setups/"/>
+  </url>
+  <url>
+    <loc>https://acr-car-lab.fredmayor.me/peugeot-208-rally4/setups/?lang=es</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/peugeot-208-rally4/setups/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/peugeot-208-rally4/setups/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/peugeot-208-rally4/setups/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/peugeot-208-rally4/setups/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/peugeot-208-rally4/setups/?lang=ja</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/peugeot-208-rally4/setups/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/peugeot-208-rally4/setups/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/peugeot-208-rally4/setups/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/peugeot-208-rally4/setups/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/peugeot-306-ii-maxi-1997/gears/</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/peugeot-306-ii-maxi-1997/gears/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/peugeot-306-ii-maxi-1997/gears/?lang=es"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/peugeot-306-ii-maxi-1997/gears/?lang=ja"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/peugeot-306-ii-maxi-1997/gears/"/>
+  </url>
+  <url>
+    <loc>https://acr-car-lab.fredmayor.me/peugeot-306-ii-maxi-1997/gears/?lang=es</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/peugeot-306-ii-maxi-1997/gears/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/peugeot-306-ii-maxi-1997/gears/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/peugeot-306-ii-maxi-1997/gears/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/peugeot-306-ii-maxi-1997/gears/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/peugeot-306-ii-maxi-1997/gears/?lang=ja</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/peugeot-306-ii-maxi-1997/gears/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/peugeot-306-ii-maxi-1997/gears/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/peugeot-306-ii-maxi-1997/gears/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/peugeot-306-ii-maxi-1997/gears/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/peugeot-306-ii-maxi-1997/setups/</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/peugeot-306-ii-maxi-1997/setups/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/peugeot-306-ii-maxi-1997/setups/?lang=es"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/peugeot-306-ii-maxi-1997/setups/?lang=ja"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/peugeot-306-ii-maxi-1997/setups/"/>
+  </url>
+  <url>
+    <loc>https://acr-car-lab.fredmayor.me/peugeot-306-ii-maxi-1997/setups/?lang=es</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/peugeot-306-ii-maxi-1997/setups/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/peugeot-306-ii-maxi-1997/setups/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/peugeot-306-ii-maxi-1997/setups/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/peugeot-306-ii-maxi-1997/setups/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/peugeot-306-ii-maxi-1997/setups/?lang=ja</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/peugeot-306-ii-maxi-1997/setups/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/peugeot-306-ii-maxi-1997/setups/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/peugeot-306-ii-maxi-1997/setups/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/peugeot-306-ii-maxi-1997/setups/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/skoda-fabia-rs-rally2-2022/gears/</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/skoda-fabia-rs-rally2-2022/gears/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/skoda-fabia-rs-rally2-2022/gears/?lang=es"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/skoda-fabia-rs-rally2-2022/gears/?lang=ja"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/skoda-fabia-rs-rally2-2022/gears/"/>
+  </url>
+  <url>
+    <loc>https://acr-car-lab.fredmayor.me/skoda-fabia-rs-rally2-2022/gears/?lang=es</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/skoda-fabia-rs-rally2-2022/gears/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/skoda-fabia-rs-rally2-2022/gears/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/skoda-fabia-rs-rally2-2022/gears/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/skoda-fabia-rs-rally2-2022/gears/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/skoda-fabia-rs-rally2-2022/gears/?lang=ja</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/skoda-fabia-rs-rally2-2022/gears/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/skoda-fabia-rs-rally2-2022/gears/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/skoda-fabia-rs-rally2-2022/gears/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/skoda-fabia-rs-rally2-2022/gears/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/skoda-fabia-rs-rally2-2022/setups/</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/skoda-fabia-rs-rally2-2022/setups/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/skoda-fabia-rs-rally2-2022/setups/?lang=es"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/skoda-fabia-rs-rally2-2022/setups/?lang=ja"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/skoda-fabia-rs-rally2-2022/setups/"/>
+  </url>
+  <url>
+    <loc>https://acr-car-lab.fredmayor.me/skoda-fabia-rs-rally2-2022/setups/?lang=es</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/skoda-fabia-rs-rally2-2022/setups/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/skoda-fabia-rs-rally2-2022/setups/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/skoda-fabia-rs-rally2-2022/setups/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/skoda-fabia-rs-rally2-2022/setups/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/skoda-fabia-rs-rally2-2022/setups/?lang=ja</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/skoda-fabia-rs-rally2-2022/setups/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/skoda-fabia-rs-rally2-2022/setups/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/skoda-fabia-rs-rally2-2022/setups/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/skoda-fabia-rs-rally2-2022/setups/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/subaru-impreza-555-s3-1993/gears/</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/subaru-impreza-555-s3-1993/gears/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/subaru-impreza-555-s3-1993/gears/?lang=es"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/subaru-impreza-555-s3-1993/gears/?lang=ja"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/subaru-impreza-555-s3-1993/gears/"/>
+  </url>
+  <url>
+    <loc>https://acr-car-lab.fredmayor.me/subaru-impreza-555-s3-1993/gears/?lang=es</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/subaru-impreza-555-s3-1993/gears/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/subaru-impreza-555-s3-1993/gears/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/subaru-impreza-555-s3-1993/gears/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/subaru-impreza-555-s3-1993/gears/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/subaru-impreza-555-s3-1993/gears/?lang=ja</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/subaru-impreza-555-s3-1993/gears/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/subaru-impreza-555-s3-1993/gears/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/subaru-impreza-555-s3-1993/gears/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/subaru-impreza-555-s3-1993/gears/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/subaru-impreza-555-s3-1993/setups/</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/subaru-impreza-555-s3-1993/setups/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/subaru-impreza-555-s3-1993/setups/?lang=es"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/subaru-impreza-555-s3-1993/setups/?lang=ja"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/subaru-impreza-555-s3-1993/setups/"/>
+  </url>
+  <url>
+    <loc>https://acr-car-lab.fredmayor.me/subaru-impreza-555-s3-1993/setups/?lang=es</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/subaru-impreza-555-s3-1993/setups/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/subaru-impreza-555-s3-1993/setups/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/subaru-impreza-555-s3-1993/setups/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/subaru-impreza-555-s3-1993/setups/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/subaru-impreza-555-s3-1993/setups/?lang=ja</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/subaru-impreza-555-s3-1993/setups/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/subaru-impreza-555-s3-1993/setups/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/subaru-impreza-555-s3-1993/setups/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/subaru-impreza-555-s3-1993/setups/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/volkswagen-polo-gti-r5-2018/gears/</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/volkswagen-polo-gti-r5-2018/gears/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/volkswagen-polo-gti-r5-2018/gears/?lang=es"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/volkswagen-polo-gti-r5-2018/gears/?lang=ja"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/volkswagen-polo-gti-r5-2018/gears/"/>
+  </url>
+  <url>
+    <loc>https://acr-car-lab.fredmayor.me/volkswagen-polo-gti-r5-2018/gears/?lang=es</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/volkswagen-polo-gti-r5-2018/gears/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/volkswagen-polo-gti-r5-2018/gears/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/volkswagen-polo-gti-r5-2018/gears/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/volkswagen-polo-gti-r5-2018/gears/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/volkswagen-polo-gti-r5-2018/gears/?lang=ja</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/volkswagen-polo-gti-r5-2018/gears/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/volkswagen-polo-gti-r5-2018/gears/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/volkswagen-polo-gti-r5-2018/gears/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/volkswagen-polo-gti-r5-2018/gears/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/volkswagen-polo-gti-r5-2018/setups/</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/volkswagen-polo-gti-r5-2018/setups/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/volkswagen-polo-gti-r5-2018/setups/?lang=es"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/volkswagen-polo-gti-r5-2018/setups/?lang=ja"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/volkswagen-polo-gti-r5-2018/setups/"/>
+  </url>
+  <url>
+    <loc>https://acr-car-lab.fredmayor.me/volkswagen-polo-gti-r5-2018/setups/?lang=es</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/volkswagen-polo-gti-r5-2018/setups/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/volkswagen-polo-gti-r5-2018/setups/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/volkswagen-polo-gti-r5-2018/setups/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/volkswagen-polo-gti-r5-2018/setups/"/>
   </url>
   <url>
     <loc>https://acr-car-lab.fredmayor.me/volkswagen-polo-gti-r5-2018/setups/?lang=ja</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://acr-car-lab.fredmayor.me/volkswagen-polo-gti-r5-2018/setups/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://acr-car-lab.fredmayor.me/volkswagen-polo-gti-r5-2018/setups/?lang=es"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://acr-car-lab.fredmayor.me/volkswagen-polo-gti-r5-2018/setups/?lang=ja"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://acr-car-lab.fredmayor.me/volkswagen-polo-gti-r5-2018/setups/"/>
   </url>
