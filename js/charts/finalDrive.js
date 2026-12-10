@@ -17,7 +17,7 @@
 
 import { averagedBelow, ceilingOf, circumference, finalDriveCombos, hasRatioSettings, kmh,
   matchingRow, overallRatio, primaryIndex, ratioSteps, selectedRow } from '../gearing.js';
-import { sentences, tr } from '../i18n.js';
+import { gameText, sentences, tr } from '../i18n.js';
 import { C, charUnits, el, text, clear } from '../svg.js';
 
 const NBSP = '\u00a0';
@@ -28,6 +28,13 @@ const NBSP = '\u00a0';
  */
 export const comboLabel = combo =>
   combo.primary ? `${combo.primary.name}  ·  ${combo.option.name}` : combo.option.name;
+
+/**
+ * A final-drive setting's name as the game writes it in the language in force (gameText; the data
+ * has the English). An adjustment that moves two settings together is named 'A + B': each is the
+ * game's.
+ */
+export const adjustmentName = name => String(name).split(' + ').map(n => gameText('setting', n)).join(' + ');
 
 /** A dropdown option: the game's spelling, then the decimal it works out to. */
 export const stepLabel = step => `${step.name} · ${step.value.toFixed(3)}`;
@@ -125,7 +132,7 @@ export function formulaExpression(car) {
   if (!hasRatioSettings(car)) return '';
   const fd = car.final_drive;
   const f = fd.formula;
-  const name = key => fd.settings.find(s => s.key === key).adjustment;
+  const name = key => adjustmentName(fd.settings.find(s => s.key === key).adjustment);
   // a chain's settings by game name, then its fixed ratio where it is not 1; '1' when empty
   const product = (keys, fixed) => [...keys.map(name),
     ...(Math.abs(fixed - 1) < 1e-9 ? [] : [fixed.toFixed(3)])].join(' × ') || '1';
@@ -161,9 +168,9 @@ export function adjustmentNote(car) {
   const fd = car.final_drive;
   if (!fd || hasRatioSettings(car)) return '';
   const rest = Math.abs(fd.rest - 1) < 1e-9 ? '' : ` × ${fd.rest.toFixed(3)}`;
-  // the game's own setting names, as the player finds them in the game: not translated
-  const primary = fd.primaries.length ? 'Primary Gear × ' : '';
-  return tr('Final drive = {0}', `${primary}${fd.adjustment}${rest}`);
+  // the game's own setting names, as the player finds them in the game in the language in force
+  const primary = fd.primaries.length ? `${gameText('setting', 'Primary Gear')} × ` : '';
+  return tr('Final drive = {0}', `${primary}${adjustmentName(fd.adjustment)}${rest}`);
 }
 
 /** Only on a car with no centre differential, and only while its row settings disagree. */
@@ -193,10 +200,10 @@ export function fullReadout(car, state) {
     : base;
 }
 
-/** Each ratio setting's game name and spelling, in the car's order. */
+/** Each ratio setting's game name (in the language in force) and spelling, in the car's order. */
 export const ratioLines = (car, state) => {
   const steps = ratioSteps(car.final_drive, state.ratios);
-  return car.final_drive.settings.map(s => `${s.adjustment}: ${steps[s.key].name}`);
+  return car.final_drive.settings.map(s => `${adjustmentName(s.adjustment)}: ${steps[s.key].name}`);
 };
 
 export function layout(car, state) {

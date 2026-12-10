@@ -10,10 +10,10 @@
 // (final_drive.primaries non-empty) replaces every lane's primary uniformly — see
 // overallRatio / effectivePrimary in js/gearing.js.
 
-import { ceilingOf, circumference, finalDriveCombos, gearAtSpeed, gearTops, overallRatio, rpmAt }
+import { ceilingOf, circumference, finalDriveCombos, gearAtSpeed, gearTops, overallRatio, rpmAt, setName }
   from '../gearing.js';
 import { tr } from '../i18n.js';
-import { C, el, text, tip, tipWidth, tipPlacement, clear } from '../svg.js';
+import { C, charUnits, el, text, tip, tipWidth, tipPlacement, clear } from '../svg.js';
 
 /**
  * The overall ratio below the individual gear, for one gear set (default: the selected
@@ -32,7 +32,7 @@ const circOf = (car, state) =>
 export function layout(car, state) {
   const circ = circOf(car, state);
   const lanes = car.gear_sets.map((set, i) => ({
-    label: tr('{0}   ({1}-speed)', set.label, set.gears.length),
+    label: tr('{0}   ({1}-speed)', setName(car.gear_sets, i), set.gears.length),
     tops: gearTops(set.gears, fdValue(car, state, i), circ, ceilingOf(car, state)),
     selected: i === state.set,
   }));
@@ -66,15 +66,23 @@ export function hoverLine(car, state, laneIndex, speed) {
   return `${speed.toFixed(0)} km/h  ·  ${tr('gear {0}', gear + 1)}  ·  ${rpm.toFixed(0)} rpm`;
 }
 
-// viewBox geometry: plot left and right edges, top of the first lane, lane height
+// viewBox geometry: plot left (the least: see plotLeft) and right edges, top of the first lane, lane height
 const L = 214, R = 1020, T = 56, step = 62;
 
 /**
- * The tap target for lane i's name: the whole label column over the full height of the
- * lane, stopping short of the plot. The name itself is 11 viewBox units tall, which a
- * 400px-wide screen scales to about 5px, far too small for a finger.
+ * Where the plot starts: at L, or further right when the longest lane name needs it (a gear set's
+ * name is longer in some languages: 'Conjunto de cambios 10   (5 marchas)'). A name ends 22 before
+ * the plot and keeps 16 free at the left; its width is estimated at 6.4 a character (charUnits).
  */
-export const laneNameHit = i => ({ x: 0, y: T + i * step, width: L - 8, height: step });
+export const plotLeft = lanes =>
+  Math.max(L, Math.ceil(Math.max(0, ...lanes.map(l => charUnits(l.label))) * 6.4 + 22 + 16));
+
+/**
+ * The tap target for lane i's name: the whole label column over the full height of the
+ * lane, stopping short of the plot (which starts at `left`). The name itself is 11 viewBox units
+ * tall, which a 400px-wide screen scales to about 5px, far too small for a finger.
+ */
+export const laneNameHit = (i, left = L) => ({ x: 0, y: T + i * step, width: left - 8, height: step });
 
 const inside = (p, b) =>
   p.x >= b.x && p.x < b.x + b.width && p.y >= b.y && p.y < b.y + b.height;
@@ -85,14 +93,14 @@ const inside = (p, b) =>
  * only on the name itself: nameBox(i) is that name's box, as the browser measures it.
  * `padRight` (viewBox units, coarse only) widens the column to the right: a touch readout is
  * never drawn for a gesture that starts that close to a name, since the tap's click may land
- * inside the column itself.
+ * inside the column itself. `left` is where the plot starts (plotLeft; L when not given).
  * Clicks are read off the chart's <svg>, which is never redrawn, so a redraw between a
  * finger going down and its click cannot lose the tap.
  */
-export function laneAtPoint(p, count, { coarse, nameBox, padRight = 0 }) {
+export function laneAtPoint(p, count, { coarse, nameBox, padRight = 0, left = L }) {
   const i = Math.floor((p.y - T) / step);
   if (!(i >= 0 && i < count)) return null;
-  const hit = laneNameHit(i);
+  const hit = laneNameHit(i, left);
   const box = coarse ? { ...hit, width: hit.width + padRight } : nameBox?.(i);
   return box && inside(p, box) ? i : null;
 }
@@ -100,7 +108,8 @@ export function laneAtPoint(p, count, { coarse, nameBox, padRight = 0 }) {
 export function render(svg, car, state, hover = null) {
   clear(svg);
   const l = layout(car, state);
-  const xs = v => L + (v / l.vmax) * (R - L);
+  const left = plotLeft(l.lanes);
+  const xs = v => left + (v / l.vmax) * (R - left);
   const bottom = T + l.lanes.length * step;
   svg.setAttribute('viewBox', `0 0 1100 ${bottom + 60}`);
 
@@ -111,7 +120,7 @@ export function render(svg, car, state, hover = null) {
                       stroke: C.muted, 'stroke-opacity': 0.16 });
     text(svg, xs(v), T - 20, p + '%', 'axis', { 'text-anchor': 'middle' });
   }
-  text(svg, (L + R) / 2, T - 38, tr('relative to the slowest gear'), 'lbl',
+  text(svg, (left + R) / 2, T - 38, tr('relative to the slowest gear'), 'lbl',
        { 'text-anchor': 'middle' });
   for (let v = 0; v <= l.vmax; v += 50) {
     text(svg, xs(v), bottom + 19, v, 'axis', { 'text-anchor': 'middle' });
@@ -132,18 +141,18 @@ export function render(svg, car, state, hover = null) {
       text(svg, xs(v), y + 3.3, gi + 1, 'pip', { 'text-anchor': 'middle' });
       text(svg, xs(v), y - 15, v.toFixed(0), 'val', { 'text-anchor': 'middle' });
     });
-    const name = text(svg, L - 22, y + 4, lane.label, 'rowlbl', {
+    const name = text(svg, left - 22, y + 4, lane.label, 'rowlbl', {
       'text-anchor': 'end', fill: lane.selected ? C.accentText : C.fg,
       'font-weight': lane.selected ? '600' : '400',
     });
     name.setAttribute('class', 'rowlbl hit');
     if (lane.selected) {
-      text(svg, L - 22, y + 19, tr('selected'), 'lbl',
+      text(svg, left - 22, y + 19, tr('selected'), 'lbl',
            { 'text-anchor': 'end', fill: C.accentText });
     }
     // Invisible, and no listener of its own: the <svg> has it (see laneAtPoint). On a
     // coarse pointer app.css lets it take the pointer, so the name column reads as tappable.
-    el(svg, 'rect', { ...laneNameHit(i), fill: 'transparent', class: 'lanehit' });
+    el(svg, 'rect', { ...laneNameHit(i, left), fill: 'transparent', class: 'lanehit' });
   });
 
   if (hover) {
@@ -166,10 +175,10 @@ export function render(svg, car, state, hover = null) {
     tip(svg, at.x, at.y, lines);
   }
 
-  text(svg, (L + R) / 2, bottom + 42, axisTitle(car, state), 'lbl',
+  text(svg, (left + R) / 2, bottom + 42, axisTitle(car, state), 'lbl',
        { 'text-anchor': 'middle' });
-  return { laneAt: (p, how) => laneAtPoint(p, l.lanes.length, how),
-           xToSpeed: x => Math.max(0, (x - L) / (R - L) * l.vmax),
+  return { laneAt: (p, how) => laneAtPoint(p, l.lanes.length, { ...how, left }),
+           xToSpeed: x => Math.max(0, (x - left) / (R - left) * l.vmax),
            yToLane: y => Math.max(0, Math.min(l.lanes.length - 1,
                                               Math.floor((y - T) / step))) };
 }

@@ -3,6 +3,11 @@
 Each file here holds the site's texts in one language: `es.json` is Spanish (of Spain), `ja.json`
 is Japanese.
 
+`es.game.json` is not a translation: it is the game's own Spanish for the labels the site shows
+from the game (the setup screen's settings, sections and options, the tyre compounds, the
+surfaces, the default setups, the stages and their locations), copied out of the game by
+`tools/build_game_labels.mjs`. Do not edit it; the tool writes it again after each game update.
+
 Every line is one pair: the English text on the left, the translation on the right.
 
 ```
@@ -23,11 +28,11 @@ Every line is one pair: the English text on the left, the translation on the rig
   and uses the game's words for the rest too (setup is `configuración`, stage `etapa`, replay
   `repetición`). The game has no Japanese, so players see these labels in English: Japanese
   writes `Gear set` and `Gear set 1` in its sentences, as the game does.
-- **These stay in English:** the names of cars, stages and tyre compounds, and of the game's
-  settings and default setups where the page shows them from its data (a later version shows them
-  in the game's Spanish); units
-  such as `km/h`, `rpm`, `Nm`, `hp`, `kg`, `mm` and `°`; `ACR Car Lab`, `Assetto Corsa Rally`
-  and `YouTube`; file names and file formats.
+- **These stay in English:** the names of cars; units such as `km/h`, `rpm`, `Nm`, `hp`, `kg`,
+  `mm` and `°`; `ACR Car Lab`, `Assetto Corsa Rally` and `YouTube`; file names and file formats.
+  The game's labels themselves (a setting's name, a stage) are not in this file at all: where the
+  page shows one, it shows the game's own words (`es.game.json`), or the English where the game
+  has no such language.
 - Keep the quotation marks, and the comma at the end of every line but the last one. A `"`
   inside a translation is written `\"`.
 - **The first two lines are what a search engine shows** for the site in your language, so they
@@ -83,7 +88,8 @@ coches (A, B)"). Japanese writes the digit, so `two` is `2`: "2車種（A, B）"
 
 **A gear set's name and its number of gears.** `{0}  ({1}-speed)` (two spaces) is the name of a
 gear set in the "Gear set" menu and in the short line of settings at the top of a phone screen:
-"Gear set 1  (5-speed)", in Spanish "Gear set 1  (5 marchas)" (the name comes from the car's data,
-so it stays English this round), in Japanese "Gear set 1（5段）". `{0}   ({1}-speed)` (three spaces) is the
+"Gear set 1  (5-speed)", in Spanish "Conjunto de cambios 1  (5 marchas)", in Japanese "Gear set
+1（5段）". The name itself is the line `Gear set {0}`, written as the game writes it: `Conjunto de
+cambios {0}` in Spanish, `Gear set {0}` in Japanese. `{0}   ({1}-speed)` (three spaces) is the
 same thing as the name of a lane in the chart "Where each gear tops out". They are two lines only
 because the spaces differ in English; translate both the same way.

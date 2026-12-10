@@ -2,11 +2,11 @@
 // Names are the game's setup-screen names from the data; the top speeds come from the
 // same gearing functions the charts draw with, so the text can never disagree with them.
 
-import { tr } from './i18n.js';
+import { gameText, tr } from './i18n.js';
 import { DEFAULT_FACTOR, SURFACES, ceilingOf, circumference, finalDriveCombos, gearTops,
-  hasRatioSettings, withRevLimit } from './gearing.js';
+  hasRatioSettings, setName, withRevLimit } from './gearing.js';
 import { fdValue } from './charts/ladder.js';
-import { ratioLines } from './charts/finalDrive.js';
+import { adjustmentName, ratioLines } from './charts/finalDrive.js';
 
 /**
  * `url` is the link that reproduces this view (what Copy link copies). When given it is the
@@ -23,11 +23,11 @@ export function settingsText(data, state, url) {
   const tops = gearTops(set.gears, fdValue(car, state), circ, ceil);
   const surface = SURFACES.find(s => s.key === state.surface).label;
 
-  const lines = [car.name, tr('Gear set: {0} ({1}-speed)', set.label, set.gears.length)];
-  // the game's own setting name, as the player finds it in the game: not translated
-  if (combo?.primary) lines.push(`Primary Gear: ${combo.primary.name}`);
+  const lines = [car.name, tr('Gear set: {0} ({1}-speed)', setName(car.gear_sets, state.set), set.gears.length)];
+  // the game's own setting names, as the player finds them in the game in the language in force
+  if (combo?.primary) lines.push(`${gameText('setting', 'Primary Gear')}: ${combo.primary.name}`);
   if (hasRatioSettings(car) && state.ratios) lines.push(...ratioLines(car, state));
-  else lines.push(combo ? `${car.final_drive.adjustment}: ${combo.option.name}` : tr('Final drive: fixed'));
+  else lines.push(combo ? `${adjustmentName(car.final_drive.adjustment)}: ${combo.option.name}` : tr('Final drive: fixed'));
   lines.push(tr('Gears: {0}', set.gears.map(g => g.name).join(' · ')));
   const speeds = tops.map(v => v.toFixed(0)).join(' · ');
   lines.push(tr`Top speed per gear (${surface}, ${ceil} rpm): ${speeds} km/h`);

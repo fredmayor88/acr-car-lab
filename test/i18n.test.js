@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative, sep } from 'node:path';
-import { LANGS, LOAD_TIMEOUT, STORAGE_KEY, _useTable, boot, dateLocale, isWide, lang, parts, pickLang, sentences,
-  setLang, tr, translatePage, withNodes, withoutLang } from '../js/i18n.js';
+import { LANGS, LOAD_TIMEOUT, STORAGE_KEY, _useGameTable, _useTable, boot, dateLocale, gameText, isWide, lang, parts, pickLang,
+  sentences, setLang, tr, translatePage, withNodes, withoutLang } from '../js/i18n.js';
 import { buildLangSwitcher } from '../js/sitefooter.js';
 import { KEEP, ROOT, checkEntries, duplicateKeys, formatEntries, jsFiles, langFiles, main, pageTexts,
   rawSites, scanSource, siteMismatches, sourceProblems, usedKeys } from '../tools/langKeys.mjs';
@@ -530,6 +530,75 @@ test('boot: a share link with ?lang=ja keeps every other parameter and the hash 
   assert.equal(seen.fetched.length, 1);
   assert.match(seen.fetched[0][0], /\/lang\/ja\.json$/);
   assert.deepEqual(warned, []);
+});
+
+// drive round 92: a language the game ships (LANGS game: true) loads its game table, lang/<code>.game.json, beside its
+// texts. answers: { file name: what fetch answers }, read off the address fetched.
+function spanishLoad(answers) {
+  let seen = null;
+  const ok = body => ({ ok: true, status: 200, json: async () => body });
+  const { env, seen: s } = fakeLoad({ marked: 'es', answer: () => {
+    const file = seen.fetched.at(-1)[0].split('/').pop();
+    const a = answers[file] ?? ok({});
+    return typeof a === 'function' ? a() : Promise.resolve(a.ok === undefined ? ok(a) : a);
+  } });
+  seen = s;
+  return { env, seen };
+}
+const TEXTS = { 'Loading…': 'CARGANDO' };
+const LABELS = { setting: { 'Toe Front': 'Convergencia (frontal)' }, stage: { 'Ice Track': 'Pista de hielo' } };
+/** boot, then what gameText gives for two labels; the game table is taken out again after. */
+async function bootedGame(env) {
+  try {
+    const b = await booted(env);
+    return { ...b, words: [gameText('setting', 'Toe Front'), gameText('stage', 'Ice Track')] };
+  } finally {
+    _useGameTable(null);
+  }
+}
+
+test('boot: Spanish loads its game table beside its texts and puts both in force; Japanese, which the game lacks, loads none', async () => {
+  const { env, seen } = spanishLoad({ 'es.json': TEXTS, 'es.game.json': LABELS });
+  const { result, warned, tr: said, words } = await bootedGame(env);
+  assert.equal(result, 'es');
+  assert.equal(said, 'CARGANDO');
+  assert.deepEqual(words, ['Convergencia (frontal)', 'Pista de hielo']);
+  assert.deepEqual(seen.fetched.map(([url]) => url.split('/').slice(-2).join('/')), ['lang/es.json', 'lang/es.game.json']);
+  assert.deepEqual(warned, []);
+  // Japanese: one file, the game's labels as the data has them
+  const ja = fakeLoad({ marked: 'ja' });
+  const j = await bootedGame(ja.env);
+  assert.equal(j.result, 'ja');
+  assert.deepEqual(ja.seen.fetched.map(([url]) => url.split('/').pop()), ['ja.json']);
+  assert.deepEqual(j.words, ['Toe Front', 'Ice Track']);
+});
+
+test('boot: a game table that fails leaves the page in Spanish and the game\'s labels in English, with one warning', async () => {
+  const { env } = spanishLoad({ 'es.json': TEXTS, 'es.game.json': { ok: false, status: 404, json: async () => ({}) } });
+  const { result, warned, tr: said, words } = await bootedGame(env);
+  assert.equal(result, 'es');
+  assert.equal(said, 'CARGANDO');
+  assert.deepEqual(words, ['Toe Front', 'Ice Track']);
+  assert.equal(warned.length, 1);
+  assert.equal(warned[0][0], "lang/es.game.json did not load, so the game's labels stay in English:");
+  assert.match(String(warned[0][1]), /HTTP 404/);
+  // one that is not a table of texts is not used either, not even its good entries: it is not the tool's file
+  for (const bad of [[], { setting: ['x'] }, { setting: { 'Toe Front': 3 } }, 'x',
+    { setting: { 'Toe Front': 'Convergencia (frontal)', 'Toe Rear': 3 }, stage: { 'Ice Track': 'Pista de hielo' } },
+    { ...LABELS, option: null }]) {
+    const b = await bootedGame(spanishLoad({ 'es.json': TEXTS, 'es.game.json': { ok: true, status: 200, json: async () => bad } }).env);
+    assert.deepEqual([b.result, b.words], ['es', ['Toe Front', 'Ice Track']], JSON.stringify(bad));
+  }
+});
+
+test('boot: when the texts fail, the page is English and so are the game\'s labels, even with the game table loaded', async () => {
+  const { env } = spanishLoad({ 'es.json': { ok: false, status: 500, json: async () => ({}) }, 'es.game.json': LABELS });
+  const { result, warned, tr: said, words } = await bootedGame(env);
+  assert.equal(result, 'en');
+  assert.equal(said, 'Loading…');
+  assert.deepEqual(words, ['Toe Front', 'Ice Track']);
+  assert.equal(warned.length, 1);
+  assert.equal(warned[0][0], 'lang/es.json did not load, so the page stays in English:');
 });
 
 test('boot: a missing lang/ja.json leaves the page in English, ready, with one warning', async () => {
@@ -1177,18 +1246,18 @@ const NOT_VISITOR_TEXT = new Map([
   ['ctl fdreadbox', 'CSS class names'],
   ['rowlbl hit', 'CSS class names'],
   ['Primary Gear', "game's setting name"],
-  ['Primary Gear × ', "game's setting name"],
-  ['Primary Gear: {0}', "game's setting name"],
   ['Differential Ratio Front', "game's setting name"],
   ['Differential Ratio Rear', "game's setting name"],
   ['Center Differential Ratio', "game's setting name"],
   ['Center Ratio to Front', "game's setting name"],
   ['Center Ratio to Rear', "game's setting name"],
-  ['Gear set {0}', "game's setting name"],
+  ['Gear set {0}', "data's name compared"],
   ['{0}: a final-drive combo is required for this car ', 'thrown programming error'],
   ['(fixed_final_drive is null, so there is no ratio below the gearbox without one)', 'thrown programming error'],
   ['no answer in {0} ms', 'console warning text'],
-  ['lang/{0}.json did not load, so the page stays in English:', 'console warning text'],
+  ['lang/{0} did not load, so {1} in English:', 'console warning text'],
+  ['the page stays', 'console warning text'],
+  ["the game's labels stay", 'console warning text'],
   ['The page language could not be set up, so the page stays in English:', 'console warning text'],
 ]);
 

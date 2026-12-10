@@ -801,10 +801,11 @@ class LanguageInPages(unittest.TestCase):
                                              'name': 'Lancia Stratos HF'}])}
 
     def test_the_key_and_the_files_match_the_site(self):
-        # js/i18n.js holds the same key; LANG_FILES are the files in lang/ (English has none)
+        # js/i18n.js holds the same key; LANG_FILES are the files in lang/ (English has none), not
+        # the game's own labels (<code>.game.json, written by tools/build_game_labels.mjs)
         self.assertEqual(L.LANG_KEY, 'acr-car-lab-lang')
         lang_dir = os.path.join(skill_path.SITE_ROOT, 'lang')
-        files = sorted(f[:-5] for f in os.listdir(lang_dir) if f.endswith('.json'))
+        files = sorted(f[:-5] for f in os.listdir(lang_dir) if f.endswith('.json') and not f.endswith('.game.json'))
         self.assertEqual(sorted(L.LANG_FILES), files)
         self.assertNotIn('en', L.LANG_FILES)
 

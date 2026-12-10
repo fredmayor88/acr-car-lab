@@ -3,10 +3,11 @@
 // the same as the controls it stands for.
 
 import { tr } from './i18n.js';
-import { SURFACES, ceilingOf, finalDriveCombos, hasRatioSettings } from './gearing.js';
+import { SURFACES, ceilingOf, finalDriveCombos, hasRatioSettings, setName } from './gearing.js';
 import { comboLabel, finalDriveReadout } from './charts/finalDrive.js';
 
-export const setLabel = set => tr('{0}  ({1}-speed)', set.label, set.gears.length);
+/** Gear set `i` of `sets` with its number of gears: the Gear set menu's option and the bar's part. */
+export const setLabel = (sets, i) => tr('{0}  ({1}-speed)', setName(sets, i), sets[i].gears.length);
 
 /**
  * Surface, final drive, gear set, each tagged with which control it stands for. No final
@@ -24,7 +25,7 @@ export function barSummaryParts(car, state) {
     const combo = finalDriveCombos(car.final_drive)[state.fd];
     if (combo) parts.push({ key: 'fd', text: comboLabel(combo) });
   }
-  parts.push({ key: 'set', text: setLabel(car.gear_sets[state.set]) });
+  parts.push({ key: 'set', text: setLabel(car.gear_sets, state.set) });
   const ceil = ceilingOf(car, state);
   if (ceil < car.engine.redline) parts.push({ key: 'ceil', text: tr('ceiling {0} rpm', ceil) });
   return parts;

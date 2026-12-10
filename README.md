@@ -589,6 +589,8 @@ them on the path) and never writes there.
      `tools/gearing-charts/gearing.py` to the printed value (the acr-setup-engineer tests and
      `tools/car-lab/tests` here fail until the two agree), and set `DEFAULT_FACTOR` in this repo's `js/gearing.js` to the same
      value (`node --test` fails until it matches).
+   - `node tools/build_game_labels.mjs`: the game's own Spanish for the labels the site shows from
+     the game (*Languages*, *The game's labels*). Read its report and `git diff lang/`.
    - `node --test` and `npm run test:build` here: the tests read the generated pages too.
 
    - Read `car-changelogs.json`. On the first export of a new game version every car gets an entry:
@@ -780,29 +782,66 @@ Rules for wrapping texts:
   and console messages), each with its reason. A second net does the same for the modules of
   `js/setups/` (`page.js` among them), and also fails on a literal that is one word with a capital
   and three letters or more (`Connect`): that tab has many one-word labels.
-- Stay English, never wrapped: names of cars, stages, tyre compounds, the game's setting names
-  and the names of its default setups where the page shows them from the car's data (the game
-  has them in Spanish, but the data gives them in English; a later version may show them in the
-  game's Spanish), units (`km/h`, `rpm`, `Nm`, `hp`, `kg`,
-  `mm`, `°`), `ACR Car Lab`, `Assetto Corsa Rally`, `YouTube`, file names and formats. On the
-  Setups tab that is everything the car's data gives as the game writes it: section and setting
-  names, option labels, the surfaces where they are shown as the game's ids (`Tarmac`, `Gravel`,
-  `Snow`, even though the Gearing tab's own surface labels are keys), and the words the page
-  puts into the name of a setup it saves into the game (`Car Lab `, ` (edited)`).
+- Stay English, never wrapped: names of cars, units (`km/h`, `rpm`, `Nm`, `hp`, `kg`, `mm`, `°`),
+  `ACR Car Lab`, `Assetto Corsa Rally`, `YouTube`, file names and formats, part names in the
+  setup's options (`Ferodo DS2500`), and the words the page puts into the name of a setup it saves
+  into the game (`Car Lab `, ` (edited)`).
+- The labels that come from the game are not keys either: they go through `gameText`, in the
+  game's own words where the game has the language (*The game's labels*, below).
 - A sentence or label of the site's own that names one of the game's labels writes it as players
-  see it in the game in that language. `Gear set` is one: the gear sets' names (`Gear set 1`)
-  come from the data and stay as they are, and the site's own label and sentences are keys, as
-  every text of the site is. The game has Spanish, so Spanish writes its word, `Conjunto de
-  cambios`; the game has no Japanese, so Japanese writes `Gear set` as the label is (a test
-  checks both files). A set's name inside an English sentence is lower case (`gear set 1`): that
-  is the key `gear set {0}`, which Japanese writes `Gear set {0}` and Spanish `conjunto de cambios
-  {0}`, so a translation is never lower-cased; a name the data spells any other way is shown as
-  it is (`setInSentence` in `js/charts/finalDrive.js`).
+  see it in the game in that language. `Gear set` is one: the site's own label and sentences are
+  keys, as every text of the site is. The game has Spanish, so Spanish writes its word, `Conjunto
+  de cambios`; the game has no Japanese, so Japanese writes `Gear set` as the label is (a test
+  checks both files). A gear set's name that the data gives by its place (`Gear set 1`) is shown
+  through the key `Gear set {0}` (`setName` in `js/gearing.js`), which Spanish writes `Conjunto de
+  cambios {0}` and Japanese `Gear set {0}`: the menu, the bar, the lanes, both charts and Copy
+  settings. A set's name inside an English sentence is lower case (`gear set 1`): that is the key
+  `gear set {0}`, which Japanese writes `Gear set {0}` and Spanish `conjunto de cambios {0}`, so a
+  translation is never lower-cased; a name the data spells any other way is shown as it is, in
+  both places (`setName`, and `setInSentence` in `js/charts/finalDrive.js`).
 - Not wrapped: anything a program reads (drive files, share links, storage keys, tracking event
   names, CSS classes, `console` messages).
 - A name that must stay as it is, written in a page's HTML, carries `translate="no"` (on the
   element that holds it): `translatePage()` and the key scanner leave that element, its
   attributes and everything inside it alone.
+
+### The game's labels
+
+The labels the site shows from the game are the setup screen's setting names, its sections and
+its options (the brake pads' `Soft`, `Medium`, `Hard`), the tyre compounds, the surfaces, the
+default setups' names, the stages and their locations, and on the Gearing tab the final-drive
+setting names (`Primary Gear`, `Differential Ratio Rear`). Each is shown through
+`gameText(kind, english)` in `js/i18n.js`, where `kind` is one of `setting`, `section`, `option`,
+`compound`, `surface`, `preset`, `stage`, `location` and `english` is the label as the data has
+it. For a language the game ships (`game: true` in `LANGS`: Spanish) it gives the game's own
+words from `lang/<code>.game.json`, which `boot` loads beside `lang/<code>.json`; for English,
+for Japanese (the game has none), for a label the table lacks and when the file does not load,
+it gives the English back, so those pages are what they were.
+
+- The data stays English, and so does everything the pages store, compare or send: a setup's
+  name and surface, the save's stage and surface (the save dialog's options show the game's words,
+  their values are the ids), a link's setup, the gearing shared between the tabs, the names the
+  code matches (`isGearingParam`). Only what is shown goes through `gameText`, at the point where
+  it is shown.
+- A default setup's name is its surface and its preset, each the game's word, joined as the data
+  joins them: `Asfalto · Equilibrado` (`shownName` in `js/setups/page.js`).
+- A setting the game shows as a row under a panel head (Front, Rear, Center) is one label: the
+  row, then the head in lower case in brackets (`Rigidez de los muelles (frontal)`). The game never
+  writes the two on one line; this form is the site's, the same in every language.
+- An adjustment of two settings (`Differential Ratio Front + Differential Ratio Rear`) is each
+  setting's name, joined the same way (`adjustmentName` in `js/charts/finalDrive.js`).
+- `lang/<code>.game.json` is the game's own text, copied by a tool: never edited by hand, never
+  shown to a translator. `node tools/build_game_labels.mjs` writes it from the installed game
+  (`--paks <the Paks folder>` for another install). Run it after a game update and after a change
+  of the data that adds a label: it fails, naming them, on a label of the data with no entry in
+  `tools/game-label-keys.json`, on a key the game lacks, and on a "same" mark the game disagrees
+  with; it prints where the game's English differs from the site's. Each label's key in the game
+  is fixed by hand in `tools/game-label-keys.json` (one entry per label: the site's English, the
+  key, the panel's key, `same` for a language that writes it as English does). Where the files
+  are and what they hold: `research/game-assumptions.md`, "The game's own texts".
+- `test/gameLabels.test.js` checks the table against the key table and the data, and, on a PC with
+  the game, against the game; `test/setupsPageText.test.js` shows every kind of label on the
+  Setups tab with a table in force.
 
 `node tools/langKeys.mjs` lists, per language file, the keys it lacks and the keys nothing uses
 any more (with their translation, in full), and any key written twice. `node tools/langKeys.mjs
@@ -821,7 +860,10 @@ Adding a language:
 5. Run `python tools/car-lab/export_car_data.py --pages`. This also rewrites `sitemap.xml` with
    the new language's addresses. Then copy the new language script line from any generated page
    into the head of the hand-written `changelog/index.html`, in place of the old one.
-6. Run the tests: `npm test` and `npm run test:build`.
+6. If the game has the language, give its entry in `LANGS` `game: true`, write its words into
+   the `same` marks of `tools/game-label-keys.json` where the build tool asks for them, and run
+   `node tools/build_game_labels.mjs`: it writes `lang/<code>.game.json`.
+7. Run the tests: `npm test` and `npm run test:build`.
 
 Nothing more is needed for search engines: `test/sitemap.test.js` fails while the sitemap lacks
 a language of `LANGS`.
@@ -839,9 +881,10 @@ a language of `LANGS`.
 | `js/settingsText.js` | The Copy settings text. Pure. |
 | `js/footer.js` | The footer's notes and links, and the car's changelog line built with the element maker it is handed. No DOM of its own. |
 | `js/sitefooter.js` | `<site-footer>`: the line that closes every page, from `footer.js`, and the language switcher at its right end. Every page holds only the tag. |
-| `js/i18n.js` | Languages: the list, the choice, the translation file's loading, `tr()` and `translatePage()`. Every entry module imports it first. See *Languages*. |
-| `lang/` | One translation file per language (`es.json`, `ja.json`), English text to translation, and a README for translators. |
+| `js/i18n.js` | Languages: the list, the choice, the translation file's loading, `tr()`, `translatePage()`, and `gameText()` for the labels that come from the game. Every entry module imports it first. See *Languages*. |
+| `lang/` | One translation file per language (`es.json`, `ja.json`), English text to translation, and a README for translators; and for a language the game ships, the game's own words for its labels (`es.game.json`), written by `tools/build_game_labels.mjs`, never by hand. |
 | `tools/langKeys.mjs` | Lists every key the site uses and checks the language files against it; `--write` brings them in line. |
+| `tools/build_game_labels.mjs` | Writes `lang/<code>.game.json` from the installed game, with `tools/game_strings.mjs` (the reader of the game's pak and string tables) and `tools/game-label-keys.json` (each label's key in the game). See *Languages*, *The game's labels*. |
 | `js/theme.js` | Light and dark theme toggle, shared by every page. |
 | `js/news.js` | The one-time bar about the Setups tab, on every page that is not a Setups page. Gone for good once closed, followed or after any Setups page opens. It counts `news-setups-open` (the link) and `news-setups-close` (the close button). |
 | `js/svg.js` | SVG helpers. |

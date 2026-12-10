@@ -30,7 +30,7 @@ function constant(name) {
 }
 
 // what page.js takes from js/i18n.js, handed to every function run here (the old code ignores them)
-const I18N = ['tr', 'sentences', 'withNodes', 'dateLocale', 'isWide'];
+const I18N = ['tr', 'sentences', 'withNodes', 'dateLocale', 'isWide', 'gameText'];
 const i18nValues = () => I18N.map(n => i18n[n]);
 
 /** Runs `code` (function sources, then a `return`) with `names` bound to `values`, and the i18n names. */
@@ -226,19 +226,19 @@ test('renderStatus: the file picker\'s hint, the file\'s line in its four forms,
 });
 
 /** renderList's body, with own setups given as [{ name, version, bad }] (bad: how many values are not legal). */
-function listRun(mine, S0 = {}, { companion = false } = {}) {
+function listRun(mine, S0 = {}, { companion = false, stage = id => `Stage ${id}`, pick = () => {} } = {}) {
   let out = null;
   const time = new Date(2026, 11, 7, 14, 5);
-  const S = { data: { gameVersion: '0.7', setups: [{ name: 'Tarmac · Balanced', surface: 'Tarmac', values: {} }], params: [] },
+  const S = { data: { gameVersion: '0.7', setups: [{ name: 'Tarmac · Balanced', surface: 'Tarmac', preset: 'Balanced', values: {} }], params: [] },
     current: null, links: [], saveStatus: 'ready', comp: { state: 'idle' },
     mine: mine.map(m => ({ name: m.name, version: m.version, track: 'st', surface: 'Gravel', time, raw: m.bad ?? 0 })), ...S0 };
   const collapsed = S0.collapsed ?? false;
   const $ = sel => (sel === '#grid' ? { classList: { contains: () => collapsed } } : { replaceChildren: (...k) => { out = k; } });
   run(['$', 'h', 'S', 'driveEntries', 'pick', 'trackEvent', 'settle', 'paramsFor', 'problems', 'valuesFromSave', 'stageName',
     'COMPANION', 'localStorage'],
-  [$, h, S, () => [], () => {}, () => {}, (p, v) => v, () => [], (ps, v) => Array(v.bad ?? 0).fill({}),
-    (ps, raw) => ({ bad: raw }), id => `Stage ${id}`, companion, null],
-  `${body('renderList')}\nreturn renderList;`)();
+  [$, h, S, () => [], pick, () => {}, (p, v) => v, () => [], (ps, v) => Array(v.bad ?? 0).fill({}),
+    (ps, raw) => ({ bad: raw }), stage, companion, null],
+  `${body('shownName')}\n${body('renderList')}\nreturn renderList;`)();
   return { out, date: time.toLocaleDateString() };
 }
 
@@ -469,16 +469,16 @@ test('control: the names of the − and + buttons and the number, the bar\'s too
 });
 
 /** renderEditor's elements for the setup on screen. */
-function editorRun(current, { params, locked = false, gameVersion = '0.7' } = {}) {
+function editorRun(current, { params, locked = false, gameVersion = '0.7', setups = [], control = () => h('ctl') } = {}) {
   let out = null;
-  const S = { current, data: { gameVersion, compounds: [{ id: 'TS', label: 'Tarmac Soft' }] }, compound: 'TS', errors: {}, notes: {} };
+  const S = { current, data: { gameVersion, compounds: [{ id: 'TS', label: 'Tarmac Soft' }], setups }, compound: 'TS', errors: {}, notes: {} };
   const changedIds = (ps, v, b) => new Set(ps.filter(p => v[p.id] !== b[p.id]).map(p => p.id));
   run(['S', 'h', '$', 'P', 'changed', 'problems', 'document', 'setupLocked', 'isNumeric', 'check', 'decimals', 'format', 'control',
     'hintFor', 'setValue', 'rememberCurrent', 'shareGearing', 'renderAll'],
   [S, h, () => ({ replaceChildren: (...k) => { out = k; }, classList: { toggle: () => {} } }), () => params, changedIds, () => [],
-    { activeElement: null, getElementById: () => null }, () => locked, isNumeric, check, decimals, format, () => h('ctl'),
+    { activeElement: null, getElementById: () => null }, () => locked, isNumeric, check, decimals, format, control,
     () => '', () => {}, () => {}, () => {}, () => {}],
-  `${body('tyrePicker')}\n${body('renderEditor')}\nreturn renderEditor;`)();
+  `${body('shownName')}\n${body('tyrePicker')}\n${body('renderEditor')}\nreturn renderEditor;`)();
   return out;
 }
 
@@ -1022,7 +1022,7 @@ test('in another language: the timeline\'s help panel, its sentences joined as J
 }));
 
 test('in another language: the replay\'s line with the check\'s span after it, no space after a Japanese sentence', () => {
-  const lines = check => scoped(`${body('checkText')}\n${body('replayLines')}`, {
+  const lines = check => scoped(`${body('checkText')}\n${body('shownName')}\n${body('replayLines')}`, {
     S: { replay: { check: { state: check } }, data: { compounds: [{ id: 'G', label: 'Gravel Hard' }] }, compound: 'G', current: { name: 'N', values: {}, base: {} } },
     DF: { saveError: '' }, P: () => [], changed: () => new Set() }, 'replayLines()')[0];
   // round 96: with the warning, which says what to select, the older sentence is left out; without it, the line as before
@@ -3102,3 +3102,164 @@ test('round 91: every car draws right in Spanish (the language file): the detail
       assert.equal(text(shown[0].heads[1]), 'Muelle', slug);
     }
   }));
+
+// ------------------------------------------------------------------ drive round 92: the game's own words
+
+/** A made-up game table: one or two labels of each kind, in the shape of lang/es.game.json. */
+const GAME = {
+  setting: { 'Spring Stiffness Front': 'Rigidez de los muelles (frontal)', 'Toe Front': 'Convergencia (frontal)',
+    'Brake Pads Front': 'Pastillas/zapatas (frontal)' },
+  section: { Suspensions: 'Suspensiones', Gearbox: 'Caja de cambios' },
+  option: { Soft: 'Blando', Hard: 'Duro' },
+  compound: { 'Tarmac Soft': 'Blando para asfalto', 'Gravel Hard': 'Duro para grava' },
+  surface: { Tarmac: 'Asfalto', Gravel: 'Grava', Snow: 'Nieve' },
+  preset: { Balanced: 'Equilibrado' },
+  stage: { 'Ice Track': 'Pista de hielo' },
+  location: { Greece: 'Grecia', Sweden: 'Suecia' },
+};
+
+/** Runs `fn` with GAME in force as the game's labels, then none again. */
+async function withGame(fn) {
+  i18n._useGameTable(GAME);
+  try {
+    return await fn();
+  } finally {
+    i18n._useGameTable(null);
+  }
+}
+
+const TARMAC_DEFAULT = { name: 'Tarmac · Balanced', surface: 'Tarmac', preset: 'Balanced', values: {} };
+
+test('drive round 92: the editor in the game\'s words: the setting names, the sections, a default setup\'s name, the tyres; ids and names kept', () => withGame(() => {
+  const spring = { id: 'k', label: 'Spring Stiffness Front', section: 'Suspensions', kind: 'float', min: 35000, max: 80000, step: 2500, unit: 'N/m' };
+  const toe = { id: 't', label: 'Toe Front', section: 'Wheels', kind: 'float', min: -1, max: 1, step: 0, unit: '°' };
+  const gear = { id: 'g', label: 'Gear Set', section: 'Gearbox', kind: 'option', options: [{ id: 'G1', label: '1' }] };
+  const base = { k: 50000, t: 0, g: 'G1' };
+  const current = { kind: 'default', key: TARMAC_DEFAULT.name, name: TARMAC_DEFAULT.name, base, values: base };
+  const out = editorRun(current, { params: [spring, toe, gear], setups: [TARMAC_DEFAULT] });
+  assert.equal(ser(out[0].kids[0]), '<h2>Asfalto · Equilibrado</h2>');
+  const labels = find({ kids: out }, n => n.tag === 'label' && n.attrs.class === 'plabel');
+  // a label the table has no entry for stays as the data has it
+  assert.deepEqual(labels.map(text), ['Rigidez de los muelles (frontal)', 'Convergencia (frontal)', 'Gear Set']);
+  assert.deepEqual(labels.map(l => l.attrs.for), ['in-k', 'in-t', 'in-g']);
+  assert.deepEqual(find({ kids: out }, n => n.tag === 'h3').map(text), ['Suspensiones', 'Wheels', 'Caja de cambios']);
+  const tyres = find(out.at(-1), n => n.tag === 'option');
+  assert.deepEqual(tyres.map(o => [text(o), o.attrs.value]), [['Blando para asfalto', 'TS']]);
+  // the setup's own name is untouched: only what is shown is in the game's words
+  assert.equal(current.name, 'Tarmac · Balanced');
+  // an own setup the player named like a default keeps its name: only a default's is the game's
+  const own = editorRun({ ...current, kind: 'save', key: 'x', track: 'Hafren', version: '0.7.1.0' }, { params: [spring], setups: [TARMAC_DEFAULT] });
+  assert.equal(ser(own[0].kids[0]), '<h2>Tarmac · Balanced</h2>');
+}));
+
+test('drive round 92: in English, with no game table, a default setup\'s name is the data\'s, word for word', () => {
+  const base = {};
+  const out = editorRun({ kind: 'default', key: TARMAC_DEFAULT.name, name: TARMAC_DEFAULT.name, base, values: base },
+    { params: [], setups: [TARMAC_DEFAULT] });
+  assert.equal(ser(out[0].kids[0]), '<h2>Tarmac · Balanced</h2>');
+  const items = find(listRun([]).out[1], n => n.tag === 'button').map(b => text(find(b, n => n.attrs?.class === 't')[0]));
+  assert.deepEqual(items, ['Tarmac · Balanced']);
+});
+
+test('drive round 92: control and format: the buttons\' and the field\'s names in the game\'s words, the options too, their values the ids', () => withGame(() => {
+  const spring = { id: 'k', label: 'Spring Stiffness Front', kind: 'float', min: 35000, max: 80000, step: 2500, unit: 'N/m' };
+  const [minus, wrap, plus] = controlRun(spring).kids;
+  assert.deepEqual([minus.attrs['aria-label'], plus.attrs['aria-label']],
+    ['Decrease Rigidez de los muelles (frontal)', 'Increase Rigidez de los muelles (frontal)']);
+  assert.equal(wrap.kids[0].attrs['aria-label'], 'Rigidez de los muelles (frontal), N/m');
+  const pads = { id: 'pads', label: 'Brake Pads Front', kind: 'option',
+    options: [{ id: 'a', label: 'Soft' }, { id: 'b', label: 'Hard' }, { id: 'c', label: 'Ferodo DS2500' }] };
+  const sel = controlRun(pads);
+  assert.equal(sel.attrs['aria-label'], 'Pastillas/zapatas (frontal)');
+  assert.deepEqual(sel.kids.map(o => [text(o), o.attrs.value]), [['Blando', 'a'], ['Duro', 'b'], ['Ferodo DS2500', 'c']]);
+  // format, which the changed line, reset and the share text use: the option's words, a part's name as it is
+  assert.deepEqual(['a', 'b', 'c'].map(v => format(pads, v)), ['Blando', 'Duro', 'Ferodo DS2500']);
+}));
+
+test('drive round 92: the warnings under the 3D view name a setting in the game\'s words', () => withGame(() => {
+  let box = null;
+  run(['S', 'h', '$', 'problems', 'P', 'stopWarnings', 'APPROX'],
+    [{ current: {}, data: { params: [{ id: 'a', label: 'Toe Front' }, { id: 'b', label: 'Camber Front' }] } }, h,
+      () => ({ replaceChildren: (...k) => { box = k; } }), () => [{ id: 'a' }, { id: 'b' }], () => [], () => [], tipsRun().APPROX],
+    `${body('renderWarnings')}\nreturn renderWarnings;`)();
+  assert.deepEqual(box.slice(0, 2).map(ser), ['<p>Convergencia (frontal): not a legal value</p>', '<p>Camber Front: not a legal value</p>']);
+}));
+
+test('drive round 92: the list in the game\'s words: a default\'s name, an own setup\'s stage and surface; the pick and the own name kept', () => withGame(() => {
+  const picked = [];
+  const { out, date } = listRun([{ name: 'Tarmac · Balanced', version: '0.7.1.0' }], {}, { stage: () => 'Ice Track', pick: src => picked.push(src) });
+  const buttons = find(out[1], n => n.tag === 'button' && n.attrs.type === 'button' && n.attrs.class !== 'listtoggle');
+  assert.deepEqual(buttons.map(b => find(b, n => n.tag === 'span').map(text)), [
+    ['Asfalto · Equilibrado', 'Game default · ACR 0.7'],
+    // the player's name is the player's, even where it reads like a default's
+    ['Tarmac · Balanced', `Pista de hielo · Grava · ${date}`],
+  ]);
+  buttons[0].attrs.onclick();
+  assert.deepEqual(picked, [{ kind: 'default', key: 'Tarmac · Balanced' }]);
+}));
+
+test('drive round 92: the replay\'s line names the default setup and the tyres in the game\'s words', () => withGame(() => {
+  const line = scoped(`${body('checkText')}\n${body('shownName')}\n${body('replayLines')}`, {
+    S: { replay: { check: { state: 'fits' } }, data: { compounds: [{ id: 'G', label: 'Gravel Hard' }], setups: [TARMAC_DEFAULT] }, compound: 'G',
+      current: { kind: 'default', key: TARMAC_DEFAULT.name, name: TARMAC_DEFAULT.name, values: {}, base: {} } },
+    DF: { saveError: '' }, P: () => [], changed: () => new Set() }, 'replayLines()')[0];
+  assert.deepEqual(line.kids, ['Drawn with the setup and tyres selected here: "Asfalto · Equilibrado", Duro para grava. Select what you drove in this run.']);
+}));
+
+test('drive round 92: the replay\'s list of drives names each stage in the game\'s words', () => withGame(() => {
+  const list = scoped(body('replayList'), {
+    RL: { progress: null, state: 'open', keepSeconds: 0, drives: [{ track: 'Ice Track', carModel: 'm' }, { track: 'Loutraki', carModel: 'm' }] },
+    S: { game: { replay: { carModel: 'm' } } }, driveLine: () => 'now',
+  }, 'replayList()');
+  assert.deepEqual(find(list, n => n.attrs?.class === 't').map(text), ['Pista de hielo', 'Loutraki']);
+  // the bar of the drive loaded names it the same way, as a button and as a plain line
+  assert.equal([...body('renderReplayBar').matchAll(/gameText\('stage', R\.drive\.track\)/g)].length, 2);
+}));
+
+/** openSaveDialog run on stand-ins: -> { dlg, stageSel, surfSel } as the page would show them. */
+function saveDialogRun() {
+  const el = (...args) => {
+    const n = h(...args);
+    return Object.assign(n, { addEventListener() {}, replaceChildren(...k) { n.kids = k; }, showModal() {}, select() {} });
+  };
+  let dlg = null;
+  const stages = [
+    { id: 'IceTrack', name: 'Ice Track', location: 'Sweden', surfaces: ['Snow'] },
+    { id: 'GreeceS4Loutraki', name: 'Loutraki', location: 'Greece', surfaces: ['Gravel', 'Tarmac'] },
+  ];
+  scoped(body('openSaveDialog'), {
+    h: el, S: { stages, saveName: 'N' }, saveTarget: () => ({ track: 'GreeceS4Loutraki', surface: 'Gravel' }),
+    allSurfaces: () => ['Snow', 'Gravel', 'Tarmac'], document: { body: { append: d => { dlg = d; } } },
+  }, 'openSaveDialog()');
+  const byId = id => find(dlg, n => n.attrs?.id === id)[0];
+  return { dlg, stageSel: byId('save-stage'), surfSel: byId('save-surface') };
+}
+
+test('drive round 92: the save dialog lists the locations, stages and surfaces in the game\'s words, their values the ids the save needs', () => withGame(() => {
+  const { stageSel, surfSel } = saveDialogRun();
+  assert.deepEqual(stageSel.kids.map(g => g.attrs.label), ['Suecia', 'Grecia']);
+  assert.deepEqual(stageSel.kids.map(g => g.kids.map(o => [text(o), o.attrs.value])),
+    [[['Pista de hielo', 'IceTrack']], [['Loutraki', 'GreeceS4Loutraki']]]);
+  assert.equal(stageSel.value, 'GreeceS4Loutraki');
+  assert.deepEqual(surfSel.kids.map(o => [text(o), o.attrs.value]), [['Grava', 'Gravel'], ['Asfalto', 'Tarmac'], ['Nieve', 'Snow']]);
+  assert.equal(surfSel.value, 'Gravel');
+  // what the save sends is the select's value: the stage's id and the surface as the game's file has it
+  assert.match(body('openSaveDialog'), /saveToGame\(\{ name: fitSaveName\(name\.value\), track: stageSel\.value, surface: surfSel\.value \}, err\)/);
+}));
+
+test('drive round 92: what is stored, shared and saved stays the data\'s English with the game\'s words in force', () => withGame(() => {
+  const S = { data: { setups: [TARMAC_DEFAULT], params: [] }, current: { kind: 'default', key: TARMAC_DEFAULT.name, name: TARMAC_DEFAULT.name,
+    surface: 'Tarmac', values: { a: 1 } }, compound: 'TS', mine: [] };
+  // a default picked: its name is the data's
+  const setupOf = run(['S', 'driveEntries', 'driveSetupAsOwn', 'settle', 'paramsFor', 'valuesFromSave'],
+    [S, () => [], () => null, (p, v) => v, () => [], () => ({})], `${body('setupOf')}\nreturn setupOf;`);
+  assert.equal(setupOf({ kind: 'default', key: TARMAC_DEFAULT.name }).name, 'Tarmac · Balanced');
+  assert.equal(setupOf({ kind: 'default', key: TARMAC_DEFAULT.name }).surface, 'Tarmac');
+  // the save dialog's first name, written into the game's file
+  const saveName = run(['S', 'SAVE_NAME_MAX'], [S, 40], `${body('defaultSaveName')}\nreturn defaultSaveName;`);
+  assert.equal(saveName(), 'Car Lab Tarmac · Balanced');
+  // Share setup's link
+  const shared = [];
+  run(['S', 'encodeShare'], [S, x => { shared.push(x); return ''; }], `${body('shareHash')}\nreturn shareHash;`)();
+  assert.deepEqual([shared[0].name, shared[0].surface], ['Tarmac · Balanced', 'Tarmac']);
+}));

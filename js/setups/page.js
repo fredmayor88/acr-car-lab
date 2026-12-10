@@ -8,7 +8,7 @@
 // game-file reader in js/game/ on the local install). The page needs no game files of its own.
 
 // first: the language is in force before any module that imports it runs
-import { dateLocale, isWide, sentences, withNodes, tr } from '../i18n.js';
+import { dateLocale, gameText, isWide, sentences, withNodes, tr } from '../i18n.js';
 import '../theme.js';
 import '../sitefooter.js';
 import { markSeen as markNewsSeen } from '../news.js';
@@ -457,6 +457,17 @@ function withSetup(base, template, { name, track, surface, params }) {
 /** A stage's name in the game (from the game's stage list), or its id when the list lacks it. */
 const stageName = id => S.stages.find(st => st.id === id)?.name ?? id;
 
+/**
+ * A setup's name as the page shows it: a game default's is its surface and its preset in the game's words (gameText),
+ * joined as the data joins them ('Asfalto · Equilibrado'); any other setup keeps its own name, as the player wrote it.
+ * `setup` is a list setup's { kind, key, name }. What is stored, shared, compared and saved into the game is always
+ * the name as the data has it, in English.
+ */
+function shownName(setup) {
+  const d = setup.kind === 'default' ? S.data.setups.find(s => s.name === setup.key) : null;
+  return d ? `${gameText('surface', d.surface)} · ${gameText('preset', d.preset)}` : setup.name;
+}
+
 /** Every surface a setup can be saved for: the stages' own, in the order they first appear. */
 const allSurfaces = () => [...new Set(S.stages.flatMap(st => st.surfaces))];
 
@@ -487,14 +498,14 @@ function openSaveDialog() {
   const name = h('input', { type: 'text', id: 'save-name', maxlength: SAVE_NAME_MAX, autocomplete: 'off',
     value: S.saveName ?? defaultSaveName(), oninput: e => { S.saveName = e.target.value; } });
   const locations = [...new Set(S.stages.map(st => st.location))];
-  const stageSel = h('select', { id: 'save-stage' }, ...locations.map(loc => h('optgroup', { label: loc ?? '' },
-    ...S.stages.filter(st => st.location === loc).map(st => h('option', { value: st.id }, st.name)))));
+  const stageSel = h('select', { id: 'save-stage' }, ...locations.map(loc => h('optgroup', { label: loc ? gameText('location', loc) : '' },
+    ...S.stages.filter(st => st.location === loc).map(st => h('option', { value: st.id }, gameText('stage', st.name))))));
   stageSel.value = stage(target.track) ? target.track : S.stages[0]?.id ?? '';
   const surfSel = h('select', { id: 'save-surface' });
   const fillSurfaces = want => {
     const own = stage(stageSel.value)?.surfaces ?? [];
     const opts = [...own, ...allSurfaces().filter(x => !own.includes(x))];
-    surfSel.replaceChildren(...opts.map(x => h('option', { value: x }, x)));
+    surfSel.replaceChildren(...opts.map(x => h('option', { value: x }, gameText('surface', x))));
     surfSel.value = own.includes(want) ? want : own[0] ?? opts[0] ?? '';
   };
   fillSurfaces(target.surface);
@@ -2830,11 +2841,12 @@ function checkText(c) {
 /** The two lines under the timeline: what the run is drawn with and the check; an edited setup. */
 function replayLines() {
   const R = S.replay;
-  const tyres = S.data.compounds.find(c => c.id === S.compound)?.label ?? S.compound;
+  const label = S.data.compounds.find(c => c.id === S.compound)?.label;
+  const tyres = label ? gameText('compound', label) : S.compound;
   const edited = changed(P(), S.current.values, S.current.base).size > 0;
   const check = checkText(R.check);
   // with the warning, which says what to select, the older instruction is left out: it is never said twice
-  const drawnWith = tr('Drawn with the setup and tyres selected here: "{0}", {1}.', S.current.name, tyres);
+  const drawnWith = tr('Drawn with the setup and tyres selected here: "{0}", {1}.', shownName(S.current), tyres);
   const drawn = check ? drawnWith : sentences(drawnWith, tr('Select what you drove in this run.'));
   return [
     // the check's sentence after it, a space between them as sentences puts it (none after a wide character)
@@ -2871,7 +2883,7 @@ function replayList() {
   }
   const now = new Date();
   return h('ul', { class: 'replaylist' }, ...RL.drives.map(d => {
-    const line = [h('span', { class: 't' }, d.track), h('span', { class: 's' }, ` · ${driveLine(d, now)}`)];
+    const line = [h('span', { class: 't' }, gameText('stage', d.track)), h('span', { class: 's' }, ` · ${driveLine(d, now)}`)];
     if (d.carModel !== S.game.replay.carModel) {
       // another car's run: listed, with its name, but it cannot be loaded here: a link to the page that can
       askReplayCars();
@@ -2960,8 +2972,8 @@ function renderReplayBar() {
           h('span', { class: 'replaytime', id: 'replaytime' }),
           connected
             ? h('button', { type: 'button', class: 'linkbtn', id: 'replay-stage', 'aria-expanded': String(RL.state !== 'closed'),
-              title: tr('Replay another drive'), onclick: toggleReplayList }, `${R.drive.track} ▾`)
-            : h('span', { class: 'replaystage' }, R.drive.track),
+              title: tr('Replay another drive'), onclick: toggleReplayList }, `${gameText('stage', R.drive.track)} ▾`)
+            : h('span', { class: 'replaystage' }, gameText('stage', R.drive.track)),
           ...(distanceText(R.lengthM) ? [h('span', { class: 'replaylen', id: 'replay-length', title: tr('Length of this drive') }, distanceText(R.lengthM))] : []),
           h('button', { type: 'button', class: 'linkbtn', id: 'replay-save', title: tr('Save this drive to a file'), onclick: saveDrive }, tr('Save to a file…')),
           h('button', { type: 'button', class: 'linkbtn', id: 'replay-close', title: tr('Close this drive'),
@@ -4836,7 +4848,8 @@ function renderList() {
   const fromLink = S.links.map(e => item({ kind: 'link', key: e.key }, e.name, tr('From a link')));
   // a drive file's setup: next, while its drive is loaded and while it is on screen
   const fromDrive = driveEntries().map(e => item({ kind: 'drive', key: e.key }, e.name, tr('From the drive file')));
-  const defaults = S.data.setups.map(s => item({ kind: 'default', key: s.name }, s.name, `${tr('Game default')} · ACR ${S.data.gameVersion}`));
+  const defaults = S.data.setups.map(s => item({ kind: 'default', key: s.name }, shownName({ kind: 'default', key: s.name, name: s.name }),
+    `${tr('Game default')} · ACR ${S.data.gameVersion}`));
   // one key per form: made in an older game or not, one value not legal or several
   const madeIn = (version, bad) => (!bad ? tr('Made in ACR {0}', version)
     : bad > 1 ? tr('Made in ACR {0}: {1} values no longer legal', version, bad) : tr('Made in ACR {0}: {1} value no longer legal', version, bad));
@@ -4845,7 +4858,7 @@ function renderList() {
     const bad = problems(paramsFor(s.surface), v).length;
     const old = !s.version.startsWith(S.data.gameVersion + '.');
     return item({ kind: 'save', key: s.time.getTime() + s.name }, s.name,
-      `${stageName(s.track)}${s.surface ? ' · ' + s.surface : ''} · ${s.time.toLocaleDateString(dateLocale())}`,
+      `${gameText('stage', stageName(s.track))}${s.surface ? ' · ' + gameText('surface', s.surface) : ''} · ${s.time.toLocaleDateString(dateLocale())}`,
       old ? madeIn(s.version.split('.').slice(0, 2).join('.'), bad)
         : bad ? (bad > 1 ? tr('{0} values not legal', bad) : tr('{0} value not legal', bad)) : '');
   });
@@ -4960,7 +4973,7 @@ function stopWarnings() {
 function renderWarnings() {
   const box = $('#warnbox');
   if (!box || !S.current) return;
-  const label = new Map(S.data.params.map(p => [p.id, p.label]));
+  const label = new Map(S.data.params.map(p => [p.id, gameText('setting', p.label)]));
   const stops = stopWarnings();
   const values = problems(P(), S.current.values).map(x => tr('{0}: not a legal value', label.get(x.id) ?? x.id));
   const lines = [...stops, ...values];
@@ -5089,7 +5102,7 @@ function tyrePicker() {
   return h('div', { class: 'ctl tyrectl' },
     h('label', { for: 'compound' }, tr('Tyres fitted')),
     h('select', { id: 'compound', disabled: locked, onchange: e => { if (setupLocked()) return; S.compound = e.target.value; rememberCurrent(); shareGearing(); renderAll(); } },
-      ...S.data.compounds.map(c => h('option', { value: c.id, selected: c.id === S.compound }, c.label))),
+      ...S.data.compounds.map(c => h('option', { value: c.id, selected: c.id === S.compound }, gameText('compound', c.label)))),
     h('span', { class: 'hint' }, tr('Picked per stage in the game, not part of the setup.')));
 }
 
@@ -5122,15 +5135,16 @@ function control(p) {
   const v = S.current.values[p.id];
   const base = S.current.base[p.id];
   const locked = setupLocked(); // while a drive is loaded: shown as it is, not changed
+  const name = gameText('setting', p.label); // the setting's name in the game's words; p.label stays the data's
   if (!isNumeric(p)) {
     const opts = options(p, S.current.values);
-    return h('select', { id: `in-${p.id}`, disabled: locked, onchange: e => setValue(p.id, e.target.value), 'aria-label': p.label },
-      ...opts.map(o => h('option', { value: o.id, selected: o.id === v }, o.label)));
+    return h('select', { id: `in-${p.id}`, disabled: locked, onchange: e => setValue(p.id, e.target.value), 'aria-label': name },
+      ...opts.map(o => h('option', { value: o.id, selected: o.id === v }, gameText('option', o.label))));
   }
   const d = decimals(p.step);
   const input = h('input', {
     id: `in-${p.id}`, class: 'num' + (S.errors[p.id] ? ' bad' : ''), type: 'text', inputmode: 'decimal', disabled: locked,
-    value: v === undefined ? '' : Number(v).toFixed(d), 'aria-label': `${p.label}${p.unit ? ', ' + p.unit : ''}`,
+    value: v === undefined ? '' : Number(v).toFixed(d), 'aria-label': `${name}${p.unit ? ', ' + p.unit : ''}`,
     'aria-invalid': S.errors[p.id] ? 'true' : null,
     onkeydown: e => {
       if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
@@ -5150,7 +5164,7 @@ function control(p) {
     },
   });
   const btn = (dir, label) => h('button', {
-    type: 'button', class: 'stepbtn', 'aria-label': dir > 0 ? tr('Increase {0}', p.label) : tr('Decrease {0}', p.label),
+    type: 'button', class: 'stepbtn', 'aria-label': dir > 0 ? tr('Increase {0}', name) : tr('Decrease {0}', name),
     disabled: locked || (dir > 0 ? v >= p.max : v <= p.min),
     onclick: e => { delete S.errors[p.id]; delete S.notes[p.id]; setValue(p.id, step(p, v, dir, e.shiftKey ? 10 : 1)); },
   }, label);
@@ -5271,7 +5285,7 @@ function renderEditor() {
       : unit ? (p.step ? tr('{0} to {1} {2}, steps of {3}', lo, hi, unit, p.step) : tr('{0} to {1} {2}', lo, hi, unit))
         : p.step ? tr('{0} to {1}, steps of {2}', lo, hi, p.step) : tr('{0} to {1}', lo, hi);
     cur.rows.push(h('div', { class: 'prow' + (diff.has(p.id) ? ' changed' : '') },
-      h('label', { class: 'plabel', for: `in-${p.id}`, title: range }, p.label),
+      h('label', { class: 'plabel', for: `in-${p.id}`, title: range }, gameText('setting', p.label)),
       h('span', { class: 'pctl' }, control(p), unit && h('span', { class: 'unit' }, unit)),
       h('span', { class: 'phint' },
         S.errors[p.id] ? h('span', { class: 'bad' }, S.errors[p.id])
@@ -5286,12 +5300,12 @@ function renderEditor() {
         : tr('Your setup for {0}, made in ACR {1}.', S.current.track, S.current.version);
   el.replaceChildren(
     h('div', { class: 'edhead' },
-      h('h2', {}, S.current.name),
+      h('h2', {}, shownName(S.current)),
       h('p', { class: 'cap' }, sentences(from, !locked && tr('Type a value or use − and + (Shift for ten steps, arrow keys in a field).'))),
       ...(locked ? [h('p', { class: 'cap lockline' }, sentences(tr('The setup is locked while a drive is loaded.'), tr('Close the drive to change it.')))] : []),
       // its own line, always there (empty while nothing changed), so the header keeps its height
       h('p', { class: 'cap changedline' }, !diff.size ? '' : diff.size > 1 ? tr('{0} values changed.', diff.size) : tr('{0} value changed.', diff.size))),
-    ...sections.map(s => h('div', { class: 'psection' }, h('h3', {}, s.name), ...s.rows)),
+    ...sections.map(s => h('div', { class: 'psection' }, h('h3', {}, gameText('section', s.name)), ...s.rows)),
     tyrePicker());
   el.classList.toggle('locked', locked);
   // the field that had the focus gets it back; a locked editor has no field to take it

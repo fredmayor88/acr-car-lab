@@ -4,7 +4,7 @@
 // A value is the game's raw value: a number for a range, an option id (a DB row) otherwise.
 // Params come from setups-data/<slug>.json (tools/build_setups_data.py).
 
-import { sentences, tr } from '../i18n.js';
+import { gameText, sentences, tr } from '../i18n.js';
 
 const EPS = 1e-9;
 
@@ -23,7 +23,8 @@ export function format(p, v) {
   if (isNumeric(p)) return Number(v).toFixed(decimals(p.step));
   if (p.kind === 'bool') return v ? tr('On') : tr('Off');
   const o = options(p, null).find(x => x.id === v) ?? allOptions(p).find(x => x.id === v);
-  return o ? o.label : String(v);
+  // an option's label in the game's words (the brake pads' Soft, Medium, Hard); a part's name stays as it is
+  return o ? gameText('option', o.label) : String(v);
 }
 
 /** The tooltip of the bar under a number: its range, and how to set it unless the value is locked (a drive loaded). */

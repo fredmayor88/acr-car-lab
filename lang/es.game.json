@@ -1,0 +1,103 @@
+{
+  "setting": {
+    "Gear Set": "Conjunto de cambios",
+    "Primary Gear": "Engranaje primario",
+    "Adjuster Ring Front": "Anillo de ajuste (frontal)",
+    "Spring Stiffness Front": "Rigidez de los muelles (frontal)",
+    "Adjuster Ring Rear": "Anillo de ajuste (trasero)",
+    "Spring Stiffness Rear": "Rigidez de los muelles (trasero)",
+    "Slow Bump Front": "Tope lento (frontal)",
+    "Slow Rebound Front": "Rebote lento (frontal)",
+    "Fast Bump Front": "Tope rápido (frontal)",
+    "Fast Rebound Front": "Rebote rápido (frontal)",
+    "Bump Transition Front": "Velocidad umbral del tope (frontal)",
+    "Rebound Transition Front": "Transición de rebote (frontal)",
+    "Slow Bump Rear": "Tope lento (trasero)",
+    "Slow Rebound Rear": "Rebote lento (trasero)",
+    "Fast Bump Rear": "Tope rápido (trasero)",
+    "Fast Rebound Rear": "Rebote rápido (trasero)",
+    "Bump Transition Rear": "Velocidad umbral del tope (trasero)",
+    "Rebound Transition Rear": "Transición de rebote (trasero)",
+    "Anti-roll Bar Stiffness Front": "Barra estabilizadora (frontal)",
+    "Anti-roll Bar Stiffness Rear": "Barra estabilizadora (trasero)",
+    "Differential Ratio Front": "Relación de diferencial (frontal)",
+    "LSD Power/Coast Ramp Front": "Rampa de potencia/inercia LSD (frontal)",
+    "LSD Preload Front": "Precarga del LSD (frontal)",
+    "Plates Number Front": "Número de placas (frontal)",
+    "Center Differential Ratio": "Relación de diferencial central",
+    "Center Ratio to Rear": "Relación central a trasera",
+    "Center Ratio to Front": "Relación central a delantera",
+    "Differential Ratio Rear": "Relación de diferencial (trasero)",
+    "LSD Power/Coast Ramp Center": "Rampa de potencia/inercia LSD (centro)",
+    "LSD Preload Center": "Precarga del LSD (centro)",
+    "Plates Number Center": "Número de placas (centro)",
+    "LSD Power/Coast Ramp Rear": "Rampa de potencia/inercia LSD (trasero)",
+    "LSD Preload Rear": "Precarga del LSD (trasero)",
+    "Plates Number Rear": "Número de placas (trasero)",
+    "Pressure Front": "Presión (frontal)",
+    "Camber Front": "Ángulo de caída (frontal)",
+    "Toe Front": "Convergencia (frontal)",
+    "Pressure Rear": "Presión (trasero)",
+    "Camber Rear": "Ángulo de caída (trasero)",
+    "Toe Rear": "Convergencia (trasero)",
+    "Brake Discs Front": "Discos (frontal)",
+    "Brake Calipers Front": "Pinzas de freno (frontal)",
+    "Brake Pads Front": "Pastillas/zapatas (frontal)",
+    "Proportioning Ratio": "Relación proporcional",
+    "Front Bias": "Balance frontal",
+    "Proportioning Preload": "Precarga proporcional",
+    "Master Cylinder": "Cilindro maestro",
+    "Front Cylinder": "Cilindro delantero",
+    "Rear Cylinder": "Cilindro trasero",
+    "Handbrake Force": "Fuerza del freno de mano",
+    "Brake Discs Rear": "Discos (trasero)",
+    "Brake Calipers Rear": "Pinzas de freno (trasero)",
+    "Brake Pads Rear": "Pastillas/zapatas (trasero)"
+  },
+  "section": {
+    "Gearbox": "Caja de cambios",
+    "Suspensions": "Suspensiones",
+    "Dampers": "Amortiguadores",
+    "Axles": "Ejes",
+    "Differentials": "Diferenciales",
+    "Wheels": "Ruedas",
+    "Brakes": "Frenos"
+  },
+  "option": {
+    "Soft": "Blando",
+    "Medium": "Medio",
+    "Hard": "Duro"
+  },
+  "compound": {
+    "Tarmac Soft": "Blando para asfalto",
+    "Tarmac Medium": "Medio para asfalto",
+    "Tarmac Hard": "Duro para asfalto",
+    "Tarmac Wet": "Mojado para asfalto",
+    "Tarmac Winter": "De invierno para asfalto",
+    "Tarmac Snow": "De nieve para asfalto",
+    "Gravel Soft": "Blando para grava",
+    "Gravel Medium": "Medio para grava",
+    "Gravel Hard": "Duro para grava",
+    "Snow (Studs)": "Nieve"
+  },
+  "surface": {
+    "Tarmac": "Asfalto",
+    "Gravel": "Grava",
+    "Snow": "Nieve"
+  },
+  "preset": {
+    "Balanced": "Equilibrado",
+    "Aggressive": "Agresivo"
+  },
+  "stage": {
+    "Ice Track": "Pista de hielo"
+  },
+  "location": {
+    "Alsace": "Alsacia",
+    "Wales": "Gales",
+    "Livigno Circuit": "Circuito de Livigno",
+    "Monte Carlo": "Montecarlo",
+    "Greece": "Grecia",
+    "Sweden": "Suecia"
+  }
+}

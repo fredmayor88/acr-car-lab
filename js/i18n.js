@@ -30,11 +30,12 @@ const SVG_JP = '<rect width="20" height="14" fill="#fff"/><circle cx="10" cy="7"
 /**
  * The site's languages, English first, in the switcher's order. `name` is the language's own name,
  * never translated. `flag` is drawn by the switcher in a 20 x 14 px box: `viewBox` and the SVG
- * `shapes` inside it (the Union Jack is drawn 60 x 30 and stretched to the box).
+ * `shapes` inside it (the Union Jack is drawn 60 x 30 and stretched to the box). `game: true`: the
+ * game ships this language, so its labels have a table of their own, lang/<code>.game.json (gameText).
  */
 export const LANGS = Object.freeze([
   Object.freeze({ code: 'en', name: 'English', flag: Object.freeze({ viewBox: '0 0 60 30', shapes: SVG_GB }) }),
-  Object.freeze({ code: 'es', name: 'Español', flag: Object.freeze({ viewBox: '0 0 20 14', shapes: SVG_ES }) }),
+  Object.freeze({ code: 'es', name: 'Español', game: true, flag: Object.freeze({ viewBox: '0 0 20 14', shapes: SVG_ES }) }),
   Object.freeze({ code: 'ja', name: '日本語', flag: Object.freeze({ viewBox: '0 0 20 14', shapes: SVG_JP }) }),
 ]);
 
@@ -67,6 +68,7 @@ export function withoutLang(search) {
 
 let table = null;      // Map: English text -> translation, for the language in force
 let tableLang = 'en';
+let gameTable = null;  // { kind: { English label: the game's words } }, for the language in force
 
 /** A translation, or null when the table has none (an empty value counts as none). */
 const lookup = key => table?.get(key) || null;
@@ -93,6 +95,20 @@ function translate(text, ...values) {
   return values.length ? fill(out, values) : out;
 }
 export { translate as tr };
+
+/**
+ * A label that comes from the game (a setting, a section, an option, a tyre compound, a surface, a
+ * default setup's preset, a stage, a location: `kind`), in the game's own words in the language in
+ * force: lang/<code>.game.json, copied from the game by tools/build_game_labels.mjs. `english` is
+ * the label as the data has it, which is also what is stored and compared; it comes back as it is
+ * when the language has no such table (English, Japanese, a table that did not load) or the table
+ * has no entry for it.
+ */
+export function gameText(kind, english) {
+  const words = gameTable && Object.hasOwn(gameTable, kind) && Object.hasOwn(gameTable[kind] ?? {}, english)
+    ? gameTable[kind][english] : null;
+  return typeof words === 'string' && words ? words : english;
+}
 
 /**
  * A text with one marked part, split around it: 'If this tool helps you, <a>subscribing to my
@@ -230,6 +246,12 @@ export function _useTable(code, entries) {
   tableLang = entries ? code : 'en';
 }
 
+/** For tests: put the game table `entries` ({ kind: { English: words } }) in force; `_useGameTable(null)` takes
+ *  it out again. */
+export function _useGameTable(entries) {
+  gameTable = entries ?? null;
+}
+
 /**
  * The locale argument for a date or a time (toLocaleString and the like): undefined while the
  * texts are English, which leaves it to the browser as before; otherwise the language in force,
@@ -284,15 +306,18 @@ function nameCanonical(doc, code) {
   if (typeof href === 'string' && !href.includes('?')) link.setAttribute('href', `${href}?lang=${code}`);
 }
 
-/** The language's table, or null (one console.warn) when it fails or takes longer than `timeout`. */
-async function loadTable(code, get, timeout) {
+/**
+ * A file of lang/ (`file`: 'es.json', 'es.game.json'), or null (one console.warn, saying `what` stays
+ * English) when it fails or takes longer than `timeout`.
+ */
+async function loadTable(file, get, timeout, what) {
   let timer;
   const late = new Promise((_, reject) => {
     timer = setTimeout(() => reject(new Error(`no answer in ${timeout} ms`)), timeout);
   });
   const load = (async () => {
     const signal = typeof globalThis.AbortSignal?.timeout === 'function' ? AbortSignal.timeout(timeout) : undefined;
-    const res = await get(new URL(`../lang/${code}.json`, import.meta.url), { signal });
+    const res = await get(new URL(`../lang/${file}`, import.meta.url), { signal });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return res.json();
   })();
@@ -300,17 +325,24 @@ async function loadTable(code, get, timeout) {
     // race handles both: a load that fails after the time limit won is not reported again
     return await Promise.race([load, late]);
   } catch (e) {
-    console.warn(`lang/${code}.json did not load, so the page stays in English:`, e);
+    console.warn(`lang/${file} did not load, so ${what} in English:`, e);
     return null;
   } finally {
     clearTimeout(timer);
   }
 }
 
+/** A game table as loaded, or null when it is not one: { kind: { English: words } }, every words a string. */
+const asGameTable = got => (got && typeof got === 'object' && !Array.isArray(got)
+  && Object.values(got).every(k => k && typeof k === 'object' && !Array.isArray(k)
+    && Object.values(k).every(v => typeof v === 'string')) ? got : null);
+
 /**
  * What runs once when a page loads (the browser's own objects are passed in, so tests can give
  * small fakes): works out the language, cleans a `?lang=` out of the address, loads the language's
  * file (for English, nothing), puts its table in force, translates the page and sets <html lang>.
+ * For a language the game ships, its game table (lang/<code>.game.json) is loaded at the same time
+ * and put in force with it; when only that one fails, the game's labels stay English.
  * When the address's `?lang=` named a language other than English and that is the page's language,
  * loaded, the canonical names the `?lang=` address (nameCanonical).
  * Whatever happens, a page that the head script marked with data-lang gets data-lang-ready, so it
@@ -324,9 +356,16 @@ export async function boot({ document: doc, location: loc, history: hist, storag
   try {
     const page = pageLang({ document: doc, location: loc, history: hist, storage, navigator: nav });
     wanted = page.lang;
-    if (wanted !== 'en') loaded = await loadTable(wanted, get, timeout);
+    // the game's labels: a file of their own, for a language the game ships, loaded beside the texts'
+    const game = wanted !== 'en' && LANGS.find(l => l.code === wanted)?.game;
+    let words = null;
+    if (wanted !== 'en') {
+      [loaded, words] = await Promise.all([loadTable(`${wanted}.json`, get, timeout, 'the page stays'),
+        game ? loadTable(`${wanted}.game.json`, get, timeout, "the game's labels stay") : null]);
+    }
     if (loaded) {
       _useTable(wanted, loaded);
+      _useGameTable(asGameTable(words));
       translatePage(doc);
       if (wanted !== 'en' && wanted === page.fromAddress) {
         try { nameCanonical(doc, wanted); } catch { /* the canonical stays as served */ }
@@ -337,6 +376,7 @@ export async function boot({ document: doc, location: loc, history: hist, storag
     console.warn('The page language could not be set up, so the page stays in English:', e);
     loaded = null;
     _useTable(null);
+    _useGameTable(null);
     root.lang = 'en';
   } finally {
     if (wanted !== 'en' || root.getAttribute('data-lang') !== null) root.setAttribute('data-lang-ready', '');

@@ -298,9 +298,16 @@ after a game patch" says which). Set them first.
    tyres). A missing key, a `null`, or a value of the wrong size (a mass of 1e-38, a track of
    40 m) is a layout that moved. `build_setups_data.py` stops with an assertion if a Blueprint is
    laid out differently.
-4. `npm test` and `npm run test:build` on the PC with the game: the tests that compare the
+4. `node tools/build_game_labels.mjs` (a few seconds; `--paks <the Paks folder>` for another
+   install). It writes `lang/es.game.json`, the game's own Spanish for the labels the site shows
+   from the game, and prints a report: the game's version and cultures, where the game's English
+   now differs from the site's (not an error), and, as errors, a key the game no longer has, a
+   label of the data with no entry in `tools/game-label-keys.json`, and a "same" mark the game no
+   longer agrees with. Then `git diff lang/` and read it: a changed Spanish word is the game's
+   own change and ships as it is. See "The game's own texts" below.
+5. `npm test` and `npm run test:build` on the PC with the game: the tests that compare the
    shipped data with the install run there (they are skipped elsewhere).
-5. The gearing pages have their own steps: the README's "Updating after a game patch".
+6. The gearing pages have their own steps: the README's "Updating after a game patch".
 
 Every `0x14…` address in FINDINGS.md and in the code's comments belongs to the 0.7 build. To find
 a function again, search for a text it uses and ask which code points at it
@@ -427,6 +434,22 @@ data would come out the same, with the old default filled in.
 | The game version in `setups-data/` (`gameVersion`, which the pages name and compare saved setups with) is **not read from the install**: it comes from a `GAME_VERSION` file in the second checkout. The gearing pages do read theirs from the install (`ProjectVersion`). | `build_setups_data.py` (`gameVersion`), `page.js`. | By hand: set that file before the rebuild. `test/setupsGame.test.js` checks that both data files of a car name the same version. |
 | Known oddities in the game's data, kept as they are (the README's "Known oddities" lists them). | The data. | Rebuild: see whether an update fixed them. |
 
+### The game's own texts
+
+The Spanish pages show the labels that come from the game (the setup screen's settings, sections
+and options, the tyre compounds, the surfaces, the default setups' names, the stages and their
+locations) in the game's own Spanish. `tools/build_game_labels.mjs` copies them out of the install
+(Rebuild step 4); the data and everything the pages store stay in English.
+
+| Assumption (ACR 0.7) | Code that leans on it | Check |
+|---|---|---|
+| The game's texts are in `pakchunk0-Windows.pak`, a classic pak (not IoStore) of version 11 with an unencrypted index and a full directory index, its blocks compressed with Oodle. | `tools/game_strings.mjs` (`openPak`), `vendor/ooz-wasm`. | Rebuild step 4: the tool stops with the reason when no pak holds the texts or one cannot be read. |
+| Each culture's texts are one string table at `acr/Content/Localization/Game/<culture>/Game.locres`, of format version 3 (a 16-byte magic, then a version byte; the strings in one array at the end). The keys are in the empty namespace. | `tools/game_strings.mjs` (`parseLocres`). | Rebuild step 4. |
+| The cultures are `de`, `en`, `es`, `fr`, `it` and `zh-Hans`: no Japanese. A language of the site that the game ships has `game: true` in `LANGS`. | `js/i18n.js` (`LANGS`, `boot` loads `lang/<code>.game.json` only for such a language). | Rebuild step 4 fails when the game's list and `LANGS` disagree. |
+| The keys of the labels: the setup screen's rows (`CARSETUP_*`), the panel heads a row stands under (`SETUP_FRONT`, `SETUP_REAR`, `SETUP_CENTER`), the brake pads' options (`SETUP_PADS_*`), the compounds (`COMPOUND_*`), the surfaces (`SURFACE_*`), the default setups' presets (`CARSETUP_BALANCED`, `CARSETUP_AGGRESSIVE`), the stages (`TRACK_STAGE_*`; the Ice Track is `TRACK_TEST_LIVIGNO_TRACK01`) and the locations (`TRACK_LOCATION_*`; Greece's is `TRACK_LOCATION_GRECE`). Each label's key is fixed by hand in `tools/game-label-keys.json`; two are spelt oddly in the game (`CARSETUP_CENTERATIOTOFRONT`, `TRACK_LOCATION_GRECE`) and one is named for another tab (`CARSETUP_GEARBOXFINALRATIO` is the centre differential's ratio). | `tools/game-label-keys.json`, `tools/build_game_labels.mjs`. | Rebuild step 4 names a missing key. |
+| The game shows a setting under its panel head (`Frontal`, `Trasero`, `Centro`), never the two on one line. The site writes them as one label: the row, then the head in lower case in brackets (`Rigidez de los muelles (frontal)`). | `PANEL_FORM` in `tools/build_game_labels.mjs`. | None: the site's own form. |
+| A stage's location name is the text its `DT_TracksLocations` row names. `js/game/schemas.json` gives that row's `SurfaceTypesData` an element of one text (`DBNamedValue`), but the file holds a surface reference and a float in each; the reader decodes the row with that element. | `js/game/gameData.js` (`loadStages`, `SCHEMA_FIXES`); `tools/build_setups_game.mjs` writes the locations into `setups-data/<slug>.game.json` (no file changed with this). | Rebuild step 3: `test/setupsGame.test.js` compares the stages with the install. |
+
 ### Found, and used by no code
 
 Worth knowing when something above has to be checked the hard way:
@@ -469,3 +492,4 @@ the game, and see the setup in the list; then, with the game running, confirm th
 | 0.7 | 2026-12-08 | The same recording continued: the last four cars on their Tarmac default (an Alsace stage), the Lancia Delta S4 Evo2, the Hyundai i20 Rally2, the Peugeot 206 WRC and the VW Polo R5, and the Lancia Fulvia a second time. It checked `fit.mjs` lines 2 to 5 for the four (the setup check fits by 1.2 mm, 0.4 mm, 0.2 mm and 0.4 mm), each car's running weight and front share, its rest at the design position on the Tarmac default, and that the game sends the same `carModel` for both Delta S4s. The Fulvia, standing 35 seconds, came to rest after about 20 and still does not pass (off by 7.4 mm; it passes since the last row). |
 | 0.7 | 2026-12-08 | One recording of the Skoda Fabia RS Rally2: gravel default on Greece Loutraki, tarmac default on an Alsace stage. It checked `fit.mjs` lines 2 to 5 for that car (the setup check fits by 0.8 mm on gravel and 0.3 mm on tarmac once the anti-roll bars are counted), the anti-roll bar's static force, the car's running weight and front share, and its rest at the design position on the Tarmac default. |
 | 0.7 | 2026-12-08 | No new recording: the recordings of 2026-12-08 read again for the Alfa Romeo GTA, the Lancia Fulvia (second drive) and the Alpine A110. The setup check now reads the settled end of a standstill (`fit.mjs` line 3 on 15 of the 17 other cars, the ones recorded on that day, stays "fits" and gets worse on one car only, by 0.1 mm; line 4 does not move; the Stratos and the Skoda Fabia RS Rally2 are held by their test fixtures, whose numbers stay). A live axle's own body is counted; measured numbers for the three cars (running weight, `springExtraN`, `settleSeconds`, the Alpine's `contactTrack`). All three pass `fit.mjs` lines 2 to 5 and offer the replay: all 20 cars do. |
+| 0.7 | 2026-12-10 | The game's own texts, from the install of version 0.7.0.109370: the pak and the string tables read, every key of `tools/game-label-keys.json` found in English and in Spanish, `lang/es.game.json` written; the locations read from `DT_TracksLocations` give the same stages as before. |

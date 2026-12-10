@@ -30,7 +30,7 @@ function constant(name) {
 
 // page.js's functions call tr and the other helpers they take from js/i18n.js: a harness made with
 // pageFunction (as new Function: the names, then the code) gets the real ones
-const I18N = ['tr', 'sentences', 'withNodes', 'dateLocale', 'isWide'];
+const I18N = ['tr', 'sentences', 'withNodes', 'dateLocale', 'isWide', 'gameText'];
 const pageFunction = (...args) => new Function(...I18N,
   `return function (${args.slice(0, -1).join(', ')}) {\n${args.at(-1)}\n};`)(...I18N.map(n => i18n[n]));
 
@@ -128,7 +128,7 @@ test('the list: a link\'s setup first, with "From a link" under its name, and st
   const picked = [];
   const $ = sel => (sel === '#grid' ? { classList: { contains: () => false } } : { replaceChildren: (...k) => { out = k; } });
   const renderList = pageFunction('$', 'h', 'S', 'driveEntries', 'pick', 'trackEvent', 'settle', 'paramsFor', 'problems', 'valuesFromSave',
-    'stageName', 'COMPANION', 'localStorage', `${body('renderList')}\nreturn renderList;`)(
+    'stageName', 'COMPANION', 'localStorage', `${body('shownName')}\n${body('renderList')}\nreturn renderList;`)(
     $, h, S, () => [], src => picked.push(src), () => {}, settle, paramsFor, problems, () => ({}), x => x, false, null);
   const listed = () => {
     renderList();

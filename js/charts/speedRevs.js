@@ -8,7 +8,7 @@
 // wrong on any set other than the selected one. This exact bug already shipped once in this
 // project's PNG charts (see js/charts/ladder.js).
 
-import { SET_COLOURS, ceilingOf, circumference, kmh } from '../gearing.js';
+import { SET_COLOURS, ceilingOf, circumference, kmh, setName } from '../gearing.js';
 import { fdValue } from './ladder.js';
 import { ceilingMarker, drawCeilingMarker, revLimitLabel } from './powerTorque.js';
 import { tr } from '../i18n.js';
@@ -131,7 +131,7 @@ export function render(svg, car, state, hover = null, colours = SET_COLOURS) {
       const colour = colours[line.set % colours.length];
       el(svg, 'circle', { cx: xs(hover.rpm), cy: ys(v), r: 5, fill: colour,
                           stroke: C.halo, 'stroke-width': 1.7 });
-      const lines = [`${car.gear_sets[line.set].label}  ·  ${tr('gear {0}', line.gear + 1)}`,
+      const lines = [`${setName(car.gear_sets, line.set)}  ·  ${tr('gear {0}', line.gear + 1)}`,
                      `${hover.rpm.toFixed(0)} rpm    ${v.toFixed(0)} km/h`];
       // With the pointer known (hover.y, hover.gap) the box keeps the same distance from it as
       // the other charts' readouts, so a finger never covers it (see tipPlacement). Without:

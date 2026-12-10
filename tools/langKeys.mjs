@@ -379,10 +379,13 @@ export function sourceProblems(root = ROOT) {
     scanSource(readFileSync(f, 'utf8'), relative(root, f).split('\\').join('/')).problems);
 }
 
-/** The language files: lang/*.json, by name. */
+/** The language files: lang/*.json, by name; not lang/*.game.json, the game's own labels
+ *  (tools/build_game_labels.mjs writes those). */
 export function langFiles(root = ROOT) {
   const dir = join(root, 'lang');
-  return existsSync(dir) ? readdirSync(dir).filter(f => f.endsWith('.json')).sort().map(f => join(dir, f)) : [];
+  return existsSync(dir)
+    ? readdirSync(dir).filter(f => f.endsWith('.json') && !f.endsWith('.game.json')).sort().map(f => join(dir, f))
+    : [];
 }
 
 // each {n} as many times as it occurs, in any order (a language may put the values in another order); the link markers

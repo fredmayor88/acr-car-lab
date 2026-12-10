@@ -4,7 +4,7 @@
 // what the chart exists to show. A tiled version where each gear owned its own band was tried and rejected — it draws a
 // tidy staircase that hides the choice.
 
-import { REV_FLOOR, circumference, gearTops, kmh, rpmAt } from '../gearing.js';
+import { REV_FLOOR, circumference, gearTops, kmh, rpmAt, setName } from '../gearing.js';
 import { fdValue } from './ladder.js';
 import { tr } from '../i18n.js';
 import { C, charUnits, el, text, clear } from '../svg.js';
@@ -146,7 +146,7 @@ export function render(svg, car, state, hover = null, readoutEdge = 1096,
     }
   });
 
-  text(svg, 16, T - 44, car.gear_sets[state.set].label, 'lbl', { fill: C.accentText });
+  text(svg, 16, T - 44, setName(car.gear_sets, state.set), 'lbl', { fill: C.accentText });
 
   if (hover) {
     const r = shiftReadout(car, state, hover.gear, hover.speed);

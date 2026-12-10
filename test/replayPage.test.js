@@ -12,7 +12,7 @@ const css = readFileSync(new URL('../app.css', import.meta.url), 'utf8');
 
 // page.js's functions call tr and the other helpers they take from js/i18n.js: a harness made with
 // pageFunction (as new Function: the names, then the code) gets the real ones
-const I18N = ['tr', 'sentences', 'withNodes', 'dateLocale', 'isWide'];
+const I18N = ['tr', 'sentences', 'withNodes', 'dateLocale', 'isWide', 'gameText'];
 const pageFunction = (...args) => new Function(...I18N,
   `return function (${args.slice(0, -1).join(', ')}) {\n${args.at(-1)}\n};`)(...I18N.map(n => i18n[n]));
 
@@ -76,7 +76,8 @@ test('every text of the replay is the approved wording, exactly', () => {
   // the line of another car's drive: its fallback sentence lives with the function that builds the line
   assert.ok(tele.includes("tr('{0}: replay is not available for this car yet.', carModel)"));
   // round 88: two keys, the first with the setup's name and the tyres; round 96: the second only without the warning
-  assert.match(src, /const drawnWith = tr\('Drawn with the setup and tyres selected here: "\{0\}", \{1\}\.', S\.current\.name, tyres\);/);
+  // round 92: the setup's name as shown (a default setup's in the game's words)
+  assert.match(src, /const drawnWith = tr\('Drawn with the setup and tyres selected here: "\{0\}", \{1\}\.', shownName\(S\.current\), tyres\);/);
   assert.match(src, /const drawn = check \? drawnWith : sentences\(drawnWith, tr\('Select what you drove in this run\.'\)\);/);
   // the wording the owner replaced does not come back
   for (const gone of ['It fits this recording', 'the springs sit', 'no standstill to check', 'It does not fit this recording']) {

@@ -58,6 +58,19 @@ const TABLES = {
   WheelsSets: ['DT_WheelsSets', 'DBWheelsSet'], Wheels: ['DT_Wheels', 'DBWheel'],
   Tires: ['DT_Tires', 'DBTire'], Discs: ['DT_Discs', 'DBDisc'],
   Tracks: ['DT_Tracks', 'DBTrack'], TracksVariants: ['DT_TracksVariants', 'DBTrackVariant'],
+  TracksLocations: ['DT_TracksLocations', 'DBTrackLocation'],
+};
+
+// schemas.json gives DBNamedValue (one Text) as the element of DBTrackLocation's SurfaceTypesData,
+// but each element in DT_TracksLocations holds a surface reference and a float (read off the
+// file's bytes, ACR 0.7). With that element a row decodes to its end.
+const SCHEMA_FIXES = {
+  DBTrackLocation: schemas => ({
+    ...schemas,
+    DBTrackLocation: schemas.DBTrackLocation.map(p => (p.n === 'SurfaceTypesData'
+      ? { ...p, inner: { ...p.inner, s: 'DBTrackLocationSurface' } } : p)),
+    DBTrackLocationSurface: [{ n: 'Surface', s: 'DBReference', t: 'Struct' }, { n: 'Value', t: 'Float' }],
+  }),
 };
 
 async function table(paks, schemas, key) {
@@ -65,7 +78,7 @@ async function table(paks, schemas, key) {
   const path = paks.find(`/Database/Main/Customization/${file}.uasset`)
     ?? paks.find(`/${file}.uasset`);
   if (!path) throw new Error(`Not in the game files: ${file}`);
-  return dataTableRows(await paks.package(path), schemas, struct);
+  return dataTableRows(await paks.package(path), SCHEMA_FIXES[struct]?.(schemas) ?? schemas, struct);
 }
 
 /** A tyre physics asset: its TyreData, and the pressure data from its tyre model. */
@@ -213,12 +226,15 @@ export async function loadCar(paks, schemas, cfg) {
 /**
  * The stages a setup can be saved for, as the save file names them: one per DT_Tracks row (a
  * setup belongs to a stage, not to one of its variants), with the game's English name, and the
- * surfaces its variants run on, the one the game's setup screen starts from first.
+ * surfaces its variants run on, the one the game's setup screen starts from first. The location's
+ * name is the text its DT_TracksLocations row names (Greece's key is TRACK_LOCATION_GRECE, so no
+ * rule on the row's id finds it); the row id where the row has none.
  * -> [{ id, name, location, surfaces: ['Tarmac', ...] }], in the table's order.
  */
 export async function loadStages(paks, schemas) {
   await paks.load();
-  const [tracks, variants] = await Promise.all(['Tracks', 'TracksVariants'].map(k => table(paks, schemas, k)));
+  const [tracks, variants, locations] = await Promise.all(['Tracks', 'TracksVariants', 'TracksLocations']
+    .map(k => table(paks, schemas, k)));
   const st = paks.find('/ContentTexts/ST_Track.uasset');
   const strings = st ? stringTable(await paks.package(st)) : {};
   const text = t => (t && typeof t === 'object' ? strings[t.key] : t) || null;
@@ -229,6 +245,6 @@ export async function loadStages(paks, schemas) {
     for (const v of vs) add(v.CarSetupDefaultSurfaceType?.Row);
     for (const v of vs) for (const [s] of v.SurfaceTypes || []) add(s?.Row);
     const loc = t.Location?.Row ?? null;
-    return { id, name: text(t.Name) ?? id, location: strings[`TRACK_LOCATION_${(loc || '').toUpperCase()}`] ?? loc, surfaces };
+    return { id, name: text(t.Name) ?? id, location: text(locations[loc]?.Name) ?? loc, surfaces };
   });
 }

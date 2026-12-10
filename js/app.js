@@ -3,7 +3,7 @@
 // this file only moves state around.
 
 // first: the language is in force before any module that imports it runs
-import { tr } from './i18n.js';
+import { gameText, tr } from './i18n.js';
 import { REV_FLOOR, SET_COLOURS, SET_COLOURS_DARK, SURFACES, finalDriveCombos, hasRatioSettings,
   primaryIndex, withRevLimit } from './gearing.js';
 import { REV_LIMIT_MAX, REV_LIMIT_MIN, applyRevLimit, floorFocusAfterStep, parseCeil, parseFloor,
@@ -137,7 +137,7 @@ function buildShell() {
     state.set = Number(e.target.value);
     track('pick-gearset');
     commit();
-  } }, ...car.gear_sets.map((s, i) => h('option', { value: String(i) }, setLabel(s))));
+  } }, ...car.gear_sets.map((s, i) => h('option', { value: String(i) }, setLabel(car.gear_sets, i))));
 
   const copyButton = (label, event, content) => {
     const button = h('button', { class: 'copy', type: 'button', onclick: async () => {
@@ -306,7 +306,7 @@ function buildRatioFormatControl() {
 }
 
 // The bar's short labels for the ratio settings; each select's accessible name and title is
-// the game's own adjustment name.
+// the game's own adjustment name, in the language in force.
 const { RATIO_LABELS } = finalDrive;
 
 /** An averaged-axle car's Primary Gear (206 WRC), ratio setting selects and readout. */
@@ -320,20 +320,21 @@ function buildRatioControls() {
       track('edit-final-drive-setting');
       commit();
     } }, ...fd.primaries.map((p, i) => h('option', { value: String(i) }, finalDrive.stepLabel(p))));
-    // the game's own setting name, as the player finds it in the game: not translated
-    boxes.push(h('div', { class: 'ctl' }, h('label', { for: 'bar-primary' }, 'Primary Gear'),
+    // the game's own setting name, as the player finds it in the game in the language in force
+    boxes.push(h('div', { class: 'ctl' }, h('label', { for: 'bar-primary' }, gameText('setting', 'Primary Gear')),
       primary));
   }
   const selects = fd.settings.map(s => {
     const id = 'bar-ratio-' + s.key;
-    const sel = h('select', { id, class: 'ratio', title: s.adjustment, 'aria-label': s.adjustment,
+    const name = finalDrive.adjustmentName(s.adjustment);
+    const sel = h('select', { id, class: 'ratio', title: name, 'aria-label': name,
       onchange: e => {
         state = setRatio(data, state, s.key, Number(e.target.value));
         track('edit-final-drive-setting');
         commit();
       } }, ...s.steps.map((st, i) => h('option', { value: String(i) }, finalDrive.stepLabel(st))));
     boxes.push(h('div', { class: 'ctl' },
-      h('label', { for: id, title: s.adjustment }, RATIO_LABELS[s.key] ?? s.adjustment), sel));
+      h('label', { for: id, title: name }, RATIO_LABELS[s.key] ?? name), sel));
     return { key: s.key, sel };
   });
   const readout = h('span', { class: 'fdread', 'aria-live': 'polite' });

@@ -43,6 +43,15 @@ export const SURFACES = Object.freeze([
   Object.freeze({ key: 'Montecarlo', get label() { return tr('Winter tarmac'); } }),
 ]);
 
+/**
+ * A gear set's name as a label, in the language in force. The exporter names a set by its place
+ * ('Gear set 1'), and 'Gear set' is the game's own word: such a name is the key 'Gear set {0}', which
+ * each language writes as the game shows it (Spanish 'Conjunto de cambios {0}', Japanese, which the
+ * game lacks, 'Gear set {0}'). A label the data spells any other way is shown as the data has it.
+ */
+export const setName = (sets, i) =>
+  (sets[i].label === `Gear set ${i + 1}` ? tr('Gear set {0}', i + 1) : sets[i].label);
+
 export const SET_COLOURS = Object.freeze(
   ['#7A583B', '#148FAC', '#30353A', '#B07A4E', '#0E6E85',
    '#8D949B', '#4FB3C9', '#5A3F29',
