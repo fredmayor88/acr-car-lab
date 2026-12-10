@@ -214,15 +214,14 @@ How the numbers are made:
   when the floor reaches the ground at either axle, on both sides (`floorStops` in
   `js/setups/derived.js`, `floorPoints` in `js/setups/page.js`), so where the body stops and the
   ride heights are one plane. The parts of the drawn floor ahead of the front axle and behind the
-  rear one are only drawn, because the real nose and tail are higher than the floor: so in a far
-  lift of one end the drawn floor's other end can go under the ground. Ahead of the front axle the
-  body can be lower than the drawn floor (on the Fabia by 30 mm at the front bumper); such a part
-  is not a stop either. A replay does not use the floor. The collision boxes are only a drawing.
-  The game's own ride-height pickup points (`body.pickup`, from the car's Blueprint) are in the
-  data but the page does not use them: ten cars have them, and they sit at heights that do not
-  compare between cars. The wheel centre sits at the tyre's radius less its squash under the
-  corner's weight (the tyre's vertical stiffness from the game at the setup's pressure), so
-  pressure moves the ride height a little too.
+  rear one are only drawn, not stops, because the real nose and tail are not at the floor's level
+  (higher on most cars; on the Fabia the front bumper is 30 mm lower). So in a far lift of one end
+  the drawn floor's other end can go under the ground. A replay does not use the floor. The
+  collision boxes are only a drawing. The game's own ride-height pickup points (`body.pickup`,
+  from the car's Blueprint) are in the data but the page does not use them: ten cars have them,
+  and they sit at heights that do not compare between cars. The wheel centre sits at the tyre's
+  radius less its squash under the corner's weight (the tyre's vertical stiffness from the game at
+  the setup's pressure), so pressure moves the ride height a little too.
 - **Bump stops** are the game's, set up and worked as its code does (ACR 0.7): each suspension
   names a rubber stop (`DA_Bumpstop_NN`: length, base area, taper, two rubber constants) for bump
   and for droop, resolved through the package's imports, and how it is mounted. On the damper or

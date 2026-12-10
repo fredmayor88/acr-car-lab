@@ -2212,7 +2212,7 @@ function showHelp(on) {
     // the floor, the same in both modes (drive round 113)
     h('p', {}, sentences(tr('The rectangle under the car is its floor.'),
       tr('When you press the car down, the body stops when the floor reaches the ground between the two axles.'),
-      tr('The floor in front of the front axle and behind the rear axle does not stop it: the real nose and tail are higher.'),
+      tr('The floor in front of the front axle and behind the rear axle does not stop it: the real nose and tail may be a little different.'),
       tr('In a replay the car moves as it did in the game: the floor is only drawn, and it stops nothing.'))),
     h('p', {}, tr('The bold white U across each axle is its anti-roll bar.')));
   fitHelps(); // shown, or other lines: held inside the view

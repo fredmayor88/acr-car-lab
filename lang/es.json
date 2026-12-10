@@ -314,7 +314,7 @@
   "The number at its tip is the slide angle: the angle between where the car points and where it moves.": "El número en su punta es el ángulo de derrape: el ángulo entre hacia dónde apunta el coche y hacia dónde se mueve.",
   "The rectangle under the car is its floor.": "El rectángulo bajo el coche es su fondo.",
   "When you press the car down, the body stops when the floor reaches the ground between the two axles.": "Al empujar el coche hacia abajo, la carrocería se detiene cuando el fondo llega al suelo entre los dos ejes.",
-  "The floor in front of the front axle and behind the rear axle does not stop it: the real nose and tail are higher.": "El fondo por delante del eje delantero y por detrás del eje trasero no la detiene: el morro y la cola reales están más altos.",
+  "The floor in front of the front axle and behind the rear axle does not stop it: the real nose and tail may be a little different.": "El fondo por delante del eje delantero y por detrás del eje trasero no la detiene: el morro y la cola reales pueden ser un poco distintos.",
   "In a replay the car moves as it did in the game: the floor is only drawn, and it stops nothing.": "En una repetición el coche se mueve como se movió en el juego: el fondo solo se dibuja y no detiene nada.",
   "The bold white U across each axle is its anti-roll bar.": "La U blanca gruesa que cruza cada eje es su barra estabilizadora.",
   "This drive was recorded with another car: {0}.": "Esta pasada se grabó con otro coche: {0}.",

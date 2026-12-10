@@ -1217,23 +1217,27 @@ test('drive round 112: on every car pressed fully down at the rear axle, the fro
 
 /**
  * A car lifted on its centre line at one axle by the page's largest lift (0.5 m) and left to settle, from a fresh
- * simulation built as the page builds it: { sim, rest, now }, rest and now each wheel's tyre load (N) by `${w} ${side}`.
+ * simulation built as the page builds it: { sim, rest, now, lifted }, rest and now each wheel's tyre load (N) by
+ * `${w} ${side}`, lifted how far the grabbed point of the body is above its rest after the settle (m).
  */
 function liftedAt(slug, end) {
   const { L, sim } = pageSim(slug);
   const load = () => Object.fromEntries(sim.snapshot().map(c => [`${c.w} ${c.side}`, c.tyre]));
   const rest = load();
-  sim.grab(0, end === 'rear' ? L.zr : L.zf);
+  const z = end === 'rear' ? L.zr : L.zf, r = sim.restPose;
+  sim.grab(0, z);
   sim.pull(0.5);
   for (let i = 0; i < 80; i++) sim.advance(0.05); // 4 s in the page's small steps
-  return { sim, rest, now: load() };
+  return { sim, rest, now: load(), lifted: sim.bodyAt(0, z) - (r.y + r.p * z) };
 }
 
 test('drive round 113: every car lifted 0.5 m at the rear axle or at the front axle pivots on its other axle\'s tyres: nothing on the floor, those tyres within 1 % of their load at rest', () => {
   const wrong = [];
   for (const slug of cars) {
     for (const [end, other] of [['rear', 'front'], ['front', 'rear']]) {
-      const { sim, rest, now } = liftedAt(slug, end);
+      const { sim, rest, now, lifted } = liftedAt(slug, end);
+      // fix 1: the lift really happened (the hand's spring sags under the load: 0.45 m at the least)
+      if (!(lifted > 0.3)) wrong.push(`${slug} lifted at the ${end}: the body only ${(lifted * 1000).toFixed(0)} mm above its rest there`);
       if (sim.floorForce !== 0) wrong.push(`${slug} lifted at the ${end}: ${(sim.floorForce / 9.81).toFixed(1)} kg on the floor`);
       for (const side of [1, -1]) {
         const k = `${other} ${side}`, r = rest[k], n = now[k];
