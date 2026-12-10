@@ -396,11 +396,16 @@ export function rideRefOf(floor, car) {
 
 /**
  * The four corners of the floor's rectangle (bodyFloor), body frame, m: rear left, rear right, front left, front right.
- * Drive round 112: the 3D view draws the floor through them and press and lift stops the body on them (page.js
- * floorPoints), so what is drawn, what stops the body and the ride heights are one plane. -> [{ x, y, z } × 4]
+ * The 3D view draws the floor through them. Since drive round 113 they are not what stops the body (floorStops is):
+ * the floor's flat level out to the nose and the tail is not the real body, which is higher there. -> [{ x, y, z } × 4]
  */
 export function floorCorners(floor) {
   return [floor.zRear, floor.zFront].flatMap(z => [-floor.halfWidth, floor.halfWidth].map(x => ({ x, y: floorAt(floor, z), z })));
+}
+
+/** Where the floor stops the body in press and lift: its plane (bodyFloor) at the two axles, at both sides, body frame, m: rear left, rear right, front left, front right. */
+export function floorStops(floor, zRearAxle, zFrontAxle) {
+  return [zRearAxle, zFrontAxle].flatMap(z => [-floor.halfWidth, floor.halfWidth].map(x => ({ x, y: floor.y0 + floor.slope * z, z })));
 }
 
 /**

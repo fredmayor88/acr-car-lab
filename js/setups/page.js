@@ -13,7 +13,7 @@ import '../theme.js';
 import '../sitefooter.js';
 import { markSeen as markNewsSeen } from '../news.js';
 import { onThemeChange } from '../theme.js';
-import { Axle, WEIGHT_WINDOW_S, bodyFloor, floorCorners, frontShare, frontShareAround, heldWidths, leftShare, leftShareAround, rideRefOf, springWidth, stepZones, stiffnessAt,
+import { Axle, WEIGHT_WINDOW_S, bodyFloor, floorStops, frontShare, frontShareAround, heldWidths, leftShare, leftShareAround, rideRefOf, springWidth, stepZones, stiffnessAt,
   stiffnessProfile, stopWidth, travelAtShare, travelBar, travelEnds } from './derived.js';
 import { charUnits } from '../svg.js';
 import { ORBIT_KEYS, View3D, layout as viewLayout } from './view3d.js';
@@ -1095,14 +1095,17 @@ function setupFor(w) {
 }
 
 /**
- * The floor for the simulation: the four corners of the drawn floor's rectangle (floorCorners), so the
- * body stops when that rectangle reaches the ground, as the ride heights measure it. Each with its
+ * The floor for the simulation: the drawn floor's plane at the two axles, at both sides (floorStops), so
+ * the body stops when the floor reaches the ground between the axles, where the ride heights measure it.
+ * The drawn rectangle's parts ahead of the front axle and behind the rear one are not stops: the floor's
+ * flat level out there is not the real body, whose nose and tail are higher (drive round 113: lifted far
+ * enough by one end, the car would otherwise pivot on the drawn floor's other end). Each point with its
  * height over the ground at the static solution (the body frame's origin sits -BaseY above the wheel
  * centres, which the layout puts at their loaded height).
  */
 function floorPoints(L) {
   const baseY = z => S.game.baseY.rear + (S.game.baseY.front - S.game.baseY.rear) * (z - L.zr) / (L.zf - L.zr);
-  return floorCorners(S.game.floor).map(({ x, y, z }) => ({ x, z, h0: L.bodyY(z) - baseY(z) + y }));
+  return floorStops(S.game.floor, L.zr, L.zf).map(({ x, y, z }) => ({ x, z, h0: L.bodyY(z) - baseY(z) + y }));
 }
 
 /** Along the car, the whole car's centre of mass in the simulation: the body's at `z0` (where the sprung loads balance, BodySim), each axle's unsprung mass (hubs, a live axle's body) at that axle. */
@@ -2206,6 +2209,11 @@ function showHelp(on) {
       h('p', {}, sentences(tr('Blue arrow: the direction the car moves in.'),
         tr('The number at its tip is the slide angle: the angle between where the car points and where it moves.'))),
     ] : []),
+    // the floor, the same in both modes (drive round 113)
+    h('p', {}, sentences(tr('The rectangle under the car is its floor.'),
+      tr('When you press the car down, the body stops when the floor reaches the ground between the two axles.'),
+      tr('The floor in front of the front axle and behind the rear axle does not stop it: the real nose and tail are higher.'),
+      tr('In a replay the car moves as it did in the game: the floor is only drawn, and it stops nothing.'))),
     h('p', {}, tr('The bold white U across each axle is its anti-roll bar.')));
   fitHelps(); // shown, or other lines: held inside the view
 }
@@ -4510,7 +4518,7 @@ function layout() {
                 // the view's checkboxes, in a row of their own under the buttons
                 h('div', { class: 'viewrow' },
                   h('label', { class: 'exag', title: tr('Keep the 3D view at the top of the window while the page scrolls') },
-                    h('input', { type: 'checkbox', id: 'float', checked: true,
+                    h('input', { type: 'checkbox', id: 'float',
                       onchange: e => setFloat(e.target.checked) }), tr('Float')),
                   h('label', { class: 'exag' },
                     h('input', { type: 'checkbox', id: 'units', onchange: () => drawReadout(...lastReadout) }), 'kN'),
@@ -4693,8 +4701,8 @@ function layout() {
             resizeBar())),
         h('section', { class: 'measures', id: 'measures' }),
         h('section', { class: 'editor', id: 'editor' }))));
-  // the 3D view floats and the measurements are pinned beside the values, at first
-  setFloat(true);
+  // the 3D view does not float at first (Float unticked); the measurements are pinned as S.pinMeasures says
+  setFloat(false);
   setPinMeasures(S.pinMeasures);
   const listOpen = localStorage.getItem('acr-car-lab-setlist') !== 'closed';
   $('#grid').classList.toggle('collapsed', !listOpen);
@@ -4895,7 +4903,7 @@ const TIPS = {
   frequency: [sentences(tr("How many times per second the car would bounce on that axle's springs, without the dampers."),
     tr('Higher means a firmer, busier ride; lower means softer, with more body movement.'))],
 };
-const APPROX = tr("This is an approximation: if the car drives fine, don't worry about it.");
+const APPROX = tr("If the car drives fine, don't worry about it.");
 
 /** A small "?" that shows `lines` (strings or arrays of nodes, one paragraph each) on hover or focus. */
 function tip(...lines) {

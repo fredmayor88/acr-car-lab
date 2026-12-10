@@ -2431,10 +2431,10 @@ test('drive round 84b and its follow-up 1 (round 89: in two rows; round 97: Angl
   const row = top.slice(top.indexOf("h('div', { class: 'viewrow' }"));
   assert.deepEqual([...row.matchAll(/\}\), '([^']+)'\)/g)].map(m => m[1]), ['Float', 'kN', 'Dampers off'], 'the checkboxes of the rows');
   // the four view buttons first, then (round 89: in the next row) Float
-  assert.match(row, /^h\('div', \{ class: 'viewrow' \},\s*\.\.\.\['three', 'front', 'side', 'top'\]\.map\(v => h\('button', [^\n]*\n\s*\{ three: '3D', front: 'Front', side: 'Side', top: 'Top' \}\[v\]\)\)\),\s*(?:\/\/[^\n]*\s*)*h\('div', \{ class: 'viewrow' \},\s*h\('label', \{ class: 'exag', title: 'Keep the 3D view at the top of the window while the page scrolls' \},\s*h\('input', \{ type: 'checkbox', id: 'float', /);
+  assert.match(row, /^h\('div', \{ class: 'viewrow' \},\s*\.\.\.\['three', 'front', 'side', 'top'\]\.map\(v => h\('button', [^\n]*\n\s*\{ three: '3D', front: 'Front', side: 'Side', top: 'Top' \}\[v\]\)\)\),\s*(?:\/\/[^\n]*\s*)*h\('div', \{ class: 'viewrow' \},\s*h\('label', \{ class: 'exag', title: 'Keep the 3D view at the top of the window while the page scrolls' \},\s*h\('input', \{ type: 'checkbox', id: 'float',\s/);
   // each in a label.exag, its input, handler and ids as before (Float: its new name and title; Dampers off
   // still hidden at first), and Dampers off the last item of the row
-  assert.match(row, /h\('div', \{ class: 'viewrow' \},\s*h\('label', \{ class: 'exag', title: 'Keep the 3D view at the top of the window while the page scrolls' \},\s*h\('input', \{ type: 'checkbox', id: 'float', checked: true,\s*onchange: e => setFloat\(e\.target\.checked\) \}\), 'Float'\),\s*h\('label', \{ class: 'exag' \},\s*h\('input', \{ type: 'checkbox', id: 'units', onchange: \(\) => drawReadout\(\.\.\.lastReadout\) \}\), 'kN'\),\s*h\('label', \{ class: 'exag', id: 'dampbox', hidden: true \},\s*h\('input', \{ type: 'checkbox', id: 'nodamp', onchange: e => \{\s*if \(SIM\.sim\) \{ SIM\.sim\.dampers = !e\.target\.checked; SIM\.dirty = true; \}\s*\} \}\), 'Dampers off'\)\),\s*\/\/ the map of the line/);
+  assert.match(row, /h\('div', \{ class: 'viewrow' \},\s*h\('label', \{ class: 'exag', title: 'Keep the 3D view at the top of the window while the page scrolls' \},\s*h\('input', \{ type: 'checkbox', id: 'float',\s*onchange: e => setFloat\(e\.target\.checked\) \}\), 'Float'\),\s*h\('label', \{ class: 'exag' \},\s*h\('input', \{ type: 'checkbox', id: 'units', onchange: \(\) => drawReadout\(\.\.\.lastReadout\) \}\), 'kN'\),\s*h\('label', \{ class: 'exag', id: 'dampbox', hidden: true \},\s*h\('input', \{ type: 'checkbox', id: 'nodamp', onchange: e => \{\s*if \(SIM\.sim\) \{ SIM\.sim\.dampers = !e\.target\.checked; SIM\.dirty = true; \}\s*\} \}\), 'Dampers off'\)\),\s*\/\/ the map of the line/);
   const opts = l.slice(l.indexOf("class: 'viewctl viewopts'"), l.indexOf("id: 'viewempty'"));
   for (const t of ["id: 'float'", "id: 'units'", "id: 'dampbox'", "id: 'nodamp'", "'Float'", "'kN'", "'Dampers off'"]) assert.ok(!opts.includes(t), `${t}: not in the options row`);
   for (const id of ['float', 'units', 'dampbox', 'nodamp']) assert.equal(src.split(`id: '${id}'`).length, 2, `one ${id}`);
@@ -2442,7 +2442,10 @@ test('drive round 84b and its follow-up 1 (round 89: in two rows; round 97: Angl
   assert.match(src, /SIM\.sim\.dampers = !\$\('#nodamp'\)\.checked;/);
   assert.match(src, /const inKN = \$\('#units'\)\?\.checked;/);
   assert.match(body('renderAll'), /for \(const id of \['#weldbox', '#dampbox'\]\) \$\(id\)\.hidden = !!S\.replay;/);
-  assert.match(l, /\n {2}setFloat\(true\);\n/, 'floating at start, as before');
+  // drive round 113 (the owner's ask): Float unticked at first and the view not floating at start, on every car
+  assert.match(l, /\n {2}setFloat\(false\);\n/, 'not floating at start');
+  assert.ok(!/setFloat\(true\)/.test(src), 'nothing makes it float but the checkbox');
+  assert.ok(!/id: 'float', checked/.test(src) && !/checked: [^,]+,\s*onchange: e => setFloat\(/.test(src), 'Float unticked at first');
   // the old name nowhere: not in js/, the README, the stylesheet or the tests
   const old = 'Float' + ' on top';
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
@@ -3320,10 +3323,16 @@ test('drive round 84 (round 102): the anti-roll bars\' line under the details: o
 
 // ------------------------------------------------------------------ round 84c: each help text in the help of the thing it explains
 
+const VIEW_HELP_FLOOR = 'The rectangle under the car is its floor.'
+  + ' When you press the car down, the body stops when the floor reaches the ground between the two axles.'
+  + ' The floor in front of the front axle and behind the rear axle does not stop it: the real nose and tail are higher.'
+  + ' In a replay the car moves as it did in the game: the floor is only drawn, and it stops nothing.';
 const VIEW_HELP_REST = [
   'Drag to turn the view, right-drag to move it, scroll to zoom, double-click to reset. Keys: W A S D turn the view, Q zooms out, E zooms in.',
   'The car weighs what it does in the game, with 46 litres of fuel and the driver and co-driver aboard (drawn where they sit), so it rests as low as it does there: heavier and lower than the car\'s own data says.',
   'Grab a dot over a wheel, or anywhere on the dashed centre line, and drag to move the suspension.',
+  // drive round 113: the floor's paragraph, the same in both modes, just before the anti-roll bar's line
+  VIEW_HELP_FLOOR,
   'The bold white U across each axle is its anti-roll bar.',
 ];
 // follow-up 1: the anti-roll bar's line is the last in both modes (app.css mutes a help panel's last line)
@@ -3334,7 +3343,8 @@ const VIEW_HELP_DRIVE = [
   'A track is blue where its wheel is in the air, and red where the wheel is on its bump stop. The timeline marks the same places.',
   'Yellow arrow: the car\'s total acceleration, from braking or speeding up together with cornering. It points the way the tyres push the car. The number at its tip is its size in g.',
   'Blue arrow: the direction the car moves in. The number at its tip is the slide angle: the angle between where the car points and where it moves.',
-  VIEW_HELP_REST[3],
+  VIEW_HELP_FLOOR,
+  VIEW_HELP_REST[4],
 ];
 
 /** showHelp, toggleHelp, startSim and startReplay run on stand-ins of the page: the panel, its button, the storage,
@@ -3353,7 +3363,7 @@ function viewHelpPage() {
   return { ...page, panel, btnAttrs, kept, S, SIM, RP, lines };
 }
 
-test('drive round 84c: the 3D view\'s help, rendered: four lines without a drive, eight with one (round 94: nine; round 102: eight, the pedals paragraph gone), in the order and words approved', () => {
+test('drive round 84c: the 3D view\'s help, rendered: four lines without a drive, eight with one (round 94: nine; round 102: eight, the pedals paragraph gone; round 113: five and nine, the floor\'s paragraph), in the order and words approved', () => {
   const p = viewHelpPage();
   p.showHelp(true);
   assert.deepEqual(p.lines(), VIEW_HELP_REST);
@@ -4813,4 +4823,25 @@ test('drive round 107 (round 102): the 3D view\'s help has no pedals paragraph o
   p.showHelp(true);
   assert.deepEqual(p.lines(), VIEW_HELP_REST);
   assert.ok(!/newPanel|panelCar/.test(body('showHelp')), 'nothing in it asks which car');
+});
+
+test('drive round 113: the 3D view\'s help says how the floor works, the same paragraph in both modes, just before the anti-roll bar\'s line', () => {
+  const four = [
+    'The rectangle under the car is its floor.',
+    'When you press the car down, the body stops when the floor reaches the ground between the two axles.',
+    'The floor in front of the front axle and behind the rear axle does not stop it: the real nose and tail are higher.',
+    'In a replay the car moves as it did in the game: the floor is only drawn, and it stops nothing.',
+  ];
+  const arb = 'The bold white U across each axle is its anti-roll bar.';
+  const p = viewHelpPage();
+  for (const replay of [null, {}]) {
+    p.S.replay = replay;
+    p.showHelp(true);
+    const lines = p.lines(), mode = replay ? 'with a drive' : 'without one';
+    assert.equal(lines.filter(l => l === four.join(' ')).length, 1, `${mode}: the paragraph, once, its four sentences in order`);
+    assert.equal(lines.at(-2), four.join(' '), `${mode}: just before the anti-roll bar's line`);
+    assert.equal(lines.at(-1), arb, `${mode}: the anti-roll bar's line still last`);
+  }
+  // each sentence its own key, written out in the source
+  for (const s of four) assert.ok(body('showHelp').includes(`tr('${s}')`), s);
 });

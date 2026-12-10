@@ -875,7 +875,9 @@ export function buildScene(scene) {
   const floor = car.floor;
   if (floor) {
     const P = bodyPoint(scene, false); // placed by the pose below, with the rest of the car
-    // the same four corners press and lift stops the body on (page.js floorPoints), front right first, round the edge
+    // its four corners (floorCorners), front right first, round the edge. Press and lift stops the body on the same
+    // plane at the two axles only (floorStops, page.js floorPoints): the parts ahead of the front axle and behind the
+    // rear one are only drawn
     const [rl, rr, fl, fr] = floorCorners(floor).map(q => P(q.x, q.y, q.z));
     const c = [fr, fl, rl, rr];
     for (let i = 0; i < 4; i++) segs.push({ a: c[i], b: c[(i + 1) % 4], kind: 'chassis', width: 0.8 });

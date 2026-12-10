@@ -164,8 +164,8 @@ export const FLOOR_POINTS = 12;
 /**
  * Each floor point's stiffness and damping for a floor of n points: FLOOR_K and FLOOR_C shared out as over
  * FLOOR_POINTS points, so a floor sampled more finely is no stiffer. With FLOOR_POINTS or fewer, FLOOR_K and FLOOR_C
- * themselves: so since drive round 112 the page's floor (page.js floorPoints: the four corners of the drawn floor's
- * rectangle) gets FLOOR_K and FLOOR_C at each corner. -> { k, c }
+ * themselves: so the page's floor (page.js floorPoints: since drive round 113 four points, the drawn floor's plane at
+ * the two axles, at both sides) gets FLOOR_K and FLOOR_C at each point. -> { k, c }
  */
 export function floorRates(n) {
   const share = FLOOR_POINTS / Math.max(FLOOR_POINTS, n);
@@ -212,8 +212,8 @@ export class BodySim {
     this.push = null; // { x, z, target } : the grabbed point is pulled towards `target` (body up +)
     this.weight = this.mass * G;
     this.dampers = true; // false: the suspension dampers left out (the tyres keep their own damping)
-    // the floor: points fixed to the body (on the page the four corners of the drawn floor's
-    // rectangle, page.js floorPoints), { x, z, h0 } with h0 their height over the ground with the body
+    // the floor: points fixed to the body (on the page the drawn floor's plane at the two axles, at
+    // both sides, page.js floorPoints), { x, z, h0 } with h0 their height over the ground with the body
     // at this frame's origin; they push back once they reach it, each with floorRates' share of the
     // whole floor's stiffness and damping
     this.floor = opts.floor ?? [];

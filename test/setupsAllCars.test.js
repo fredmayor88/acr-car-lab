@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { Axle, CREW_KG, STIFFNESS_STEP, WEIGHT_WINDOW_S, frontShare, frontShareAround, heldWidths, leftShare, leftShareAround, rubberForce, sprungLoads, springForce,
   BAR_LAYERS, springWidth, stepZones, stiffnessAt, stiffnessProfile, stopWidth, travelBar, travelEnds, unsprungKg,
-  axleZ, bodyFloor, floorAt, floorCorners, rideRefOf } from '../js/setups/derived.js';
+  axleZ, bodyFloor, floorAt, floorCorners, floorStops, rideRefOf } from '../js/setups/derived.js';
 import { AxleSim, BodySim, FLOOR_C, FLOOR_K, FLOOR_POINTS, floorRates } from '../js/setups/dynamics.js';
 import { buildScene, layout, rideLabels } from '../js/setups/view3d.js';
 import { check } from '../js/setups/model.js';
@@ -1026,6 +1026,17 @@ test('drive round 112: floorCorners, the four corners of the floor\'s rectangle:
   });
 });
 
+test('drive round 113: floorStops, where the floor stops the body: its plane at the two axles, rear left, rear right, front left, front right', () => {
+  const got = floorStops({ y0: -0.4, slope: 0.01, zRear: -2, zFront: 1.5, halfWidth: 0.8 }, -1.4, 1.1);
+  const want = [{ x: -0.8, y: -0.414, z: -1.4 }, { x: 0.8, y: -0.414, z: -1.4 }, { x: -0.8, y: -0.389, z: 1.1 }, { x: 0.8, y: -0.389, z: 1.1 }];
+  assert.equal(got.length, 4);
+  got.forEach((p, i) => {
+    assert.deepEqual(Object.keys(p).sort(), ['x', 'y', 'z'], `${i}`);
+    assert.deepEqual([p.x, p.z], [want[i].x, want[i].z], `${i}`);
+    assert.ok(Math.abs(p.y - want[i].y) < 1e-12, `${i}: y ${p.y}, not ${want[i].y}`);
+  });
+});
+
 /** A car's scene as the page builds it at rest (useGame, compute), on its default setup for `surface`. */
 function sceneAtRest(slug, surface = 'Tarmac') {
   const data = json(`setups-data/${slug}.json`), game = json(`setups-data/${slug}.game.json`).car;
@@ -1123,8 +1134,9 @@ test('drive round 111: the ride heights of seven cars on their default setups, f
   }
 });
 
-// Drive round 112: in press and lift the body stops on the drawn floor's rectangle (floorCorners, through page.js
-// floorPoints), so neither the floor nor the ride heights go through the ground.
+// Drive round 112: in press and lift the body stops on the drawn floor, so neither the floor nor the ride heights go
+// through the ground. Drive round 113: only on its plane at the two axles (floorStops, through page.js floorPoints), not
+// on the drawn rectangle's ends.
 
 /** page.js's own floorPoints, run from its source with the car as useGame leaves it (S.game.floor, S.game.baseY). */
 const pageSource = readFileSync('js/setups/page.js', 'utf8');
@@ -1132,7 +1144,7 @@ function pageFloorPoints(S, L) {
   const at = pageSource.indexOf('\nfunction floorPoints(');
   assert.ok(at > 0, 'page.js has floorPoints');
   const fn = pageSource.slice(at, pageSource.indexOf('\n}\n', at) + 2);
-  return new Function('S', 'floorCorners', `${fn}\nreturn floorPoints;`)(S, floorCorners)(L);
+  return new Function('S', 'floorStops', `${fn}\nreturn floorPoints;`)(S, floorStops)(L);
 }
 
 /** The body simulation of a car on its Tarmac default as page.js buildSim builds it (not welded, its tyres, its floor). */
@@ -1201,4 +1213,35 @@ test('drive round 112: on every car pressed fully down at the rear axle, the fro
   }
   assert.deepEqual(under, []);
   assert.deepEqual(negative, []);
+});
+
+/**
+ * A car lifted on its centre line at one axle by the page's largest lift (0.5 m) and left to settle, from a fresh
+ * simulation built as the page builds it: { sim, rest, now }, rest and now each wheel's tyre load (N) by `${w} ${side}`.
+ */
+function liftedAt(slug, end) {
+  const { L, sim } = pageSim(slug);
+  const load = () => Object.fromEntries(sim.snapshot().map(c => [`${c.w} ${c.side}`, c.tyre]));
+  const rest = load();
+  sim.grab(0, end === 'rear' ? L.zr : L.zf);
+  sim.pull(0.5);
+  for (let i = 0; i < 80; i++) sim.advance(0.05); // 4 s in the page's small steps
+  return { sim, rest, now: load() };
+}
+
+test('drive round 113: every car lifted 0.5 m at the rear axle or at the front axle pivots on its other axle\'s tyres: nothing on the floor, those tyres within 1 % of their load at rest', () => {
+  const wrong = [];
+  for (const slug of cars) {
+    for (const [end, other] of [['rear', 'front'], ['front', 'rear']]) {
+      const { sim, rest, now } = liftedAt(slug, end);
+      if (sim.floorForce !== 0) wrong.push(`${slug} lifted at the ${end}: ${(sim.floorForce / 9.81).toFixed(1)} kg on the floor`);
+      for (const side of [1, -1]) {
+        const k = `${other} ${side}`, r = rest[k], n = now[k];
+        if (!(Math.abs(n / r - 1) <= 0.01)) {
+          wrong.push(`${slug} lifted at the ${end}: the ${other} ${side > 0 ? 'left' : 'right'} tyre ${(n / 9.81).toFixed(1)} kg, at rest ${(r / 9.81).toFixed(1)} kg`);
+        }
+      }
+    }
+  }
+  assert.deepEqual(wrong, []);
 });
