@@ -123,5 +123,115 @@ class Underside(unittest.TestCase):
             BM.check_underside(dict(good, profile=[[r[0], r[1], -0.6] for r in rows]), 'car')
 
 
+
+FOLDER = '/Game/Vehicles/Group4/LanciaStratos/'
+
+
+class WhichMeshes(unittest.TestCase):
+    def test_the_body_its_panels_and_the_collider_skin_are_taken(self):
+        for rest in ('Deformable/SK_Body', 'Deformable/SK_DoorFL', 'Deformable/SK_AuxLights',
+                     'DeformableCollider/SK_ColliderSkin'):
+            self.assertTrue(BM.is_body_mesh_path(FOLDER + rest, FOLDER), rest)
+
+    def test_skeletons_other_folders_and_other_assets_are_not(self):
+        for path in (FOLDER + 'Deformable/SK_AuxLights_Skeleton1', FOLDER + 'Deformable/S_Body',
+                     FOLDER + 'DeformableCollider/SK_ColliderSkin_PhysicsAsset', FOLDER + 'Animated/SK_Suspension',
+                     FOLDER + 'Deformable/Parts/SK_Door', '/Game/Vehicles/Group4/AlpineA110/Deformable/SK_Body'):
+            self.assertFalse(BM.is_body_mesh_path(path, FOLDER), path)
+
+    def test_exactly_one_body_mesh(self):
+        paths = [FOLDER + 'Deformable/SK_Body', FOLDER + 'Deformable/SK_Hood', FOLDER + 'DeformableCollider/SK_ColliderSkin']
+        self.assertEqual(BM.body_mesh_path(paths, FOLDER, 'car'), FOLDER + 'Deformable/SK_Body')
+        with self.assertRaisesRegex(AssertionError, r"^car: 2 body meshes \(Deformable/SK_Body\*\) where exactly one, "
+                                                    r"Deformable/SK_Body, was expected: \['SK_Body', 'SK_Body_LOD'\]"):
+            BM.body_mesh_path(paths + [FOLDER + 'Deformable/SK_Body_LOD'], FOLDER, 'car')
+        with self.assertRaisesRegex(AssertionError, r'^car: 0 body meshes'):
+            BM.body_mesh_path(paths[1:], FOLDER, 'car')
+        with self.assertRaisesRegex(AssertionError, r"^car: 1 body meshes .*\['SK_Body2'\]"):
+            BM.body_mesh_path(paths[1:] + [FOLDER + 'Deformable/SK_Body2'], FOLDER, 'car')
+
+
+SCS_NAMES = ['Root_Boot', 'DeformableCollider', 'BC_CarAvatar_C', 'Boot_Component']
+
+
+def scs_node(fragments=(0x400, 0xa01, 0x501), values=None, trailer=4):
+    """An SCS_Node export: the header's fragments (by default properties 0, 1; 3 to 7; 9, 10), the
+    values, a 4-byte trailer."""
+    if values is None:
+        values = (struct.pack('<ii', -5, 7) + struct.pack('<II', 0, 0) + struct.pack('<II', 1, 0)
+                  + struct.pack('<II', 2, 0) + b'\x01' + struct.pack('<iii', 2, 88, 99) + bytes(range(16))
+                  + struct.pack('<II', 3, 0))
+    return b''.join(struct.pack('<H', f) for f in fragments) + values + b'\x00' * trailer
+
+
+class ScsNode(unittest.TestCase):
+    name_of = staticmethod(lambda i, n: SCS_NAMES[i] if n == 0 else f'{SCS_NAMES[i]}_{n - 1}')
+    export_name = staticmethod(lambda v: f'export {v}')
+
+    def read(self, b):
+        return BM.read_scs_node(b, self.name_of, self.export_name, 'BC_Car: SCS_Node 65')
+
+    def test_reads_every_property(self):
+        self.assertEqual(self.read(scs_node()), {
+            'ComponentClass': -5, 'ComponentTemplate': 'export 7', 'AttachToName': 'Root_Boot',
+            'ParentComponentOrVariableName': 'DeformableCollider', 'ParentComponentOwnerClassName': 'BC_CarAvatar_C',
+            'bIsParentComponentNative': True, 'ChildNodes': [88, 99], 'InternalVariableName': 'Boot_Component'})
+
+    def test_refuses_a_zero_mask_a_property_it_does_not_know_and_a_wrong_length(self):
+        with self.assertRaisesRegex(AssertionError, '^BC_Car: SCS_Node 65: zero mask'):
+            self.read(scs_node(fragments=(0x480, 0xa01, 0x501)))
+        with self.assertRaisesRegex(AssertionError, '^BC_Car: SCS_Node 65: property 2 is not one of an SCS_Node'):
+            self.read(scs_node(fragments=(0x600, 0x800, 0x501)))
+        with self.assertRaisesRegex(AssertionError, r'^BC_Car: SCS_Node 65: read to byte \d+ of \d+'):
+            self.read(scs_node(trailer=5))
+
+
+FIAT = 'fiat-131-abarth-1976'
+RL = 'Lights_RL_Component_GEN_VARIABLE'
+SKELETAL = [69, 70, 87, 105, 144]
+
+
+class Components(unittest.TestCase):
+    def test_float_noise_is_not_a_transform(self):
+        BM.assert_unmoved({'RelativeRotation': [0.0, 0.0, 2.3e-13], 'RelativeScale3D': [0.99999994, 1.0, 1.0]}, 'x')
+        BM.assert_unmoved({}, 'x')
+        with self.assertRaisesRegex(AssertionError, r'^car: Hood has RelativeLocation \[0.0, 0.002, 0.0\]'):
+            BM.assert_unmoved({'RelativeLocation': [0.0, 0.002, 0.0]}, 'car: Hood')
+        with self.assertRaisesRegex(AssertionError, r'^x has RelativeScale3D'):
+            BM.assert_unmoved({'RelativeScale3D': [0.999, 1.0, 1.0]}, 'x')
+
+    def test_a_listed_offset_that_is_still_there_is_accepted(self):
+        got = BM.check_held(FIAT, 'Root_ExtLightsRL', [
+            (RL, SKELETAL, {'RelativeLocation': [0.0, -1.282806280399711, -8.886308940997497e-08]}),
+            ('LicensePlateLight_L_GEN_VARIABLE', [0, 1, 4, 6], None)])
+        self.assertEqual(got, {RL})
+
+    def test_a_listed_offset_that_changed_stops_the_build(self):
+        with self.assertRaisesRegex(AssertionError, rf'^{FIAT}: {RL} has RelativeLocation \[0.0, -1.3, 0.0\]'):
+            BM.check_held(FIAT, 'Root_ExtLightsRL', [(RL, SKELETAL, {'RelativeLocation': [0.0, -1.3, 0.0]})])
+
+    def test_an_offset_that_is_not_listed_stops_the_build(self):
+        with self.assertRaisesRegex(AssertionError, rf'^lancia-stratos: {RL} has RelativeLocation'):
+            BM.check_held('lancia-stratos', 'Root_ExtLightsRL', [(RL, SKELETAL, {'RelativeLocation': [0.0, -1.282806, 0.0]})])
+
+    def test_a_listed_offset_that_is_gone_stops_the_build(self):
+        listed = {name for slug, name in BM.KNOWN_COMPONENT_OFFSETS if slug == FIAT}
+        self.assertEqual(len(listed), 4)
+        BM.check_known_seen(FIAT, listed | {'Body_Component_GEN_VARIABLE'})
+        BM.check_known_seen('lancia-stratos', set())
+        with self.assertRaisesRegex(AssertionError, rf"^{FIAT}: the known component offsets of \['{RL}'\] are gone"):
+            BM.check_known_seen(FIAT, listed - {RL})
+
+    def test_a_skeletal_mesh_template_that_does_not_decode_stops_the_build(self):
+        with self.assertRaisesRegex(AssertionError, r'^car: Boot_Component_GEN_VARIABLE \(hanging from Root_Boot\) '
+                                                    r'lists a skeletal mesh but does not read as a skeletal mesh component'):
+            BM.check_held('car', 'Root_Boot', [('Boot_Component_GEN_VARIABLE', SKELETAL, None),
+                                              ('Boot_Spoiler_Component_GEN_VARIABLE', SKELETAL, {})])
+
+    def test_a_bone_without_a_skeletal_mesh_component_stops_the_build(self):
+        with self.assertRaisesRegex(AssertionError, r'^car: no skeletal mesh component hangs from Root_Boot'):
+            BM.check_held('car', 'Root_Boot', [('Boot_ConstraintTransform_GEN_VARIABLE', [6], None)])
+
+
 if __name__ == '__main__':
     unittest.main()

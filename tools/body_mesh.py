@@ -2,7 +2,10 @@
 
 Standard library only; pure functions; no game paths. tools/build_setups_data.py pulls the meshes
 out of the game's containers and places them (see underside_of there); this module reads one
-cooked SkeletalMesh export and turns placed vertices into the numbers the Setups page gets.
+cooked SkeletalMesh export and turns placed vertices into the numbers the Setups page gets. It
+also holds the checks of the placement that work on plain values (which meshes are taken, the
+Blueprint's construction-script nodes, the components' own transforms), so the tests need neither
+the game nor the neighbouring acr-setup-engineer checkout.
 
 The SkeletalMesh export is not walked field by field. Three things are found by pattern, and each
 is checked, so a mesh read wrongly stops the build with the mesh's name:
@@ -25,6 +28,7 @@ is checked, so a mesh read wrongly stops the build with the mesh's name:
 """
 import array
 import math
+import re
 import struct
 
 BOUNDS_PREFIX = b'\x00\x00\x00\x00\x05\x00'
@@ -260,6 +264,10 @@ def underside(body_cm, panels_cm, at, step=STEP, strip=STRIP):
                 z_lo = z
             if z_hi is None or z > z_hi:
                 z_hi = z
+            # z is already rounded to 5 decimals by `at` (body_frame), and the station is chosen
+            # from that rounded value: a vertex 1e-6 m short of a station's edge lands on the edge
+            # and goes to the station above (two vertices of the Lancia 037's nose, against the
+            # research's unrounded reading). The rule depends on that rounding.
             k = station(z, step)
             if k not in low or y < low[k]:
                 low[k] = y
@@ -295,3 +303,162 @@ def check_underside(u, label, step=STEP):
         _fail(label, f'the lowest centre-strip y between z -1 and +1 m is {min(mid) if mid else None}')
     if not rows or rows[0][0] - step / 2 > u['zRear'] + 1e-6 or rows[-1][0] + step / 2 < u['zFront'] - 1e-6:
         _fail(label, f'the profile does not span the body ({u["zRear"]} .. {u["zFront"]})')
+
+
+# ---------------------------------------------------------------- which meshes, and how they hang
+
+def is_skeleton_path(path):
+    """A skeleton asset by its name: S_<name>, or one that says Skeleton (S_Body_Skeleton)."""
+    base = path.rsplit('/', 1)[-1]
+    return base.startswith('S_') or 'Skeleton' in base
+
+
+def is_body_mesh_path(path, folder):
+    """A mesh the body is drawn from, in a car's vehicle folder (`folder`, ending in /): every
+    skeletal mesh of Deformable/ (the body and its panels; a skeleton asset there is not one) and
+    DeformableCollider/SK_ColliderSkin (whose bones the panels hang from)."""
+    if not path.startswith(folder):
+        return False
+    rest = path[len(folder):]
+    if rest == 'DeformableCollider/SK_ColliderSkin':
+        return True
+    return re.fullmatch(r'Deformable/SK_[^/]+', rest) is not None and not is_skeleton_path(path)
+
+
+def body_mesh_path(paths, folder, label):
+    """The one body mesh among a car's mesh paths: Deformable/SK_Body. Every mesh of Deformable/ whose
+    name starts with SK_Body counts, so a second body under another name stops the build instead of
+    being taken as a panel."""
+    bodies = sorted(p for p in paths if p.startswith(folder + 'Deformable/SK_Body'))
+    if bodies != [folder + 'Deformable/SK_Body']:
+        _fail(label, f'{len(bodies)} body meshes (Deformable/SK_Body*) where exactly one, '
+                     f'Deformable/SK_Body, was expected: {[p.rsplit("/", 1)[-1] for p in bodies]}')
+    return bodies[0]
+
+
+def fragments(b):
+    """The unversioned-property header: [(first index, count)] of the values present, and where the
+    values start. Raises ValueError on a zero mask (not handled; none of the exports read use one)."""
+    o, idx, out = 0, 0, []
+    while True:
+        f = struct.unpack_from('<H', b, o)[0]
+        o += 2
+        idx += f & 0x7f
+        if (f >> 7) & 1:
+            raise ValueError('zero mask in an unversioned header')
+        out.append((idx, f >> 9))
+        idx += f >> 9
+        if (f >> 8) & 1:
+            return out, o
+
+
+# USCS_Node's properties by their unversioned index (the engine's schema) and how each is stored
+SCS_NODE = {0: ('ComponentClass', 'object'), 1: ('ComponentTemplate', 'object'), 3: ('AttachToName', 'name'),
+            4: ('ParentComponentOrVariableName', 'name'), 5: ('ParentComponentOwnerClassName', 'name'),
+            6: ('bIsParentComponentNative', 'bool'), 7: ('ChildNodes', 'objects'), 9: ('VariableGuid', 'guid'),
+            10: ('InternalVariableName', 'name')}
+
+
+def read_scs_node(b, name_of, export_name, label):
+    """One construction-script node (an SCS_Node export's bytes `b`): {property: value}, an object
+    reference as the name of the export it points at (`export_name(index)`, for index > 0), a name
+    through `name_of(index, number)`. Stops, naming `label`, on a zero mask, a property not in
+    SCS_NODE, or values that do not end at the export's 4-byte trailer."""
+    try:
+        frs, o = fragments(b)
+    except ValueError as err:
+        _fail(label, str(err))
+    node = {}
+    for idx in (k for start, n in frs for k in range(start, start + n)):
+        if idx not in SCS_NODE:
+            _fail(label, f'property {idx} is not one of an SCS_Node read here')
+        name, kind = SCS_NODE[idx]
+        if kind == 'object':
+            v = struct.unpack_from('<i', b, o)[0]
+            node[name] = export_name(v) if v > 0 else v
+            o += 4
+        elif kind == 'name':
+            node[name] = name_of(*struct.unpack_from('<II', b, o))
+            o += 8
+        elif kind == 'bool':
+            node[name] = bool(b[o])
+            o += 1
+        elif kind == 'guid':
+            o += 16
+        else:
+            n = struct.unpack_from('<i', b, o)[0]
+            node[name] = list(struct.unpack_from(f'<{n}i', b, o + 4))
+            o += 4 + 4 * n
+    if o != len(b) - 4:
+        _fail(label, f'read to byte {o} of {len(b)}')
+    return node
+
+
+# The unversioned indices of SkeletalMesh and SkinnedAsset in a skeletal mesh component's template
+# (the engine's schema, SkeletalMeshComponent first): a template that lists both is one.
+SKELETAL_MESH_PROPS = {69, 70}
+
+
+def is_skeletal_template(indices):
+    """A component template whose header lists SkeletalMesh and SkinnedAsset: a skeletal mesh
+    component (on 0.7 exactly the templates that decode as one; the others hanging from the skin's
+    bones are glass, stickers, lights and constraint transforms)."""
+    return SKELETAL_MESH_PROPS <= set(indices)
+
+
+# The panel components that do carry a transform of their own (ACR 0.7), each left out of the
+# placement as the wire-floor research left it: a light 0.7 mm sideways, the Fiat 131's rear lights
+# 12.8 mm back and its mirror 0.5 mm out, the 206's doors turned by up to 3.2 degrees about their
+# hinge bones. None of them moves any number of the underside: applied in Unreal's way, they leave
+# every value of the three cars equal to 0.1 mm. Any other transform, or one of these changed or
+# gone, stops the build (assert_unmoved, check_held, check_known_seen).
+KNOWN_COMPONENT_OFFSETS = {
+    ('fiat-131-abarth-1976', 'Lights_FL_Component_GEN_VARIABLE'): {'RelativeLocation': [-0.066627, 0.0, 0.0]},
+    ('fiat-131-abarth-1976', 'Lights_RL_Component_GEN_VARIABLE'): {'RelativeLocation': [0.0, -1.282806, 0.0]},
+    ('fiat-131-abarth-1976', 'Lights_RR_Component_GEN_VARIABLE'): {'RelativeLocation': [0.0, -1.282806, 0.0]},
+    ('fiat-131-abarth-1976', 'Mirror_L_Component_GEN_VARIABLE'): {'RelativeLocation': [0.051016, 0.0, 0.0]},
+    ('mini-cooper-s-1964', 'Lights_FL_Component_GEN_VARIABLE'): {'RelativeLocation': [-0.066627, 0.0, 0.0]},
+    ('peugeot-206-wrc-1999', 'Door_FL_Component_GEN_VARIABLE'): {'RelativeRotation': [-1.798, 0.082, -3.191]},
+    ('peugeot-206-wrc-1999', 'Door_FR_Component_GEN_VARIABLE'): {'RelativeRotation': [1.798, -0.082, -3.191]},
+}
+
+
+def assert_unmoved(component, where, known=None):
+    """A component placed only by what it hangs from: no relative location or rotation (beyond
+    1e-3 cm or degree, the float noise some templates hold), scale 1 (within 1e-6). `known`:
+    {property: value} it is allowed instead (KNOWN_COMPONENT_OFFSETS), within 1e-5."""
+    known = known or {}
+    for name in ('RelativeLocation', 'RelativeRotation'):
+        v = component.get(name, [0, 0, 0])
+        want = known.get(name, [0, 0, 0])
+        tolerance = 1e-5 if name in known else 1e-3
+        if not all(abs(x - w) < tolerance for x, w in zip(v, want)):
+            raise AssertionError(f'{where} has {name} {v}')
+    s = component.get('RelativeScale3D', [1, 1, 1])
+    if not all(abs(x - 1) < 1e-6 for x in s):
+        raise AssertionError(f'{where} has RelativeScale3D {s}')
+
+
+def check_held(slug, root, held, known=KNOWN_COMPONENT_OFFSETS):
+    """The components hanging from a bone a taken mesh hangs from (`root`). `held`: [(template's
+    export name, the property indices its header lists, the template decoded as a skeletal mesh
+    component or None where it did not decode)]. Stops, naming the car and the component: a template
+    that lists a skeletal mesh but does not decode; no skeletal mesh component on the bone; one that
+    moves what it holds (assert_unmoved, with `known`). Returns the names of the components checked."""
+    skeletal = [(name, c) for name, indices, c in held if is_skeletal_template(indices)]
+    for name, c in skeletal:
+        if c is None:
+            raise AssertionError(f'{slug}: {name} (hanging from {root}) lists a skeletal mesh but does not '
+                                 f'read as a skeletal mesh component')
+    if not skeletal:
+        raise AssertionError(f'{slug}: no skeletal mesh component hangs from {root}')
+    for name, c in skeletal:
+        assert_unmoved(c, f'{slug}: {name}', known.get((slug, name)))
+    return {name for name, _ in skeletal}
+
+
+def check_known_seen(slug, seen, known=KNOWN_COMPONENT_OFFSETS):
+    """Every listed offset of the car belongs to a component that was checked (`seen`, names)."""
+    missing = sorted(name for s, name in known if s == slug and name not in seen)
+    if missing:
+        raise AssertionError(f'{slug}: the known component offsets of {missing} are gone')
