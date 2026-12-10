@@ -1310,7 +1310,7 @@ async function panelPage(car = 'lancia-stratos', given = stratosS(), stored = {}
   // round 100: the weight trail's points, each time they are worked out
   const weightPoints = (cols, window) => { worked.push(window); return tele.weightPoints(cols, window); };
   const box = panelEl('div', { id: 'readout' }), help = panelEl('div', { id: 'readout-help' });
-  const now = { kN: false, warn: '' }, kept = { ...stored };
+  const now = { kN: false, warn: '', theme: '', outReads: false }, kept = { ...stored };
   const $ = sel => ({ '#readout': box, '#readout-help': help, '#units': { checked: now.kN } })[sel] ?? null;
   // round 100: the offscreen canvases the weight trail makes, each a recording one (trailCanvas)
   const made = [];
@@ -1323,17 +1323,25 @@ async function panelPage(car = 'lancia-stratos', given = stratosS(), stored = {}
     ...['travelBar', 'travelEnds', 'frontShare', 'leftShare', 'stepZones', 'heldWidths', 'springWidth', 'stopWidth', 'stiffnessAt'],
     'RP', 'window', 'getComputedStyle', 'weightPoints', 'ggSpan', 'WEIGHT_WINDOW_S', 'GG_DOT'];
   // round 100: the weight trail's canvas a recording one
-  const el = (tag, ...rest) => (tag === 'canvas' ? Object.assign(panelEl(tag, ...rest), trailCanvas()) : panelEl(tag, ...rest));
+  // fix 1: in the page while the box holds it
+  const el = (tag, ...rest) => {
+    if (tag !== 'canvas') return panelEl(tag, ...rest);
+    const c = Object.assign(panelEl(tag, ...rest), trailCanvas());
+    return Object.defineProperty(c, 'isConnected', { get: () => find(box, k => k === c).length > 0 });
+  };
+  // the page's colours, the theme's (`now.theme` before each name); an element out of the page has none, as a browser's
+  const style = e => ({ getPropertyValue: k => ((e.isConnected === false && !now.outReads) || now.theme === null ? '' : `${now.theme}${k}`) });
   const values = [$, el, document, localStorage, WHEELS, charUnits, signed, () => now.warn, () => {}, stiffnessProfile,
     ...['travelBar', 'travelEnds', 'frontShare', 'leftShare', 'stepZones', 'heldWidths', 'springWidth', 'stopWidth', 'stiffnessAt'].map(n => derived[n]),
-    RP, { devicePixelRatio: 1 }, () => ({ getPropertyValue: k => k }), weightPoints, tele.ggSpan, derived.WEIGHT_WINDOW_S, 1.5];
+    RP, { devicePixelRatio: 1 }, style, weightPoints, tele.ggSpan, derived.WEIGHT_WINDOW_S, 1.5];
   const api = run(names, values,
     `let lastReadout = [];\nlet S, slug, readoutOpen = true;\n${constant('cap')}${body('axleValues')}\n${body('rodOf')}\n`
     + `${optional('readoutLook', 'SQUASH_CH', 'readoutWords')}${body('travelText')}\n${body('shareTexts')}\n${body('renderReadout')}\n`
     + `${body('readoutHelpLines')}\n${body('helpNode')}\nlet readoutHelpMode = null;\n${body('syncReadoutHelp')}\n${section}\n`
     + 'return { draw: (...a) => drawReadout(...a), details: open => setReadoutDetails(open), parts: () => readoutKept,'
     + ' set: o => { if ("S" in o) S = o.S; if ("car" in o) slug = o.car; if ("open" in o) readoutOpen = o.open; },'
-    + ' shown: () => newPanel(), moment: R => trailMoment(R), clear: () => clearTrail(), dblclick: e => trailDoubleClick(e), state: () => RP.weight };');
+    + ' shown: () => newPanel(), moment: R => trailMoment(R), clear: () => clearTrail(), dblclick: e => trailDoubleClick(e), state: () => RP.weight,'
+    + ' theme: () => { if (RP.weight) RP.weight.stale = RP.weight.cloudStale = true; if (readoutKept) drawTrail(readoutKept); } };');
   // the page's state for a setup: its axles kept while the car is the same, its measures worked out as compute() does
   const axles = { front: new derived.Axle(given.game, 'front'), rear: new derived.Axle(given.game, 'rear') };
   const pageS = ({ values: v = given.values, replay = given.replay, same = axles } = {}) => {
@@ -1438,7 +1446,7 @@ test('drive round 98: the main panel on the Stratos: four bars standing in two l
   }
   // round 100: the car's cross at rest, dashed lines and dot in the layer over the drawing (and the weight trail's canvas)
   assert.deepEqual(groups[6].kids.slice(1).map(k => k.attrs.class), ['rwheel', 'rwheel', 'rwheel', 'rwheel', 'rbody', 'rglass']);
-  assert.deepEqual(page.top().kids.map(k => k.attrs.class), ['rcross', 'rdash', 'rdash', 'rdot']);
+  assert.deepEqual(page.top().kids.map(k => k.attrs.class), ['rglow', 'rcross', 'rdash', 'rdash', 'rdot']);
   // the widths: the spring's at most 0.4 of the bar (18 px), reached by the stiffest of the four; spring and stop together at most all of it
   const mids = { front: 291 + 9, rear: 75 + 9 }, bars = groups.slice(0, 4), w = ['front', 'front', 'rear', 'rear'];
   const springs = bars.map((g, i) => reach(withClass(g, 'rspring')[0], mids[w[i]]));
@@ -1948,10 +1956,20 @@ test('drive round 100: the weight trail: nothing worked out while both are off; 
   assert.deepEqual(page.worked, []);
   assert.equal(parts.trail.hidden, true);
   assert.deepEqual(parts.trail.log, []);
-  // the car's words with a drive: its double-click told
+  // the double-click on the car (its body at 100..250 x 50..114 on the screen here), caught before the 3D view under the
+  // panel: -> how many of preventDefault and stopPropagation it called
+  parts.shape.body.getBoundingClientRect = () => ({ left: 100, top: 50, right: 250, bottom: 114, width: 150, height: 64 });
+  const dbl = (id, x, y) => {
+    let stopped = 0;
+    page.dblclick({ target: { id }, clientX: x, clientY: y, preventDefault: () => stopped++, stopPropagation: () => stopped++ });
+    return stopped;
+  };
+  // fix 1: Trail off there is nothing to clear: the car's words say nothing of a double-click, and it is the view's
   const car = page.svg().kids.find(k => k.tag === 'g' && k.attrs['aria-label'].startsWith('Weight'));
-  assert.equal(car.attrs['aria-label'], "Weight: the dot in the car shows where the car's weight is. Double-click to clear.");
-  assert.equal(text(car.kids[0]), car.attrs['aria-label']);
+  const plain = "Weight: the dot in the car shows where the car's weight is.", told = `${plain} Double-click to clear.`;
+  assert.equal(car.attrs['aria-label'], plain);
+  assert.equal(text(car.kids[0]), plain);
+  assert.equal(dbl('view', 150, 80), 0, 'both off: left to the view');
   // Whole drive alone: the dot's places worked out once, with the dot's window; nothing marked while playing; one faint
   // point per piece that has a place, in the G chart's faint colour
   tick(whole, true);
@@ -2011,9 +2029,17 @@ test('drive round 100: the weight trail: nothing worked out while both are off; 
   at = parts.trail.log.length;
   frame(0.6);
   assert.deepEqual(logged(parts.trail.log, 'drawImage', at).map(([, im]) => im), [st.cloud]);
+  // fix 1: Whole drive alone, the same: the plain words, the double-click the view's, the marks and both layers left
+  const logsAt = [st.cloud.log.length, st.off.log.length];
+  assert.equal(car.attrs['aria-label'], plain);
+  assert.equal(dbl('view', 150, 80), 0, 'Trail off: left to the view');
+  assert.deepEqual(marked(), [4, 5, 6, 20, 21, 22]);
+  assert.deepEqual([st.cloud.log.length, st.off.log.length], logsAt);
   tick(trail, true);
   frame(0.6);
   assert.deepEqual(marked(), [12]);
+  // Trail on: the words tell the double-click, in the title too
+  assert.deepEqual([car.attrs['aria-label'], text(car.kids[0])], [told, told]);
   // Whole drive off: the bright layer alone
   tick(whole, false);
   at = parts.trail.log.length;
@@ -2022,12 +2048,6 @@ test('drive round 100: the weight trail: nothing worked out while both are off; 
   tick(whole, true);
   frame(0.62);
   // the double-click on the car, caught before the 3D view under the panel: the trail cleared, the faint layer left
-  parts.shape.body.getBoundingClientRect = () => ({ left: 100, top: 50, right: 250, bottom: 114, width: 150, height: 64 });
-  const dbl = (id, x, y) => {
-    let stopped = 0;
-    page.dblclick({ target: { id }, clientX: x, clientY: y, preventDefault: () => stopped++, stopPropagation: () => stopped++ });
-    return stopped;
-  };
   assert.equal(dbl('replaymap', 150, 80), 0, 'over something else: left alone');
   assert.equal(dbl('view', 90, 80), 0, 'beside the car: left alone');
   assert.deepEqual(marked(), [12]);
@@ -2123,8 +2143,8 @@ test('drive round 100: the stacking, bottom to top: the drawing with the car\'s 
   const car = parts.shape.car;
   assert.deepEqual(car.kids.slice(1).map(k => k.attrs.class), ['rwheel', 'rwheel', 'rwheel', 'rwheel', 'rbody', 'rglass']);
   assert.equal(find(parts.svg, k => k.tag === 'canvas').length, 0);
-  // the layer over the canvas: the cross at rest, the dashed lines, the dot, in that order; of the drawing's size
-  assert.deepEqual(parts.top.kids.map(k => k.attrs.class), ['rcross', 'rdash', 'rdash', 'rdot']);
+  // the layer over the canvas: the cross at rest (its soft backing under it), the dashed lines, the dot, in that order; of the drawing's size
+  assert.deepEqual(parts.top.kids.map(k => k.attrs.class), ['rglow', 'rcross', 'rdash', 'rdash', 'rdot']);
   for (const k of ['width', 'height', 'viewBox']) assert.equal(parts.top.attrs[k], parts.svg.attrs[k], k);
   assert.equal(parts.top.attrs['aria-hidden'], 'true', 'the car\'s label stays on the car in the drawing');
   // the canvas: at the car's body, in px; in it the faint layer first, the bright one over it
@@ -2144,4 +2164,79 @@ test('drive round 100: the stacking, bottom to top: the drawing with the car\'s 
   for (const [sel, b] of cssRules().filter(([s]) => /readmain|rtrail|readtop|readsvg/.test(s))) assert.ok(!/z-index/.test(b), `${sel}: no z-index`);
   assert.equal(cssOf('.readout.panel .rtrail', 'pointer-events'), 'none');
   assert.equal(cssOf('.readout', 'pointer-events'), 'none');
+});
+
+test('drive round 100 fix 1: a theme changed while the panel is folded: nothing drawn out of the page, the layers left stale and drawn in the new colours when it opens', async () => {
+  const R = trailDrive(), page = await panelPage(undefined, undefined, { 'acr-car-lab-weighttrail': 'shown', 'acr-car-lab-weightwhole': 'shown' });
+  page.set({ S: page.pageS({ replay: R }) });
+  const frame = time => { R.time = time; page.moment(R); page.draw(panelSnap(), { front: 0, rear: 0 }, 0.5, 0.5); };
+  for (const t of [0.5, 0.55, 0.6]) frame(t);
+  const parts = page.parts(), st = page.state();
+  const colour = log => log.filter(([k, a]) => k === '=' && a === 'fillStyle').at(-1)[2];
+  const lengths = () => [st.cloud.log.length, st.off.log.length, parts.trail.log.length];
+  assert.deepEqual([colour(st.cloud.log), colour(st.off.log)], ['--muted-text', '--fg-strong']);
+  assert.equal(parts.trail.isConnected, true);
+  // folded: the row out of the box; the theme switched (the page's hook: both layers stale, drawTrail): nothing drawn
+  page.set({ open: false });
+  page.draw();
+  assert.equal(parts.trail.isConnected, false);
+  page.now.theme = 'dark';
+  const before = lengths();
+  page.theme();
+  assert.deepEqual(lengths(), before, 'nothing drawn out of the page');
+  assert.ok(st.stale && st.cloudStale, 'both left stale');
+  // the same where the colours still read out of the page: nothing drawn either (the canvas is not in the page)
+  page.now.outReads = true;
+  page.theme();
+  assert.deepEqual(lengths(), before, 'nothing drawn out of the page, colours or not');
+  assert.ok(st.stale && st.cloudStale);
+  page.now.outReads = false;
+  // still folded, the drive plays on: marked, not drawn
+  frame(0.65);
+  assert.ok(st.seen[13], 'marked');
+  assert.deepEqual(lengths().slice(0, 2), before.slice(0, 2));
+  // opened (setReadoutOpen draws the box again): both layers drawn again in the dark theme's colours, then shown
+  page.set({ open: true });
+  const at = parts.trail.log.length;
+  page.draw(panelSnap(), { front: 0, rear: 0 }, 0.5, 0.5);
+  assert.equal(parts.trail.isConnected, true);
+  assert.deepEqual([colour(st.cloud.log), colour(st.off.log)], ['dark--muted-text', 'dark--fg-strong']);
+  assert.ok(!st.stale && !st.cloudStale);
+  assert.equal(logged(st.off.log, 'arc', before[1]).length, 4, 'the four pieces marked, 10 to 13');
+  assert.deepEqual(logged(parts.trail.log, 'drawImage', at).map(([, im]) => im), [st.cloud, st.off]);
+  assert.match(body('setReadoutOpen'), /drawReadout\(\.\.\.lastReadout\);/, 'opening draws the box');
+  // a colour that reads empty, in the page: nothing drawn, left stale; read again at the next draw
+  page.now.theme = null;
+  page.theme();
+  const empty = lengths();
+  frame(0.65);
+  assert.deepEqual(lengths().slice(0, 2), empty.slice(0, 2));
+  assert.ok(st.stale && st.cloudStale);
+  page.now.theme = '';
+  frame(0.65);
+  assert.deepEqual([colour(st.cloud.log), colour(st.off.log)], ['--muted-text', '--fg-strong']);
+  assert.ok(!st.stale && !st.cloudStale);
+});
+
+test('drive round 100 fix 1 (amendments 3, 4): the cross at rest is one path in the box colour, 1 px, arms of 5 px, over a soft backing of the same path; the windscreen keeps its look', async () => {
+  const page = await panelPage();
+  page.draw(panelSnap(), { front: 0, rear: 0 }, 0.5, 0.5);
+  const crosses = page.top().kids.filter(k => k.attrs.class === 'rcross');
+  assert.equal(crosses.length, 1, 'one path');
+  const glows = page.top().kids.filter(k => k.attrs.class === 'rglow');
+  assert.equal(glows.length, 1, 'one backing');
+  assert.deepEqual(page.top().kids.slice(0, 2), [glows[0], crosses[0]], 'the backing under the cross, both under the dashed lines and the dot');
+  const d = crosses[0].attrs.d;
+  assert.equal(glows[0].attrs.d, d, 'the same path');
+  assert.match(d, /^M[\d.]+,[\d.]+H[\d.]+M[\d.]+,[\d.]+V[\d.]+$/);
+  const [x0, y, x1, xm, y0, y1] = d.match(/[\d.]+/g).map(Number);
+  assert.deepEqual([x1 - x0, y1 - y0, xm - x0, y - y0].map(v => Math.round(v * 10) / 10), [10, 10, 5, 5], 'arms of 5 px');
+  const one = (sel, prop) => decls(sel, prop).at(-1);
+  assert.deepEqual(['stroke', 'stroke-width', 'fill', 'opacity'].map(k => one('.readsvg .rcross', k)), ['var(--surface)', '1', 'none', undefined]);
+  assert.deepEqual(['fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'opacity'].map(k => one('.readsvg .rglow', k)),
+    ['none', 'var(--fg)', '3', 'round', 'round', '.4']);
+  assert.deepEqual(['stroke', 'stroke-width', 'fill'].map(k => one('.readsvg .rglass', k)), ['var(--muted)', '1', 'none']);
+  // one look in every state: no rule touches the cross or its backing but their own; no halo left
+  for (const [sel] of cssRules().filter(([s]) => /rcross|rglow/.test(s))) assert.ok(['.readsvg .rglow', '.readsvg .rcross'].includes(sel), sel);
+  assert.ok(!/rhalo/.test(css));
 });

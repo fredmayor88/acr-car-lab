@@ -883,19 +883,19 @@ export function ggPieceStarts(cols) {
 
 /**
  * Round 100: where the weight dot of the Stratos panel stands at each of ggPoints' pieces (ggPieceStarts' records): the
- * front share and the left share by the dot's own rule (frontShareAround, leftShareAround over `window` s, from the
+ * front share and the left share by the dot's own rule (frontShareAround, leftShareAround over `windowS` seconds, from the
  * recorded loads) at the piece's middle record, of an even number the earlier of the two in the middle. A share that is
  * null (the car in the air), or a piece without a record, is NaN. Nothing is kept: the page keeps it once per drive.
  * -> { step, front: Float64Array, left: Float64Array }, one value per piece
  */
-export function weightPoints(cols, window) {
+export function weightPoints(cols, windowS) {
   const { step, starts } = ggPieceStarts(cols), count = starts.length - 1;
   const front = new Float64Array(count).fill(Number.NaN), left = new Float64Array(count).fill(Number.NaN);
   for (let p = 0; p < count; p++) {
     if (starts[p + 1] === starts[p]) continue;
     const mid = (starts[p] + starts[p + 1] - 1) >> 1;
-    front[p] = frontShareAround(cols.t, cols.wheelLoad, mid, window) ?? Number.NaN;
-    left[p] = leftShareAround(cols.t, cols.wheelLoad, mid, window) ?? Number.NaN;
+    front[p] = frontShareAround(cols.t, cols.wheelLoad, mid, windowS) ?? Number.NaN;
+    left[p] = leftShareAround(cols.t, cols.wheelLoad, mid, windowS) ?? Number.NaN;
   }
   return { step, front, left };
 }

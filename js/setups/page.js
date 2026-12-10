@@ -1710,9 +1710,10 @@ function drawPanel(parts, look, restTyre) {
     wheel(P.carX + 18, true), wheel(P.carX + P.carW - 42, true), wheel(P.carX + 18, false), wheel(P.carX + P.carW - 42, false),
     body, sv('path', { class: 'rglass', d: `M${fix1(glass)},${P.carY + 8}Q${fix1(glass + 9)},${P.carY + P.carH / 2} ${fix1(glass)},${P.carY + P.carH - 8}` }));
   // round 100: the cross at rest, the dashed lines and the dot in the layer over the weight trail's canvas (readoutParts)
-  parts.top.replaceChildren(
-    sv('path', { class: 'rcross', d: `M${fix1(fx - 5)},${fix1(ly)}H${fix1(fx + 5)}M${fix1(fx)},${fix1(ly - 5)}V${fix1(ly + 5)}` }),
-    down, across, dot);
+  // fix 1 (amendments 3, 4): the cross in the box's own colour (app.css), so it reads over the points, over a soft
+  // backing of the same path in the points' colour, so it also reads on the bare body
+  const crossD = `M${fix1(fx - 5)},${fix1(ly)}H${fix1(fx + 5)}M${fix1(fx)},${fix1(ly - 5)}V${fix1(ly + 5)}`;
+  parts.top.replaceChildren(sv('path', { class: 'rglow', d: crossD }), sv('path', { class: 'rcross', d: crossD }), down, across, dot);
   parts.svg.replaceChildren(...groups, ...nums,
     sv('g', { role: 'img', 'aria-label': look.longTip }, sv('title', {}, look.longTip),
       sv('rect', { class: 'rtrack', x: P.carX, y: P.longY, width: P.carW, height: P.longH, rx: 2 }),
@@ -1855,9 +1856,9 @@ function renderPanel(snap, arb, front, left) {
   }
   const shape = drawPanel(parts, look, restTyre);
   updatePanel(shape, snap, front, left);
-  // round 100: while a drive is loaded the car's words tell its double-click and the two checkboxes show over it; the
-  // weight trail on the car (drawTrail)
-  const carText = S.replay ? look.carDrive : look.car;
+  // round 100: while a drive is loaded the two checkboxes show over the car, and while Trail is ticked too the car's words
+  // tell its double-click (fix 1: with nothing to clear it is the 3D view's); the weight trail on the car (drawTrail)
+  const carText = S.replay && TRAIL_SHOW.trail ? look.carDrive : look.car;
   put(shape.car, 'aria-label', carText);
   putText(shape.carTitle, carText);
   put(parts.checks, 'display', S.replay ? 'inline' : 'none');
@@ -1978,7 +1979,10 @@ function clearTrail() {
 function drawTrail(parts) {
   const st = RP.weight, on = trailOn() && Boolean(st) && st.cols === S.replay.cols;
   if (parts.trail.hidden !== !on) parts.trail.hidden = !on;
-  if (!on) return;
+  // fix 1: and only while the canvas is in the page: the panel folded, its row is out of the box, and a detached element
+  // has no colours (a theme changed then would leave the layers in the old one's). The stale layers stay stale and are
+  // drawn when the panel is shown again (setReadoutOpen draws the box)
+  if (!on || !parts.trail.isConnected) return;
   const c = parts.trail, dpr = window.devicePixelRatio || 1, W = Math.round(PANEL.carW * dpr), H = Math.round(PANEL.carH * dpr);
   if (c.width !== W || c.height !== H) {
     c.width = W; c.height = H;
@@ -2001,10 +2005,14 @@ function drawTrail(parts) {
       x.fill();
     }
   };
-  // the G chart's colours: the whole drive faint, the trail bright
+  // the G chart's colours: the whole drive faint, the trail bright; read only for a layer drawn again, and (fix 1) none
+  // read: nothing drawn, the layer left stale
   const col = name => getComputedStyle(c).getPropertyValue(name).trim();
-  if (TRAIL_SHOW.whole && (st.cloudStale || !sized('cloud'))) { layer('cloud', col('--muted-text'), 0.2, () => true); st.cloudStale = false; }
-  if (TRAIL_SHOW.trail && (st.stale || !sized('off'))) { layer('off', col('--fg-strong'), 0.7, p => st.seen[p]); st.stale = false; }
+  const cloud = TRAIL_SHOW.whole && (st.cloudStale || !sized('cloud')), off = TRAIL_SHOW.trail && (st.stale || !sized('off'));
+  const faint = cloud ? col('--muted-text') : '', bright = off ? col('--fg-strong') : '';
+  if ((cloud && !faint) || (off && !bright)) return;
+  if (cloud) { layer('cloud', faint, 0.2, () => true); st.cloudStale = false; }
+  if (off) { layer('off', bright, 0.7, p => st.seen[p]); st.stale = false; }
   const ctx = c.getContext('2d');
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, W, H);
@@ -2012,12 +2020,13 @@ function drawTrail(parts) {
   if (TRAIL_SHOW.trail) ctx.drawImage(st.off, 0, 0);
 }
 
-/** Round 100: a double-click on the main panel's car while a drive is loaded clears the trail, and the 3D view under the
- *  panel (which lets the pointer through to it) does not see it. Caught on the stage before the view, as the map's is,
- *  only with the panel in the box and nothing between the pointer and the view (the event's target). */
+/** Round 100: a double-click on the main panel's car while a drive is loaded and Trail is ticked clears the trail, and the
+ *  3D view under the panel (which lets the pointer through to it) does not see it. Caught on the stage before the view,
+ *  as the map's is, only with the panel in the box and nothing between the pointer and the view (the event's target).
+ *  Fix 1: Trail off, there is nothing to clear: the double-click is the view's, as anywhere else. */
 function trailDoubleClick(e) {
   const parts = readoutKept;
-  if (!S.replay || !newPanel() || !parts?.shape || parts.layout === null || e.target?.id !== 'view') return;
+  if (!S.replay || !TRAIL_SHOW.trail || !newPanel() || !parts?.shape || parts.layout === null || e.target?.id !== 'view') return;
   const r = parts.shape.body.getBoundingClientRect();
   if (!r.width || e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return;
   clearTrail();
