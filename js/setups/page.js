@@ -1701,7 +1701,9 @@ function drawPanel(parts, look, restTyre) {
   const fx = at.x(frontShare(restCorners)), ly = at.y(leftShare(restCorners));
   const longNow = sv('rect', { class: 'rnow', y: P.longY, width: 2, height: P.longH });
   const latNow = sv('rect', { class: 'rnow', x: P.latX, width: P.latW, height: 2 });
-  const down = sv('line', { class: 'rdash' }), across = sv('line', { class: 'rdash' }), dot = sv('circle', { class: 'rdot', r: P.dotR });
+  // fix 1 of round 101: the dot in the accent, as every chart's dot of now (drawGG), so it reads over the weight trail's
+  // points; a mark's colour, given inline as the charts give theirs (app.css :root)
+  const down = sv('line', { class: 'rdash' }), across = sv('line', { class: 'rdash' }), dot = sv('circle', { class: 'rdot', r: P.dotR, style: 'fill:var(--accent)' });
   const text = (x, y, anchor) => sv('text', { class: 'rnum', x, y, 'text-anchor': anchor, 'dominant-baseline': 'central' });
   const num = { rear: text(P.carX - 6, P.longY + P.longH / 2, 'end'), front: text(P.carX + P.carW + 6, P.longY + P.longH / 2, 'start'),
     left: text(P.latX + P.latW / 2, P.carY - 8, 'middle'), right: text(P.latX + P.latW / 2, P.carY + P.carH + 8, 'middle') };
@@ -4265,6 +4267,7 @@ function showChartTip(owner, text, clientX, clientY) {
   const tip = document.getElementById('charttip'), stage = tip?.parentElement;
   if (!tip || !stage) return;
   tipOwner = owner;
+  carCursor(owner === 'car');
   if (tip.textContent !== text) tip.textContent = text;
   if (tip.hidden) tip.hidden = false;
   const s = stage.getBoundingClientRect();
@@ -4276,8 +4279,19 @@ function showChartTip(owner, text, clientX, clientY) {
 function hideChartTip(owner = null) {
   if (tipOwner === null || (owner !== null && owner !== tipOwner)) return;
   tipOwner = null;
+  carCursor(false);
   const tip = document.getElementById('charttip');
   if (tip) tip.hidden = true;
+}
+
+/** Fix 1 of round 101 (amendment): the normal arrow over the panel's car while its tooltip shows, as over the charts,
+ *  not the 3D view's hand that the view under the panel has: a class on the view (app.css #view.overcar), set and
+ *  cleared with the car's tooltip (showChartTip, hideChartTip), written only when it changes. A press still shows the
+ *  grabbing hand (#view:active comes after it in the sheet), and a move with a button held hides the tooltip and so
+ *  clears it. */
+function carCursor(on) {
+  const view = document.getElementById('view');
+  if (view && view.classList.contains('overcar') !== on) view.classList.toggle('overcar', on);
 }
 
 /** Round 101: the text of the chart `name` ('gg', 'slide' or 'susp') at the place (x, y) px of its canvas, for the size
@@ -4289,7 +4303,10 @@ function chartTipText(name, x, y) {
   }
   if (name === 'slide') {
     const sl = RP.slide, p = sl?.edge ? slidePlace(x, y, sl.W, sl.H, sl.edge) : null;
-    return p ? tr('{0}° {1} / {2} km/h', Math.round(Math.abs(p.angle)), p.angle > 0 ? tr('R') : tr('L'), Math.round(p.speed)) : null;
+    if (!p) return null;
+    // fix 1: the side decided on the angle shown: a shown 0° is L (the tie's ruling), R only to the right and not 0
+    const deg = Math.round(Math.abs(p.angle));
+    return tr('{0}° {1} / {2} km/h', deg, deg > 0 && p.angle > 0 ? tr('R') : tr('L'), Math.round(p.speed));
   }
   // the suspension chart: on the cars of newPanel only, over a bar only
   const st = RP.susp, at = suspOn() && st?.L ? suspAt(st.L, x, y) : null;
@@ -4318,11 +4335,15 @@ function carTipAt(clientX, clientY) {
   return carTipText(carAt.front(x), carAt.left(y));
 }
 
-/** Round 101: the mouse moved on a chart's canvas (its pointermove): its value there shown, or the tooltip hidden. */
+/** Round 101: the mouse moved on a chart's canvas (its pointermove): its value there shown, or the tooltip hidden. Fix 1:
+ *  the place scaled from the canvas's box on screen to the size the chart was last drawn at (its state's W and H, as
+ *  drawGG, drawSlide and drawSusp keep them), on both axes, so the value is the one drawn there also when the box was
+ *  resized before the next draw. Not drawn yet, or a box of no size: no value. */
 function chartTipMove(e) {
   if (e.pointerType !== 'mouse') return;
-  const c = e.currentTarget, name = TIP_CHARTS[c.id], r = c.getBoundingClientRect();
-  const text = chartTipText(name, e.clientX - r.left, e.clientY - r.top);
+  const c = e.currentTarget, name = TIP_CHARTS[c.id], r = c.getBoundingClientRect(), d = { gg: RP.gg, slide: RP.slide, susp: RP.susp }[name];
+  const text = d?.W && d?.H && r.width && r.height
+    ? chartTipText(name, (e.clientX - r.left) * d.W / r.width, (e.clientY - r.top) * d.H / r.height) : null;
   if (text === null) hideChartTip(name);
   else showChartTip(name, text, e.clientX, e.clientY);
 }

@@ -426,6 +426,9 @@ a.act{text-decoration:none}
 .setmain section{margin-bottom:34px}
 .viewpanel{position:relative;padding:0;overflow:hidden}
 #view{display:block;width:100%;height:min(62vw,540px);touch-action:none;cursor:grab}
+/* fix 1 of round 101: the arrow over the panel's car while its tooltip shows (page.js carCursor); before :active, which
+   has the same weight, so a press there still shows the grabbing hand */
+#view.overcar{cursor:default}
 #view:active{cursor:grabbing}
 .viewctl{position:absolute;top:10px;right:12px;display:flex;flex-direction:column;align-items:flex-end;gap:6px;pointer-events:none}
 .viewrow{display:flex;gap:4px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
@@ -818,7 +821,6 @@ body.vresizing,body.vresizing *{cursor:ns-resize !important;user-select:none}
 .readsvg .rglow{fill:none;stroke:var(--fg);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;opacity:.4}
 .readsvg .rcross{fill:none;stroke:var(--surface);stroke-width:1}
 .readsvg .rdash{stroke:var(--fg-strong);stroke-width:1;stroke-dasharray:2 2;opacity:.7}
-.readsvg .rdot{fill:var(--fg-strong)}
 /* a drive that does not fit the selected setup: the drawing greyed, as the table's values are (round 100: the layer over
    it, a .readsvg too, the checkboxes inside it, and the weight trail's canvas with it) */
 .readout.offsetup .readsvg{opacity:.55;filter:grayscale(1)}

@@ -4446,6 +4446,10 @@ async function tipPage(car = 'lancia-stratos') {
   const box = id => ({ id, hidden: false });
   const els = { charttip: tip, readout: { hidden: false }, ...Object.fromEntries(['replayggbox', 'ggtab', 'replayslidebox', 'slidetab',
     'replaysuspbox', 'susptab'].map(id => [id, box(id)])) };
+  // fix 1 (amendment): the 3D view's canvas, its classes, and each change of them
+  const viewClasses = new Set(), viewEl = { id: 'view', toggles: 0, classList: { contains: c => viewClasses.has(c),
+    toggle: (c, on) => { viewEl.toggles++; if (on) viewClasses.add(c); else viewClasses.delete(c); } } };
+  els.view = viewEl;
   const document = { getElementById: id => els[id] ?? null };
   const RP = { gg: null, slide: null, susp: null, weight: null };
   const S = { replay: {} }, CHART_OPEN = { gg: true, slide: true, susp: true }, cleared = [];
@@ -4469,7 +4473,7 @@ async function tipPage(car = 'lancia-stratos') {
   // a mouse event: nothing may stop it or keep its default
   const ev = (target, clientX, clientY, more = {}) => ({ pointerType: 'mouse', currentTarget: target, target, clientX, clientY, buttons: 0,
     preventDefault() { throw new Error('preventDefault'); }, stopPropagation() { throw new Error('stopPropagation'); }, ...more });
-  return { ...api, tip, els, RP, S, CHART_OPEN, readoutKept, TRAIL_SHOW, cleared, canvas, ev };
+  return { ...api, tip, els, RP, S, CHART_OPEN, readoutKept, TRAIL_SHOW, cleared, canvas, ev, view: viewEl, arrow: () => viewClasses.has('overcar') };
 }
 
 test('drive round 101: each inverse mapping undoes the chart\'s own mapping on a grid of places, the edges included', async () => {
@@ -4568,6 +4572,11 @@ test('drive round 101: the tooltips\' texts, in the owner\'s formats, each one k
   assert.equal(p.chartTipText('slide', ...at(-12, 35)), '12° L / 35 km/h');
   assert.equal(p.chartTipText('slide', ...at(30.4, 20.6)), '30° R / 21 km/h');
   assert.equal(p.chartTipText('slide', ...at(0, 10)), '0° L / 10 km/h', 'on the middle line: L, as the car\'s ties go to Left');
+  // fix 1: the side of the angle shown: just right of the line (0.1 px, 0.4°) still 0° and L; R from a shown 1°
+  assert.equal(p.chartTipText('slide', 100.1, 136 - 25.6), '0° L / 10 km/h', '0.1 px right of the middle line');
+  assert.equal(p.chartTipText('slide', ...at(0.4, 10)), '0° L / 10 km/h');
+  assert.equal(p.chartTipText('slide', ...at(-0.4, 10)), '0° L / 10 km/h');
+  assert.equal(p.chartTipText('slide', ...at(0.6, 10)), '1° R / 10 km/h');
   assert.equal(p.chartTipText('slide', 100, 140), null, 'under the triangle');
   assert.equal(p.chartTipText('slide', ...at(10, 51)), null, 'past the edge');
   p.RP.slide.edge = null;
@@ -4589,7 +4598,7 @@ test('drive round 101: the tooltips\' texts, in the owner\'s formats, each one k
   // one key each, the separator inside it; the letters of the wheels outside tr; the car's words passed in
   const sec = TIP_SECTION();
   assert.ok(sec.includes("tr('{0} / {1}', latText(p.lat), longText(p.long))"));
-  assert.ok(sec.includes("tr('{0}° {1} / {2} km/h', Math.round(Math.abs(p.angle)), p.angle > 0 ? tr('R') : tr('L'), Math.round(p.speed))"));
+  assert.ok(sec.includes("const deg = Math.round(Math.abs(p.angle));\n    return tr('{0}° {1} / {2} km/h', deg, deg > 0 && p.angle > 0 ? tr('R') : tr('L'), Math.round(p.speed));"));
   assert.ok(sec.includes("tr('{0} {1}% / {2} {3}%', f >= 50 ? tr('Front') : tr('Rear'), f >= 50 ? f : 100 - f, l >= 50 ? tr('Left') : tr('Right'), l >= 50 ? l : 100 - l)"));
   assert.ok(sec.includes("const WHEEL_LETTERS = { 'front 1': 'FL', 'front -1': 'FR', 'rear 1': 'RL', 'rear -1': 'RR' };"));
   assert.ok(!/tr\('F[LR]'|tr\('R[LR]'/.test(src), 'the wheels\' letters are the same in every language');
@@ -4717,11 +4726,15 @@ test('drive round 101: the car\'s tooltip, from the view under the panel, inside
   p.RP.gg = { W: 150, H: 150, edge: 1.5, seen: new Uint8Array([1, 1]) };
   p.RP.slide = { W: 200, H: 150, edge: 50, seen: new Uint8Array([1, 1]) };
   const L = p.suspLayout(150, 150);
-  p.RP.susp = { L, bars: [0, 1, 2, 3].map(() => ({ rest: 0.1, ends: { lo: 0, hi: 0.2 } })), seen: new Uint8Array([1, 1]), played: [new Float64Array([1])] };
+  p.RP.susp = { L, W: 150, H: 150, bars: [0, 1, 2, 3].map(() => ({ rest: 0.1, ends: { lo: 0, hi: 0.2 } })), seen: new Uint8Array([1, 1]), played: [new Float64Array([1])] };
   for (const [id, x, y, clear] of [['replaygg', 75, 75, p.clearGG], ['replayslide', 100, 100, p.clearSlide],
     ['replaysusp', L.bars[0].x + 2, L.bars[0].y + 2, p.clearSusp]]) {
-    p.chartTipMove(p.ev(p.canvas(id, 0, 0, 200, 150), x, y));
+    // fix 1: each canvas's box the size its chart was drawn at; this chart's own tooltip showing
+    const st0 = { replaygg: p.RP.gg, replayslide: p.RP.slide, replaysusp: p.RP.susp }[id];
+    p.hideChartTip();
+    p.chartTipMove(p.ev(p.canvas(id, 0, 0, st0.W, st0.H), x, y));
     assert.equal(p.tip.hidden, false, id);
+    assert.equal(p.owner(), { replaygg: 'gg', replayslide: 'slide', replaysusp: 'susp' }[id]);
     const st = { replaygg: p.RP.gg, replayslide: p.RP.slide, replaysusp: p.RP.susp }[id];
     clear();
     assert.deepEqual([...st.seen], [0, 0], `${id}: cleared`);
@@ -4738,6 +4751,50 @@ test('drive round 101: the car\'s tooltip, from the view under the panel, inside
   assert.equal(Math.max(...z), 7, 'above every box over the view (the page\'s own tip box, 50, is fixed and not in the stage)');
   // nothing in the section stops an event or keeps its default
   assert.ok(!/preventDefault|stopPropagation/.test(TIP_SECTION()));
+});
+
+test('drive round 101 fix 1: the place under the mouse scaled to the size the chart was drawn at, when its box on screen is another size', async () => {
+  const p = await tipPage();
+  // each canvas's box twice the size its chart was drawn at (a resize before the next draw), at (10, 20) on screen
+  p.RP.gg = { W: 150, H: 150, edge: 1.5 };
+  p.chartTipMove(p.ev(p.canvas('replaygg', 10, 20, 300, 300), 10 + 2 * (75 + 28), 20 + 2 * (75 - 22)));
+  assert.equal(p.tip.textContent, '0.56 R / +0.44', 'the G chart: the value drawn there');
+  p.RP.slide = { W: 200, H: 150, edge: 50 };
+  const a = -12 * Math.PI / 180, sx = 100 + Math.sin(a) * 35 * 2.56, sy = 136 - Math.cos(a) * 35 * 2.56;
+  p.chartTipMove(p.ev(p.canvas('replayslide', 10, 20, 400, 300), 10 + 2 * sx, 20 + 2 * sy));
+  assert.equal(p.tip.textContent, '12° L / 35 km/h', 'the sideways chart');
+  const L = p.suspLayout(150, 150);
+  p.RP.susp = { L, W: 150, H: 150, bars: [0, 1, 2, 3].map(() => ({ rest: 0.1, ends: { lo: 0, hi: 0.2 } })) };
+  const b = L.bars[3];
+  p.chartTipMove(p.ev(p.canvas('replaysusp', 10, 20, 300, 300), 10 + 2 * (b.x + L.barW / 2), 20 + 2 * (b.y + 0.34 * L.barH)));
+  assert.equal(p.tip.textContent, 'RR +32 mm', 'the suspension chart');
+  // only the width doubled: each axis on its own
+  p.chartTipMove(p.ev(p.canvas('replaygg', 10, 20, 300, 150), 10 + 2 * (75 + 28), 20 + 75 - 22));
+  assert.equal(p.tip.textContent, '0.56 R / +0.44');
+  // not drawn yet, or a box of no size: nothing
+  p.RP.susp = { L, W: 0, H: 0, bars: p.RP.susp.bars };
+  p.hideChartTip();
+  p.chartTipMove(p.ev(p.canvas('replaysusp', 10, 20, 300, 300), 10 + 2 * (b.x + 2), 20 + 2 * (b.y + 2)));
+  assert.equal(p.tip.hidden, true, 'not drawn: hidden');
+  p.chartTipMove(p.ev(p.canvas('replaygg', 10, 20, 150, 150), 10 + 75, 20 + 75));
+  assert.equal(p.tip.hidden, false);
+  p.chartTipMove(p.ev(p.canvas('replaygg', 10, 20, 0, 0), 10, 20));
+  assert.equal(p.tip.hidden, true, 'no box');
+  assert.match(TIP_SECTION(), /\(e\.clientX - r\.left\) \* d\.W \/ r\.width, \(e\.clientY - r\.top\) \* d\.H \/ r\.height\)/);
+});
+
+test('drive round 101 fix 1: the weight dot in the accent colour, as the charts\' dot of now, greyed with the drawing off the setup', () => {
+  // a mark's colour, inline as the charts give theirs (app.css keeps --accent out of its fill rules: text roles only)
+  assert.match(body('drawPanel'), /dot = sv\('circle', \{ class: 'rdot', r: P\.dotR, style: 'fill:var\(--accent\)' \}\);/);
+  assert.equal([...css.matchAll(/\.rdot\b/g)].length, 0, 'no rule of the sheet over it: one look, in every state');
+  assert.equal([...src.matchAll(/'rdot'/g)].length, 1, 'the one dot, made once per drawing');
+  assert.match(body('drawGG'), /ctx\.fillStyle = col\('--accent'\);\n {2}ctx\.beginPath\(\);\n {2}ctx\.arc\(x, y, 3,/);
+  assert.match(css, /\.readsvg \.rdash\{stroke:var\(--fg-strong\);stroke-width:1;stroke-dasharray:2 2;opacity:\.7\}/, 'the dashed lines keep their style');
+  // the layer that holds the dot is a .readsvg, greyed with the rest
+  assert.match(css, /\.readout\.offsetup \.readsvg\{opacity:\.55;filter:grayscale\(1\)\}/);
+  assert.match(body('readoutParts'), /const top = sv\('svg', \{ class: 'readsvg readtop'/);
+  // the help does not name the dot's colour
+  assert.ok(!/dot[^.]*\b(white|black|grey|gray|cyan|blue|accent|bright)\b/i.test(shown(body('readoutHelpLines'))));
 });
 
 test('drive round 101: nothing of the suspension chart\'s or the car\'s tooltip on another car', async () => {
@@ -4777,4 +4834,49 @@ test('drive round 101: the four drawing areas lose their title; their help panel
   // the car's title stays (the box lets the pointer through, so it is the drawing's text, never a browser tooltip)
   assert.match(body('drawPanel'), /const carTitle = sv\('title', \{\}, look\.car\)/);
   assert.match(body('renderPanel'), /putText\(shape\.carTitle, carText\);/);
+});
+
+test('drive round 101 fix 1 (amendment): the arrow over the panel\'s car, set and cleared with its tooltip; the hand elsewhere and while dragging', async () => {
+  const p = await tipPage(), view = p.view;
+  assert.equal(p.arrow(), false, 'the hand at first');
+  // over the car's body: the tooltip and the arrow together; moving on over it writes nothing again
+  p.carTipMove(p.ev(view, 375, 232));
+  assert.deepEqual([p.tip.hidden, p.arrow()], [false, true]);
+  const toggles = view.toggles;
+  p.carTipMove(p.ev(view, 380, 240));
+  p.carTipMove(p.ev(view, 381, 240));
+  assert.equal(view.toggles, toggles, 'no class written while nothing changed');
+  // off the body: both go
+  p.carTipMove(p.ev(view, 299, 230));
+  assert.deepEqual([p.tip.hidden, p.arrow()], [true, false]);
+  // a button held (a drag of the view started on the car): the hand again
+  p.carTipMove(p.ev(view, 375, 232));
+  p.carTipMove(p.ev(view, 376, 232, { buttons: 1 }));
+  assert.deepEqual([p.tip.hidden, p.arrow()], [true, false]);
+  // leaving the stage, folding the panel (hideChartTip('car')), closing the replay (hideChartTip())
+  for (const hide of [() => p.hideChartTip('car'), () => p.hideChartTip()]) {
+    p.carTipMove(p.ev(view, 375, 232));
+    assert.equal(p.arrow(), true);
+    hide();
+    assert.deepEqual([p.tip.hidden, p.arrow()], [true, false]);
+  }
+  p.carTipMove(p.ev(view, 375, 232));
+  p.readoutKept.layout = null; // folded: the next move finds no car
+  p.carTipMove(p.ev(view, 375, 232));
+  assert.equal(p.arrow(), false);
+  p.readoutKept.layout = '';
+  // a chart's tooltip never gives the view the arrow, and takes it away if the car had it
+  p.carTipMove(p.ev(view, 375, 232));
+  p.RP.gg = { W: 150, H: 150, edge: 1.5 };
+  p.chartTipMove(p.ev(p.canvas('replaygg', 0, 0, 150, 150), 75, 75));
+  assert.deepEqual([p.tip.hidden, p.arrow()], [false, false]);
+  // the leave of the stage and the fold and the close call the hiding that clears it
+  assert.match(body('layout'), /\$\('\.viewstage'\)\.addEventListener\('pointerleave', \(\) => hideChartTip\('car'\), \{ passive: true \}\);/);
+  assert.match(body('setReadoutOpen'), /if \(!open\) hideChartTip\('car'\);/);
+  assert.match(body('closeReplay'), /\n {2}hideChartTip\(\); \/\/ round 101\n/);
+  // the rule: the arrow over the hand, and the grabbing hand of a press after it, of the same weight, so it wins
+  const rule = css.indexOf('#view.overcar{cursor:default}'), active = css.indexOf('#view:active{cursor:grabbing}');
+  assert.ok(css.indexOf('#view{display:block;') < rule && rule > 0 && rule < active, 'the hand, then the arrow, then grabbing');
+  assert.equal([...css.matchAll(/overcar/g)].length, 1, 'one rule');
+  assert.equal([...src.matchAll(/'overcar'/g)].length, 2, 'set and read in carCursor only');
 });
