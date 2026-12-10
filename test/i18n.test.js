@@ -1530,7 +1530,6 @@ const SETUPS_NOT_VISITOR_TEXT = new Map([
   ['The drive could not be saved:', 'console warning text'],
   ['The drive could not be drawn with this setup:', 'console warning text'],
   ['Car Lab ', "site's own name"],
-  ['Tarmac', 'game surface id'],
   ['Snow', 'game surface id'],
   ['Front', 'game axle name'],
   ['Rear', 'game axle name'],

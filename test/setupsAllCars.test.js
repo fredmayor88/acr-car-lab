@@ -6,16 +6,17 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { Axle, CREW_KG, STIFFNESS_STEP, WEIGHT_WINDOW_S, frontShare, frontShareAround, heldWidths, leftShare, leftShareAround, rubberForce, sprungLoads, springForce,
-  BAR_LAYERS, springWidth, stepZones, stiffnessAt, stiffnessProfile, stopWidth, travelBar, travelEnds, unsprungKg } from '../js/setups/derived.js';
+  BAR_LAYERS, springWidth, stepZones, stiffnessAt, stiffnessProfile, stopWidth, travelBar, travelEnds, unsprungKg,
+  axleZ, bodyFloor, floorAt, rideRefOf, undersidePoints } from '../js/setups/derived.js';
 import { AxleSim, BodySim } from '../js/setups/dynamics.js';
+import { buildScene, layout, rideLabels } from '../js/setups/view3d.js';
 import { check } from '../js/setups/model.js';
 
 const json = p => JSON.parse(readFileSync(p, 'utf8'));
 const cars = json('data/index.json').cars.map(c => c.slug);
 const load = slug => {
   const data = json(`setups-data/${slug}.json`), game = json(`setups-data/${slug}.game.json`).car;
-  game.rideRef = data.body.pickup
-    ? { front: data.body.pickup.front[1] - game.baseY.front, rear: data.body.pickup.rear[1] - game.baseY.rear } : null;
+  game.rideRef = rideRefOf(bodyFloor(data.body, game), game);
   return { data, game, axles: { front: new Axle(game, 'front'), rear: new Axle(game, 'rear') } };
 };
 const cap = w => w[0].toUpperCase() + w.slice(1);
@@ -892,8 +893,8 @@ test('drive round 83: the Alpine\'s engine is rear-mounted, the Stratos\'s mid-m
 });
 
 // Drive round 110: the underside of each car's body, read from the game's own body mesh
-// (Deformable/SK_Body and its panels, tools/body_mesh.py): body.underside, in the body's frame. Not
-// drawn yet. The clearance: the lowest point of the centre strip (|x| < 0.3 m) between the axles,
+// (Deformable/SK_Body and its panels, tools/body_mesh.py): body.underside, in the body's frame. Round
+// 111 draws the floor and measures ride height from it (bodyFloor, below). The clearance: the lowest point of the centre strip (|x| < 0.3 m) between the axles,
 // above the ground at the design position (baseY - the first compound's tyre radius, the lower axle).
 const underside = slug => {
   const { underside: u } = json(`setups-data/${slug}.json`).body, game = json(`setups-data/${slug}.game.json`).car;
@@ -932,4 +933,146 @@ test('drive round 110: the Stratos clears the ground by 78 mm, the Fulvia by 150
   assert.equal(Math.round(underside('lancia-stratos').clearanceMm), 78);
   assert.equal(Math.round(underside('lancia-fulvia-coupe-hf-1970').clearanceMm), 150);
   assert.equal(Math.round(underside('skoda-fabia-rs-rally2-2022').clearanceMm), 107);
+});
+
+// Drive round 111: one floor and ride-height numbers on every car, from the body mesh's underside.
+// The floor (bodyFloor): a plane fixed to the body, tilted by body.floorSlope, touching the lowest
+// centre-strip point of the mesh between the axles; ride height is that plane's height above the ground
+// at each axle (rideRefOf, from the wheel centre).
+
+test('drive round 111: bodyFloor on a hand-made body: the lowest centre value between the axles, less the slope, sets y0', () => {
+  // axles at z = 1.2 (front) and -1.3 (rear): wheelbase 2.5, 52 % on the front
+  const car = { wheelbase: 2.5, frontWeight: 0.52, baseY: { front: -0.05, rear: -0.04 } };
+  assert.deepEqual(axleZ(car), { front: 2.5 * 0.48, rear: -2.5 * 0.52 });
+  const slope = 0.02;
+  const body = { floorSlope: slope, underside: { zRear: -2.1, zFront: 1.9, halfWidth: 0.8, step: 0.1, profile: [
+    [-1.8, -0.6, -0.6], // behind the rear axle and the lowest of all: not counted
+    [-1.2, -0.35, -0.3],
+    [-0.5, -0.45, -0.32], // the lowest inside the wheelbase: -0.32 - 0.02 x -0.5 = -0.31
+    [0.0, -0.4, null], // no centre value: not counted
+    [0.6, -0.36, -0.29], // -0.29 - 0.012 = -0.302
+    [1.6, -0.7, -0.5], // ahead of the front axle: not counted
+  ] } };
+  const floor = bodyFloor(body, car);
+  assert.ok(Math.abs(floor.y0 - -0.31) < 1e-12, floor.y0);
+  assert.deepEqual({ ...floor, y0: 0 }, { y0: 0, slope, zRear: -2.1, zFront: 1.9, halfWidth: 0.8 });
+  // the plane at the axles, in the body's frame, and from the wheel centres
+  assert.ok(Math.abs(floorAt(floor, 1.2) - (-0.31 + 0.024)) < 1e-12);
+  assert.ok(Math.abs(floorAt(floor, -1.3) - (-0.31 - 0.026)) < 1e-12);
+  const ref = rideRefOf(floor, car);
+  assert.ok(Math.abs(ref.front - (-0.286 + 0.05)) < 1e-12, ref.front);
+  assert.ok(Math.abs(ref.rear - (-0.336 + 0.04)) < 1e-12, ref.rear);
+  // level when the body has no slope: the lowest centre value between the axles itself
+  assert.equal(bodyFloor({ underside: body.underside }, car).y0, -0.32);
+  assert.equal(bodyFloor({ underside: body.underside }, car).slope, 0);
+});
+
+test('drive round 111: undersidePoints, the floor the body stops on in press and lift: two points per row with a centre value, at ± halfWidth', () => {
+  const u = { zRear: -1, zFront: 1, halfWidth: 0.75, step: 0.1, profile: [[-0.9, -0.3, -0.28], [0, -0.32, null], [0.9, -0.31, -0.25]] };
+  assert.deepEqual(undersidePoints(u), [
+    { x: -0.75, y: -0.28, z: -0.9 }, { x: 0.75, y: -0.28, z: -0.9 },
+    { x: -0.75, y: -0.25, z: 0.9 }, { x: 0.75, y: -0.25, z: 0.9 },
+  ]);
+  // on every car: one pair per row of the mesh that has a centre value
+  for (const slug of cars) {
+    const u2 = json(`setups-data/${slug}.json`).body.underside;
+    assert.equal(undersidePoints(u2).length, 2 * u2.profile.filter(r => r[2] !== null).length, slug);
+  }
+});
+
+/** A car's scene as the page builds it at rest (useGame, compute), on its default setup for `surface`. */
+function sceneAtRest(slug, surface = 'Tarmac') {
+  const data = json(`setups-data/${slug}.json`), game = json(`setups-data/${slug}.game.json`).car;
+  game.floor = bodyFloor(data.body, game);
+  game.rideRef = rideRefOf(game.floor, game);
+  game.floorSlope = game.floor.slope;
+  game.boxes = data.body.boxes;
+  const v = data.setups.find(s => s.surface === surface).values;
+  const comp = game.compounds[data.defaultCompound[surface]] ?? Object.values(game.compounds)[0];
+  const axles = {};
+  for (const w of ['front', 'rear']) {
+    const axle = new Axle(game, w), tyre = comp[w].tyre;
+    const stiffness = tyre.stiffnessDeflated + (tyre.stiffnessPerPsi || 0) * (v[`Wheels.${cap(w)}.TyrePressure`] ?? tyre.pressureIdeal ?? 25);
+    const loadedRadius = tyre.radius - (axle.load + axle.unsprungMass * 9.81) / stiffness;
+    axles[w] = { axle, m: axle.measure(given(v, w), loadedRadius), tyre, disc: null, loadedRadius };
+  }
+  return { car: game, axles };
+}
+
+/** The floor's segments: what the scene draws that it does not draw without a floor. */
+function floorSegs(scene) {
+  const key = s => JSON.stringify([s.kind, s.width, s.a, s.b]);
+  const without = new Map();
+  for (const s of buildScene({ ...scene, car: { ...scene.car, floor: null } })) without.set(key(s), (without.get(key(s)) ?? 0) + 1);
+  return buildScene(scene).filter(s => {
+    const n = without.get(key(s));
+    if (n) { without.set(key(s), n - 1); return false; }
+    return true;
+  });
+}
+
+test('drive round 111: every car at rest on its Tarmac default: four ride-height labels, 35 to 185 mm, and the floor one rectangle over the whole body', () => {
+  for (const slug of cars) {
+    const scene = sceneAtRest(slug), { car } = scene, u = json(`setups-data/${slug}.json`).body.underside;
+    const labels = rideLabels(scene);
+    assert.equal(labels.length, 4, slug);
+    for (const lab of labels) {
+      const [, n] = lab.text.match(/^(\d+) mm$/) ?? [];
+      assert.ok(n !== undefined && Number(n) >= 35 && Number(n) <= 185, `${slug}: ${lab.text}`);
+      // the label is the measured ride height of its axle
+      assert.equal(lab.text, `${Math.round(scene.axles[lab.axle].m.rideHeight * 1000)} mm`, slug);
+    }
+    assert.deepEqual(labels.map(l => [l.axle, l.side]), [['front', 1], ['front', -1], ['rear', 1], ['rear', -1]], slug);
+    // the markers: one dashed line from the ground and a tick per wheel
+    assert.equal(buildScene(scene).filter(s => s.kind === 'mark').length, 8, slug);
+    // the floor spans the body as the mesh does
+    assert.deepEqual([car.floor.zRear, car.floor.zFront, car.floor.halfWidth], [u.zRear, u.zFront, u.halfWidth], slug);
+    const segs = floorSegs(scene);
+    assert.equal(segs.length, 4, slug);
+    assert.ok(segs.every(s => s.kind === 'chassis' && s.width === 0.8), slug);
+    // its corners, back in the body's frame (the view puts the body's origin at bodyY(z) - BaseY(z)): at the
+    // plane's height, ± halfWidth, zRear and zFront; each corner the end of two of its edges
+    const L = layout(scene);
+    const baseY = z => car.baseY.rear + (car.baseY.front - car.baseY.rear) * (z - L.zr) / (L.zf - L.zr);
+    const corners = new Map();
+    for (const p of segs.flatMap(s => [s.a, s.b])) {
+      const k = `${Math.sign(p[0])} ${p[2] > 0 ? 'front' : 'rear'}`;
+      corners.set(k, [...(corners.get(k) ?? []), p]);
+    }
+    assert.equal(corners.size, 4, slug);
+    for (const [k, pts] of corners) {
+      assert.equal(pts.length, 2, `${slug} ${k}`);
+      const [x, y, z] = pts[0];
+      assert.ok(Math.abs(Math.abs(x) - u.halfWidth) < 1e-12, `${slug} ${k}: x ${x}`);
+      assert.ok(Math.abs(z - (k.endsWith('front') ? u.zFront : u.zRear)) < 1e-12, `${slug} ${k}: z ${z}`);
+      assert.ok(Math.abs(y - (L.bodyY(z) - baseY(z)) - floorAt(car.floor, z)) < 1e-12, `${slug} ${k}: y ${y}`);
+    }
+    // rake is exactly the rear ride height less the front's
+    const bodyAt = w => scene.axles[w].loadedRadius - scene.axles[w].m.travel - car.baseY[w];
+    const rake = bodyAt('rear') - bodyAt('front') - car.floorSlope * car.wheelbase;
+    assert.ok(Math.abs(rake - (scene.axles.rear.m.rideHeight - scene.axles.front.m.rideHeight)) < 1e-12, slug);
+  }
+});
+
+test('drive round 111: the ride heights of seven cars on their default setups, front and rear, and the labels drawn', () => {
+  // mm, front / rear: [Tarmac, Gravel]; the labels on Tarmac, rounded
+  const want = {
+    'lancia-stratos': [[67.7, 66.6], [104.0, 102.9], ['68 mm', '67 mm']],
+    'lancia-fulvia-coupe-hf-1970': [[105.1, 97.9], [171.0, 160.3], ['105 mm', '98 mm']],
+    'skoda-fabia-rs-rally2-2022': [[88.6, 89.3], [173.9, 173.2], ['89 mm', '89 mm']],
+    'subaru-impreza-555-s3-1993': [[97.5, 97.5], [139.6, 141.3], ['98 mm', '98 mm']],
+    'lancia-delta-s4-1986': [[132.5, 174.9], [155.4, 218.9], ['132 mm', '175 mm']],
+    'mini-cooper-s-1964': [[41.9, 61.6], [68.6, 73.5], ['42 mm', '62 mm']],
+    'peugeot-208-rally4': [[130.1, 132.2], [197.8, 194.3], ['130 mm', '132 mm']],
+  };
+  for (const [slug, [tarmac, gravel, texts]] of Object.entries(want)) {
+    for (const [surface, mm] of [['Tarmac', tarmac], ['Gravel', gravel]]) {
+      const { axles } = sceneAtRest(slug, surface);
+      ['front', 'rear'].forEach((w, i) => assert.ok(Math.abs(axles[w].m.rideHeight * 1000 - mm[i]) <= 0.2,
+        `${slug} ${surface} ${w}: ${(axles[w].m.rideHeight * 1000).toFixed(2)} mm, not ${mm[i]}`));
+    }
+    const labels = rideLabels(sceneAtRest(slug));
+    assert.deepEqual(['front', 'rear'].map(w => labels.filter(l => l.axle === w).map(l => l.text)),
+      [[texts[0], texts[0]], [texts[1], texts[1]]], slug);
+  }
 });

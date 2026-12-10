@@ -65,8 +65,9 @@ checked against the running game; what differs on the other cars is listed under
   the 20 cars on game 0.7) are drawn schematically; each of the three parts carries a small
   pictogram at its centre, flat on the screen (a drop, an engine symbol, a cog); **Heavy parts** (off at first, the choice kept)
   shows or hides the three parts, boxes and pictograms, the driver and co-driver staying. **Collision boxes** (off at first) shows the boxes the game uses for the body
-  hitting things (from the car's Blueprint); their flat bottom is the floor, which stops the body
-  when it reaches the ground. **Dampers off** leaves the suspension dampers out (the tyres keep
+  hitting things (from the car's Blueprint), as a drawing only. The floor, one rectangle under the
+  whole body, is the plane described under **Ride height** below; in press and lift the body stops
+  where its underside (the body mesh's) reaches the ground. **Dampers off** leaves the suspension dampers out (the tyres keep
   their own damping), to see the springs alone. **Float** (on at first) pins the 3D view to
   the top of the window (and to the visible part when zoomed) while the editor scrolls under it, at
   the same size unless it would not fit. The bar under the view drags it taller or shorter: down to
@@ -78,8 +79,8 @@ checked against the running game; what differs on the other cars is listed under
   at the setup's own value. Drag left or right on the number to scrub the whole range (Shift for
   fine), or click or drag on the bar; a plain click selects the number for typing.
 - **Measurements:** (**Pin** beside the heading, on at first, keeps them in a column next to the setup values,
-  below the floating 3D view when it floats) weight on each axle, ride height, rake (the floor's height at the rear axle minus at the front, so the body's own pitch: the
-  game's two ride-height points sit at different heights on the body), motion ratio,
+  below the floating 3D view when it floats) weight on each axle, ride height, rake (the floor's height at the rear axle minus at the front, so the body's own pitch:
+  exactly the rear ride height minus the front's), motion ratio,
   wheel rate, ride frequency, camber and toe at ride height, tyre and disc sizes. A **?** beside
   bump stop, droop stop, wheel rate, motion ratio and ride frequency explains them on hover.
 - **Editor:** every setup value, by − / + (Shift: ten steps), arrow keys, or typing. Values are
@@ -203,8 +204,15 @@ How the numbers are made:
 - **Ride height** follows the game's code (`research/game-files/FINDINGS.md`): the spring's free
   length is its design length, the adjuster ring is the spring seat (it moves neither the damper
   nor the stops), and the car rests where springs and stops hold its weight. Ride height is the
-  height of the game's own ride-height pickup point (from the car's Blueprint, `body` in
-  `setups-data/`) at each axle. The wheel centre sits at the tyre's radius less its squash under
+  height of the car's floor above the ground at each axle, on all 20 cars. The floor comes from
+  the underside of the game's body mesh (`body.underside` in `setups-data/`, below): a plane fixed
+  to the body, tilted by the body's own pitch where the game draws the body at one
+  (`body.floorSlope`), that touches the lowest point of the mesh's centre strip between the axles
+  (`bodyFloor` in `js/setups/derived.js`). The 3D view draws it as one rectangle over the whole
+  body, with the ride-height markers from the ground up to it. The collision boxes are only a
+  drawing. The game's own ride-height pickup points (`body.pickup`, from the car's Blueprint) are
+  in the data but the page does not use them: ten cars have them, and they sit at heights that do
+  not compare between cars. The wheel centre sits at the tyre's radius less its squash under
   the corner's weight (the tyre's vertical stiffness from the game at the setup's pressure), so
   pressure moves the ride height a little too.
 - **Bump stops** are the game's, set up and worked as its code does (ACR 0.7): each suspension
@@ -291,11 +299,6 @@ shares nothing. Values applied from the other tab are not counted as events.
   lower too, its front just touching its bump rubbers). Every car's rest was recorded in the
   running game (2026-12-08): the page's rest is within 2 mm of it on all 20 cars
   ([`research/game-assumptions.md`](research/game-assumptions.md)).
-- **No ride-height points.** Ten cars' Blueprints have none (Audi Quattro, Fiat 124, Hyundai
-  i20, Lancia 037, Delta Integrale, both Delta S4s, Fulvia, Mini, Subaru Impreza); the game then
-  measures at the body's origin. Their collision boxes cannot stand in (their bottoms sit from
-  20 mm above the ground to below it), so the page shows these cars' ride height against the
-  Tarmac default setup.
 - **Live rear axles** (Alfa GTA, Fulvia): the hub is fixed to an axle that reaches the other
   wheel. The kinematics solve both ends of it; press and lift lets its springs, dampers and
   stops work where they sit along it, so it rolls softer than it heaves.
@@ -326,8 +329,9 @@ Both data files are built on a machine with the game installed, in this order:
    by where the data puts it); `--car <slug>` for one. `body.underside` is the underside of the
    body as the game's own body mesh has it (`Deformable/SK_Body` and its panels, read and placed
    by `tools/body_mesh.py`): the lowest point every 0.1 m along the car, over the full width and
-   on the centre strip, and the body's length and width; the page does not use it yet. Needs an
-   acr-setup-engineer checkout next to this one (only imported, never changed).
+   on the centre strip, and the body's length and width; the page draws the floor and measures ride
+   height from it (**Ride height** above). Needs an acr-setup-engineer checkout next to this one
+   (only imported, never changed).
 2. `node tools/build_setups_game.mjs`: `setups-data/<slug>.game.json` (the car itself), with the
    same reader the tests check against the Python decode. `test/setupsGame.test.js` fails when
    the install no longer matches the shipped file.

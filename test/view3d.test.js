@@ -4,10 +4,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { Axle } from '../js/setups/derived.js';
+import { Axle, bodyFloor, rideRefOf } from '../js/setups/derived.js';
 import { Corner, rotation } from '../js/setups/kinematics.js';
 import * as view3d from '../js/setups/view3d.js';
-import { View3D, boxSegs, buildScene, crewSegs, layout, travelLabel, accelLabel,
+import { View3D, boxSegs, buildScene, crewSegs, layout, rideLabels, travelLabel, accelLabel,
   ORBIT_KEYS, KEY_TURN, KEY_ZOOM, KEY_TAP_TURN, KEY_TAP_ZOOM, orbitKeys, PART_ICONS, partIcons, backdropColour } from '../js/setups/view3d.js';
 
 const json = p => JSON.parse(readFileSync(new URL(`../${p}`, import.meta.url), 'utf8'));
@@ -17,17 +17,12 @@ function stratosScene() {
   const data = json('setups-data/lancia-stratos.json');
   const game = json('setups-data/lancia-stratos.game.json').car;
   const body = data.body;
-  const wb = game.wheelbase, zAt = { front: wb * (1 - game.frontWeight), rear: -wb * game.frontWeight };
-  const slope = body.floorSlope || 0;
-  const floor0 = Math.min(...body.boxes.map(b => b.centre[1] - b.half[1] - slope * b.centre[2]));
-  const tyre0 = Object.values(game.compounds)[0];
-  const clear = w => floor0 + slope * zAt[w] - (game.baseY[w] - tyre0[w].tyre.radius);
-  const hasFloor = Math.min(clear('front'), clear('rear')) > 0.04;
-  game.floor = hasFloor ? { y0: floor0, slope } : null;
-  game.rideRef = body.pickup ? { front: body.pickup.front[1] - game.baseY.front, rear: body.pickup.rear[1] - game.baseY.rear } : null;
+  game.floor = bodyFloor(body, game);
+  game.rideRef = rideRefOf(game.floor, game);
+  game.floorSlope = game.floor.slope;
   game.boxes = body.boxes;
   game.crew = { driverEye: body.driverEye, coDriverEye: body.coDriverEye, fuelTank: body.fuelTank, engine: body.engine, gearbox: body.gearbox,
-    floorY: hasFloor ? floor0 : null };
+    floorY: game.floor.y0 };
   const v = data.setups.find(s => s.surface === 'Tarmac').values;
   const comp = game.compounds[data.defaultCompound.Tarmac];
   const axles = {};
@@ -35,10 +30,9 @@ function stratosScene() {
     const W = w[0].toUpperCase() + w.slice(1);
     const axle = new Axle(game, w);
     const given = { ring: v[`Suspensions.${W}.AdjusterRing`], k: v[`Suspensions.${W}.SpringStiffness`], camber: v[`Wheels.${W}.Camber`], toe: v[`Wheels.${W}.Toe`] };
-    axle.setDefault(given);
     const tyre = comp[w].tyre;
     const stiffness = tyre.stiffnessDeflated + (tyre.stiffnessPerPsi || 0) * (v[`Wheels.${W}.TyrePressure`] ?? tyre.pressureIdeal ?? 25);
-    const loadedRadius = tyre.radius - (axle.load + (axle.hub.Mass || 0) * 9.81) / stiffness;
+    const loadedRadius = tyre.radius - (axle.load + axle.unsprungMass * 9.81) / stiffness;
     axles[w] = { axle, m: axle.measure(given, loadedRadius), tyre, disc: game.discs[v[`Brakes.${W}.Disc`]] ?? null, loadedRadius };
   }
   return { car: game, axles };
@@ -95,8 +89,10 @@ const BEFORE = {
   count: 1426,
   samples: [[0,"link",1.4,[0.39149998903274535,0.2975080815558775,1.3743400382137299],[0.5915254077384755,0.3111064081237205,1.396860415345377]],[75,"stop",1.3,[0.4483646037467086,0.31382386161987597,1.2640071160842659],[0.4419979810506171,0.308679448590301,1.2585371321719914]],[150,"spring",1.2,[0.44945584181455434,0.3075591346064602,1.251215505242056],[0.46012656874231717,0.3131752621364368,1.2606506650215972]],[225,"tyre",1.4,[0.8404483483908016,0.00200354738605657,1.347766938688224],[0.839641454313016,0.02388092950242615,1.4103301969112172]],[300,"disc",1.6,[0.6381340410788567,0.37786893125529375,1.3762659528042063],[0.6373667074423615,0.3990705190453168,1.348617070985209]],[375,"stop",1.3,[-0.37152762417008106,0.34816441365157574,1.2818420822777397],[-0.37273270116987073,0.34913756828264264,1.2740575786873198]],[450,"spring",1.2,[-0.3544992028781523,0.37813781423301035,1.2512077499169094],[-0.346766009424728,0.3688840916229733,1.2606414066063234]],[525,"spring",1.2,[-0.464709493428274,0.2417279987307412,1.3124826342642495],[-0.47765341236181547,0.24918040110817707,1.315850749926161]],[600,"tyre",1.4,[-0.603627112271085,0,1.2159952809132994],[-0.603886213316289,0,1.2818615220733907]],[675,"disc",1.6,[-0.6089053369394467,0.4113796320876536,1.3164146958371798],[-0.6087455562898222,0.4159255221381404,1.2818623276786656]],[750,"chassis",1.4,[0.5519007374728954,0.6607766502954442,-0.8749665787575798],[0.5589557430656752,0.6616617073763598,-0.8856078984062451]],[825,"spring",1.2,[0.5143974022494662,0.6548798718153961,-0.8675272575335082],[0.5031448736312583,0.6495357283595511,-0.8769615514195251]],[900,"tyre",1.4,[0.8787265657366801,0.3557169977587999,-0.6095826192753926],[0.876648878850767,0.4182458817732807,-0.6314744918975104]],[975,"chassis",1,[0.8745870014534405,0.480282058124912,-0.8981612755037481],[0.8748024490576741,0.47379450824495206,-0.9474663040902032]],[1050,"stop",1.3,[-0.5229371111916358,0.7828938031906701,-0.9214707694313964],[-0.5310590819807063,0.7839126933551701,-0.9160013044385509]],[1125,"stop",1.3,[-0.5620031209633927,0.5811877750035115,-0.8885046664535214],[-0.5565761935843312,0.5805069618643457,-0.8803190359545481]],[1200,"spring",1.2,[-0.5572713572963038,0.5501475124289416,-0.8675273680742587],[-0.5694952656944732,0.5477484726824554,-0.8769616588518383]],[1275,"tyre",1.4,[-0.5639003077859521,0.34525631890018654,-0.6095818969789211],[-0.5618226209000391,0.40778520291466736,-0.6314737696010388]],[1350,"disc",1.6,[-0.651321768567149,0.34904537568312854,-1.0137751502392802],[-0.6523909739834335,0.3168654782026016,-1.02711185858464]],[1425,"grid",0.6,[-1.5,0,2.4],[1.5,0,2.4]]],
   // the crew and the collision boxes, sampled the same way, 5 each (drive round 82: the crew's list
-  // ends with the engine's and the gearbox's boxes, 12 edges each, after the samples: 102 + 24)
-  crew: { count: 126, samples: [[0,[0.34903,0.914781843290403,-0.09269],[0.34141795325112867,0.953050186526912,-0.09269]],[27,[0.24903,0.822374784500008,-0.13095834323650904],[0.24903,0.814781843290403,-0.09269000000000001]],[48,[-0.210761656763491,1.0071697965415316,-0.09269],[-0.24903,1.014781843290403,-0.09269]],[80,[-0.05903,0.6747468956643616,-0.16269],[-0.12903,0.21529200789427305,-0.31269]],[101,[0.3,0.7300026666217672,-0.732],[0.3,0.7302273299320332,-0.28200000000000003]]] },
+  // ends with the engine's and the gearbox's boxes, 12 edges each, after the samples: 102 + 24). Drive round 111:
+  // the figures sit on the floor from the body mesh (bodyFloor), 28.4 mm lower than the collision boxes' bottom
+  // was: sample 80 ends at a hip, 0.21529 before
+  crew: { count: 126, samples: [[0,[0.34903,0.914781843290403,-0.09269],[0.34141795325112867,0.953050186526912,-0.09269]],[27,[0.24903,0.822374784500008,-0.13095834323650904],[0.24903,0.814781843290403,-0.09269000000000001]],[48,[-0.210761656763491,1.0071697965415316,-0.09269],[-0.24903,1.014781843290403,-0.09269]],[80,[-0.05903,0.6747468956643616,-0.16269],[-0.12903,0.18691200789431422,-0.31269]],[101,[0.3,0.7300026666217672,-0.732],[0.3,0.7302273299320332,-0.28200000000000003]]] },
   box: { count: 36, samples: [[0,[-0.83728,0.09477176255546732,-1.35474],[-0.83728,0.09590686144929073,0.91886]],[9,[0.83728,0.09477176255546732,-1.35474],[0.83728,1.2554517625554673,-1.35474]],[18,[-0.84604,0.8801968664418087,0.91887],[0.84604,0.8801968664418087,0.91887]],[26,[-0.79529,0.21781207171174033,-1.91496],[0.79529,0.21781207171174033,-1.91496]],[35,[0.79529,0.8483120717117403,-1.91496],[0.79529,0.8485917625554673,-1.3547399999999998]]] },
 };
 
@@ -1072,4 +1068,71 @@ test('round 109: a new grab away from the point does not start held, after one t
   assert.ok(v.grab && !v.grab.held, 'the new grab starts off the point');
   v.slideAlongLine(520);
   assert.ok(!onPoint(v), '20 px away: not held by the earlier grab');
+});
+
+// ------------------------------------------------------------------ drive round 111: the floor and the ride heights from the body mesh
+
+/** What a scene draws that it does not draw without a floor: the floor's segments. */
+function floorOf(sc) {
+  const key = s => JSON.stringify([s.kind, s.width, s.a, s.b]);
+  const without = buildScene({ ...sc, car: { ...sc.car, floor: null } }).map(key);
+  return buildScene(sc).filter(s => { const i = without.indexOf(key(s)); if (i < 0) return true; without.splice(i, 1); return false; });
+}
+/** A body-frame point as the view puts it at rest: up from the wheel-centre line to the origin (-BaseY), then y. */
+const viewPoint = (sc, x, y, z) => {
+  const L = layout(sc), { baseY } = sc.car;
+  return [x, L.bodyY(z) - (baseY.rear + (baseY.front - baseY.rear) * (z - L.zr) / (L.zf - L.zr)) + y, z];
+};
+
+test('drive round 111: the Stratos\' floor is one rectangle over the whole body at the plane bodyFloor gives, and its labels are its ride heights', () => {
+  const { floor } = scene.car, u = json('setups-data/lancia-stratos.json').body.underside;
+  assert.deepEqual([floor.zRear, floor.zFront, floor.halfWidth, floor.slope], [u.zRear, u.zFront, u.halfWidth, 0]);
+  // the lowest centre value of the mesh between the axles
+  const zf = layout(scene).zf, zr = layout(scene).zr;
+  assert.equal(floor.y0, Math.min(...u.profile.filter(r => r[2] !== null && r[0] >= zr && r[0] <= zf).map(r => r[2])));
+  const y = z => floor.y0 + floor.slope * z, hw = u.halfWidth;
+  const c = [viewPoint(scene, hw, y(u.zFront), u.zFront), viewPoint(scene, -hw, y(u.zFront), u.zFront),
+    viewPoint(scene, -hw, y(u.zRear), u.zRear), viewPoint(scene, hw, y(u.zRear), u.zRear)];
+  const segs = floorOf(scene);
+  assert.ok(segs.every(s => s.kind === 'chassis' && s.width === 0.8));
+  samePoints(segs, c.map((a, i) => ({ a, b: c[(i + 1) % 4] })), 1e-12, 'floor');
+  // the labels: the floor's height above the ground at each axle, both sides, 68 mm front and 67 mm rear
+  const labels = rideLabels(scene);
+  assert.deepEqual(labels.map(l => [l.axle, l.side, l.text]),
+    [['front', 1, '68 mm'], ['front', -1, '68 mm'], ['rear', 1, '67 mm'], ['rear', -1, '67 mm']]);
+  for (const l of labels) {
+    const h = scene.axles[l.axle].m.rideHeight;
+    assert.ok(Math.abs(l.at[1] - h / 2) < 1e-12, 'half way up the marker');
+    // the marker: from the ground to the floor's height there, outboard of the tyre
+    const mark = buildScene(scene).filter(s => s.kind === 'mark' && s.a[2] === l.at[2] && s.a[0] === l.at[0] && s.a[1] === 0);
+    assert.equal(mark.length, 1);
+    assert.ok(Math.abs(mark[0].b[1] - h) < 1e-12);
+  }
+  // with a pose: no markers, no labels drawn (the View draws none), but the floor, placed with the car
+  assert.equal(floorOf({ ...scene, pose: IDENTITY }).length, 4);
+});
+
+test('drive round 111: a body drawn at a pitch tilts the floor rectangle by slope × (zFront − zRear)', () => {
+  const data = json('setups-data/lancia-stratos.json'), slope = 0.03;
+  const car = { ...scene.car, floor: bodyFloor({ ...data.body, floorSlope: slope }, scene.car), floorSlope: slope };
+  const tilted = { ...scene, car };
+  const { zRear, zFront, halfWidth } = car.floor;
+  const at = (sc, z) => floorOf(sc).flatMap(s => [s.a, s.b]).filter(p => Math.abs(p[2] - z) < 1e-12 && Math.abs(p[0] - halfWidth) < 1e-12)[0][1];
+  // against the level floor: the front corners rise by slope × (zFront − zRear) more than the rear ones
+  const rise = (at(tilted, zFront) - at(tilted, zRear)) - (at(scene, zFront) - at(scene, zRear));
+  assert.ok(Math.abs(rise - slope * (zFront - zRear)) < 1e-12, rise);
+  // and the plane still touches the mesh's lowest point between the axles
+  const L = layout(scene), u = data.body.underside;
+  assert.ok(Math.abs(car.floor.y0 - Math.min(...u.profile.filter(r => r[2] !== null && r[0] >= L.zr && r[0] <= L.zf).map(r => r[2] - slope * r[0]))) < 1e-15);
+});
+
+test('drive round 111: a scene whose car has no floor draws none and does not throw', () => {
+  const bare = { ...scene, car: { ...scene.car, floor: undefined } };
+  const segs = buildScene(bare);
+  assert.equal(segs.length, buildScene(scene).length - 4);
+  assert.equal(buildScene({ ...bare, pose: IDENTITY }).length, buildScene({ ...scene, pose: IDENTITY }).length - 4);
+  // no rideRef either: no markers and no labels
+  const none = { ...scene, car: { ...scene.car, floor: undefined, rideRef: undefined } };
+  assert.equal(buildScene(none).filter(s => s.kind === 'mark').length, 0);
+  assert.deepEqual(rideLabels(none), []);
 });

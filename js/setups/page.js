@@ -13,8 +13,8 @@ import '../theme.js';
 import '../sitefooter.js';
 import { markSeen as markNewsSeen } from '../news.js';
 import { onThemeChange } from '../theme.js';
-import { Axle, WEIGHT_WINDOW_S, frontShare, frontShareAround, heldWidths, leftShare, leftShareAround, springWidth, stepZones, stiffnessAt,
-  stiffnessProfile, stopWidth, travelAtShare, travelBar, travelEnds } from './derived.js';
+import { Axle, WEIGHT_WINDOW_S, bodyFloor, frontShare, frontShareAround, heldWidths, leftShare, leftShareAround, rideRefOf, springWidth, stepZones, stiffnessAt,
+  stiffnessProfile, stopWidth, travelAtShare, travelBar, travelEnds, undersidePoints } from './derived.js';
 import { charUnits } from '../svg.js';
 import { ORBIT_KEYS, View3D, layout as viewLayout } from './view3d.js';
 import { AxleSim, BodySim } from './dynamics.js';
@@ -253,31 +253,17 @@ const DEV = location.hostname === 'localhost' && new URLSearchParams(location.se
 function useGame(game) {
   S.game = game;
   const body = S.data.body;
-  const wb = game.wheelbase, z = { front: wb * (1 - game.frontWeight), rear: -wb * game.frontWeight };
-  // The floor: the bottom of the game's collision boxes, as a plane in the body's frame (level,
-  // or tilted on the cars whose body the game draws at a pitch). Two cars' boxes reach the ground
-  // or below it at the design position (the game does not rest the car on them): those have no
-  // floor here.
-  const slope = body.floorSlope || 0;
-  const floor0 = Math.min(...body.boxes.map(b => b.centre[1] - b.half[1] - slope * b.centre[2]));
-  const floorAt = w => floor0 + slope * z[w];
-  const tyre = Object.values(game.compounds)[0];
-  const clear = w => floorAt(w) - (game.baseY[w] - tyre[w].tyre.radius);
-  const hasFloor = Math.min(clear('front'), clear('rear')) > 0.04;
-  game.floor = hasFloor ? { y0: floor0, slope } : null;
-  // Where ride height is measured, from the wheel centre (the hubs sit at BaseY in the body's
-  // frame): the game's own pickup points, on the cars whose Blueprint has them. The others have
-  // nothing to measure from that can be trusted (their collision boxes sit anywhere from 20 mm
-  // above the ground to below it), so their ride height is shown against the default setup.
-  game.rideKind = body.pickup ? 'pickup' : 'none';
-  game.rideRef = body.pickup ? Object.fromEntries(['front', 'rear'].map(w => [w, body.pickup[w][1] - game.baseY[w]])) : null;
-  game.floorSlope = slope;
+  // The floor (bodyFloor), on every car: a plane fixed to the body (tilted on the cars whose body
+  // the game draws at a pitch) touching the lowest point of the game's body mesh near the centre
+  // line between the axles. Ride height is measured at it, from the wheel centre (the hubs sit at
+  // BaseY in the body's frame). The collision boxes are only drawn.
+  game.floor = bodyFloor(body, game);
+  game.rideRef = rideRefOf(game.floor, game);
+  game.floorSlope = game.floor.slope;
   game.boxes = body.boxes;
   game.crew = { driverEye: body.driverEye, coDriverEye: body.coDriverEye, fuelTank: body.fuelTank, engine: body.engine, gearbox: body.gearbox,
-    floorY: hasFloor ? floor0 : null };
+    floorY: game.floor.y0 };
   S.axles = { front: new Axle(game, 'front'), rear: new Axle(game, 'rear') };
-  const def = S.data.setups.find(s => s.surface === 'Tarmac') ?? S.data.setups[0];
-  for (const w of ['front', 'rear']) S.axles[w].setDefault(axleValues(w, def.values));
 }
 
 const cap = w => w[0].toUpperCase() + w.slice(1);
@@ -1109,22 +1095,14 @@ function setupFor(w) {
 }
 
 /**
- * The floor for the simulation: the bottom corners of the game's collision boxes, with their height
- * over the ground at the static solution (the body frame's origin sits -BaseY above the wheel
- * centres, which the layout puts at their loaded height).
+ * The floor for the simulation: the underside of the game's body mesh (undersidePoints: the centre
+ * strip's lowest point every 0.1 m along the car, at both sides of the body), with its height over
+ * the ground at the static solution (the body frame's origin sits -BaseY above the wheel centres,
+ * which the layout puts at their loaded height).
  */
 function floorPoints(L) {
-  if (!S.game.floor) return [];
   const baseY = z => S.game.baseY.rear + (S.game.baseY.front - S.game.baseY.rear) * (z - L.zr) / (L.zf - L.zr);
-  const out = [];
-  for (const b of S.data.body.boxes) {
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-      const x = b.centre[0] + sx * b.half[0], z = b.centre[2] + sz * b.half[2];
-      const y = b.centre[1] - b.half[1] + S.game.floor.slope * (z - b.centre[2]);
-      out.push({ x, z, h0: L.bodyY(z) - baseY(z) + y });
-    }
-  }
-  return out;
+  return undersidePoints(S.data.body.underside).map(({ x, y, z }) => ({ x, z, h0: L.bodyY(z) - baseY(z) + y }));
 }
 
 /** Along the car, the whole car's centre of mass in the simulation: the body's at `z0` (where the sprung loads balance, BodySim), each axle's unsprung mass (hubs, a live axle's body) at that axle. */
@@ -4900,24 +4878,14 @@ const TIPS = {
       tr('the spring pushes up harder than the car weighs, so the suspension sits fully extended and the stop holds the body down with that force.'),
       tr('That wheel cannot drop any further into a dip.')),
   ],
-  rideHeight: {
-    pickup: [sentences(tr('The height above the ground of the point the game itself measures ride height at: one at each axle, set per car in the game files.'),
-      tr('It is not the lowest point of the car.'), tr("The tyres' squash under the car's weight is included."))],
-    none: [sentences(tr('The game files give this car nothing to measure a ride height from.'),
-      tr('This is how far the body sits above (+) or below (−) where it sits on the Tarmac default setup, at each axle.'))],
-  },
+  rideHeight: [sentences(tr("The height of the car's floor above the ground, at each axle."),
+    tr("The floor is the lowest point of the body between the axles near the centre line, taken from the game's own model of the car."),
+    tr('Mud flaps and suspension arms can hang lower.'), tr("The tyres' squash under the car's weight is included."))],
   wheelRate: [sentences(tr('How stiff the suspension is at the wheel.'),
     tr('Think about it as an effective spring rate after taking into account the levers.'))],
   motionRatio: [sentences(tr('How far the spring moves for each millimetre of wheel movement.'),
     tr('0.58 means 5.8 mm of spring for 10 mm of wheel.'), tr('Wheel rate = spring rate × motion ratio².'))],
-  rake: {
-    pickup: [sentences(tr("How much the body is tilted nose-down or nose-up: the height of the car's floor at the rear axle minus its height at the front axle."),
-      tr('It is not the difference between the two ride heights above.'),
-      tr('The game measures those at two points that sit at different heights on the body, so they differ even when the floor is level.'))],
-    none: [sentences(tr("How much the body is tilted nose-down or nose-up: the height of the car's floor at the rear axle minus its height at the front axle."),
-      tr('It is not the difference between the two numbers above.'),
-      tr('Those say how far each end moved from the Tarmac default, and the car need not be level on that default.'))],
-  },
+  rake: [tr("How much the body is tilted nose-down or nose-up: the height of the car's floor at the rear axle minus its height at the front axle.")],
   camber: [sentences(tr('The camber the wheel really has where the car rests with this setup.'),
     tr('The Camber setting is exact only at the height the car was designed to sit at.'),
     tr('Higher or lower than that, the suspension arms tilt the wheel a little, so this number can differ from the setting.'))],
@@ -4985,9 +4953,8 @@ function measureRows() {
   const M = S.measures;
   const both = (label, fn, note, help) => h('tr', {},
     h('th', {}, label, help && tip(...help), note && h('span', { class: 'mnote' }, note)), h('td', {}, fn('front')), h('td', {}, fn('rear')));
-  // rake at one reference on the body, the floor (the collision boxes' flat bottom), at each axle:
-  // the game's ride-height points sit at different heights on the body, so their difference is not
-  // the body's pitch
+  // rake: the floor's (bodyFloor) height at the rear axle less at the front, the rear ride height
+  // less the front's
   const bodyAt = w => M[w].loadedRadius - M[w].m.travel - S.game.baseY[w];
   const rake = bodyAt('rear') - bodyAt('front') - S.game.floorSlope * S.game.wheelbase;
   const pitchDeg = Math.atan2(rake, S.game.wheelbase) * 180 / Math.PI;
@@ -5024,7 +4991,6 @@ function measureRows() {
       .map(b => (b.retainer ? tr('a strap') : b.mount === 'damper' ? tr('rubber on the damper') : b.mount === 'spring' ? tr('rubber on the spring') : tr('a rubber block'))));
     return kinds.size === 1 ? [...kinds][0] : null;
   };
-  const rideCell = w => (M[w].m.rideHeight === null ? `${signed(M[w].m.rideChange * 1000)} mm` : mm(M[w].m.rideHeight));
   const all = Math.round(2 * (S.axles.front.cornerMass + S.axles.rear.cornerMass));
   const pitch = Math.abs(pitchDeg).toFixed(2);
   const rows = [
@@ -5032,9 +4998,8 @@ function measureRows() {
       const axle = 2 * S.axles[w].cornerMass, every = 2 * (S.axles.front.cornerMass + S.axles.rear.cornerMass);
       return `${Math.round(axle)} kg (${Math.round(100 * axle / every)} %)`;
     }, tr('{0} kg in all with fuel and crew', all)),
-    both(tr('Ride height'), rideCell, S.game.rideKind === 'none' ? tr('against the Tarmac default') : null,
-      TIPS.rideHeight[S.game.rideKind]),
-    h('tr', {}, h('th', {}, tr('Rake'), tip(...TIPS.rake[S.game.rideKind]), h('span', { class: 'mnote' }, tr('floor height, rear minus front'))), h('td', { colspan: 2 },
+    both(tr('Ride height'), w => mm(M[w].m.rideHeight), null, TIPS.rideHeight),
+    h('tr', {}, h('th', {}, tr('Rake'), tip(...TIPS.rake), h('span', { class: 'mnote' }, tr('floor height, rear minus front'))), h('td', { colspan: 2 },
       `${signed(rake * 1000)} mm`, h('span', { class: 'dim' }, afterValue(!Math.round(rake * 1000) ? tr('(level)')
         : rake > 0 ? tr('(rear higher, {0}°)', pitch) : tr('(front higher, {0}°)', pitch))))),
     both(tr('Bump stop'), stopCell, stopNote('bump'), TIPS.bump),
@@ -5115,10 +5080,10 @@ function hintFor(p) {
   switch (p.suffix) {
     case 'AdjusterRing': {
       // one key per form; on the bump stop, the whole with the stop's own span at {1}
-      const none = m.rideHeight === null, at = none ? signed(m.rideChange * 1000) : mm(m.rideHeight);
-      if (!(m.bump?.compression > 0)) return none ? tr('{0} mm against the Tarmac default', at) : tr('{0} ride height', at);
+      const at = mm(m.rideHeight);
+      if (!(m.bump?.compression > 0)) return tr('{0} ride height', at);
       const onStop = h('span', { class: 'onstop' }, tr('on the bump stop'));
-      return h('span', {}, ...withNodes(none ? tr('{0} mm against the Tarmac default, {1}') : tr('{0} ride height, {1}'), at, onStop));
+      return h('span', {}, ...withNodes(tr('{0} ride height, {1}'), at, onStop));
     }
     case 'SpringStiffness': return `${tr('{0} kN/m at the wheel', (m.springRate / 1000).toFixed(1))} · ${(Math.sqrt(m.springRate / S.axles[w].sprungMass) / (2 * Math.PI)).toFixed(2)} Hz`;
     case 'Camber': return Math.abs(m.camber - S.current.values[p.id]) > 0.005 ? tr('{0}° at ride height', m.camber.toFixed(2)) : '';

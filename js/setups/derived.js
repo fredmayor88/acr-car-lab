@@ -12,10 +12,13 @@
 //   the adjuster ring - its length now, and it pushes with K x + ProgressiveK x^2 / 2 (only the
 //   Mini has a ProgressiveK). So the free length is the design length + RodLength, and the ring
 //   is a spring seat: it moves neither the damper nor the stops.
-// - Ride height is the game's too, on the cars that have its ride-height pickup points (from the
-//   car's Blueprint, in setups-data `body`): the height of that point above the ground, at each
-//   axle. The game puts the hubs at y = BaseY in the body's frame, so the point sits
-//   (pickup y - BaseY) from the wheel centre. On the other cars the page measures at the floor.
+// - Ride height is the height of the car's floor above the ground at each axle, on every car. The
+//   floor (bodyFloor) is a plane fixed to the body, tilted by the body's pitch (`floorSlope`), that
+//   touches the lowest point of the game's body mesh (setups-data `body.underside`, its centre
+//   strip) between the axles. The game puts the hubs at y = BaseY in the body's frame, so the floor
+//   at an axle sits (its height there - BaseY) from the wheel centre: `rideRef`. The game's own
+//   ride-height pickup points (`body.pickup`) are not used: ten cars have them, at heights that do
+//   not compare between cars.
 // - Bump stops are the game's (acr.exe 0x144ee2673 sets them up, 0x144ee67f0 works them; ACR 0.7).
 //   Each suspension names a rubber stop (DA_Bumpstop_NN: length, base area, taper, two rubber
 //   constants) for bump and for droop, and how it is mounted:
@@ -147,8 +150,8 @@ export class Axle {
     this.corner = new Corner(susp);
     this.hub = car.hub[which];
     this.baseY = car.baseY[which];
-    // the ride-height point relative to the wheel centre at the design position (m, up +);
-    // null on a car the page has no reference height for
+    // the floor at this axle relative to the wheel centre at the design position (m, up +), from
+    // bodyFloor (rideRefOf); null on a hand-made car without one
     this.rideRef = car.rideRef?.[which] ?? null;
     this.track = car.track[which];
     this.spring = {
@@ -341,7 +344,6 @@ export class Axle {
     return {
       state, travel,
       rideHeight: this.rideRef === null ? null : tyreRadius + this.rideRef - travel,
-      rideChange: this.travelAtDefault === undefined ? null : this.travelAtDefault - travel,
       motionRatio: F.mrS,
       wheelRate, springRate: rate,
       frequency: Math.sqrt(wheelRate / this.sprungMass) / (2 * Math.PI),
@@ -354,14 +356,54 @@ export class Axle {
       droop: stopInfo(this.stops.down, F.c.down ?? -Infinity, F.down, F.mrDn),
     };
   }
+}
 
-  /** The car's own default setup, the reference "change from default" compares against. */
-  setDefault(given) {
-    const values = this.values(given);
-    this.travelAtDefault = undefined;
-    const rod = this.hasToe ? this.rodSign * (values.toe || 0) : 0;
-    this.travelAtDefault = this.staticTravel(values.ring, values.k, rod);
+/** Along the car, where its axles are in the body's frame (m, z forward from the centre of gravity). */
+export function axleZ(car) {
+  return { front: car.wheelbase * (1 - car.frontWeight), rear: -car.wheelbase * car.frontWeight };
+}
+
+/**
+ * Drive round 111: the car's floor, one plane fixed to the body, from the game's body mesh (setups-data `body`):
+ * tilted by the body's pitch, `slope` = body.floorSlope (height gained per metre forward, 0 when absent), and
+ * touching the lowest point of the mesh's centre strip between the axles: y0 = the least (yCentre - slope z) over
+ * the rows [z, yAll, yCentre] of body.underside.profile with a yCentre and z from the rear axle to the front axle
+ * (axleZ). Its height in the body's frame at z is y0 + slope z; it spans the body, z from underside.zRear to
+ * underside.zFront, x within ± underside.halfWidth. -> { y0, slope, zRear, zFront, halfWidth }
+ */
+export function bodyFloor(body, car) {
+  const u = body.underside, slope = body.floorSlope || 0, z = axleZ(car);
+  let y0 = Infinity;
+  for (const [rz, , yc] of u.profile) {
+    if (yc !== null && rz >= z.rear && rz <= z.front) y0 = Math.min(y0, yc - slope * rz);
   }
+  return { y0, slope, zRear: u.zRear, zFront: u.zFront, halfWidth: u.halfWidth };
+}
+
+/** The floor's (bodyFloor) height in the body's frame at z (m forward). */
+export const floorAt = (floor, z) => floor.y0 + floor.slope * z;
+
+/**
+ * Where ride height is measured from, at each axle: the floor's height there over the wheel centre at the design
+ * position (the hubs sit at y = BaseY in the body's frame). -> { front, rear } (m, up +), the car's `rideRef`
+ */
+export function rideRefOf(floor, car) {
+  const z = axleZ(car);
+  return { front: floorAt(floor, z.front) - car.baseY.front, rear: floorAt(floor, z.rear) - car.baseY.rear };
+}
+
+/**
+ * The underside the body stops on in press and lift (BodySim's floor): for every row of body.underside.profile
+ * with a centre value, two points of the body's frame, at x = ± halfWidth, the row's z, y = its yCentre; none for a
+ * row without one. -> [{ x, y, z }]
+ */
+export function undersidePoints(underside) {
+  const out = [];
+  for (const [z, , yc] of underside.profile) {
+    if (yc === null) continue;
+    for (const x of [-underside.halfWidth, underside.halfWidth]) out.push({ x, y: yc, z });
+  }
+  return out;
 }
 
 /**

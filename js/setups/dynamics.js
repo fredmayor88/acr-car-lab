@@ -193,8 +193,9 @@ export class BodySim {
     this.push = null; // { x, z, target } : the grabbed point is pulled towards `target` (body up +)
     this.weight = this.mass * G;
     this.dampers = true; // false: the suspension dampers left out (the tyres keep their own damping)
-    // the floor: the bottom corners of the game's collision boxes, { x, z, h0 } with h0 their height
-    // over the ground with the body at this frame's origin; they push back once they reach it
+    // the floor: points of the underside of the game's body mesh (page.js floorPoints), { x, z, h0 }
+    // with h0 their height over the ground with the body at this frame's origin; they push back once
+    // they reach it
     this.floor = opts.floor ?? [];
     this.floorK = 2e6; this.floorC = 3e4;
     this.floorForce = 0;

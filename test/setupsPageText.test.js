@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import * as i18n from '../js/i18n.js';
 import { rangeTip, check, decimals, isNumeric, format, options, step, parse } from '../js/setups/model.js';
 import { CompanionError, refusalText } from '../js/setups/companion.js';
+import { bodyFloor, rideRefOf } from '../js/setups/derived.js';
 import { charUnits } from '../js/svg.js';
 
 const src = readFileSync(new URL('../js/setups/page.js', import.meta.url), 'utf8');
@@ -289,16 +290,10 @@ test('TIPS and APPROX: every paragraph, the bold lead-ins and what follows them'
       '<b>… mm of wheel travel free:</b> how far the wheel can still drop from ride height before it reaches the droop stop.',
       '<b>Topped out, pulls down … N:</b> the spring pushes up harder than the car weighs, so the suspension sits fully extended and the stop holds the body down with that force. That wheel cannot drop any further into a dip.',
     ],
-    rideHeight: {
-      pickup: ['The height above the ground of the point the game itself measures ride height at: one at each axle, set per car in the game files. It is not the lowest point of the car. The tyres\' squash under the car\'s weight is included.'],
-      none: ['The game files give this car nothing to measure a ride height from. This is how far the body sits above (+) or below (−) where it sits on the Tarmac default setup, at each axle.'],
-    },
+    rideHeight: ['The height of the car\'s floor above the ground, at each axle. The floor is the lowest point of the body between the axles near the centre line, taken from the game\'s own model of the car. Mud flaps and suspension arms can hang lower. The tyres\' squash under the car\'s weight is included.'],
     wheelRate: ['How stiff the suspension is at the wheel. Think about it as an effective spring rate after taking into account the levers.'],
     motionRatio: ['How far the spring moves for each millimetre of wheel movement. 0.58 means 5.8 mm of spring for 10 mm of wheel. Wheel rate = spring rate × motion ratio².'],
-    rake: {
-      pickup: ['How much the body is tilted nose-down or nose-up: the height of the car\'s floor at the rear axle minus its height at the front axle. It is not the difference between the two ride heights above. The game measures those at two points that sit at different heights on the body, so they differ even when the floor is level.'],
-      none: ['How much the body is tilted nose-down or nose-up: the height of the car\'s floor at the rear axle minus its height at the front axle. It is not the difference between the two numbers above. Those say how far each end moved from the Tarmac default, and the car need not be level on that default.'],
-    },
+    rake: ['How much the body is tilted nose-down or nose-up: the height of the car\'s floor at the rear axle minus its height at the front axle.'],
     camber: ['The camber the wheel really has where the car rests with this setup. The Camber setting is exact only at the height the car was designed to sit at. Higher or lower than that, the suspension arms tilt the wheel a little, so this number can differ from the setting.'],
     toe: ['The toe each wheel really has where the car rests with this setup. The degrees shown next to the Toe setting are for the height the car was designed to sit at. Higher or lower than that, the suspension turns the wheel in or out a little, so the two numbers can differ slightly.'],
     frequency: ['How many times per second the car would bounce on that axle\'s springs, without the dampers. Higher means a firmer, busier ride; lower means softer, with more body movement.'],
@@ -308,7 +303,7 @@ test('TIPS and APPROX: every paragraph, the bold lead-ins and what follows them'
 
 /** One axle's measures for the harnesses; `over` replaces any part. */
 const axleM = over => ({
-  m: { toeOut: 0, toeSetting: 0, bump: null, droop: null, rideHeight: 0.123, rideChange: 0, travel: 0.01, wheelRate: 60000,
+  m: { toeOut: 0, toeSetting: 0, bump: null, droop: null, rideHeight: 0.123, travel: 0.01, wheelRate: 60000,
     springRate: 50000, motionRatio: 0.58, frequency: 1.7, camber: -2.5, ...over.m },
   loadedRadius: 0.3, tyre: { code: '205/65 R15', width: 0.205, radius: 0.325 }, stiffness: 250000, squash: 0.0094,
   disc: { diameter: 0.3, thickness: 0.028 }, ...over.top,
@@ -316,20 +311,19 @@ const axleM = over => ({
 const measuresS = (front, rear, game = {}) => ({
   measures: { front: axleM(front), rear: axleM(rear) },
   axles: { front: { cornerMass: 300, sprungMass: 280 }, rear: { cornerMass: 250, sprungMass: 230 } },
-  game: { baseY: { front: 0, rear: 0 }, floorSlope: 0, wheelbase: 2.5, rideKind: 'pickup', ...game },
+  game: { baseY: { front: 0, rear: 0 }, floorSlope: 0, wheelbase: 2.5, ...game },
   current: { values: {} },
 });
 
 /** measureRows's rows, each as [the head as a string, then each cell as a string]; tips as the paragraphs they get. */
-function rowsRun(S) {
-  const tips = [];
+function rowsRun(S, tips = []) {
   const rows = run(['S', 'h', 'tip', 'TIPS', 'signed', 'mm'],
-    [S, h, (...lines) => { tips.push(lines.length); return h('tip'); }, tipsRun().TIPS, signed, mm],
+    [S, h, (...lines) => { tips.push(lines); return h('tip'); }, tipsRun().TIPS, signed, mm],
     `${body('measureRows')}\nreturn measureRows;`)();
   return rows.map(r => r.kids.map(ser));
 }
 
-test('measureRows: every row, with a stop touched and topped out, ride height against the default, the rake each way', () => {
+test('measureRows: every row, with a stop touched and topped out, the ride height in its one form, the rake each way', () => {
   const touching = { m: { bump: { compression: 0.002, share: 0.3, force: 1234, freeAtWheel: 0, mount: 'damper' },
     droop: { compression: 0, freeAtWheel: 0.04, retainer: true }, toeOut: 0.1 } };
   const topped = { m: { bump: { compression: 0, freeAtWheel: 0.03, mount: 'spring' },
@@ -361,10 +355,15 @@ test('measureRows: every row, with a stop touched and topped out, ride height ag
       '<td><span>250 kN/m<span.dim> squashed 9.4 mm at rest</span></span></td>', '<td><span>250 kN/m<span.dim> squashed 9.4 mm at rest</span></span></td>'],
     ['<th>Brake disc</th>', '<td>300 × 28 mm</td>', '<td>300 × 28 mm</td>'],
   ]);
-  // no stops, no disc, no pickup points; the rake the other way, then level
-  const plain = { m: { rideHeight: null, rideChange: -0.004 }, top: { disc: null } };
-  const rows = rowsRun(measuresS(plain, { ...plain, m: { ...plain.m, travel: 0.03 } }, { rideKind: 'none' }));
-  assert.deepEqual(rows[1], ['<th>Ride height<tip></tip><span.mnote>against the Tarmac default</span></th>', '<td>−4 mm</td>', '<td>−4 mm</td>']);
+  // no stops, no disc; the rake the other way, then level. Drive round 111: the ride height has one form on every
+  // car, the floor's height in mm with no note, its help and the rake's from TIPS
+  const plain = { m: { rideHeight: 0.0874 }, top: { disc: null } };
+  const tips = [];
+  const rows = rowsRun(measuresS(plain, { ...plain, m: { ...plain.m, rideHeight: 0.1416, travel: 0.03 } }), tips);
+  assert.deepEqual(rows[1], ['<th>Ride height<tip></tip></th>', '<td>87 mm</td>', '<td>142 mm</td>']);
+  // the first two tips (Weight on the axle has none): the Ride height row's, then the Rake row's
+  assert.deepEqual(tips[0], tipsRun().TIPS.rideHeight);
+  assert.deepEqual(tips[1], tipsRun().TIPS.rake);
   assert.deepEqual(rows[2], ['<th>Rake<tip></tip><span.mnote>floor height, rear minus front</span></th>',
     '<td>−20 mm<span.dim> (front higher, 0.46°)</span></td>']);
   assert.deepEqual(rows.slice(3, 5).map(r => r.slice(1)), [['<td>—</td>', '<td>—</td>'], ['<td>—</td>', '<td>—</td>']]);
@@ -427,11 +426,12 @@ function hintRun(frontM, p, values = {}) {
 
 test('hintFor: every hint, the ride height with and without the bump stop, toe each way', () => {
   const stop = { bump: { compression: 0.001 } };
+  // drive round 111: the ring's hint in its one form, on every car
   assert.equal(hintRun({}, { suffix: 'AdjusterRing' }), '123 mm ride height');
   assert.equal(hintRun(stop, { suffix: 'AdjusterRing' }), '<span>123 mm ride height, <span.onstop>on the bump stop</span></span>');
-  assert.equal(hintRun({ rideHeight: null, rideChange: 0.006 }, { suffix: 'AdjusterRing' }), '+6 mm against the Tarmac default');
-  assert.equal(hintRun({ rideHeight: null, rideChange: 0.006, ...stop }, { suffix: 'AdjusterRing' }),
-    '<span>+6 mm against the Tarmac default, <span.onstop>on the bump stop</span></span>');
+  assert.equal(hintRun({ rideHeight: 0.0416 }, { suffix: 'AdjusterRing' }), '42 mm ride height');
+  // the forms that served the cars without ride-height points are gone
+  for (const gone of ['rideKind', 'rideChange', 'against the Tarmac default']) assert.ok(!src.includes(gone), gone);
   assert.equal(hintRun({}, { suffix: 'SpringStiffness' }), '50.0 kN/m at the wheel · 2.13 Hz');
   assert.equal(hintRun({}, { suffix: 'Camber' }, { x: -2.5 }), '');
   assert.equal(hintRun({}, { suffix: 'Camber' }, { x: -2 }), '-2.50° at ride height');
@@ -441,6 +441,23 @@ test('hintFor: every hint, the ride height with and without the bump stop, toe e
   assert.equal(hintRun({}, { suffix: 'Disc' }), '300 mm × 28 mm');
   assert.equal(hintRun({}, { suffix: 'Other' }), '');
   assert.equal(hintRun({}, { suffix: 'Toe', axle: 'Both' }), '');
+});
+
+test('drive round 111: floorPoints, the floor the body stops on in press and lift, is the body mesh\'s underside, not the collision boxes', async () => {
+  const { undersidePoints } = await import('../js/setups/derived.js');
+  const underside = { zRear: -1.5, zFront: 1.5, halfWidth: 0.8, step: 0.1, profile: [[-1, -0.3, -0.25], [0, -0.33, null], [1, -0.31, -0.28]] };
+  // a box that would sit far lower than the mesh: not used
+  const S = { data: { body: { underside, boxes: [{ centre: [0, -1, 0], half: [1, 0.1, 2] }] } }, game: { baseY: { front: -0.1, rear: -0.06 } } };
+  const L = { zf: 1.2, zr: -1.3, bodyY: z => 0.3 + 0.01 * z };
+  const pts = run(['S', 'undersidePoints'], [S, undersidePoints], `${body('floorPoints')}\nreturn floorPoints;`)(L);
+  const baseY = z => -0.06 + (-0.1 + 0.06) * (z + 1.3) / 2.5;
+  const want = [[-0.8, -1, -0.25], [0.8, -1, -0.25], [-0.8, 1, -0.28], [0.8, 1, -0.28]];
+  assert.equal(pts.length, 4);
+  pts.forEach((p, i) => {
+    const [x, z, y] = want[i];
+    assert.deepEqual([p.x, p.z], [x, z]);
+    assert.ok(Math.abs(p.h0 - (L.bodyY(z) - baseY(z) + y)) < 1e-12, `${i}: ${p.h0}`);
+  });
 });
 
 /** control's element for a setting. */
@@ -1216,8 +1233,7 @@ function panelEl(tag, attrs = {}, ...kids) {
 function stratosS(values = {}, replay = null) {
   const json = p => JSON.parse(readFileSync(new URL(`../${p}`, import.meta.url), 'utf8'));
   const data = json('setups-data/lancia-stratos.json'), game = json('setups-data/lancia-stratos.game.json').car;
-  game.rideRef = data.body.pickup
-    ? { front: data.body.pickup.front[1] - game.baseY.front, rear: data.body.pickup.rear[1] - game.baseY.rear } : null;
+  game.rideRef = rideRefOf(bodyFloor(data.body, game), game);
   return { game, values: { ...data.setups[0].values, ...values }, replay };
 }
 
@@ -2577,8 +2593,7 @@ test('drive round 107: the panel\'s help gets the pedals\' line right after the 
 function carS(slug, values = {}) {
   const json = p => JSON.parse(readFileSync(new URL(`../${p}`, import.meta.url), 'utf8'));
   const data = json(`setups-data/${slug}.json`), game = json(`setups-data/${slug}.game.json`).car;
-  game.rideRef = data.body.pickup
-    ? { front: data.body.pickup.front[1] - game.baseY.front, rear: data.body.pickup.rear[1] - game.baseY.rear } : null;
+  game.rideRef = rideRefOf(bodyFloor(data.body, game), game);
   return { game, values: { ...data.setups[0].values, ...values }, replay: null };
 }
 

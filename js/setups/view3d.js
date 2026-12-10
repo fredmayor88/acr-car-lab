@@ -274,7 +274,7 @@ export class View3D {
     // with a pose, which has no ride-height markers)
     ctx.font = '600 12px "SF Mono",Menlo,Consolas,monospace';
     const near = new Map();
-    for (const lab of this.scene.pose ? [] : labels(this.scene)) {
+    for (const lab of this.scene.pose ? [] : rideLabels(this.scene)) {
       const p = this.project(lab.at, W, H);
       if (p && (!near.has(lab.axle) || p[2] < near.get(lab.axle).p[2])) near.set(lab.axle, { lab, p });
     }
@@ -850,8 +850,8 @@ export function buildScene(scene) {
         segs.push({ a: end, b: tip, kind: 'arb', width: 2.2 }, { a: tip, b: ball, kind: 'arb', width: 1.4 });
         arbEnds[which].push(end);
       }
-      // ride-height marker, outboard of the tyre: ground to the body's reference height, and a
-      // short tick in towards the body at the top (not with a pose: there is no flat ground)
+      // ride-height marker, outboard of the tyre: ground to the floor's height at the axle (rideRef),
+      // and a short tick in towards the body at the top (not with a pose: there is no flat ground)
       if (car.rideRef && !pose) {
         const xo = side * (half + ax.tyre.width / 2 + RH_OUT);
         const yRef = yc + car.rideRef[which];
@@ -869,25 +869,14 @@ export function buildScene(scene) {
     const n = pts.length / 2;
     for (let i = 0; i < n; i++) segs.push({ a: pts[i], b: pts[i + n], kind: 'chassis', width: 0.8 });
   }
-  // along the car: its floor, the flat bottom of the game's collision boxes (level when the body
-  // is). Joining the suspension mounts front to rear instead would slope wherever the rear mounts
-  // sit lower on the body than the front ones, and look like pitch.
-  const floorBoxes = !car.floor ? [] : (car.boxes || []).filter(bx => Math.abs((bx.centre[1] - bx.half[1]) - Math.min(...car.boxes.map(q => q.centre[1] - q.half[1]))) < 0.01);
-  if (floorBoxes.length) {
+  // along the car: its floor (car.floor, from bodyFloor in derived.js), one rectangle over the whole
+  // body at the plane's height, y0 + slope z in the body's frame; a car without one has none drawn
+  const floor = car.floor;
+  if (floor) {
     const P = bodyPoint(scene, false); // placed by the pose below, with the rest of the car
-    const y = Math.min(...floorBoxes.map(bx => bx.centre[1] - bx.half[1]));
-    const hx = Math.max(...floorBoxes.map(bx => bx.half[0]));
-    const zr0 = Math.min(...floorBoxes.map(bx => bx.centre[2] - bx.half[2]));
-    const zf0 = Math.max(...floorBoxes.map(bx => bx.centre[2] + bx.half[2]));
-    const c = [P(hx, y, zf0), P(-hx, y, zf0), P(-hx, y, zr0), P(hx, y, zr0)];
+    const { halfWidth: hx, zRear, zFront } = floor, y = z => floor.y0 + floor.slope * z;
+    const c = [P(hx, y(zFront), zFront), P(-hx, y(zFront), zFront), P(-hx, y(zRear), zRear), P(hx, y(zRear), zRear)];
     for (let i = 0; i < 4; i++) segs.push({ a: c[i], b: c[(i + 1) % 4], kind: 'chassis', width: 0.8 });
-  } else {
-    const lowest = which => carPoints[which].reduce((m, p) => (p[1] < m[1] ? p : m), carPoints[which][0]);
-    for (const side of [1, -1]) {
-      const f = carPoints.front.filter(p => Math.sign(p[0]) === side).sort((a, b) => a[1] - b[1])[0] ?? lowest('front');
-      const r = carPoints.rear.filter(p => Math.sign(p[0]) === side).sort((a, b) => a[1] - b[1])[0] ?? lowest('rear');
-      segs.push({ a: f, b: r, kind: 'chassis', width: 0.8 });
-    }
   }
   if (pose) {
     // the whole car placed by the pose. Segments share end points (a polyline's, a wheel centre),
@@ -1113,8 +1102,12 @@ function helix(a, b, r, turns) {
 
 const RH_OUT = 0.1; // the ride-height marker's distance outboard of the tyre
 
-/** Ride-height labels: per axle, one on each side, beside the marker outboard of the tyre. */
-function labels(scene) {
+/**
+ * Ride-height labels: per axle, one on each side, beside the marker outboard of the tyre: the floor's height
+ * above the ground there (car.rideRef from the wheel centre), in whole mm. None for a car without rideRef.
+ * -> [{ axle, side, at, text }]
+ */
+export function rideLabels(scene) {
   const L = layout(scene);
   const out = [];
   if (!scene.car.rideRef) return out;
