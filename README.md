@@ -40,13 +40,22 @@ checked against the running game; what differs on the other cars is listed under
   damping), so the car can be lifted clear and dropped. The tyres squash in both modes (drawn
   flat where they meet the ground); the anti-roll bars are the bold white U across each axle,
   drawn schematically (the game gives their stiffness, not their shape). Not modelled: tyre
-  grip, body flex, large angles. The numbers in the top left (each corner's travel from rest with a bar beside it
-  showing where the wheel is in its whole travel, droop stop on the left and bump stop on the right, the rubber zones
-  shaded and a thin mark where it rests; the force through spring and stops, the tyre's load and squash, what a bump or
-  droop stop carries at the wheel, the anti-roll bars; in kg, or in kN with **kN** ticked; beside the anti-roll bars, a
-  bar of the share of the car's weight on the front tyres now, in a replay taken over the half second around the moment
-  shown, with a thin mark at the share at rest) are always
-  there (the button in their top left corner collapses them to one line, and opens them again); the ride heights sit outboard of the tyres on the side facing the camera; the help is
+  grip, body flex, large angles.
+  The panel of values in the top left is always there, on every car. The button in its top left corner collapses it
+  to one line and opens it again; the **?** in its bottom left corner says what it shows. The main panel has a standing
+  bar for each wheel, the rear wheels on the left and the front wheels on the right, with the wheel's travel from rest
+  in mm beside it. A bar is the wheel's whole travel, droop stop at the bottom and bump stop at the top, the rubber
+  zones shaded, with a thin mark where the wheel rests and a bright line where it is now. The inner part of the bar is
+  as wide as the spring is stiff at the wheel at that height, levers included; the outer part, in the colour of the
+  stops, is the stiffness a bump stop or a droop stop adds, on a scale of its own. Between the two pairs is the car seen
+  from above, with a dot where the car's weight is. The bar under the car is the share of the weight on the rear tyres
+  and on the front tyres, the bar beside it the share on the left tyres and on the right tyres, each with a thin mark
+  at the share at rest. The mouse over the car shows the two shares at that place. The arrow at the right edge of the
+  main panel opens the details beside it (the choice kept): for each wheel the Spring value, which is the force of the
+  spring alone at the wheel (a stop's force is not in it), the stiffness at the wheel at that moment, the tyre's load
+  and squash, and what a bump stop or a droop stop carries at the wheel; under them, what each anti-roll bar pushes
+  with. Forces are in kg, or in kN with **kN** ticked.
+  The ride heights sit outboard of the tyres on the side facing the camera; the help is
   behind the **?** at the right end of the row of options in the bottom right. **Tyres** (on at first) shows or hides the tyres, leaving
   the rims and discs. The driver, co-driver (heads at the game's first-person camera, mirrored for
   the co-driver), the fuel tank (dashed, at its position, sized to its 80 litres), the engine and
@@ -111,18 +120,34 @@ checked against the running game; what differs on the other cars is listed under
   arrow for the g on the car, with its size at the tip (backwards when braking, forwards when
   accelerating, into the corner when turning), red brake lights on the rear of the body that get thicker with the
   brake pedal, and the
-  numbers in the top left at that moment (the tyre's load as recorded), the gear, speed and revs in a box bottom
+  panel of values in the top left at that moment (the tyre's load as recorded; the weight's dot and bars are the
+  shares over the half second around the moment shown, so that bumps do not make them jump), the gear, speed and revs in a box bottom
   right, the lateral and longitudinal g on the G chart, in a row over the chart, and on its tab while it is collapsed
   (open **G chart** at the left for a chart of the g over the part played so far; double-click it to clear), a chart where the dot leaves the car when it slides, on the left in a left turn and on the right in a right turn, as far from the car as how fast the car moves sideways, with one sideways score for the whole drive: every slide adds to it, more for a bigger slide angle and a higher speed, and a smooth slide counts in full (the angle goes up once and comes down once; a slide whose angle goes up and down more than that loses part of its score); a slide counts when its angle is over 5° for at least 0.3 s, and scores nothing when the car is standing (under 5 km/h) within 1 s of its end (open **Sideways chart** at the left), and a map of the line driven around the car top right (bottom left on a narrow view; scroll over
   it to zoom it, drag with the right mouse button to move it, double-click an empty place to put the car back in the middle; its line is
   red where the car slows down and green where it speeds up, and unticking **Colours** on the map
   turns that off). A click on the line jumps there; a point on the line shows where. The wheels turn with each wheel's own recorded speed, so a spinning or a locked
-  wheel shows. Two bars to the right of the car as drawn show the pedals: red the brake, green the throttle, and a full bar is a pedal pressed all the way (untick **Pedals** to hide them). **Road**, next to
-  **Pedals** (on at first, the choice kept), shows or hides the ground drawn under and beside the car: unticked, there
+  wheel shows. In the panel of values, two bars in the bottom right corner of the main panel show the pedals: red the
+  brake, green the throttle, and a full bar is a pedal pressed all the way. The four wheels of the car in the panel are
+  spin and lock meters: a wheel fills toward the front of the car in green when it spins, and toward the rear in red
+  when it locks. A wheel filled to its end is 100%: a locked wheel stands still, and a spinning wheel turns twice as
+  fast as the ground under it moves. The details show it as a number in their last column, Spin / lock: how much
+  faster (spin) or slower (lock) the wheel turns than the ground under it moves, in percent of the ground's speed
+  (below 20 km/h, in percent of 20 km/h). The mouse over a wheel shows its spin or lock too. **Trail**, over the car,
+  makes the weight's dot leave a dot at each place it has been while the drive plays, and **Whole drive** beside it
+  shows the dot's places over the whole drive, faint (both off at first, the choices kept); double-click the car to
+  clear the trail. The **Suspension chart**, opened from its tab under the map, shows how much of its travel each
+  wheel uses in the part of the drive played so far: a standing bar for each wheel, seen from above with the front of
+  the car at the top, the bump stop's zone at the top and the droop stop's at the bottom, and a row of dots at each
+  height, wider where the wheel is more often; the time the car stands still is not counted. Its **Whole drive** (on at
+  first, the choice kept) adds the whole drive, faint; double-click the chart to clear the part played. Over the G
+  chart, the sideways chart and the suspension chart the mouse shows the value under it: the lateral and longitudinal
+  g, the slide angle and the speed, or the wheel and its travel from rest. **Road**, first in the row of options in the
+  bottom right (on at first, the choice kept), shows or hides the ground drawn under and beside the car: unticked, there
   are no tracks, cross lines or lines beside them; the timeline's marks and the numbers stay. The recording holds how far each spring is
   compressed, not the setup, so the drive is drawn with the setup and tyres selected on the page,
   and a line under it warns when that is most likely not the setup that was driven (the check sees
-  the adjuster ring, the spring rate and the anti-roll bars only), judged from the springs at the settled end of a standstill; the table of values says it too and greys the values worked out from the setup. The warning also says that the replay may not be exact and to select the setup that was driven in the list on the left, and it is always shown whole: where it does not fit on one line it wraps onto more. A changed setup draws the same recorded motion with
+  the adjuster ring, the spring rate and the anti-roll bars only), judged from the springs at the settled end of a standstill; the panel of values says it too and greys the values worked out from the setup. The warning also says that the replay may not be exact and to select the setup that was driven in the list on the left, and it is always shown whole: where it does not fit on one line it wraps onto more. A changed setup draws the same recorded motion with
   other geometry; it is not a prediction. Step one sample (3 ms) back or forward (held, it repeats),
   or click or drag on the timeline: a trace of the largest spring compression of the four wheels,
   with marks where a wheel was in the air (top) and where a bump stop was touched (bottom); scroll

@@ -375,7 +375,7 @@ export function travelEnds(stops, anchor) {
 }
 
 /**
- * The travel bar of the table of values: where the wheel is in its whole travel, from the droop end (0) to the
+ * A travel bar of the panel of values (the main panel's and the suspension chart's, round 102): where the wheel is in its whole travel, from the droop end (0) to the
  * bump end (1). From the axle's stopTravels(), the travel at rest and the travel now (m, bump +). The ends are
  * travelEnds', with a missing stop placed from `anchor`: the wheel now, unless given (round 98: the main panel's
  * standing bars give the travel at rest, so their ends and zones stay put while the wheel moves). Each place is a
@@ -548,7 +548,7 @@ export function stopWidth(added, maxAdded) {
 }
 
 /**
- * The weight bar of the table of values: the share of the car's weight on the front tyres, the load on the two
+ * A weight bar of the panel of values (round 102): the share of the car's weight on the front tyres, the load on the two
  * front tyres over the load on all four. From the corners { w: 'front' | 'rear', side (1: left), tyre (N), airborne };
  * a corner in the air counts 0. Round 98: `mine` tells a corner of the side whose share it is, the front's unless
  * given (leftShare gives the left's). -> a number from 0 to 1, or null when the four loads add up to less than 50 N

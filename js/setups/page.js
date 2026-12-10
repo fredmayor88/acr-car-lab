@@ -1208,18 +1208,18 @@ function simFrame(ts) {
 }
 
 /**
- * The numbers in the top left of the 3D view: per corner, how far the suspension has moved from
- * rest, what it holds, and the tyre's load and squash; the anti-roll bars' forces. At rest, from
- * the static measurements; while pushing, live from the simulation.
+ * The values in the top left of the 3D view (drawReadout): per corner, how far the suspension has moved from
+ * rest, what it holds, and the tyre's load and squash; the anti-roll bars' forces; where the weight is. At rest, from
+ * the static measurements; while pushing, live from the simulation; in a replay, from the recording.
  */
 let lastReadout = []; // what the readout showed last, to show again in the other unit, or open or collapsed
-const READOUT_KEY = 'acr-car-lab-readout'; // localStorage: 'closed' = the table collapsed to its bar; 'open' or nothing = open
-let readoutOpen = true; // the table, or the short bar: set by setReadoutOpen, from the kept choice when the page is laid out
+const READOUT_KEY = 'acr-car-lab-readout'; // localStorage: 'closed' = the panel collapsed to its bar; 'open' or nothing = open
+let readoutOpen = true; // the panel, or the short bar: set by setReadoutOpen, from the kept choice when the page is laid out
 
 /**
- * The table open, or collapsed to a short bar at the top left: the button's sign and words, the wrapper's class (the ?
+ * The panel open, or collapsed to a short bar at the top left: the button's sign and words, the wrapper's class (the ?
  * and its panel are not shown collapsed), the choice kept, and the box drawn again as the one or the other. Collapsing
- * closes an open help panel. The button is outside the box renderReadout rebuilds, so it keeps its focus and hover.
+ * closes an open help panel. The button is outside the box drawReadout fills, so it keeps its focus and hover.
  */
 function setReadoutOpen(open, keep = true) {
   readoutOpen = open;
@@ -1242,12 +1242,12 @@ function setReadoutOpen(open, keep = true) {
   drawReadout(...lastReadout);
 }
 
-/** The lines of the panel of the table of values, a drive loaded (mode 'drive') or not ('rest'): the first lines depend
- *  on the mode, the rest is the same. Each sentence is its own key (sentences). Round 98: `panel`, the lines of the
- *  graphical panel (newPanel): the bars standing and their width, and the dot in the car with its two bars. Fix 1: a line
- *  is a text, or a list of texts and { strong: text } (helpNode makes that part bold); the panel's lines in two parts,
- *  each under a heading { head: text }: the main panel's, then the details panel's. */
-function readoutHelpLines(mode, panel = false) {
+/** The lines of the help panel of the values, a drive loaded (mode 'drive') or not ('rest'): the first lines depend
+ *  on the mode, the rest is the same. Each sentence is its own key (sentences). Round 98: the bars standing and their
+ *  width, and the dot in the car with its two bars. Fix 1: a line is a text, or a list of texts and { strong: text }
+ *  (helpNode makes that part bold); the lines in two parts, each under a heading { head: text }: the main panel's, then
+ *  the details panel's. */
+function readoutHelpLines(mode) {
   // a drive: the last sentence of the second line in bold, after the space sentences would put there (none after a
   // sentence that ends in a wide character)
   const right = sentences(tr('The rest is worked out from them with the setup selected here: the travel from rest, the spring force, the stops and the anti-roll bars.'),
@@ -1264,47 +1264,36 @@ function readoutHelpLines(mode, panel = false) {
   const arbs = sentences(tr('Anti-roll bars: what each bar pushes with.'), tr('It comes from the difference between the left and the right wheel.'));
   const units = sentences(tr('kg is the weight of that many kilograms.'), tr('Tick kN for kilonewtons.'));
   const dampers = tr("The dampers' forces are not shown.");
-  if (panel) {
-    return [...first,
-      { head: tr('Main panel') },
-      suspension,
-      sentences(tr('The bar next to the number: where the wheel is in its whole travel, droop stop at the bottom, bump stop at the top.'),
-        tr('The bright line is the wheel now, the thin mark is where it rests.')),
-      sentences(tr('The inner part of the bar is the stiffness of the spring at the wheel at that height, levers included.'),
-        tr('Where it gets wider, the spring gets stiffer.'),
-        tr('The outer part, in the colour of the stops, is the stiffness that a bump stop or a droop stop adds.'),
-        tr('The two parts have different scales: a stop is many times stiffer than a spring.')),
-      sentences(tr("Weight: the dot in the car shows where the car's weight is."), tr('The bar under the car is the share on the rear tyres and on the front tyres.'),
-        tr('The bar beside the car is the share on the left tyres and on the right tyres.'), tr('The thin marks are the shares at rest.'),
-        tr('Braking moves it to the front, accelerating to the rear.'), tr('A left turn moves it to the right, a right turn to the left.'),
-        tr('In a replay the weight is smoothed: it is the share over the half second around the moment shown, so that bumps do not make it jump.'),
-        tr("The wheels' movement is not smoothed: the bars and the mm numbers show the exact moment.")),
-      // round 100: the two checkboxes over the car and the double-click on it
-      sentences(tr('Trail: while the drive plays, the weight dot leaves a dot at each place it has been.'),
-        tr("Whole drive: the dot's places over the whole drive, faint."), tr('Double-click the car to clear the trail.')),
-      // round 103: each wheel's spin and lock on the car
-      sentences(tr('Wheels: in a replay, a wheel fills toward the front of the car when it spins, and toward the rear when it locks.'),
-        tr('A wheel filled to its end is 100%: a locked wheel stands still, and a spinning wheel turns twice as fast as the ground under it moves.')),
-      // round 107: the replay's pedal bars
-      sentences(tr('Pedals: in a replay, the two bars in the bottom right corner show the brake (red) and the throttle (green).'),
-        tr('A full bar is a pedal pressed all the way.')),
-      { head: tr('Details panel') },
-      spring,
-      tr('Stiffness: how stiff the suspension is at the wheel at this moment, with the spring, the levers and a stop when the wheel is on it.'),
-      // round 103: the Spin / lock column
-      sentences(tr("Spin / lock: how much faster (spin) or slower (lock) the wheel turns than the ground under it moves, in percent of the ground's speed."),
-        tr('Below 20 km/h, spin is in percent of 20 km/h.')),
-      tyre, stops, arbs, units, dampers,
-    ];
-  }
-  return [...first, suspension,
-    sentences(tr('The bar next to the number: where the wheel is in its whole travel, droop stop on the left, bump stop on the right.'),
+  return [...first,
+    { head: tr('Main panel') },
+    suspension,
+    sentences(tr('The bar next to the number: where the wheel is in its whole travel, droop stop at the bottom, bump stop at the top.'),
       tr('The bright line is the wheel now, the thin mark is where it rests.')),
-    spring, tyre, stops, arbs,
-    sentences(tr("Weight: the share of the car's weight that is on the front tyres."), tr('The thin mark on the bar is the share at rest.'),
-      tr('Braking moves it to the front, accelerating to the rear.'),
-      tr('In a replay it is the share over the half second around the moment shown, so that bumps do not make it jump.')),
-    units, dampers,
+    sentences(tr('The inner part of the bar is the stiffness of the spring at the wheel at that height, levers included.'),
+      tr('Where it gets wider, the spring gets stiffer.'),
+      tr('The outer part, in the colour of the stops, is the stiffness that a bump stop or a droop stop adds.'),
+      tr('The two parts have different scales: a stop is many times stiffer than a spring.')),
+    sentences(tr("Weight: the dot in the car shows where the car's weight is."), tr('The bar under the car is the share on the rear tyres and on the front tyres.'),
+      tr('The bar beside the car is the share on the left tyres and on the right tyres.'), tr('The thin marks are the shares at rest.'),
+      tr('Braking moves it to the front, accelerating to the rear.'), tr('A left turn moves it to the right, a right turn to the left.'),
+      tr('In a replay the weight is smoothed: it is the share over the half second around the moment shown, so that bumps do not make it jump.'),
+      tr("The wheels' movement is not smoothed: the bars and the mm numbers show the exact moment.")),
+    // round 100: the two checkboxes over the car and the double-click on it
+    sentences(tr('Trail: while the drive plays, the weight dot leaves a dot at each place it has been.'),
+      tr("Whole drive: the dot's places over the whole drive, faint."), tr('Double-click the car to clear the trail.')),
+    // round 103: each wheel's spin and lock on the car
+    sentences(tr('Wheels: in a replay, a wheel fills toward the front of the car when it spins, and toward the rear when it locks.'),
+      tr('A wheel filled to its end is 100%: a locked wheel stands still, and a spinning wheel turns twice as fast as the ground under it moves.')),
+    // round 107: the replay's pedal bars
+    sentences(tr('Pedals: in a replay, the two bars in the bottom right corner show the brake (red) and the throttle (green).'),
+      tr('A full bar is a pedal pressed all the way.')),
+    { head: tr('Details panel') },
+    spring,
+    tr('Stiffness: how stiff the suspension is at the wheel at this moment, with the spring, the levers and a stop when the wheel is on it.'),
+    // round 103: the Spin / lock column
+    sentences(tr("Spin / lock: how much faster (spin) or slower (lock) the wheel turns than the ground under it moves, in percent of the ground's speed."),
+      tr('Below 20 km/h, spin is in percent of 20 km/h.')),
+    tyre, stops, arbs, units, dampers,
   ];
 }
 /** Fix 1 of round 98: one of readoutHelpLines' items as the help panel shows it: a heading, its own element with a line
@@ -1324,183 +1313,27 @@ function syncReadoutHelp() {
   fitHelps(); // other lines: open, it may need another size
 }
 
-/** The Suspension cell: how far the wheel has moved from rest, d in mm (more than 0: compressed). Whole millimetres with
+/** A suspension bar's number: how far the wheel has moved from rest, d in mm (more than 0: compressed). Whole millimetres with
  *  a sign, "+48 mm" compressed and "−15 mm" extended; "0 mm" within 0.5 mm of rest, so never "+0" or "−0". */
 function travelText(d) {
   return Math.abs(d) < 0.5 ? '0 mm' : `${signed(d)} mm`;
 }
 
-/** The two numbers on each side of the weight bar, from the share of the weight on the front tyres (frontShare): the
- *  rear's before the bar, the front's after it, so each number sits at the end of the bar it belongs to. Whole percents
- *  that add up to 100 (the front's rounded, the rear's 100 minus it), each number in a field of three characters before
- *  its %: 0.584 gives " 42%" and " 58%". No share (null): a dash in each field, "  —". Each goes into a field of its own
- *  beside the bar, with its word (rear, front) outside the field (readoutWords). */
+/** The two numbers at the ends of a weight bar of the panel (updatePanel), from a share of the car's weight (frontShare,
+ *  leftShare): the other side's first, then the share's own. Whole percents that add up to 100 (the share's rounded, the
+ *  other 100 minus it), each number in a field of three characters before its %: 0.584 gives " 42%" and " 58%". No share
+ *  (null): a dash in each field, "  —". The panel writes them without the field's spaces. */
 function shareTexts(share) {
   if (!Number.isFinite(share)) return ['  —', '  —'];
   const front = Math.round(100 * share);
   return [`${String(100 - front).padStart(3)}%`, `${String(front).padStart(3)}%`];
 }
 
-// the tyre's squash: a place of its own this many ch wide (app.css .simtable .sq), so the loads before it line up
-const SQUASH_CH = 7;
-// what readoutWords worked out, once: the language never changes while the page is open
-let readoutLook = null;
-
-/**
- * The words of the table of values and the widths of its columns, worked out the first time the table is drawn, not at
- * every moment drawn. A column of values is at least as wide as the longest text it can hold, its head included, and 2ch
- * of gap before it, counted with charUnits (a wide character is two); so a value that changes, or a wheel that leaves
- * the ground or touches a stop, never makes a column wider, whichever unit is shown. The table is laid out by the browser
- * (app.css .simtable): these widths are its columns' least, and a text that needs more, a long row name or head, gets it,
- * never cut. The names column starts at 10ch ("Front right" and room before the numbers); the Suspension column holds
- * 2ch of gap, the number's field (7ch, app.css .tnum), 1ch and the bar (90px, app.css .tbar). The words beside the
- * weight bar are pieces with null where the number's field goes. Every word is looked up here, once; the texts that hold
- * a value (the stops, the anti-roll bars) are looked up as they are drawn, as their value changes with every moment.
- */
-function readoutWords() {
-  if (readoutLook) return readoutLook;
-  // the longest force in each unit: 12.00 kN (no corner holds 100 kN), 1223 kg
-  const forces = ['00.00 kN', '0000 kg'];
-  const heads = [tr('Suspension'), tr('Spring'), tr('Tyre: load, squash'), tr('Stops')];
-  const air = tr('in the air');
-  const widest = texts => Math.max(...texts.map(charUnits));
-  const column = units => `${units + 2}ch`;
-  const look = {
-    heads, air,
-    names: { front: [tr('Front left'), tr('Front right')], rear: [tr('Rear left'), tr('Rear right')] },
-    rear: withNodes(tr('rear {0}'), null), front: withNodes(tr('{0} front'), null),
-    tip: sentences(tr("Share of the car's weight on the front tyres."), tr('The thin mark is the share at rest.')),
-  };
-  // (looked up after the words above, in the order the language files list them)
-  const units = [widest([heads[1], ...forces]),
-    // the load, its comma and the squash's place; or the words of a wheel in the air
-    Math.max(widest([heads[2], air]), ...forces.map(f => charUnits(`${f}, `) + SQUASH_CH)),
-    widest([heads[3], ...forces.flatMap(f => [tr('bump {0}', f), tr('droop {0}', f)])])];
-  look.widths = ['10ch', 'calc(10ch + 90px)', column(units[0]), column(units[1]), column(units[2])];
-  // round 106: the least width of each of those three columns without the gap, for the panel's own table (panelWords)
-  look.units = units;
-  return readoutLook = look;
-}
-
-/** The table of values: snap the four corners and arb the anti-roll bars' forces (none: the car at rest on the selected
- *  setup); share the weight bar's share when it is not the corners' own (in a replay, frontShareAround's average). */
-function renderReadout(snap, arb, share) {
-  const box = $('#readout');
-  if (!box) return;
-  lastReadout = [snap, arb, share];
-  if (!S.measures) { box.hidden = true; return; }
-  box.hidden = false;
-  syncReadoutHelp();
-  const look = readoutWords();
-  // a tyre's load with the car standing on the selected setup: the sprung load and the wheel's own weight
-  const restTyre = w => S.axles[w].load + S.axles[w].unsprungMass * 9.81;
-  if (!snap) {
-    snap = [];
-    for (const w of ['front', 'rear']) for (const side of [1, -1]) {
-      const M = S.measures[w], load = S.axles[w].load;
-      snap.push({ w, side, fromRest: 0, tyre: restTyre(w), squash: M.squash,
-        // at the wheel, as the simulation reports them: the rubber's force × its motion ratio
-        stops: { bump: M.m.bump?.compression > 0 ? M.m.bump.share * load : 0, droop: M.m.droop?.compression > 0 ? M.m.droop.share * load : 0 } });
-    }
-    arb = { front: 0, rear: 0 };
-  }
-  // forces in kN, or as the mass that weighs as much (kg); `kn` shows the size only
-  const inKN = $('#units')?.checked;
-  const force = f => (inKN ? `${(f / 1000).toFixed(2)} kN` : `${Math.round(f / 9.81)} kg`);
-  const kn = f => force(Math.abs(f));
-  // where the wheel is in its whole travel, lying on its side: the droop end at the left, the bump end at the right,
-  // the rubber zones shaded, a thin mark where it rests and the line of the wheel now drawn over it (travelBar)
-  const at = v => `${(100 * v).toFixed(1)}%`;
-  const bar = c => {
-    const rest = S.measures[c.w].m.travel;
-    const p = travelBar(S.axles[c.w].stopTravels(), rest, rest + c.fromRest);
-    return h('span', { class: 'tbar' },
-      h('span', { class: 'tzone droopzone', style: `left:${at(p.droopZone[0])};width:${at(p.droopZone[1] - p.droopZone[0])}` }),
-      h('span', { class: 'tzone bumpzone', style: `left:${at(p.bumpZone[0])};width:${at(p.bumpZone[1] - p.bumpZone[0])}` }),
-      h('span', { class: 'trest', style: `left:${at(p.rest)}` }),
-      // held 1 px inside each end, so the 2 px line is whole there too (the bar clips what sticks out)
-      h('span', { class: 'tnow', style: `left:clamp(1px, ${at(p.now)}, calc(100% - 1px))` }));
-  };
-  // where the car's weight is, front to rear (frontShare, shareTexts): the rear's share, a bar from all of it on the rear
-  // tyres (left) to all of it on the front tyres (right) with a thin mark at the share at rest and the line of the share
-  // now over it, held 1 px inside each end as in the travel bars, then the front's share. No share now: the mark only.
-  // The share now is the one given (a replay's average over WEIGHT_WINDOW_S), or else the corners' own
-  const weight = () => {
-    const now = share === undefined ? frontShare(snap) : share, rest = frontShare(['front', 'front', 'rear', 'rear'].map(w => ({ w, tyre: restTyre(w) })));
-    const [rearNum, frontNum] = shareTexts(now);
-    // a word and the number's field: the field where the word's pieces have null
-    const words = (pieces, num) => pieces.map(p => p ?? h('span', { class: 'wnum' }, num));
-    return h('span', { class: 'wshare' }, h('span', { class: 'wtext wrear' }, ...words(look.rear, rearNum)),
-      h('span', { class: 'wbar', role: 'img', title: look.tip, 'aria-label': look.tip },
-        ...(rest === null ? [] : [h('span', { class: 'trest', style: `left:${at(rest)}` })]),
-        ...(now === null ? [] : [h('span', { class: 'tnow', style: `left:clamp(1px, ${at(now)}, calc(100% - 1px))` })])),
-      h('span', { class: 'wtext wfront' }, ...words(look.front, frontNum)));
-  };
-  const row = c => {
-    // +x is the car's left (z forward, y up, seen through this projection): side +1 is the left
-    const name = look.names[c.w][c.side > 0 ? 0 : 1];
-    const travel = travelText(c.fromRest * 1000);
-    // what the rubber stops carry (under 5 N: not touching, as far as anyone can tell)
-    const stop = c.stops?.bump > 5 ? tr('bump {0}', kn(c.stops.bump)) : c.stops?.droop > 5 ? tr('droop {0}', kn(c.stops.droop)) : '';
-    // the squash has its own fixed, right-aligned place, so the loads line up too; the cell's text is as ever "175 kg, 9.4 mm"
-    const tyre = c.airborne ? [h('span', { class: 'air' }, look.air)]
-      : [`${force(c.tyre)}, `, h('span', { class: 'sq' }, `${(c.squash * 1000).toFixed(1)} mm`)];
-    // the Suspension cell: the number right-aligned in its own field, so the bars all start at the same place
-    return h('tr', {}, h('th', {}, name), h('td', {}, h('span', { class: 'tnum' }, travel), bar(c)), h('td', {}, force(springShown(snap, c))),
-      h('td', {}, ...tyre),
-      h('td', { class: stop ? 'onstop' : 'dim' }, stop || '—'));
-  };
-  const order = [['front', 1], ['front', -1], ['rear', 1], ['rear', -1]]; // left before right
-  // a drive that does not fit the selected setup: the sentence of the bar again, and every value of the table is greyed (the row names and the head stay)
-  const warn = S.replay ? checkText(S.replay.check) : '';
-  box.classList.toggle('offsetup', Boolean(warn));
-  // collapsed: one short line, room for the button (outside the box), the word, and the warning whenever there is one
-  if (!readoutOpen) {
-    box.replaceChildren(h('div', { class: 'readbar' }, h('span', {}, look.heads[0]), ...(warn ? [h('span', { class: 'readwarn bad' }, warn)] : [])));
-    return;
-  }
-  box.replaceChildren(...(warn ? [h('p', { class: 'readwarn bad' }, warn)] : []),
-    h('table', { class: 'simtable' },
-      // each column at least as wide as its longest text can be (readoutWords), so the panel keeps its size as the
-      // numbers change; wider where a name or a head needs it
-      h('colgroup', {}, ...look.widths.map(w => h('col', { style: `width:${w}` }))),
-      h('thead', {}, h('tr', {}, h('th', {}, ''), ...look.heads.map(t => h('th', {}, t)))),
-      h('tbody', {}, ...order.map(([w, side]) => row(snap.find(c => c.w === w && c.side === side))))),
-    // the anti-roll bars at the left, the weight at the right end of the same line (under it when both do not fit)
-    h('p', { class: 'arbline' }, h('span', {}, tr('Anti-roll bars: front {0}, rear {1}', kn(arb.front), kn(arb.rear))), weight()));
-}
-
 // ------------------------------------------------------------------ round 98: the graphical panel
 //
 // The values drawn: the main panel (the four suspension bars standing, the car seen from above with the weight's dot,
-// the two weight bars) and beside it the details panel (the table's numbers, without the Suspension column, with the
-// stiffness). Shown only on the cars of NEW_PANEL_CARS until the owner approves it for all; the others keep the table
-// (renderReadout).
-// To make it every car's: delete NEW_PANEL_CARS, newPanel, drawReadout's table branch, renderReadout, the table's own
-// help lines (readoutHelpLines without `panel`) and words (readoutWords' Suspension column and weight words), their
-// styles in app.css (.tnum, .tbar, .tzone, .trest, .tnow, .wshare, .wtext, .wnum, .wbar) and their tests. panelWords
-// takes the Suspension column out of readoutWords' heads and widths by its place (heads.slice(1), widths[0] and
-// widths.slice(2)): the two change together.
-
-/** Round 98: the cars that show the graphical panel in place of the table of values, by the page's slug. */
-const NEW_PANEL_CARS = new Set(['lancia-stratos']);
-/** Round 98: whether this page draws the graphical panel (else the table of values): the one question everything asks. */
-const newPanel = () => NEW_PANEL_CARS.has(slug);
-
-/**
- * Round 98: the values in the top left of the 3D view, drawn the way this car shows them (newPanel): the graphical panel
- * (renderPanel) or the table (renderReadout). `front` and `left` the weight's shares when they are not the corners' own
- * (in a replay, frontShareAround's and leftShareAround's averages); the table takes the front's only. The box is marked
- * with the kind it holds (app.css .readout.panel); a table drawn takes the panel's parts out of the box, and they are put
- * back when the panel is drawn again.
- */
-function drawReadout(snap, arb, front, left) {
-  const panel = newPanel();
-  $('#readout')?.classList.toggle('panel', panel);
-  if (panel) { renderPanel(snap, arb, front, left); return; }
-  if (readoutKept) readoutKept.layout = null;
-  renderReadout(snap, arb, front);
-}
+// the two weight bars) and beside it the details panel (each wheel's numbers: spring, stiffness, tyre, stops, spin or
+// lock; and the anti-roll bars' forces).
 
 // round 98: localStorage: 'open' = the details panel open beside the main panel; 'closed' or nothing = closed
 const READOUT_DETAILS_KEY = 'acr-car-lab-readout-details';
@@ -1524,16 +1357,6 @@ function setReadoutDetails(open, keep = true) {
   drawReadout(...lastReadout);
 }
 
-/** Round 98: the help panel's lines for the graphical panel (readoutHelpLines with `panel`), as syncReadoutHelp does
- *  for the table's: replaced only when the mode or the kind changed (the two share readoutHelpMode). */
-function syncPanelHelp() {
-  const mode = S.replay ? 'drive' : 'rest';
-  if (readoutHelpMode === `panel ${mode}`) return;
-  readoutHelpMode = `panel ${mode}`;
-  $('#readout-help').replaceChildren(...readoutHelpLines(mode, true).map(helpNode));
-  fitHelps(); // other lines: open, it may need another size
-}
-
 // fix 1 of round 98: the longest stiffness the details show (four digits before the point), for its column's width
 const STIFFNESS_WIDEST = '0000.0 kN/m';
 // round 103: the most percent a wheel's spin or lock is written with (slipText): never wider than three digits
@@ -1552,26 +1375,41 @@ function slipText(v) {
   if (p === 0) return '0%';
   return v > 0 ? tr('spin {0}%', p) : tr('lock {0}%', p);
 }
-let panelLook = null; // what panelWords worked out, once
+// the tyre's squash: a place of its own this many ch wide (app.css .simtable .sq), so the loads before it line up
+const SQUASH_CH = 7;
+let panelLook = null; // what panelWords worked out, once: the language never changes while the page is open
 /**
- * Round 98: the graphical panel's words, once: the table's (readoutWords) without its Suspension column, whose head is
- * the collapsed bar's word now (folded); the labels of the main panel's drawings: the car's, and each weight bar's tip.
- * Fix 1: the Stiffness column after Spring, as wide as its head or its longest value and 2ch of gap, as the table's are (round 106: 1.5ch of gap in the panel's table).
- * Round 100: the car's label while a drive is loaded, and the two checkboxes' words.
+ * Round 98: the graphical panel's words and the widths of the details' columns, worked out once, the first time the panel
+ * is drawn: the collapsed bar's word (folded); the details' heads, row names and "in the air"; the labels of the main
+ * panel's drawings: the car's, and each weight bar's tip. Round 100: the car's label while a drive is loaded, and the two
+ * checkboxes' words. Each column of values is at least as wide as the longest text it can hold, its head included, and
+ * 1.5ch of gap before it (round 106), counted with charUnits (a wide character is two), so a value that changes, or a
+ * wheel that leaves the ground or touches a stop, never makes a column wider, whichever unit is shown; the names'
+ * column as wide as its longest name needs: 0.8 of its character units (the names are in the page's sans-serif), rounded
+ * up. The table is laid out by the browser (app.css .simtable): these widths are its columns' least, and a text that
+ * needs more gets it, never cut. Spring and Stops hold the longest force in each unit; Tyre the load, its comma and the
+ * squash's place (SQUASH_CH), or the words of a wheel in the air; Stiffness its longest value (STIFFNESS_WIDEST); Spin /
+ * lock its longest text (slipText). The texts that hold a value are looked up as they are drawn, as their value changes
+ * with every moment.
  */
 function panelWords() {
   if (panelLook) return panelLook;
-  const table = readoutWords(), atRest = tr('The thin mark is the share at rest.'), stiffness = tr('Stiffness');
-  // round 103: the Spin / lock column, last: as wide as its head or its longest text (slipText) and 2ch of gap
-  const slip = tr('Spin / lock'), slipWidest = [slip, tr('spin {0}%', SLIP_MOST), tr('lock {0}%', SLIP_MOST), table.air];
-  // round 106: the panel's table is tighter than the old one: 1.5ch of gap in each value column, and the names' column as
-  // wide as its longest name needs: 0.8 of its character units (the names are in the page's sans-serif), rounded up
+  // the longest force in each unit: 12.00 kN (no corner holds 100 kN), 1223 kg
+  const forces = ['00.00 kN', '0000 kg'];
+  const folded = tr('Suspension'), spring = tr('Spring'), tyre = tr('Tyre: load, squash'), stops = tr('Stops'), air = tr('in the air');
+  const names = { front: [tr('Front left'), tr('Front right')], rear: [tr('Rear left'), tr('Rear right')] };
+  const atRest = tr('The thin mark is the share at rest.');
+  const widest = texts => Math.max(...texts.map(charUnits));
+  const stopUnits = widest([stops, ...forces.flatMap(f => [tr('bump {0}', f), tr('droop {0}', f)])]);
+  const stiffness = tr('Stiffness');
+  // round 103: the Spin / lock column, last
+  const slip = tr('Spin / lock'), slipWidest = [slip, tr('spin {0}%', SLIP_MOST), tr('lock {0}%', SLIP_MOST), air];
   const gap = units => `${units + 1.5}ch`;
-  const nameUnits = Math.max(...Object.values(table.names).flat().map(charUnits));
   return panelLook = {
-    ...table, heads: [table.heads[1], stiffness, ...table.heads.slice(2), slip], folded: table.heads[0],
-    widths: [`${Math.ceil(nameUnits * 0.8)}ch`, gap(table.units[0]), gap(Math.max(charUnits(stiffness), charUnits(STIFFNESS_WIDEST))),
-      gap(table.units[1]), gap(table.units[2]), gap(Math.max(...slipWidest.map(charUnits)))],
+    folded, air, names, heads: [spring, stiffness, tyre, stops, slip],
+    widths: [`${Math.ceil(widest(Object.values(names).flat()) * 0.8)}ch`, gap(widest([spring, ...forces])),
+      gap(widest([stiffness, STIFFNESS_WIDEST])), gap(Math.max(widest([tyre, air]), ...forces.map(f => charUnits(`${f}, `) + SQUASH_CH))),
+      gap(stopUnits), gap(widest(slipWidest))],
     car: tr("Weight: the dot in the car shows where the car's weight is."),
     // round 100: the car's words while a drive is loaded, when a double-click on it clears the weight trail
     carDrive: sentences(tr("Weight: the dot in the car shows where the car's weight is."), tr('Double-click to clear.')),
@@ -1646,7 +1484,7 @@ let readoutKept = null; // the graphical panel's lasting parts (readoutParts)
  * the trail's points. Layers are stacked by the page in their order (a canvas inside the svg, in a foreignObject between
  * the body and the cross, was painted over the cross: a browser draws a canvas on a layer of its own). And the two
  * checkboxes in the room over the car between the two pairs of bars (checks, a foreignObject last in the drawing). The
- * canvas and the checkboxes hidden until drawTrail and renderPanel show them.
+ * canvas and the checkboxes hidden until drawTrail and drawReadout show them.
  */
 function readoutParts() {
   if (readoutKept) return readoutKept;
@@ -1789,7 +1627,7 @@ function drawPanel(parts, look, restTyre) {
     return { clip: sv('clipPath', { id }, sv('rect', { x: b.x, y: b.y, width: b.w, height: b.h, rx: 2 })), fill };
   });
   const glass = P.carX + 0.66 * P.carW;
-  // round 100: the car's label and title, which renderPanel gives the double-click while a drive is loaded
+  // round 100: the car's label and title, which drawReadout gives the double-click while a drive is loaded
   const carTitle = sv('title', {}, look.car), body = sv('rect', { class: 'rbody', x: P.carX, y: P.carY, width: P.carW, height: P.carH, rx: P.carR });
   const car = sv('g', { role: 'img', 'aria-label': look.car }, carTitle,
     wheel(2), wheel(0), wheel(3), wheel(1),
@@ -1894,7 +1732,7 @@ function slipFill(el, b, s) {
 
 /**
  * Round 107: the replay's pedal bars at the moment shown: the layer visible only while a drive is loaded and gave values
- * (pedals: { gas, brake } as the recording holds them, 0 to 1; none: null; A1: no checkbox on this car), each fill from its
+ * (pedals: { gas, brake } as the recording holds them, 0 to 1; none: null; no checkbox), each fill from its
  * bar's left end toward the right, value (held between 0 and 1) x the bar's length, none under half a px. Each attribute
  * written only when it changed.
  */
@@ -1921,7 +1759,7 @@ function detailCells(parts, look) {
   const arb = h('p', { class: 'arbline' });
   parts.details.replaceChildren(
     h('table', { class: 'simtable' },
-      // each column at least as wide as its longest text can be (readoutWords, panelWords), so the panel keeps its size
+      // each column at least as wide as its longest text can be (panelWords), so the panel keeps its size
       h('colgroup', {}, ...look.widths.map(w => h('col', { style: `width:${w}` }))),
       h('thead', {}, h('tr', {}, h('th', {}, ''), ...look.heads.map(t => h('th', {}, t)))),
       h('tbody', {}, ...rows.map(r => h('tr', {}, h('th', {}, look.names[r.w][r.side > 0 ? 0 : 1]), r.spring, r.stiff, r.tyre, r.stop, r.slip)))),
@@ -1937,23 +1775,23 @@ function fill(el, shown, make) {
 }
 
 /**
- * Round 98: the graphical panel (drawReadout, on the cars of newPanel): snap the four corners and arb the anti-roll bars'
- * forces (none: the car at rest on the selected setup); front and left the weight's shares when they are not the
- * corners' own. The main panel's drawing is built once per setup (drawPanel) and moved at each moment (updatePanel); the
- * details panel beside it, the table's numbers without the Suspension column, is filled at each moment only while it is
- * open, each cell written only when it changed (fix 1: its table made once, detailCells). Its Stiffness: the stiffness at
- * the wheel at its travel now (stiffnessAt, on the axle's profile drawPanel keeps), in kN/m whatever the unit. A drive
- * that does not fit the setup: the warning line over the panels, which are greyed (app.css); collapsed, the table's
- * short line.
+ * Round 98: the values in the top left of the 3D view, the graphical panel: snap the four corners and arb the anti-roll
+ * bars' forces (none: the car at rest on the selected setup); front and left the weight's shares when they are not the
+ * corners' own (in a replay, frontShareAround's and leftShareAround's averages). The main panel's drawing is built once
+ * per setup (drawPanel) and moved at each moment (updatePanel); the details panel beside it, each wheel's numbers, is
+ * filled at each moment only while it is open, each cell written only when it changed (fix 1: its table made once,
+ * detailCells). Its Stiffness: the stiffness at the wheel at its travel now (stiffnessAt, on the axle's profile drawPanel
+ * keeps), in kN/m whatever the unit. A drive that does not fit the setup: the warning line over the panels, which are
+ * greyed (app.css); collapsed, a short line with the warning.
  */
-function renderPanel(snap, arb, front, left) {
+function drawReadout(snap, arb, front, left) {
   const box = $('#readout');
   if (!box) return;
   lastReadout = [snap, arb, front, left];
   const pedals = snap?.pedals ?? null; // round 107: drawMoment's, with a drive
   if (!S.measures) { box.hidden = true; return; }
   box.hidden = false;
-  syncPanelHelp();
+  syncReadoutHelp();
   const look = panelWords();
   // a tyre's load with the car standing on the selected setup: the sprung load and the wheel's own weight
   const restTyre = w => S.axles[w].load + S.axles[w].unsprungMass * 9.81;
@@ -1970,7 +1808,7 @@ function renderPanel(snap, arb, front, left) {
   const warn = S.replay ? checkText(S.replay.check) : '';
   box.classList.toggle('offsetup', Boolean(warn));
   const parts = readoutParts();
-  // collapsed: the table's short line, the word and the warning whenever there is one
+  // collapsed: one short line, room for the button (outside the box), the word, and the warning whenever there is one
   if (!readoutOpen) {
     parts.layout = null;
     box.replaceChildren(h('div', { class: 'readbar' }, h('span', {}, look.folded), ...(warn ? [h('span', { class: 'readwarn bad' }, warn)] : [])));
@@ -2018,7 +1856,7 @@ function renderPanel(snap, arb, front, left) {
 
 // ------------------------------------------------------------------ round 100: the weight trail on the panel's car
 //
-// While a drive is loaded on a car of newPanel, the weight dot can leave a point at each of ggPoints' pieces (0.05 s) in
+// While a drive is loaded, the weight dot can leave a point at each of ggPoints' pieces (0.05 s) in
 // the car of the main panel: where the dot stands at that piece, by its own rule (weightPoints, carAt, dotInCar). Built
 // like the G chart: the whole drive faint (Whole drive), the pieces the playback has passed since the trail was cleared or
 // switched on bright (Trail), the same marking of pieces (ggSpan), each layer on an offscreen canvas drawn again only when
@@ -2049,8 +1887,8 @@ function setTrailShow(key, on) {
   RP.dirty = true; // the next frame draws the moment again, also while paused
 }
 
-/** Round 100: whether the weight trail is worked on: a drive loaded on a car of newPanel, and a checkbox over the car ticked. */
-const trailOn = () => (TRAIL_SHOW.trail || TRAIL_SHOW.whole) && Boolean(S.replay) && newPanel();
+/** Round 100: whether the weight trail is worked on: a drive loaded, and a checkbox over the car ticked. */
+const trailOn = () => (TRAIL_SHOW.trail || TRAIL_SHOW.whole) && Boolean(S.replay);
 
 /** Round 100: the trail's state for the drive loaded: the dot's place at each piece (weightPoints, worked out once, when a
  *  checkbox is first ticked), the marks, the offscreen canvases. Made again for another drive (useReplay and closeReplay
@@ -2102,7 +1940,7 @@ function clearTrail() {
 }
 
 /**
- * Round 100: the trail on the panel's car, at the moment last drawn (renderPanel), shown only while it is worked on
+ * Round 100: the trail on the panel's car, at the moment last drawn (drawReadout), shown only while it is worked on
  * (trailOn) and made (trailState). Each ticked layer drawn again when stale (a clear, Trail ticked, the theme) or of
  * another size (the screen's pixel ratio), then one image of each ticked layer onto the canvas, of the car's size in px:
  * nothing else is worked out.
@@ -2157,7 +1995,7 @@ function drawTrail(parts) {
  *  Fix 1: Trail off, there is nothing to clear: the double-click is the view's, as anywhere else. */
 function trailDoubleClick(e) {
   const parts = readoutKept;
-  if (!S.replay || !TRAIL_SHOW.trail || !newPanel() || !parts?.shape || parts.layout === null || e.target?.id !== 'view') return;
+  if (!S.replay || !TRAIL_SHOW.trail || !parts?.shape || parts.layout === null || e.target?.id !== 'view') return;
   const r = parts.shape.body.getBoundingClientRect();
   if (!r.width || e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return;
   clearTrail();
@@ -2166,20 +2004,12 @@ function trailDoubleClick(e) {
 }
 
 /**
- * Called by a ResizeObserver (layout) when the table of values or the replay row under the view changes size. The warning
- * over the open table wraps to as many lines as it needs (app.css), and the table's ? stands under it, on the head row's
- * empty first cell: the warning's height goes to app.css as --readwarn-h on the wrapper (none without a warning). The
- * replay row, which shows the warning too, can grow with it, and floating the view has to fit with the row: sized again.
- * Round 96 fix 1: also when the view stage or a chart box changes size; whatever moved, every open help panel over the
- * view is fitted to its room again (fitHelps).
+ * Called by a ResizeObserver (layout) when the panel of values or the replay row under the view changes size. The
+ * replay row, which shows the setup warning too, can grow with it, and floating the view has to fit with the row: sized
+ * again. Round 96 fix 1: also when the view stage or a chart box changes size; whatever moved, every open help panel over
+ * the view is fitted to its room again (fitHelps).
  */
 function readoutResized(entries) {
-  const wrap = document.getElementById('readoutwrap');
-  const warn = document.querySelector('#readout > .readwarn');
-  if (wrap) {
-    if (warn) wrap.style.setProperty('--readwarn-h', `${Math.ceil(warn.getBoundingClientRect().height)}px`);
-    else wrap.style.removeProperty('--readwarn-h');
-  }
   if (entries?.some(e => e.target?.id === 'replaybar')) sizeView();
   fitSusp();
   fitHelps();
@@ -2224,7 +2054,7 @@ const helpWidths = new WeakMap();
  * Fix 2: a panel always shows at least HELP_FLOOR of its text (all of it when it has less). It opens the way app.css opens
  * it when that side has that room; otherwise to the other side of what holds it, when that side has it; otherwise inside
  * the stage, towards the side with more room, pushed back inside the stage's margins so it lies over what holds it (and
- * over the charts, the table and the map). Worked out from where things are now, each time. Nothing open: nothing done;
+ * over the charts, the panel of values and the map). Worked out from where things are now, each time. Nothing open: nothing done;
  * a style is written only when it changes.
  */
 function fitHelps() {
@@ -2364,7 +2194,6 @@ function resizeBar() {
   return bar;
 }
 
-// round 107: on the panel's car the pedals are bars in its drawing, not next to the car, so the pedals' paragraph is left out there
 function showHelp(on) {
   const help = $('#simhelp');
   help.hidden = !on;
@@ -2375,7 +2204,7 @@ function showHelp(on) {
     h('p', {}, tr("The car weighs what it does in the game, with 46 litres of fuel and the driver and co-driver aboard (drawn where they sit), so it rests as low as it does there: heavier and lower than the car's own data says.")),
     // press and lift is off in a replay, so there is no dot to grab
     ...(S.replay ? [] : [h('p', {}, tr('Grab a dot over a wheel, or anywhere on the dashed centre line, and drag to move the suspension.'))]),
-    // a drive loaded: what the view draws of it (ground lines, pedals, the two arrows), before the anti-roll bar's
+    // a drive loaded: what the view draws of it (ground lines, the two arrows), before the anti-roll bar's
     // line, which stays last in both modes (the panel's last line is the muted one)
     ...(S.replay ? [
       h('p', {}, sentences(tr('The lines in front of the car are the tracks of the front wheels.'),
@@ -2383,8 +2212,6 @@ function showHelp(on) {
       h('p', {}, tr('The fainter lines beside the tracks continue the ground 0.75 m to each side, with the slope under each wheel.')),
       h('p', {}, sentences(tr('A track is blue where its wheel is in the air, and red where the wheel is on its bump stop.'),
         tr('The timeline marks the same places.'))),
-      ...(newPanel() ? [] : [h('p', {}, sentences(tr('The two bars next to the car are the pedals: red is the brake, green is the throttle.'),
-        tr('A full bar is a pedal pressed all the way.')))]),
       h('p', {}, sentences(tr("Yellow arrow: the car's total acceleration, from braking or speeding up together with cornering."),
         tr('It points the way the tyres push the car.'), tr('The number at its tip is its size in g.'))),
       h('p', {}, sentences(tr('Blue arrow: the direction the car moves in.'),
@@ -2439,7 +2266,6 @@ const GG_WHOLE_KEY = 'acr-car-lab-ggwhole'; // 'shown' | 'hidden': the whole dri
 const GG_SIZE_KEY = 'acr-car-lab-ggsize'; // 'big' | 'small'
 // the 3D view draws the ground this far beside each track (m); the help writes the number out: 0.75 m
 const GROUND_BESIDE_M = 0.75;
-const PEDAL_KEY = 'acr-car-lab-pedals'; // localStorage: 'hidden' = the Pedals checkbox off (ticked otherwise)
 const ROAD_KEY = 'acr-car-lab-road'; // localStorage: 'hidden' = the Road checkbox off (ticked otherwise)
 const PARTS_KEY = 'acr-car-lab-parts'; // localStorage: 'shown' = the Heavy parts checkbox ticked; 'hidden' or nothing = off (round 98 fix 1: off at first)
 const SLIDE_KEY = 'acr-car-lab-slidechart'; // 'shown' = the sideways chart open, anything else = collapsed to its tab
@@ -2993,7 +2819,7 @@ function lengthText(s) {
 }
 
 /** The setup check's warning: what the check found, what follows from it and what to do; the same three sentences in
- *  the table of values (open or folded) and in the line under the timeline. Always shown whole: it wraps (app.css). */
+ *  the panel of values (open or folded) and in the line under the timeline. Always shown whole: it wraps (app.css). */
 function checkText(c) {
   // said only when it does not fit (the springs off at standstill, or held at an end too often);
   // a setup that fits, or a run with nothing to check it against, says nothing
@@ -3664,7 +3490,7 @@ function springForce(w, travel, other) {
 }
 
 /**
- * The Spring value of a wheel of snap (the four corners the table or the panel shows): from the wheel's travel and its
+ * The Spring value of a wheel of snap (the four corners the panel shows): from the wheel's travel and its
  * axle's other wheel's: the snapshot's own travel (press and lift), else the travel at rest and the change from it (a
  * replay, the car at rest).
  */
@@ -3702,7 +3528,7 @@ function drawMoment() {
         camber: (S.current.values[`Wheels.${cap(w)}.Camber`] ?? ax.hub.StaticCamber ?? 0) + deg(st.camber - ax.design.camber),
       };
       const F = forcesAt(w, wh.travel, other);
-      snap.push({ w, side: wh.side, fromRest: wh.travel - M.m.travel, force: F.spring, tyre: wh.load,
+      snap.push({ w, side: wh.side, fromRest: wh.travel - M.m.travel, tyre: wh.load,
         squash: M.tyre.radius - wh.radius, airborne: wh.airborne, stops: { bump: F.bump, droop: F.droop } });
     }
     axles[w] = { axle: ax, m: M.m, tyre: M.tyre, disc: M.disc, loadedRadius: M.loadedRadius, states, heights, angles };
@@ -3718,23 +3544,18 @@ function drawMoment() {
   for (const wh of mo.wheels) under[wh.w][wh.side] = wh.airborne ? null : wh.ground[1];
   // the level frame of the record drawn: the ground, the direction of travel and the map are in it
   const frame = levelFrame(R.cols, mo.index), motion = travel(R.cols, mo.index, frame);
-  // the pedals of the record drawn: while Pedals is ticked, as two bars next to the car in the 3D view; round 107 (A1), the
-  // panel's car: always, as two bars in the graphical panel (no Pedals checkbox there, its kept choice not read), none in the view
-  const values = { gas: R.cols.gas[mo.index], brake: R.cols.brake[mo.index] };
-  snap.pedals = newPanel() ? values : null; // the panel's (renderPanel), as the corners' slip is
-  const pedals = newPanel() ? null : document.getElementById('pedalbox')?.checked ? values : null;
+  // round 107: the pedals of the record drawn, as two bars in the graphical panel (drawReadout), as the corners' slip is
+  snap.pedals = { gas: R.cols.gas[mo.index], brake: R.cols.brake[mo.index] };
   // the road (the tracks, the cross lines, the ground beside them and the middle line) while Road is ticked; else none
   const road = document.getElementById('roadbox')?.checked ? ground(R.cols, mo.index, { states: R.states, beside: GROUND_BESIDE_M }) : null;
-  view.set({ car: S.game, axles, pose: mo.pose, steer, under, ground: road, travel: motion, accel: g, brake: R.cols.brake[mo.index], pedals, spin });
-  // the weight bar: the share averaged over WEIGHT_WINDOW_S around the record drawn, from the recorded loads (the Tyre
-  // column keeps the moment's own); round 98: and the left tyres' share, for the graphical panel's
+  view.set({ car: S.game, axles, pose: mo.pose, steer, under, ground: road, travel: motion, accel: g, brake: R.cols.brake[mo.index], spin });
+  // the weight bars: the shares on the front tyres and on the left tyres, averaged over WEIGHT_WINDOW_S around the record
+  // drawn, from the recorded loads (the Tyre column keeps the moment's own)
   const weight = [R.cols.t, R.cols.wheelLoad, mo.index, WEIGHT_WINDOW_S];
   // round 103: each wheel's spin or lock at the record drawn, from the tyres' free radii of the setup on screen, for the
   // graphical panel's wheels, its details and the wheels' tooltip (worked out once per drive and radii: wheelSlip)
-  if (newPanel()) {
-    const slips = wheelSlip(R.cols, slipRadii());
-    for (const c of snap) c.slip = slips[mo.index * 4 + WHEELS.findIndex(([w, side]) => w === c.w && side === c.side)];
-  }
+  const slips = wheelSlip(R.cols, slipRadii());
+  for (const c of snap) c.slip = slips[mo.index * 4 + WHEELS.findIndex(([w, side]) => w === c.w && side === c.side)];
   // round 100: the weight trail's pieces the time passed, marked as the G chart's are, before the panel draws them
   trailMoment(R);
   drawReadout(snap, arb, frontShareAround(...weight), leftShareAround(...weight));
@@ -3767,8 +3588,7 @@ function drawMoment() {
   sl.time = R.time;
   sl.index = mo.index;
   drawSlide();
-  // round 99: the suspension chart, the same way, with each wheel's travel now; on the cars of newPanel only
-  if (!suspOn()) return;
+  // round 99: the suspension chart, the same way, with each wheel's travel now
   const su = suspState(R);
   const [uFirst, uLast] = ggSpan(su.time ?? R.time, R.time, R.cols.t[0], su.step, su.starts.length - 1);
   for (let p = uFirst; p <= uLast; p++) markSusp(su, p); // a piece marked already: markSusp leaves it
@@ -4138,16 +3958,16 @@ function setChartOpen(name, open) {
   if (open) draw();
 }
 
-/** Each chart's box when open, its tab when collapsed; neither while no drive is loaded. Round 99: the suspension
- *  chart's only on the cars of newPanel (suspOn). */
+/** Each chart's box when open, its tab when collapsed; neither while no drive is loaded (round 99: the suspension
+ *  chart's too). */
 function showCharts() {
-  const on = Boolean(S.replay), susp = suspOn();
+  const on = Boolean(S.replay);
   $('#replayggbox').hidden = !(on && CHART_OPEN.gg);
   $('#ggtab').hidden = !(on && !CHART_OPEN.gg);
   $('#replayslidebox').hidden = !(on && CHART_OPEN.slide);
   $('#slidetab').hidden = !(on && !CHART_OPEN.slide);
-  $('#replaysuspbox').hidden = !(susp && CHART_OPEN.susp);
-  $('#susptab').hidden = !(susp && !CHART_OPEN.susp);
+  $('#replaysuspbox').hidden = !(on && CHART_OPEN.susp);
+  $('#susptab').hidden = !(on && !CHART_OPEN.susp);
   // round 101: a chart collapsed or hidden takes its tooltip with it
   for (const name of ['gg', 'slide', 'susp']) if ($(`#replay${name}box`).hidden) hideChartTip(name);
 }
@@ -4190,11 +4010,8 @@ function jumpToSlide(t) {
 // time the wheel spent at that height (travelTimes, travelDots): one dot is the same time in the four bars of a layer,
 // each layer with its own unit (fix 1: the part played fills its bars as the whole drive does). Built like the G chart: the whole drive faint, the part played since the last clear bright, the line of each
 // wheel now over them, the same marking of pieces (ggSpan); the bars and their words on a third offscreen canvas, so a
-// frame draws three images and four lines. Only while a drive is loaded on a car of newPanel (suspOn); on any other car
-// its box and tab stay hidden and nothing of it is worked out.
-
-/** Round 99: whether the suspension chart is there: a drive loaded, on a car of newPanel. */
-const suspOn = () => Boolean(S.replay) && newPanel();
+// frame draws three images and four lines. Only while a drive is loaded; without one its box and tab stay hidden and
+// nothing of it is worked out.
 
 /**
  * Round 99: the suspension chart's drawing on a canvas of W x H px. Room for the words: Front over the top row and Rear
@@ -4420,7 +4237,7 @@ function setSuspSize(big, keep = true) {
 //
 // One small box over the view (#charttip, made once in layout, the last child of the stage), shown while the mouse is over
 // a chart's drawing and the chart has a value at that place: the G chart, the sideways chart, the suspension chart, and the
-// car of the main panel (newPanel). Its text is the value of the place, by the mapping the chart draws with, inverted
+// car of the main panel. Its text is the value of the place, by the mapping the chart draws with, inverted
 // (ggPlace, slidePlace, suspAt with travelAtShare, carAt's front and left). It follows the mouse (pointermove, a mouse
 // only); its text is written only when it changed. The box lets the pointer through (app.css .charttip) and nothing here
 // stops an event or keeps its default, so a click, a double-click or the wheel reaches the chart as before. Hidden when
@@ -4489,8 +4306,8 @@ function chartTipText(name, x, y) {
     const deg = Math.round(Math.abs(p.angle));
     return tr('{0}° {1} / {2} km/h', deg, deg > 0 && p.angle > 0 ? tr('R') : tr('L'), Math.round(p.speed));
   }
-  // the suspension chart: on the cars of newPanel only, over a bar only
-  const st = RP.susp, at = suspOn() && st?.L ? suspAt(st.L, x, y) : null;
+  // the suspension chart: with a drive loaded, over a bar only
+  const st = RP.susp, at = S.replay && st?.L ? suspAt(st.L, x, y) : null;
   if (!at) return null;
   const { rest, ends } = st.bars[at.k], [w, side] = WHEELS[at.k];
   return `${WHEEL_LETTERS[`${w} ${side}`]} ${travelText((travelAtShare(ends, at.s) - rest) * 1000)}`;
@@ -4504,12 +4321,12 @@ function carTipText(front, left) {
   return tr('{0} {1}% / {2} {3}%', f >= 50 ? tr('Front') : tr('Rear'), f >= 50 ? f : 100 - f, l >= 50 ? tr('Left') : tr('Right'), l >= 50 ? l : 100 - l);
 }
 
-/** Round 101: the car's tooltip at the mouse (clientX, clientY): only on the car of newPanel, the main panel in the box
+/** Round 101: the car's tooltip at the mouse (clientX, clientY): only with the main panel in the box
  *  and shown, and the mouse inside the car body's rectangle; the place in the drawing from the body's own rectangle on
  *  screen. -> the text, or null */
 function carTipAt(clientX, clientY) {
   const parts = readoutKept;
-  if (!newPanel() || !parts?.shape || parts.layout === null || document.getElementById('readout')?.hidden) return null;
+  if (!parts?.shape || parts.layout === null || document.getElementById('readout')?.hidden) return null;
   const r = parts.shape.body.getBoundingClientRect();
   if (!r.width || !r.height) return null;
   const x = PANEL.carX + (clientX - r.left) * PANEL.carW / r.width, y = PANEL.carY + (clientY - r.top) * PANEL.carH / r.height;
@@ -4735,7 +4552,7 @@ function layout() {
                     h('p', {}, tr('Double-click an empty place on the map to put the car back in the middle.')))),
                 // round 99: the suspension chart, under the map in its column, right edges level: the G chart's kind of
                 // box (its tab, the strip that collapses it, Whole drive, ?, the size button, the canvas), shown only
-                // with a drive on a car of newPanel (showCharts)
+                // with a drive (showCharts)
                 h('button', { type: 'button', class: 'charttab', id: 'susptab', hidden: true, 'aria-expanded': 'false', 'aria-controls': 'replaysuspbox',
                   title: tr('Show the suspension chart'), 'aria-label': tr('Show the suspension chart'), onclick: () => { setChartOpen('susp', true); trackEvent('setups-suspension-chart-on'); } },
                   h('span', { class: 'sign' }, '▸'), ' ' + tr('Suspension chart')),
@@ -4845,13 +4662,6 @@ function layout() {
                   ...[['gear', tr('Gear')], ['speed', tr('Speed')], ['revs', tr('Revs')]].map(([name, label]) =>
                     h('div', {}, h('span', {}, label), h('span', { class: 'v', id: `replaydash-${name}` })))),
                 h('div', { class: 'viewrow' },
-                  h('label', { class: 'exag', id: 'pedalwrap', hidden: true,
-                    title: tr('The brake and throttle pedals as two bars next to the car, while a drive is played') },
-                    h('input', { type: 'checkbox', id: 'pedalbox', checked: localStorage.getItem(PEDAL_KEY) !== 'hidden',
-                      onchange: e => {
-                        localStorage.setItem(PEDAL_KEY, e.target.checked ? 'shown' : 'hidden');
-                        RP.dirty = true; // the next frame draws the moment again, also while paused
-                      } }), tr('Pedals')),
                   // the road under and beside the car (the ground lines), while a drive is played
                   h('label', { class: 'exag', id: 'roadwrap', hidden: true },
                     h('input', { type: 'checkbox', id: 'roadbox', checked: localStorage.getItem(ROAD_KEY) !== 'hidden',
@@ -4879,8 +4689,8 @@ function layout() {
                   h('button', { type: 'button', class: 'helpbtn', id: 'helpbtn', hidden: true, 'aria-expanded': 'false',
                     'aria-controls': 'simhelp', 'aria-label': tr('How the 3D view works'), onclick: toggleHelp }, '?'))),
               h('div', { class: 'viewempty', id: 'viewempty' }),
-              // the table of values; its collapse button, ? and panel are beside it, not in it, because renderReadout replaces
-              // its children at every drawn moment (setReadoutOpen gives the button its sign and words)
+              // the panel of values; its collapse button, ? and help panel are beside it, not in it, because drawReadout sets
+              // its children (setReadoutOpen gives the button its sign and words)
               h('div', { class: 'readoutwrap', id: 'readoutwrap' },
                 h('div', { class: 'readout', id: 'readout', hidden: true }),
                 h('button', { type: 'button', class: 'readfold', id: 'readout-fold', 'aria-controls': 'readout', onclick: () => setReadoutOpen(!readoutOpen) }),
@@ -4900,8 +4710,8 @@ function layout() {
   $('#grid').classList.toggle('collapsed', !listOpen);
   view = new View3D($('#view'));
   view.showParts = $('#parts').checked; // the heavy parts as the checkbox starts (PARTS_KEY)
-  // the table's ? under the warning however many lines it wraps to, and the view sized again with the replay row; the
-  // help panels over the view fitted again when the stage, the table or a chart box changes size
+  // the view sized again with the replay row; the help panels over the view fitted again when the stage, the panel of
+  // values or a chart box changes size
   const resized = new ResizeObserver(readoutResized);
   resized.observe($('#readout'));
   resized.observe($('#replaybar'));
@@ -4922,7 +4732,7 @@ function layout() {
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) $('.viewstage').addEventListener(ev, endMapDrag);
   setReadoutOpen(localStorage.getItem(READOUT_KEY) !== 'closed', false);
   // round 98: the graphical panel's details closed at first
-  if (newPanel()) setReadoutDetails(localStorage.getItem(READOUT_DETAILS_KEY) === 'open', false);
+  setReadoutDetails(localStorage.getItem(READOUT_DETAILS_KEY) === 'open', false);
   const ggBig = localStorage.getItem(GG_SIZE_KEY) === 'big';
   setGGSize(ggBig, false);
   // only one chart is big at a time: both kept big from before, the sideways chart opens small
@@ -4972,8 +4782,6 @@ function renderAll() {
     $('#helpbtn').hidden = false;
     $('#replaydash').hidden = !S.replay;
     $('#replaymapbox').hidden = !S.replay;
-    $('#pedalwrap').hidden = !S.replay;
-    if (newPanel()) $('#pedalwrap').hidden = true; // round 107 (A1): the panel's car has the bars always, no checkbox
     $('#roadwrap').hidden = !S.replay;
     showCharts();
     if (S.replay) startReplay();

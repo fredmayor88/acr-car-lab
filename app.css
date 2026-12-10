@@ -4,7 +4,7 @@
      take var(). The one indexed list, the gear-set colours, lives in js/gearing.js. */
   --bg:#F5F2EB; --fg:#30353A; --fg-strong:#212529; --muted:#7B858E;
   --data:#7A583B; --accent:#148FAC; --slide:#D9580B; --warn:#9C3B2E; --ok:#2F8F5B; --brake:#D0321F; --gforce:#9A7400; --throttle:#2E9E55;
-  /* round 103 (A11): the opacity of a wheel's spin and lock fill on the Stratos panel: stronger on the light ground */
+  /* round 103 (A11): the opacity of a wheel's spin and lock fill on the graphical panel: stronger on the light ground */
   --slip-fill:.85;
   /* warning text on the page ground: brand red in light; in dark the tooltip's red mix */
   --warn-text:#9C3B2E;
@@ -519,27 +519,23 @@ a.act{text-decoration:none}
 
 .viewctl .pushbtn[aria-pressed="true"]{color:var(--accent-text);border-color:var(--accent);background:var(--accent-wash)}
 .simhint{margin:0 0 6px}
-/* round 88: laid out by the browser (no fixed layout, no width, nothing clipped), so no head, row name or cell is ever cut,
-   in any language: a text wider than its column makes the column wider. The <col> widths renderReadout sets
-   (readoutWords in page.js) are each column's least: wide enough for every value the column can show, so the table keeps
+/* round 88: the details' table, laid out by the browser (no fixed layout, no width, nothing clipped), so no head, row name
+   or cell is ever cut, in any language: a text wider than its column makes the column wider. The <col> widths
+   (panelWords in page.js) are each column's least: wide enough for every value the column can show, so the table keeps
    its size while the numbers change; only a longer name or head, which does not change, makes it wider */
 .simtable{border-collapse:collapse;font:11.5px "SF Mono",Menlo,Consolas,monospace;color:var(--fg)}
 .simtable th,.simtable td{padding:1px 8px 1px 0;text-align:left;font-weight:400;white-space:nowrap}
-/* the four value columns are right-aligned, heads and values on one line at the right; each column is its longest text
-   plus 2ch (12.6 px) of gap, so no padding on that side. Specificity (0,2,1) / (0,2,2) over `.simtable th,.simtable td` (0,1,1) */
+/* the value columns are right-aligned, heads and values on one line at the right; each column is its longest text plus
+   1.5ch of gap, so no padding on that side. Specificity (0,2,1) / (0,2,2) over `.simtable th,.simtable td` (0,1,1) */
 .simtable td:nth-child(n+2),.simtable thead th:nth-child(n+2){text-align:right;padding-right:0}
-/* the names have their whole column (10ch at least): the Suspension column holds its own gap before the numbers */
+/* the names have their whole column: the next column holds its own gap before its numbers */
 .simtable th:first-child{text-align:left;padding-right:0}
-/* round 64: the head Suspension starts where the number's field starts (after the column's 2ch of gap), so it stands over
-   the number and its bar. The same specificity as the rule above, so it comes after it */
-.simtable thead th:nth-child(2){text-align:left;padding-left:2ch}
 .simtable thead th{color:var(--muted-text)}
-/* the head row is 24 px high (round 60 fix 1; was 30): its text on an 18 px line at the top, as high as the ? button and
-   the collapse button beside it, so their centres are level with the text; 6 px under it before the first row */
+/* the head row is 24 px high (round 60 fix 1; was 30): its text on an 18 px line at the top, 6 px under it before the
+   first row */
 .simtable thead th{height:24px;padding-top:0;padding-bottom:0;vertical-align:top;line-height:18px}
 .simtable tbody th{color:var(--muted-text);font-family:-apple-system,"Segoe UI","Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif}
 .viewctl .weld[hidden]{display:none}
-.viewctl #pedalwrap[hidden]{display:none}
 .viewctl #roadwrap[hidden]{display:none}
 .viewctl #dampbox[hidden]{display:none}
 .simtable .air{color:var(--accent-text)}
@@ -547,50 +543,48 @@ a.act{text-decoration:none}
 .simtable .sq{display:inline-block;width:7ch;text-align:right}
 
 /* the readout of the 3D view: top left, always there once the game files are read. The wrapper is the positioned
-   element; the ? and its panel sit beside the table box in it (renderReadout replaces the box's children) */
+   element; the ? and its panel sit beside the box in it (drawReadout sets the box's children) */
 .readoutwrap{position:absolute;left:10px;top:10px;pointer-events:none}
-/* round 96 fix 1: while the setup warning shows, and only then, the table of values (open or folded, with its fold
+/* round 96 fix 1: while the setup warning shows, and only then, the panel of values (open or folded, with its fold
    button, its ? and its help panel) lies over the chart column (.replayboxes, z-index 1), so no part of the warning is
    ever under a chart. The wrapper and the box still let the pointer through to what is under them */
 .readoutwrap:has(> .readout.offsetup){z-index:2}
 .readout{position:static;font-size:11.5px;color:var(--muted-text);
   background:var(--surface);border:1px solid var(--line);border-radius:2px;padding:6px 9px;pointer-events:none}
 .readout[hidden]{display:none}
-/* round 84: a flex row, the anti-roll bars' text at the left and the weight's part (.wshare) at the right end; when both
-   do not fit, the weight's part wraps under the text. Width 0 and at least the whole width: the line adds nothing to the
-   box's width, so the table alone decides it and the line wraps inside it */
+/* the anti-roll bars' line under the details' table. Width 0 and at least the whole width: the line adds nothing to the
+   details' width, so the table alone decides it and the line wraps inside it */
 .readout .arbline{margin:4px 0 0;font:11px "SF Mono",Menlo,Consolas,monospace;color:var(--muted-text);display:flex;flex-wrap:wrap;align-items:center;column-gap:3ch;row-gap:2px;width:0;min-width:100%}
-/* a drive that does not fit the selected setup: the warning line over the table, and what the setup decides greyed
-   (travel and its bar, spring force, stops, the tyre's load and squash, anti-roll bars); only the row names, the head
-   and the warning line stay. Each selector has three classes and a pseudo-class or more, so it wins over
-   `.simtable td.onstop` / `td.dim` (0,2,1), `.simtable .air` (0,2,0) and `.readout .arbline` (0,2,0) */
+/* a drive that does not fit the selected setup: the warning line over the panels, and the details' values greyed
+   (spring force, stiffness, the tyre's load and squash, stops, spin or lock, anti-roll bars; the drawing below); only
+   the row names, the head and the warning line stay. Each selector has three classes and a pseudo-class or more, so it
+   wins over `.simtable td.onstop` / `td.dim` (0,2,1), `.simtable .air` (0,2,0) and `.readout .arbline` (0,2,0) */
 /* round 96: the warning is three sentences and is always shown whole, in both states: it wraps onto as many lines as it
    needs, and nothing cuts it */
 .readout .readwarn{margin:0;font-size:11.5px;white-space:normal}
 /* round 60: open, the warning line starts after the collapse button, which stays in the box's top left corner. Fix 1: its
-   text on 18 px lines, the button's height, and 6 px under it, as under the head row's text; the head row is under it,
-   at 7 + 18 x lines + 6 px. Round 96: like the anti-roll bars' line, width 0 and at least the box's whole width, so it
-   adds nothing to the box's width (the table alone decides it) and wraps inside it; never wider than the view shows
-   (the box starts 20 px in: 20 px kept at the right too), so on a narrow view, where the table runs out of the view, the
-   warning still wraps inside what is seen */
+   text on 18 px lines, the button's height, and 6 px under it. Round 96: like the anti-roll bars' line, width 0 and at
+   least the box's whole width, so it adds nothing to the box's width (the panels alone decide it) and wraps inside it;
+   never wider than the view shows (the box starts 20 px in: 20 px kept at the right too), so on a narrow view, where the
+   panels run out of the view, the warning still wraps inside what is seen */
 .readout > .readwarn{box-sizing:border-box;width:0;min-width:min(100%, calc(100cqw - 40px));padding-left:22px;line-height:18px;padding-bottom:6px}
 .readout.offsetup .simtable td:nth-child(2),.readout.offsetup .simtable td:nth-child(3),.readout.offsetup .simtable td:nth-child(4),.readout.offsetup .simtable td:nth-child(5),.readout.offsetup .simtable td:nth-child(6),
 .readout.offsetup .arbline{color:var(--muted-text);opacity:.55}
 .readout.offsetup .simtable .air{color:var(--muted-text)}
 .readout.offsetup .simtable td.onstop{color:var(--muted-text);font-weight:400}
-/* the ? of the table of values: over the empty first head cell (lower when the warning line is above the table), and
-   its panel under the box. The wrapper lets the pointer through, so both ask for it. No older rule reaches them: they
-   are not inside .readout, .simtable or .viewctl; .minihelp has the look. Round 96: under the warning however many
-   lines it takes; page.js (readoutResized) hands its height over as --readwarn-h, one line (24 px) until it has */
-#readout-helpbtn{position:absolute;left:32px;top:7px;pointer-events:auto}
-.readout.offsetup ~ #readout-helpbtn{top:calc(7px + var(--readwarn-h, 24px))}
+/* the ? of the panel of values, and its help panel under the box. The wrapper lets the pointer through, so both ask for
+   it. No older rule reaches them: they are not inside .readout, .simtable or .viewctl; .minihelp has the look. Round 103
+   (A9, A10): the ? in the box's bottom left corner, 4 px from the inner left and bottom edges (the wrapper is as tall as
+   the box: 1 px border + 4 px), with or without the warning; the rear bars' numbers lie in the rows between it and the
+   fold button */
+#readout-helpbtn{position:absolute;left:5px;bottom:5px;pointer-events:auto}
 #readout-help{left:0;top:100%;margin-top:6px;width:360px;pointer-events:auto}
 .readout[hidden] ~ .minihelp,.readout[hidden] ~ .boxhelp{display:none}
-/* round 60: the button that collapses the table to a short bar and opens it again: in the box's top left corner, on the
-   first 18 px text line (the head row's, the warning's or the bar's, 7..25 px), the place of the folded bar (here). Round 105:
-   the main panel open moves it to the box's own corner (.readout.panel:has(> .readpanel) ~ #readout-fold, below), so
-   there a click that folds it and a click that opens it again are not at the same place. The ? is 4 px to its right. Fix 1: the small triangle is
-   drawn at 17px, about as big as the + of a chart's size button, centred */
+/* round 60: the button that collapses the panel to a short bar and opens it again: on the folded bar's first 18 px text
+   line (7..25 px), the place of the folded bar (here). Round 105: the main panel open moves it to the box's own corner
+   (.readout:has(> .readpanel) ~ #readout-fold, below), so there a click that folds it and a click that opens it again
+   are not at the same place. Fix 1: the small triangle is drawn at 17px, about as big as the + of a chart's size button,
+   centred */
 #readout-fold{position:absolute;left:10px;top:7px;pointer-events:auto;width:18px;height:18px;box-sizing:border-box;padding:0;
   display:flex;align-items:center;justify-content:center;
   font:17px/1 -apple-system,"Segoe UI","Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif;color:var(--muted-text);background:var(--surface);
@@ -601,8 +595,8 @@ a.act{text-decoration:none}
 .readoutwrap.folded #readout-helpbtn,.readoutwrap.folded #readout-help{display:none}
 /* collapsed: one line, the word after the button's room, then the warning; a warning that does not fit goes on the next
    line, never cut off. Fix 1: an 18 px line, so the box is 1 + 6 + 18 + 6 + 1 = 32 px tall. Round 96: the warning wraps
-   on lines of its own under the word, each 18 px more; the bar at most 74ch wide (about the open table's width, which
-   the map's place counts on) and never wider than the view shows (20 px kept at each side), so it grows downwards */
+   on lines of its own under the word, each 18 px more; the bar at most 74ch wide (the map's place counts on it) and
+   never wider than the view shows (20 px kept at each side), so it grows downwards */
 .readbar{display:flex;flex-wrap:wrap;column-gap:10px;padding-left:22px;line-height:18px;max-width:min(74ch, calc(100cqw - 62px))}
 /* the look of the two help panels with lines: the 3D view's (#simhelp) and the timeline's (.replaybar .simhelp); each
    is placed by its own rule */
@@ -737,80 +731,50 @@ body.vresizing,body.vresizing *{cursor:ns-resize !important;user-select:none}
 /* "on the bump stop" in a setting's hint */
 .phint .onstop{color:var(--warn-text);font-weight:600}
 
-/* the readout's travel bars, one in each row's Suspension cell after the number (round 64): the wheel's place in its whole
-   travel, lying on its side, droop end at the left and bump end at the right (travelBar in derived.js). The number is
-   right-aligned in a field that holds "+100 mm", so the bars all start at the same place; 8 px tall, centred on the text,
-   so the rows keep their height. The rest mark is 1 px and quiet, the line of the wheel now 2 px and bright, after it in
-   the markup, so drawn over it */
-.simtable .tnum{display:inline-block;width:7ch;text-align:right}
-.simtable .tbar{display:inline-block;position:relative;width:90px;height:8px;margin-left:1ch;vertical-align:middle;
-  background:var(--line);border-radius:2px;overflow:hidden}
-.simtable .tzone{position:absolute;top:0;bottom:0}
-.bumpzone{background:var(--warn-text);opacity:.45}
-.droopzone{background:var(--accent);opacity:.45}
-.simtable .trest,.wbar .trest{position:absolute;top:0;bottom:0;width:1px;background:var(--muted)}
-.simtable .tnow,.wbar .tnow{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--fg-strong)}
-/* round 84: the weight bar on the anti-roll bars' line, the share of the weight on the front tyres: the travel bars' look and
-   height, all on the rear tyres at the left end and all on the front at the right, no zones; the rest mark and the line now
-   are the travel bars' (.trest, .tnow above). It takes all the room the line has left after the two texts, never under
-   90 px. Round 88: each text is a word ("rear", "front", as long as the language makes it) and a field as wide as
-   shareTexts' numbers (" 42%", "100%"), their spaces kept; the rear's dash ("  —") from the left of its field, the
-   front's from the right, as before. So neither the bar nor the words move as the numbers change or turn to dashes */
-.readout .wshare{flex:1 0 auto;display:flex;align-items:center;column-gap:1ch}
-.readout .wtext{flex:none;white-space:pre}
-.readout .wnum{display:inline-block;width:4ch}
-.readout .wfront .wnum{text-align:right}
-.readout .wbar{position:relative;flex:1 1 90px;min-width:90px;height:8px;background:var(--line);border-radius:2px;overflow:hidden}
-
-/* round 98: the graphical panel (page.js renderPanel, on the cars of newPanel; the box is marked .panel then): the main
-   panel, a drawing of fixed size, the details button, then the details panel when it is open. The box grows to the right
-   with it; the main panel keeps its width and place. Fix 1: the three are the row's three flex items, side by side, so
+/* round 98: the graphical panel (page.js drawReadout): the main panel, a drawing of fixed size, the details button, then
+   the details panel when it is open. The box grows to the right with it; the main panel keeps its width and place. Fix 1: the three are the row's three flex items, side by side, so
    none lies over another; the drawing and the details stand at the top, the button stretches over the row's height */
-.readout.panel .readpanel{display:flex;align-items:stretch}
+.readout .readpanel{display:flex;align-items:stretch}
 /* fix 2: the drawing at its own size (page.js PANEL.W x PANEL.H) in every state: the sheet's `svg{width:100%;height:auto}`
    would size it by the row, which is as wide as the drawing, the strip and the details together, so it grew to the row
    and pushed the strip and the details out of the box */
-.readout.panel .readsvg{display:block;flex:none;align-self:flex-start;width:336px;height:122px}
+.readout .readsvg{display:block;flex:none;align-self:flex-start;width:336px;height:122px}
 /* round 100: the weight trail's checkboxes stand a few px over the drawing, in the box's top padding (page.js
    TRAIL_LIFT): shown there, not cut at the drawing's top edge. Nothing else of the drawing reaches out of it */
-.readout.panel .readsvg{overflow:visible}
+.readout .readsvg{overflow:visible}
 /* round 100: the drawing in a box of its own, the row's first item in the drawing's place, as big as the drawing (it
    alone is in its flow); over the drawing, placed against that box and stacked in their order (no z-index): the weight
    trail's canvas at the car's body (page.js sets its place and size from PANEL), then the layer with the car's cross at
    rest, dashed lines and dot, of the drawing's size (it is a .readsvg too). Neither takes the pointer (the box lets it
    through to the 3D view) */
-.readout.panel .readmain{position:relative;flex:none;align-self:flex-start}
-.readout.panel .rtrail{position:absolute;pointer-events:none}
-.readout.panel .readtop{position:absolute;left:0;top:0}
+.readout .readmain{position:relative;flex:none;align-self:flex-start}
+.readout .rtrail{position:absolute;pointer-events:none}
+.readout .readtop{position:absolute;left:0;top:0}
 /* round 107: the replay's pedal bars, a layer of their own of the drawing's size over the others: not a .readsvg, so the grey
    of .readout.offsetup (a drive that does not fit the setup) does not reach it, they come from the recording; no pointer */
-.readout.panel .readpedals{position:absolute;left:0;top:0;width:336px;height:122px;pointer-events:none}
-.readout.panel .readdetails{flex:none;align-self:flex-start;margin-left:10px;margin-right:9px}
+.readout .readpedals{position:absolute;left:0;top:0;width:336px;height:122px;pointer-events:none}
+.readout .readdetails{flex:none;align-self:flex-start;margin-left:10px;margin-right:9px}
 /* fix 2: the strip at the box's right border when the details are closed (the box's right padding taken off while the
    drawing's row is in it, and given back to the warning over it); open, the details keep the box's padding (9 px) as
    their margin. Folded (the short line, no row): the box's padding as before */
-.readout.panel:has(> .readpanel){padding-right:0}
-.readout.panel:has(> .readpanel) > .readwarn{padding-right:9px}
-.readout.panel .readdetails[hidden]{display:none}
+.readout:has(> .readpanel){padding-right:0}
+.readout:has(> .readpanel) > .readwarn{padding-right:9px}
+.readout .readdetails[hidden]{display:none}
 /* the details button, fix 1: a strip of its own between the two panels over the row's whole height, in the look of the
    charts' strips (.chartstrip): 15 px (fix 2: 4 px after the drawing, whose numbers' room ends at its edge), a line
    between it and the drawing, and one between it and the open details; the arrow centred in it; over anything near it
    (z-index), so nothing lies over it. The box lets the pointer through, the button takes it */
-.readout.panel .readmore{position:relative;z-index:1;flex:none;width:15px;margin-left:4px;padding:0;box-sizing:border-box;border:0;
+.readout .readmore{position:relative;z-index:1;flex:none;width:15px;margin-left:4px;padding:0;box-sizing:border-box;border:0;
   border-left:1px solid var(--line);display:flex;align-items:center;justify-content:center;
   font:17px/1 -apple-system,"Segoe UI","Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif;color:var(--muted-text);background:var(--surface);
   cursor:pointer;pointer-events:auto}
-.readout.panel .readmore[aria-expanded="true"]{border-right:1px solid var(--line)}
-.readout.panel .readmore:hover{color:var(--accent-text);background:var(--accent-wash)}
-.readout.panel .readmore:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-/* the details' first head is Spring: right-aligned as the other value heads (the table's second head is its Suspension) */
-.readout.panel .readdetails .simtable thead th:nth-child(2){text-align:right;padding-left:0}
+.readout .readmore[aria-expanded="true"]{border-right:1px solid var(--line)}
+.readout .readmore:hover{color:var(--accent-text);background:var(--accent-wash)}
+.readout .readmore:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 /* round 103 (A9, A10): open, the fold button sits exactly in the box's top left corner, on its inner edges (inside the
-   1 px border; its own 2 px corner, the box's, so nothing of it shows outside the box), and the ? in its bottom left
-   corner, 4 px from the inner left and bottom edges (the wrapper is as tall as the box: 1 px border + 4 px), with or
-   without the warning. The rear bars' numbers lie in the rows between the two buttons. Folded: as before */
-.readout.panel:has(> .readpanel) ~ #readout-fold{left:1px;top:1px}
-.readout.panel ~ #readout-helpbtn{left:5px;top:auto;bottom:5px}
+   1 px border; its own 2 px corner, the box's, so nothing of it shows outside the box); the ? in its bottom left corner
+   (#readout-helpbtn). Folded: as before */
+.readout:has(> .readpanel) ~ #readout-fold{left:1px;top:1px}
 /* the help's headings (page.js helpNode): a small heading with a line over it */
 .boxhelp .helphead{margin:10px 0 6px;padding-top:8px;border-top:1px solid var(--line);font-size:11.5px;font-weight:600;color:var(--muted-text)}
 /* the drawing's parts, in the page's colours so both themes work. Each suspension bar: its track, the stops' zones faint
@@ -832,7 +796,7 @@ body.vresizing,body.vresizing *{cursor:ns-resize !important;user-select:none}
 .readsvg .rglow{fill:none;stroke:var(--fg);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;opacity:.4}
 .readsvg .rcross{fill:none;stroke:var(--surface);stroke-width:1}
 .readsvg .rdash{stroke:var(--fg-strong);stroke-width:1;stroke-dasharray:2 2;opacity:.7}
-/* a drive that does not fit the selected setup: the drawing greyed, as the table's values are (round 100: the layer over
+/* a drive that does not fit the selected setup: the drawing greyed, as the details' values are (round 100: the layer over
    it, a .readsvg too, the checkboxes inside it, and the weight trail's canvas with it) */
 .readout.offsetup .readsvg{opacity:.55;filter:grayscale(1)}
 .readout.offsetup .rtrail{opacity:.55;filter:grayscale(1)}
@@ -894,8 +858,8 @@ body.vresizing,body.vresizing *{cursor:ns-resize !important;user-select:none}
    big, it is held to the view's width less the gear, speed and revs box's room */
 /* round 60: the G chart's box (or its tab) stands directly on the sideways chart's box (or its tab), in one column at the
    view's left edge, 8 px apart, left edges level; the column's bottom is where the 3D view's ? was, 10 px up. It lies
-   on top of the table of values (z-index), so a big chart covers the table, not the other way round (round 96 fix 1: but
-   not while the setup warning shows: then the table lies over the column, see .readoutwrap) */
+   on top of the panel of values (z-index), so a big chart covers the panel, not the other way round (round 96 fix 1: but
+   not while the setup warning shows: then the panel lies over the column, see .readoutwrap) */
 /* the column is no hit area: the room beside and between the boxes lets the pointer through to the view */
 .replayboxes{position:absolute;left:10px;bottom:10px;z-index:1;display:flex;flex-direction:column;align-items:flex-start;gap:8px;pointer-events:none}
 .replayggbox,.replayslidebox{position:relative;pointer-events:auto;box-sizing:border-box;background:var(--surface);
@@ -973,8 +937,8 @@ body.vresizing,body.vresizing *{cursor:ns-resize !important;user-select:none}
 .boxhelp,.simhelp{overflow-y:auto;overscroll-behavior:contain;pointer-events:auto}
 #replay-help{max-height:50vh}
 #gg-help,#slide-help{left:-1px;bottom:100%;margin-bottom:6px}
-/* round 96 fix 2: page.js (fitHelps) may lay a chart's help over the table of values when it has no room beside its box;
-   while one is open the chart column lies over the table, also while the setup warning shows (.readoutwrap, z-index 2) */
+/* round 96 fix 2: page.js (fitHelps) may lay a chart's help over the panel of values when it has no room beside its box;
+   while one is open the chart column lies over the panel, also while the setup warning shows (.readoutwrap, z-index 2) */
 .replayboxes:has(.boxhelp:not([hidden])){z-index:3}
 #map-help{right:0;top:100%;margin-top:6px;pointer-events:auto}
 .replaygg{display:block;width:150px;aspect-ratio:1;touch-action:manipulation}
@@ -1004,7 +968,7 @@ body.vresizing,body.vresizing *{cursor:ns-resize !important;user-select:none}
 .sliderow:hover{color:var(--accent-text);background:var(--accent-wash)}
 .sliderow:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .slidenone{padding:4px 6px;font-size:12px;color:var(--muted-text)}
-/* round 99: the suspension chart (page.js drawSusp, on the cars of newPanel): the G chart's kind of box, under the map in
+/* round 99: the suspension chart (page.js drawSusp): the G chart's kind of box, under the map in
    the top right column (.viewctl), right edges level; the column lets the pointer through, the box takes it. Its canvas
    in the G chart's two sizes. `.viewctl button` (0,1,1) is more specific than .chartstrip and .charttab alone, so what
    it would change on the strip and the tab is given back here (the ?: .viewctl .minihelp; the size button: .ggbar .ggsize) */
@@ -1013,7 +977,7 @@ body.vresizing,body.vresizing *{cursor:ns-resize !important;user-select:none}
 .replaysuspbox[hidden]{display:none}
 /* drive round 98 fix 1: open, the box lies over the bottom right column (.viewctl.viewopts and its gear box, which have no
    z-index) and its ? help over both (the help is inside the box's z-index 2; #simhelp's 6 stays over it); with its help
-   open over the table of values too, as the chart column's (.replayboxes) */
+   open over the panel of values too, as the chart column's (.replayboxes) */
 .replaysuspbox:has(.boxhelp:not([hidden])){z-index:3}
 .viewctl .chartstrip{padding:0;border:0;border-right:1px solid var(--line);border-radius:0;font:17px/1 -apple-system,"Segoe UI","Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif}
 .viewctl .charttab{padding:3px 8px 3px 4px}

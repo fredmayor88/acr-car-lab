@@ -893,7 +893,7 @@ export function ggPieceStarts(cols) {
 }
 
 /**
- * Round 100: where the weight dot of the Stratos panel stands at each of ggPoints' pieces (ggPieceStarts' records): the
+ * Round 100: where the weight dot of the graphical panel stands at each of ggPoints' pieces (ggPieceStarts' records): the
  * front share and the left share by the dot's own rule (frontShareAround, leftShareAround over `windowS` seconds, from the
  * recorded loads) at the piece's middle record, of an even number the earlier of the two in the middle. A share that is
  * null (the car in the air), or a piece without a record, is NaN. Nothing is kept: the page keeps it once per drive.

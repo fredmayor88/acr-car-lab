@@ -216,7 +216,7 @@ export class View3D {
     const colours = { grid: col('--line'), chassis: col('--muted'), link: col('--data'), stop: col('--fg-strong'), arb: col('--fg-strong'),
       tyre: col('--fg'), box: col('--warn'), crew: col('--muted-text'), disc: col('--warn'), spring: col('--accent'), text: col('--muted-text'), pill: col('--bg'),
       mark: col('--accent-text'), ground: col('--fg'), travel: col('--accent'), accel: col('--gforce'), brake: col('--brake'),
-      throttle: col('--throttle'), air: col('--accent'), bump: col('--warn'), backdrop: backdropColour(col('--surface'), col('--bg')) };
+      air: col('--accent'), bump: col('--warn'), backdrop: backdropColour(col('--surface'), col('--bg')) };
     colours.spoke = colours.chassis; // the spokes are drawn like the rim circle
     colours.groundside = colours.ground; // the ground beside the tracks, fainter (KIND_ALPHA)
     if (!this.scene) return;
@@ -319,23 +319,6 @@ export class View3D {
         ctx.textAlign = 'start';
       }
     }
-    // the pedals: two upright bars to the right of the car as drawn, facing the screen, over everything else
-    // (pedalCorners, pedalBars): a faint fill of the ground's colour, the pedal's value from the bottom up, a muted outline
-    const corners = pedalCorners(this.scene);
-    const pedals = corners && pedalBars(corners.map(p => this.project(p, W, H)), W, H, this.scene.pedals);
-    if (pedals) {
-      ctx.lineWidth = 1;
-      for (const b of pedals) {
-        ctx.globalAlpha = PEDAL_GROUND_ALPHA;
-        ctx.fillStyle = colours.pill;
-        ctx.fillRect(b.x, b.y, b.w, b.h);
-        ctx.globalAlpha = 1;
-        ctx.fillStyle = b.kind === 'brake' ? colours.brake : colours.throttle;
-        ctx.fillRect(b.x, b.y + b.h - b.fill, b.w, b.fill);
-        ctx.strokeStyle = colours.chassis;
-        ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1);
-      }
-    }
     if (this.mode === 'push') this.drawHandles(ctx, W, H, colours);
   }
 
@@ -421,7 +404,7 @@ export class View3D {
     const a = this.project(l.ends[0], W, H), b = this.project(l.ends[1], W, H);
     if (!a || !b || Math.abs(b[0] - a[0]) < 24) return;
     let t = Math.max(0, Math.min(1, (px - a[0]) / (b[0] - a[0])));
-    // sliding past the centre-of-mass point, it holds there for a few pixels
+    // sliding past the centre-of-mass point, it takes the hand within CG_SNAP pixels of it
     const c = this.handles().cg.find(h => h.line === l.kind);
     const pc = c && this.project(c.at, W, H);
     // and once on it, it keeps the hand until the pointer is CG_HOLD pixels away, so a long lift does not tip the car
@@ -725,10 +708,6 @@ export function layout(scene) {
  *                origin, 1.5 m long, with a two-stroke head. The pose does not move it. Without a pose it is
  *                not used. angle (degrees, optional): the slide angle, drawn as a label beyond the tip
  *                (travelLabel).
- *   scene.pedals { gas, brake } | null: with a pose, the throttle and brake pedals (0 to 1): two upright bars
- *                drawn in screen space by the view, after everything else, to the right of the car as drawn, at
- *                its middle height (pedalBars, from the projected corners of pedalCorners' box around the car).
- *                No segment of their own.
  */
 export function buildScene(scene) {
   const { car, axles, pose } = scene;
@@ -1003,41 +982,6 @@ export function travelLabel(scene) {
   if (!scene.pose || !scene.travel || !Number.isFinite(scene.travel.angle)) return null;
   const [x, , z] = scene.travel.dir, d = TRAVEL_ARROW + TRAVEL_LABEL;
   return { text: `${Math.round(scene.travel.angle)}°`, at: [d * x, 0, d * z] };
-}
-
-const PEDAL_BOX_OUT = 0.2, PEDAL_BOX_UP = 1.2, PEDAL_BOX_END = 0.35; // m: the box around the car, beyond the track, its height, beyond the axles
-const PEDAL_RIGHT = 14, PEDAL_MARGIN = 8; // CSS px: from the box's rightmost projected corner, kept from the canvas's edges
-const PEDAL_W = 9, PEDAL_H = 46, PEDAL_GAP = 4; // CSS px: each bar's width and height, the gap between them
-const PEDAL_GROUND_ALPHA = 0.75; // the faint fill of the ground's colour inside a bar
-
-/** The eight corners of a box around the car in the level frame (the frame of the travel and g arrows: the pose
- *  does not move it): x plus and minus the wider axle's half track + 0.2 m, y 0 and 1.2 m,
- *  z the front axle's z + 0.35 m and the rear axle's z - 0.35 m (layout's axles, as buildScene places them).
- *  The pedal bars stand to the right of it as drawn (pedalBars). null without a pose or pedals. -> [[x, y, z] x 8] */
-export function pedalCorners(scene) {
-  if (!scene.pose || !scene.pedals) return null;
-  const L = layout(scene), x = Math.max(scene.car.track.front, scene.car.track.rear) / 2 + PEDAL_BOX_OUT;
-  const out = [];
-  for (const sx of [-x, x]) for (const y of [0, PEDAL_BOX_UP]) for (const z of [L.zf + PEDAL_BOX_END, L.zr - PEDAL_BOX_END]) out.push([sx, y, z]);
-  return out;
-}
-
-/** The two pedal bars on a canvas of W x H CSS px, from the box's corners as projected (`points`: [x, y, ...] each,
- *  or null for a corner that does not project, which is left out) and the pedals: the brake on the left, the
- *  throttle on the right, each 9 x 46 px, 4 px apart. The pair's left edge is 14 px right of the largest x, its
- *  middle height the middle between the smallest and the largest y (both rounded to whole px); then it is moved
- *  to stay at least 8 px from each edge of the canvas. fill: how many px from the bottom up are filled, value x 46;
- *  a value under 0 counts as 0, over 1 as 1, one that is not a number as 0. null when no corner projects.
- *  -> [{ kind: 'brake' | 'throttle', x, y, w, h, fill }] (x, y: top left) | null */
-export function pedalBars(points, W, H, pedals) {
-  const seen = points.filter(Boolean);
-  if (!seen.length) return null;
-  const value = v => (typeof v === 'number' && !Number.isNaN(v) ? Math.max(0, Math.min(1, v)) : 0);
-  const xs = seen.map(p => p[0]), ys = seen.map(p => p[1]), pair = 2 * PEDAL_W + PEDAL_GAP;
-  const left = Math.max(PEDAL_MARGIN, Math.min(W - PEDAL_MARGIN - pair, Math.round(Math.max(...xs) + PEDAL_RIGHT)));
-  const y = Math.max(PEDAL_MARGIN, Math.min(H - PEDAL_MARGIN - PEDAL_H, Math.round((Math.min(...ys) + Math.max(...ys)) / 2 - PEDAL_H / 2)));
-  return [['brake', pedals.brake, left], ['throttle', pedals.gas, left + PEDAL_W + PEDAL_GAP]]
-    .map(([kind, v, x]) => ({ kind, x, y, w: PEDAL_W, h: PEDAL_H, fill: value(v) * PEDAL_H }));
 }
 
 /** Two unit vectors at right angles to n (a unit vector). */

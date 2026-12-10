@@ -49,13 +49,15 @@ const readoutHelp = mode => pageFunction(`${body('readoutHelpLines')}\nreturn re
 /** The same, as round 87's constants held them: the first lines of each mode, and the lines both modes share. */
 // fix 1 of round 98: a line can be a list of texts and { strong } parts: here as the text it shows
 const helpText = item => [item].flat().map(k => (typeof k === 'string' ? k : k.strong)).join('');
+// (round 102: the lines after the first are the panel's, its headings { head } left out here)
 const READOUT_HELP = () => ({ rest: readoutHelp('rest').slice(0, 1).map(helpText), drive: readoutHelp('drive').slice(0, 2).map(helpText),
-  common: readoutHelp('rest').slice(1).map(helpText) });
+  common: readoutHelp('rest').slice(1).filter(k => !k.head).map(helpText) });
 
-// round 88: the table of values takes its words and its columns' widths from readoutWords; these are its declarations,
-// for a harness of renderReadout, and what it gives, run as the page runs it
-const READOUT_WORDS = () => `${src.match(/\nconst SQUASH_CH = [^\n]*\n/)[0]}let readoutLook = null;\n${body('readoutWords')}\n`;
-const readoutLook = () => pageFunction('charUnits', `${READOUT_WORDS()}return readoutWords();`)(charUnits);
+// round 102: the panel of values takes its words and its details' widths from panelWords (the old table's readoutWords is
+// gone); these are its declarations, and what it gives, run as the page runs it
+const PANEL_WORDS = () => `${['SQUASH_CH', 'STIFFNESS_WIDEST', 'SLIP_MOST'].map(n => src.match(new RegExp(`\\nconst ${n} = [^\\n]*\\n`))[0]).join('')}`
+  + `let panelLook = null;\n${body('panelWords')}\n`;
+const panelLook = () => pageFunction('charUnits', `${PANEL_WORDS()}return panelWords();`)(charUnits);
 
 test('every text of the replay is the approved wording, exactly', () => {
   for (const text of [
@@ -842,12 +844,12 @@ test('drive round 10: the README names the g arrow, the brake lights and the map
   }
 });
 
-test('drive round 11: the read-out\'s spring column is named Spring (round 64; was Spring force), and Spring holds is nowhere', () => {
-  const b = body('renderReadout');
-  // round 88: the heads are readoutWords', and the head row is built from them after the names column's empty head
-  assert.ok(b.includes("h('thead', {}, h('tr', {}, h('th', {}, ''), ...look.heads.map(t => h('th', {}, t))))"));
-  const heads = readoutLook().heads;
-  assert.deepEqual(heads.slice(0, 4), ['Suspension', 'Spring', 'Tyre: load, squash', 'Stops']);
+test('drive round 11: the details\' spring column is named Spring (round 64; was Spring force), and Spring holds is nowhere', () => {
+  // round 102: the heads are panelWords', and the details' head row is built from them after the names column's empty head
+  assert.ok(body('detailCells').includes("h('thead', {}, h('tr', {}, h('th', {}, ''), ...look.heads.map(t => h('th', {}, t))))"));
+  assert.deepEqual(panelLook().heads, ['Spring', 'Stiffness', 'Tyre: load, squash', 'Stops', 'Spin / lock']);
+  assert.equal(panelLook().folded, 'Suspension', 'the collapsed bar\'s word');
+  assert.ok(!src.includes("'Spring force'"), 'the old head is gone');
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
   assert.ok(!src.includes('Spring holds') && !readme.includes('Spring holds'));
   for (const f of ['js/setups/view3d.js', 'js/setups/telemetry.js', 'js/setups/replay.js']) {
@@ -1137,7 +1139,7 @@ test('drive round 27: the help says whose tracks the ground lines are', () => {
   // anti-roll bar's line, directly after the line of the dot to grab (left out in a replay)
   const sh = shown(body('showHelp'));
   const grab = "...(S.replay ? [] : [h('p', {}, 'Grab a dot over a wheel, or anywhere on the dashed centre line, and drag to move the suspension.')]),";
-  assert.ok(sh.includes(grab + '\n    // a drive loaded: what the view draws of it (ground lines, pedals, the two arrows), before the anti-roll bar\'s\n'
+  assert.ok(sh.includes(grab + '\n    // a drive loaded: what the view draws of it (ground lines, the two arrows), before the anti-roll bar\'s\n'
     + '    // line, which stays last in both modes (the panel\'s last line is the muted one)\n    ...(S.replay ? [\n      ' + tracks), 'the first line of a replay, after the grab line');
   assert.equal(srcShown.split(tracks).length, 2, 'once');
   assert.ok(!help.includes(tracks), 'not in the timeline\'s help');
@@ -1210,25 +1212,25 @@ test('drive round 31: a double-click on an empty place of the map centres the ca
   assert.ok(!/preventDefault|stopPropagation|RP\.mapPan|RP\.dirty/.test(dbl.replace(branch[0], '')), 'nothing outside that branch');
 });
 
-test('drive round 32: the table of values says when the setup is not the one driven, and greys what depends on it', () => {
+test('drive round 32: the panel of values says when the setup is not the one driven, and greys what depends on it', () => {
   // round 96: the warning's three sentences, each written once (in checkText), so every place shows the same three
   for (const s of ['This is most likely not the setup you drove.', 'The replay may not be exact.', 'Select the setup you drove in the list on the left.']) {
     assert.equal(src.split(s).length, 2, `written once: ${s}`);
     assert.ok(body('checkText').includes(`tr('${s}')`), `in checkText: ${s}`);
   }
-  const b = body('renderReadout');
+  // round 102: drawReadout, on every car
+  const b = body('drawReadout');
   assert.match(b, /const warn = S\.replay \? checkText\(S\.replay\.check\) : '';/);
   assert.match(b, /box\.classList\.toggle\('offsetup', Boolean\(warn\)\);/);
-  const line = b.indexOf("h('p', { class: 'readwarn bad' }, warn)");
-  assert.ok(line > 0, 'the line is built from the text');
-  assert.match(b, /\.\.\.\(warn \? \[h\('p', \{ class: 'readwarn bad' \}, warn\)\] : \[\]\)/, 'only when the text is not empty');
-  assert.ok(line < b.indexOf("h('table', { class: 'simtable' }"), 'before the table');
+  // open: the line over the row of the two panels, only when the text is not empty
+  assert.ok(b.includes("box.replaceChildren(...(warn ? [h('p', { class: 'readwarn bad' }, warn)] : []), parts.row);"), 'the line before the panels');
   assert.ok(b.indexOf('const warn') < b.indexOf('box.replaceChildren('));
   // css
   const rules = [...css.replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{}]+)\{([^}]*)\}/g)].map(m => [m[1].trim(), m[2]]).filter(([sel]) => sel.includes('.offsetup'));
   const grey = rules.filter(([, body]) => body.includes('var(--muted-text)') && body.includes('opacity:.55'));
   const names = grey.flatMap(([sel]) => sel.split(',').map(s => s.trim()));
-  for (const n of [2, 3, 4, 5]) assert.ok(names.includes(`.readout.offsetup .simtable td:nth-child(${n})`), `cell ${n}`);
+  // the details' value cells: Spring, Stiffness, Tyre, Stops, Spin / lock (round 105 fix 4)
+  for (const n of [2, 3, 4, 5, 6]) assert.ok(names.includes(`.readout.offsetup .simtable td:nth-child(${n})`), `cell ${n}`);
   assert.ok(names.includes('.readout.offsetup .arbline'));
   assert.ok(!rules.some(([sel]) => /nth-child\(1\)|thead|\bth\b|\.readwarn/.test(sel)), 'the names, the head and the warning stay');
   // round 66: the tyre column is greyed through the same rule (one rule with these declarations), and `in the air` loses its accent
@@ -1243,16 +1245,19 @@ test('drive round 32: the table of values says when the setup is not the one dri
   assert.match(stop[0], /^\.readout\.offsetup \.simtable td\.onstop$/); // 0,4,1 against .simtable td.onstop 0,2,1
   assert.match(stop[1], /font-weight:400/);
   assert.match(stop[1], /color:var\(--muted-text\)/);
-  // round 60: no margin; open, the line is 30 px high (see the round 60 test), so the table starts under it as before
+  // round 98: the main panel's drawing greyed as well
+  assert.match(css, /\.readout\.offsetup \.readsvg\{opacity:\.55;filter:grayscale\(1\)\}/);
+  // round 60: no margin; open, the line is 24 px high under its text (see the round 35 test)
   assert.match(css, /\.readout \.readwarn\{[^}]*margin:0[;}]/);
   assert.doesNotMatch(css.match(/\.readout \.readwarn\{[^}]*\}/)[0], /color/, 'the colour is .bad\'s');
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
-  assert.ok(readme.includes('the table of values says it too and greys the values worked out from the setup.'));
+  assert.ok(readme.includes('the panel of values says it too and greys the values worked out from the setup.'));
+  assert.ok(!readme.includes('table of values'), 'round 102: no table of values in the README');
 });
 
-test('drive round 33: the table of values has its own help, kept apart from the redrawn numbers', () => {
+test('drive round 33: the panel of values has its own help, kept apart from the redrawn numbers', () => {
   const lay = shown(body('layout'));
-  // the wrapper holds the table box and, beside it (not in it), the button and the panel
+  // the wrapper holds the box and, beside it (not in it), the button and the panel
   const wrap = lay.slice(lay.indexOf("class: 'readoutwrap', id: 'readoutwrap'"));
   const box = wrap.indexOf("class: 'readout', id: 'readout', hidden: true }),");
   const btn = wrap.indexOf("id: 'readout-helpbtn'");
@@ -1261,14 +1266,13 @@ test('drive round 33: the table of values has its own help, kept apart from the 
   assert.match(wrap, /class: 'minihelp', id: 'readout-helpbtn', 'aria-expanded': 'false',\s*'aria-controls': 'readout-help', 'aria-label': 'What the table shows', onclick: \(\) => toggleBoxHelp\('readout-helpbtn', 'readout-help'\) \}, '\?'\)/);
   assert.match(wrap, /h\('div', \{ class: 'boxhelp', id: 'readout-help', hidden: true \}\)/);
   assert.ok(!/class: '[^']*simhelp[^']*', id: 'readout-help'/.test(wrap), 'not .simhelp');
-  // the redraw works on #readout only, and builds neither
-  const r = body('renderReadout');
+  // the redraw works on #readout only, and builds neither (round 102: drawReadout, on every car)
+  const r = body('drawReadout');
   assert.match(r, /const box = \$\('#readout'\);/);
   assert.ok(!r.includes('readout-helpbtn') && !r.includes("class: 'minihelp'") && !r.includes("class: 'boxhelp'"), 'the redraw builds neither');
   assert.match(r, /syncReadoutHelp\(\);/);
   assert.ok(r.indexOf('syncReadoutHelp();') < r.indexOf('box.replaceChildren('));
-  // the panel's lines
-  // round 88: the lines as readoutHelpLines makes them, each sentence its own key
+  // the panel's first lines, as readoutHelpLines makes them (round 88), each sentence its own key
   const { rest, drive, common } = READOUT_HELP();
   assert.deepEqual(rest, ["These values are worked out from the car's data and the setup selected here, for the car at rest or as you drag its suspension."]);
   assert.deepEqual(drive, ['In a replay the game recorded two of these values: how far each spring is compressed, and the load on each tyre.',
@@ -1276,19 +1280,17 @@ test('drive round 33: the table of values has its own help, kept apart from the 
   // fix 1 of round 98: the last sentence of the drive's second line in bold, after a space
   assert.deepEqual(readoutHelp('drive')[1].slice(1), [{ strong: 'That is why it is very important to select the correct setup.' }]);
   assert.ok(readoutHelp('drive')[1][0].endsWith('you drove. '));
-  assert.deepEqual(common, ['Suspension: how far the wheel has moved from where it rests. + means compressed, − means extended.',
-    'The bar next to the number: where the wheel is in its whole travel, droop stop on the left, bump stop on the right. The bright line is the wheel now, the thin mark is where it rests.',
-    "Spring: the force of the spring at the wheel. The suspension's levers are taken into account: it is the force in the spring itself × the motion ratio.",
-    'Tyre: the load on the tyre, and how far that load squashes it.',
-    'Stops: the force of a rubber bump stop or droop stop at the wheel. The levers are taken into account as for the spring force.',
-    'Anti-roll bars: what each bar pushes with. It comes from the difference between the left and the right wheel.',
-    "Weight: the share of the car's weight that is on the front tyres. The thin mark on the bar is the share at rest. Braking moves it to the front, accelerating to the rear. In a replay it is the share over the half second around the moment shown, so that bumps do not make it jump.", // round 84, follow-up 1
-    'kg is the weight of that many kilograms. Tick kN for kilonewtons.',
-    "The dampers' forces are not shown."]);
+  // round 102: after them only the panel's lines, under its two headings (all of them: setupsPageText.test.js, round 98
+  // fix 1); none of the old table's
+  assert.deepEqual(readoutHelp('rest').filter(k => k.head), [{ head: 'Main panel' }, { head: 'Details panel' }]);
+  assert.deepEqual(readoutHelp('rest')[1], { head: 'Main panel' });
+  for (const gone of ['droop stop on the left, bump stop on the right', "Weight: the share of the car's weight that is on the front tyres."]) {
+    assert.ok(!common.some(s => s.includes(gone)), gone);
+  }
   // (shown writes a ' in a text as \'; the page's own literals of these lines had none escaped)
   const parts = ['The rest is worked out from them with the setup selected here: the travel from rest, the spring force, the stops and the anti-roll bars. They are right only with the setup you drove.',
     'That is why it is very important to select the correct setup.'];
-  for (const s of [...rest, drive[0], ...parts, ...common]) assert.equal(srcShown.replace(/\\'/g, "'").split(s).length, 2, `once: ${s}`);
+  for (const s of [...rest, drive[0], ...parts]) assert.equal(srcShown.replace(/\\'/g, "'").split(s).length, 2, `once: ${s}`);
   const sync = body('syncReadoutHelp');
   assert.match(sync, /const mode = S\.replay \? 'drive' : 'rest';/);
   assert.match(sync, /readoutHelpLines\(mode\)\.map\(helpNode\)/); // fix 1 of round 98: a heading, or a line with its bold parts
@@ -1296,12 +1298,11 @@ test('drive round 33: the table of values has its own help, kept apart from the 
   assert.match(sync, /readoutHelpMode === mode/);
   assert.match(sync, /\$\('#readout-help'\)\.replaceChildren\(/);
   assert.ok(!body('closeBoxHelps').includes('readout-help'), 'a drive loaded or closed leaves it as it is');
-  // css
-  assert.match(css, /#readout-helpbtn\{[^}]*pointer-events:auto/);
-  // centred on the head row (measured: head cell centre 15 px, or 36.8 px under the warning line; the button is 18 px high)
-  assert.match(css, /#readout-helpbtn\{[^}]*top:7px/); // round 60 fix 1: on the head row's text line, 7 px down
-  // round 60 fix 1: under a warning line of 24 px; round 96: under the warning's height however many lines (one: 24 px)
-  assert.match(css, /\.readout\.offsetup ~ #readout-helpbtn\{top:calc\(7px \+ var\(--readwarn-h, 24px\)\)\}/);
+  // css: round 103 (A9) the ? in the box's bottom left corner, with or without the warning, so nothing hands the
+  // warning's height over any more (round 102: --readwarn-h gone with the table)
+  assert.match(css, /#readout-helpbtn\{position:absolute;left:5px;bottom:5px;pointer-events:auto\}/);
+  assert.ok(!css.includes('--readwarn-h') && !src.includes('--readwarn-h'));
+  assert.ok(!/#readout-helpbtn\{[^}]*top:/.test(css) && !css.includes('.readout.offsetup ~ #readout-helpbtn'));
   assert.match(css, /#readout-help\{[^}]*pointer-events:auto/);
   assert.match(css, /#readout-help\{[^}]*width:360px/);
   assert.match(css, /#readout-help\{[^}]*top:100%/);
@@ -1309,15 +1310,14 @@ test('drive round 33: the table of values has its own help, kept apart from the 
   assert.match(css, /\.readout\[hidden\] ~ \.minihelp,\.readout\[hidden\] ~ \.boxhelp\{display:none\}/);
   assert.match(css, /\.readout\{position:static;/, 'the wrapper is the positioned one');
   assert.match(css, /\.readoutwrap\{position:absolute;left:10px;top:10px;pointer-events:none\}/);
-  assert.match(css, /\.readout\.offsetup ~ #readout-helpbtn\{top:/);
   // #simhelp's lines are as they were
   assert.equal(src.split("h('div', { class: 'simhelp', id: 'simhelp', hidden: true })").length, 2);
 });
 
-test('drive round 34: the table of values is right-aligned in its four value columns', () => {
+test('drive round 34: the details\' table is right-aligned in its value columns', () => {
   const rules = [...css.replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{}]+)\{([^}]*)\}/g)].map(m => [m[1].trim(), m[2]]);
   const rule = sel => rules.find(([s]) => s.split(',').map(x => x.trim()).includes(sel));
-  // value cells and heads of columns 2 to 5: right; the first column: left
+  // value cells and heads from column 2: right; the first column: left
   const right = rule('.simtable td:nth-child(n+2)');
   assert.ok(right, 'a rule for the value cells');
   assert.ok(right[0].split(',').map(x => x.trim()).includes('.simtable thead th:nth-child(n+2)'), 'and for the heads, in the same rule');
@@ -1327,40 +1327,17 @@ test('drive round 34: the table of values is right-aligned in its four value col
   assert.ok(left && /text-align:left/.test(left[1]), 'the names column stays left');
   // it wins over `.simtable th,.simtable td{text-align:left}` (0,1,1): `.simtable td:nth-child(n+2)` is (0,2,1), `.simtable thead th:nth-child(n+2)` (0,2,2)
   assert.match(css, /\.simtable th,\.simtable td\{[^}]*text-align:left/);
-  // widths: five columns, each so many ch, and the Suspension column the px of its bar too (round 64); the sums are the
-  // table's width. Round 88: readoutWords gives them (in English these), each column's least; the table has no width of
-  // its own, so in English it is these added up, as wide as it was (66ch + 90px)
-  assert.ok(body('renderReadout').includes("h('colgroup', {}, ...look.widths.map(w => h('col', { style: `width:${w}` }))),"));
-  const cols = readoutLook().widths
-    .map(w => {
-      const m = w.match(/^(?:(\d+)ch|calc\((\d+)ch \+ (\d+)px\))$/);
-      assert.ok(m, w);
-      return { ch: Number(m[1] ?? m[2]), px: Number(m[3] ?? 0) };
-    });
-  assert.equal(cols.length, 5);
-  const table = [null, 66, 90];
+  // round 102: no rule sets the head of column 2 apart any more (the old table's Suspension head, over its bar)
+  assert.ok(!rules.some(([s]) => /thead th:nth-child\(2\)/.test(s)));
+  // the widths: panelWords' (their values: setupsPageText.test.js, round 106), one per column; the table has no width of its own
+  assert.ok(body('detailCells').includes("h('colgroup', {}, ...look.widths.map(w => h('col', { style: `width:${w}` }))),"));
+  const widths = panelLook().widths;
+  assert.equal(widths.length, 1 + panelLook().heads.length, 'the names and the five value columns');
+  for (const w of widths) assert.match(w, /^\d+(\.5)?ch$/);
   assert.doesNotMatch(css, /\.simtable\{[^}]*width:/, 'the table is as wide as its columns');
-  assert.equal(cols.reduce((a, c) => a + c.ch, 0), Number(table[1]), 'the ch add up to the table');
-  assert.equal(cols.reduce((a, c) => a + c.px, 0), Number(table[2]), 'the px add up to the table');
-  const widths = cols.map(c => c.ch);
-  assert.equal(widths[0], 10, 'the names column: "Front right" and room before the numbers (round 64 fix 1; was 12ch)');
-  // each value column holds its longest text (heads included) and 12 px of gap before it (at 6 px per ch at least)
-  const longest = [
-    ['Suspension', '0 mm', '−15 mm', '+100 mm'],
-    ['Spring', '344 kg', '12.00 kN'],
-    ['Tyre: load, squash', '212 kg, 8.6 mm', '12.00 kN, 50.0 mm', 'in the air'],
-    ['Stops', 'bump 950 kg', 'droop 11.66 kN', '—'],
-  ].map(col => Math.max(...col.map(s => s.length)));
-  assert.deepEqual(longest, [10, 8, 18, 14]);
-  longest.forEach((len, k) => assert.ok((widths[k + 1] - len) * 6 + cols[k + 1].px >= 12, `column ${k + 2}: ${widths[k + 1]}ch for ${len} characters`));
-  // round 64: the Suspension column holds the number's field and the bar (the round 64 test); the others keep their widths
-  // round 64: the Spring column as narrow as its contents allow, "12.00 kN" and the 2ch of gap
-  assert.equal(widths[2], longest[1] + 2, 'the Spring column: its longest value and the gap, no more');
-  assert.deepEqual(readoutLook().widths, ['10ch', 'calc(10ch + 90px)', '10ch', '20ch', '16ch']);
-  assert.equal(`calc(${cols.reduce((a, c) => a + c.ch, 0)}ch + ${cols.reduce((a, c) => a + c.px, 0)}px)`, 'calc(66ch + 90px)');
 });
 
-test('drive round 60: the Suspension cell is a signed number of whole millimetres', () => {
+test('drive round 60: a wheel\'s travel is a signed number of whole millimetres', () => {
   const t = body('travelText');
   const travelText = new Function('signed', `${t}\nreturn travelText;`)(
     new Function(`${src.slice(src.indexOf('const signed = '), src.indexOf('\n};\n', src.indexOf('const signed = ')) + 3)}\nreturn signed;`)());
@@ -1378,22 +1355,21 @@ test('drive round 60: the Suspension cell is a signed number of whole millimetre
   assert.equal(travelText(0.5), '+1 mm');
   assert.equal(travelText(-0.5), '−1 mm');
   for (let d = -3; d <= 3; d += 0.01) assert.doesNotMatch(travelText(d), /^[+−±]0 /, `${d}`);
-  // the cell is filled with it, from the travel in metres; the old words are gone
-  const r = body('renderReadout');
-  assert.match(r, /const travel = travelText\(c\.fromRest \* 1000\);/);
-  assert.ok(r.includes("h('th', {}, name), h('td', {}, h('span', { class: 'tnum' }, travel),"), 'in the Suspension cell'); // round 64: in its own field
+  // round 102: the main panel writes it beside each wheel's bar, from the travel in metres (and the suspension chart's
+  // tooltip uses it); the old words are gone
+  assert.ok(body('updatePanel').includes('putText(bar.num, travelText(c.fromRest * 1000));'));
   for (const gone of ["'at rest'", 'mm compressed', "'compressed' : 'extended'"]) assert.ok(!src.includes(gone), gone);
 });
 
-test('drive round 60: the table collapses to a short bar with its button, which the redraw never builds', () => {
+test('drive round 60: the panel collapses to a short bar with its button, which the redraw never builds', () => {
   const lay = shown(body('layout'));
   const wrap = lay.slice(lay.indexOf("class: 'readoutwrap', id: 'readoutwrap'"));
-  // the button is beside the table box, before the ?, like the ? outside the part renderReadout rebuilds
+  // the button is beside the box, before the ?, like the ? outside the part drawReadout rebuilds
   const box = wrap.indexOf("class: 'readout', id: 'readout', hidden: true }),");
   const fold = wrap.indexOf("id: 'readout-fold'");
   assert.ok(box > 0 && fold > box && fold < wrap.indexOf("id: 'readout-helpbtn'"), 'box, then the button, then the ?');
   assert.match(wrap, /h\('button', \{ type: 'button', class: 'readfold', id: 'readout-fold', 'aria-controls': 'readout', onclick: \(\) => setReadoutOpen\(!readoutOpen\) \}\)/);
-  const r = body('renderReadout');
+  const r = body('drawReadout');
   assert.ok(!r.includes('readout-fold') && !r.includes('readfold') && !r.includes('setReadoutOpen'), 'the redraw neither builds nor touches it');
   // the choice: kept under its key, 'closed' or 'open'; anything else is open; read once when the page is laid out
   assert.ok(src.includes("const READOUT_KEY = 'acr-car-lab-readout';"));
@@ -1434,10 +1410,10 @@ test('drive round 60: the table collapses to a short bar with its button, which 
   // collapsed: one line, the button's room, the word, and the warning after it whenever there is one; nothing else
   const bar = r.slice(r.indexOf('if (!readoutOpen)'), r.indexOf('return;', r.indexOf('if (!readoutOpen)')));
   assert.ok(bar.length > 0, 'a branch for the collapsed bar');
-  assert.match(bar, /box\.replaceChildren\(h\('div', \{ class: 'readbar' \}, h\('span', \{\}, look\.heads\[0\]\), \.\.\.\(warn \? \[h\('span', \{ class: 'readwarn bad' \}, warn\)\] : \[\]\)\)\);/);
-  assert.equal(readoutLook().heads[0], 'Suspension', 'the word (round 88: the first head, readoutWords)');
+  assert.match(bar, /box\.replaceChildren\(h\('div', \{ class: 'readbar' \}, h\('span', \{\}, look\.folded\), \.\.\.\(warn \? \[h\('span', \{ class: 'readwarn bad' \}, warn\)\] : \[\]\)\)\);/);
+  assert.equal(panelLook().folded, 'Suspension', 'the word (round 102: panelWords\')');
   assert.ok(r.indexOf('const warn = ') < r.indexOf('if (!readoutOpen)'), 'the warning is worked out first, at every redraw');
-  assert.ok(r.indexOf('if (!readoutOpen)') < r.indexOf("h('table', { class: 'simtable' }"), 'before the table is built');
+  assert.ok(r.indexOf('if (!readoutOpen)') < r.indexOf('drawPanel('), 'before the panel is drawn');
   // css: the button at the box's top left corner, the same place open or collapsed, with or without a warning
   const rules = [...css.replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{}]+)\{([^}]*)\}/g)].map(m => [m[1].trim(), m[2]]);
   const decl = (sel, prop) => {
@@ -1451,11 +1427,11 @@ test('drive round 60: the table collapses to a short bar with its button, which 
   const fw = Number.parseFloat(decl('#readout-fold', 'width'));
   assert.equal(Number.parseFloat(decl('#readout-fold', 'height')), 18);
   // round 103 (A10): only the open graphical panel moves it, into the box's top left corner
-  const PANEL_OPEN = '.readout.panel:has(> .readpanel) ~ #readout-fold';
+  const PANEL_OPEN = '.readout:has(> .readpanel) ~ #readout-fold'; // round 102: every car's
   assert.ok(!rules.some(([s, b]) => s.includes('#readout-fold') && s !== '#readout-fold' && s !== PANEL_OPEN && /(^|;)(top|left|position|margin)/.test(b)), 'no other rule moves it');
   assert.deepEqual([decl(PANEL_OPEN, 'left'), decl(PANEL_OPEN, 'top')], ['1px', '1px']);
-  // the ? moves right by the button's width and a 4 px gap
-  assert.equal(Number.parseFloat(decl('#readout-helpbtn', 'left')), 10 + fw + 4);
+  // round 103 (A9): the ? in the box's bottom left corner, never beside the fold button
+  assert.deepEqual([decl('#readout-helpbtn', 'left'), decl('#readout-helpbtn', 'bottom'), decl('#readout-helpbtn', 'top')], ['5px', '5px', undefined]);
   // the open warning line starts after the button and is as high as the head row; the bar's line too
   assert.equal(Number.parseFloat(decl('.readout > .readwarn', 'padding-left')), fw + 4);
   // fix 1: the bar's line is the button's height, so the box is 1 + 6 + 18 + 6 + 1 = 32 px tall (was 44 measured)
@@ -1472,42 +1448,31 @@ test('drive round 60: the table collapses to a short bar with its button, which 
   assert.match(css, /\.readout\{[^}]*pointer-events:none/);
 });
 
-test('drive round 35: room around the table\'s ?', () => {
+test('drive round 35 (round 102: the details\' head row and the warning line, the ? in its corner)', () => {
   const rules = [...css.replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{}]+)\{([^}]*)\}/g)].map(m => [m[1].trim(), m[2]]);
   const decl = (sel, prop) => {
     const r = rules.filter(([s]) => s.split(',').map(x => x.trim()).includes(sel)).map(([, b]) => b.match(new RegExp(`(?:^|;)${prop}:([^;]+)`))).find(Boolean);
     return r && r[1].trim();
   };
-  // round 60 fix 1: the head row is 24 px (was 30): its text on an 18 px line at the top, the button's height, and 6 px
-  // under it before the first row of values (the room under the text as before); no vertical padding
-  const head = Number.parseFloat(decl('.simtable thead th', 'height'));
-  assert.equal(head, 24);
+  // round 60 fix 1: the head row is 24 px: its text on an 18 px line at the top, and 6 px under it before the first row of
+  // values; no vertical padding
+  assert.equal(Number.parseFloat(decl('.simtable thead th', 'height')), 24);
   assert.equal(decl('.simtable thead th', 'padding-top'), '0');
   assert.equal(decl('.simtable thead th', 'padding-bottom'), '0');
   assert.equal(decl('.simtable thead th', 'vertical-align'), 'top');
-  const line = Number.parseFloat(decl('.simtable thead th', 'line-height'));
+  assert.equal(Number.parseFloat(decl('.simtable thead th', 'line-height')), 18);
+  // the fold button as high as the ?, 18 px; folded, on the bar's first text line, 7..25 px
   const button = Number.parseFloat(decl('.minihelp', 'height'));
   assert.equal(button, 18);
-  assert.equal(line, button, 'the text line is as high as the button, so the button centred on it is level with the text');
   assert.equal(Number.parseFloat(decl('#readout-fold', 'height')), button);
-  // the head row starts at 7 px (box border 1 + padding 6); with a warning, under the warning line (an 18 px line and 6 px
-  // under it, no margin), at 7 + 24 px; the ? and the collapse button sit on the first text line, 7..25 px
-  assert.equal(Number.parseFloat(decl('#readout-helpbtn', 'top')), 7);
   assert.equal(Number.parseFloat(decl('#readout-fold', 'top')), 7);
+  // the warning line: 18 px lines and 6 px under them, no margin
   assert.equal(Number.parseFloat(decl('.readout > .readwarn', 'line-height')), 18);
   assert.equal(decl('.readout .readwarn', 'margin'), '0');
-  const warnLine = 18 + Number.parseFloat(decl('.readout > .readwarn', 'padding-bottom'));
-  assert.equal(warnLine, 24);
-  // round 96: under the warning's height, which page.js hands over (readoutResized); until it has, one line's
-  const top = decl('.readout.offsetup ~ #readout-helpbtn', 'top').match(/^calc\(7px \+ var\(--readwarn-h, (\d+)px\)\)$/);
-  assert.ok(top, 'the ? under the warning\'s height');
-  assert.equal(7 + Number(top[1]), 7 + warnLine);
-  // the heights the controller measured at round 60 (open: 129 px, 159 px with the warning; head row 30, warning line 30),
-  // and what these give: open no taller than 129, with a warning of one line at most 151 (round 96: 18 px more a line)
-  const open = 129 - (30 - head), warned = open + warnLine;
-  assert.ok(open <= 129, `open: ${open} px`);
-  assert.ok(warned <= 151, `with the warning: ${warned} px`);
-  // round 64: the travel bars are in the rows now, so there is no room before them (was 24 px, .readrow)
+  assert.equal(18 + Number.parseFloat(decl('.readout > .readwarn', 'padding-bottom')), 24);
+  // round 103 (A9): the ? stands on the box's bottom edge, so a warning over the panels never moves it onto them
+  assert.equal(decl('#readout-helpbtn', 'bottom'), '5px');
+  assert.equal(decl('#readout-helpbtn', 'top'), undefined);
 });
 
 // Round 96: the warning is always shown whole. The browser lays it out, so these hold the rules that let it wrap and grow,
@@ -1525,66 +1490,65 @@ function warnLines(text, room, unit = 5.75) {
   return lines;
 }
 
-test('drive round 96: the warning never makes the table wider; it wraps, and each line it needs makes the box 18 px taller', () => {
+test('drive round 96: the warning never makes the panel wider; it wraps, and each line it needs makes the box 18 px taller', () => {
   const rules = [...css.replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{}]+)\{([^}]*)\}/g)].map(m => [m[1].trim(), m[2]]);
   const decl = (sel, prop) => {
     const m = rules.filter(([s]) => s.split(',').map(x => x.trim()).includes(sel)).map(([, b]) => b.match(new RegExp(`(?:^|;)${prop}:([^;]+)`))).find(Boolean);
     return m && m[1].trim();
   };
   // open: width 0 and at least the box's whole width, as the anti-roll bars' line: it adds nothing to the box's width, which
-  // the table's columns decide (readoutWords, which knows nothing of the warning), and it wraps inside it; on a view narrower
-  // than the table it is held to what the view shows (the box starts 20 px in, and 20 px are kept at the right)
+  // the panels decide (panelWords knows nothing of the warning), and it wraps inside it; on a view narrower than the
+  // panels it is held to what the view shows (the box starts 20 px in, and 20 px are kept at the right)
   assert.equal(decl('.readout > .readwarn', 'width'), '0');
   assert.equal(decl('.readout > .readwarn', 'min-width'), 'min(100%, calc(100cqw - 40px))');
   assert.equal(decl('.readout > .readwarn', 'box-sizing'), 'border-box', 'the button\'s room inside that width');
   assert.equal(decl('.readout .readwarn', 'white-space'), 'normal');
-  assert.doesNotMatch(body('readoutWords'), /warn|checkText/);
+  assert.doesNotMatch(body('panelWords'), /warn|checkText/);
   // folded: the warning on lines of its own under the word; the bar at most 74ch, and never wider than the view shows
   assert.equal(decl('.readbar', 'max-width'), 'min(74ch, calc(100cqw - 62px))');
   assert.equal(decl('.readbar', 'flex-wrap'), 'wrap');
-  // nothing holds the height or cuts the text, in either state (drive round 98 fix 2: the graphical panel's drawing has
+  // nothing holds the height or cuts the text, in either state (drive round 98 fix 2: the main panel's drawing has
   // its own fixed size, readsvg; the box around it still grows with the warning's lines)
-  assert.ok(!rules.some(([s, b]) => /readout|readwarn|readbar/.test(s) && !/simtable|wbar|tbar|wnum|wtext|wshare|arbline|helpbtn|readout-help|readout-fold|readoutwrap|^\.readout\.panel \.(readsvg|readpedals)$/.test(s)
+  assert.ok(!rules.some(([s, b]) => /readout|readwarn|readbar/.test(s) && !/simtable|arbline|helpbtn|readout-help|readout-fold|readoutwrap|^\.readout \.(readsvg|readpedals)$/.test(s)
     && /(^|;)(height|max-height|overflow|text-overflow|white-space:nowrap)/.test(b)), 'no height and no overflow on the box, the warning or the bar');
-  // the sizes: the table's width in English (66ch of Consolas at 11.5 px, 6.3 px each, and the bar's 90 px), the text after
-  // the button's 22 px; a view 360 px wide (the warning held to 320 px); folded, 74ch of the sans text (about 6.4 px each)
-  const t = readoutLook().widths.join(' ').match(/^(\d+)ch calc\((\d+)ch \+ (\d+)px\) (\d+)ch (\d+)ch (\d+)ch$/);
-  const table = [1, 2, 4, 5, 6].reduce((a, i) => a + Number(t[i]), 0) * 6.3 + Number(t[3]);
+  // the sizes: open, the details closed, the row is the drawing (PANEL.W), 4 px and the details button's 15 px (app.css
+  // .readmore), the same on every car; the text after the button's 22 px and before the 9 px at the right; a view 360 px
+  // wide (the warning held to 320 px); folded, 74ch of the sans text (about 6.4 px each)
+  const W = Number(src.match(/\nconst PANEL = \{ W: (\d+),/)[1]);
+  assert.equal(decl('.readout .readmore', 'width'), '15px');
+  assert.equal(decl('.readout .readmore', 'margin-left'), '4px');
+  const open = W + 4 + 15;
   const line = Number.parseFloat(decl('.readout > .readwarn', 'line-height'));
   const under = Number.parseFloat(decl('.readout > .readwarn', 'padding-bottom'));
   const barLine = Number.parseFloat(decl('.readbar', 'line-height'));
-  for (const [text, open, folded, want] of [[WARN_EN, table, 74 * 6.4, [2, 2]], [WARN_JA, table, 74 * 6.4, [2, 2]],
+  assert.equal(decl('.readout:has(> .readpanel) > .readwarn', 'padding-right'), '9px');
+  for (const [text, room, folded, want] of [[WARN_EN, open - 9, 74 * 6.4, [3, 2]], [WARN_JA, open - 9, 74 * 6.4, [3, 2]],
     [WARN_EN, 320, 360 - 62, [3, 3]], [WARN_JA, 320, 360 - 62, [4, 4]]]) {
-    const n = [warnLines(text, open - 22), warnLines(text, folded)];
-    assert.deepEqual(n, want, `${text.slice(0, 10)}… at ${Math.round(open)} px`);
-    // open: the warning is 18 px a line and 6 under it; the box is that much taller than with no warning, the head row
-    // and everything under it move down by it, and the ? stands at 7 px plus it (readoutResized hands it over)
+    const n = [warnLines(text, room - 22), warnLines(text, folded)];
+    assert.deepEqual(n, want, `${text.slice(0, 10)}… at ${Math.round(room)} px`);
+    // open: the warning is 18 px a line and 6 under it; the box is that much taller than with no warning, and the
+    // panels move down by it (the ? with the box's bottom)
     assert.equal(n[0] * line + under, 18 * n[0] + 6);
     // folded: the word's line, then the warning's lines: 32 px and 18 px a line
     assert.equal(1 + 6 + barLine * (1 + n[1]) + 6 + 1, 32 + 18 * n[1]);
   }
 });
 
-test('drive round 96: the ? stands under the warning however many lines it takes; the replay row sizes the view again', () => {
-  const props = {};
-  const wrap = { style: { setProperty: (k, v) => { props[k] = v; }, removeProperty: k => { delete props[k]; } } };
-  let warnEl = null, sized = 0, fitted = 0;
-  const f = pageFunction('document', 'sizeView', 'fitHelps', 'fitSusp', `${body('readoutResized')}\nreturn readoutResized;`)(
-    { getElementById: id => (id === 'readoutwrap' ? wrap : null), querySelector: sel => (sel === '#readout > .readwarn' ? warnEl : null) },
-    () => { sized++; }, () => { fitted++; }, () => {});
-  for (const n of [1, 2, 3, 4]) {
-    warnEl = { getBoundingClientRect: () => ({ height: 18 * n + 6 }) };
-    f([{ target: { id: 'readout' } }]);
-    assert.equal(props['--readwarn-h'], `${18 * n + 6}px`, `${n} lines: the ? at ${7 + 18 * n + 6} px, on the head row`);
-  }
-  warnEl = null;
-  f([{ target: { id: 'readout' } }]);
-  assert.ok(!('--readwarn-h' in props), 'no warning: nothing handed over');
-  assert.equal(sized, 0, 'the table alone does not size the view');
+test('drive round 96: the ? stands under the warning however many lines it takes (round 102: in the box\'s bottom left corner); the replay row sizes the view again', () => {
+  let sized = 0, fitted = 0, susp = 0;
+  const f = pageFunction('sizeView', 'fitHelps', 'fitSusp', `${body('readoutResized')}\nreturn readoutResized;`)(
+    () => { sized++; }, () => { fitted++; }, () => { susp++; });
+  for (const n of [1, 2, 3, 4]) f([{ target: { id: 'readout' } }]);
+  assert.equal(sized, 0, 'the panel alone does not size the view');
   f([{ target: { id: 'replaybar' } }]);
   assert.equal(sized, 1, 'the replay row does');
-  // round 96 fix 1: whatever changed size, the open help panels are fitted again
-  assert.equal(fitted, 6, 'at every call');
+  // round 96 fix 1: whatever changed size, the open help panels are fitted again, and the big suspension chart
+  assert.equal(fitted, 5, 'at every call');
+  assert.equal(susp, 5);
+  // the ? is placed from the box's bottom (round 103, A9), so it stands under the warning whatever its height; nothing is
+  // handed over for it
+  assert.match(css, /#readout-helpbtn\{position:absolute;left:5px;bottom:5px;pointer-events:auto\}/);
+  assert.ok(!body('readoutResized').includes('setProperty') && !src.includes('--readwarn-h'));
   // the one observer, made when the page is laid out, watches both, and (fix 1) the stage and the chart boxes (round 99: three)
   assert.match(body('layout'), /const resized = new ResizeObserver\(readoutResized\);\s*resized\.observe\(\$\('#readout'\)\);\s*resized\.observe\(\$\('#replaybar'\)\);\s*(?:\/\/[^\n]*\n\s*)?for \(const box of \['\.viewstage', '#replayggbox', '#replayslidebox', '#replaysuspbox', '#replaymapbox'\]\) resized\.observe\(\$\(box\)\);/);
 });
@@ -1597,16 +1561,16 @@ const cssDecl = (sel, prop) => {
   return m && m[1].trim();
 };
 
-test('drive round 96 fix 1: while the warning shows, and only then, the table of values lies over the chart column', () => {
-  // the chart column over the view at z-index 1 (round 60); the table's wrapper over it only with the box marked offsetup,
-  // which renderReadout sets exactly when there is a warning (round 32), open or folded (before the folded branch)
+test('drive round 96 fix 1: while the warning shows, and only then, the panel of values lies over the chart column', () => {
+  // the chart column over the view at z-index 1 (round 60); the panel's wrapper over it only with the box marked offsetup,
+  // which drawReadout sets exactly when there is a warning (round 32), open or folded (before the folded branch)
   const charts = Number(cssDecl('.replayboxes', 'z-index'));
   assert.equal(charts, 1);
   const over = cssRules().filter(([s, b]) => /\.readoutwrap/.test(s) && /(^|;)z-index:/.test(b));
   assert.deepEqual(over.map(([s]) => s), ['.readoutwrap:has(> .readout.offsetup)'], 'one rule, and it needs the warning');
   assert.ok(Number(cssDecl('.readoutwrap:has(> .readout.offsetup)', 'z-index')) > charts);
   assert.equal(cssDecl('.readoutwrap', 'z-index'), undefined, 'no z-index without the warning');
-  const r = body('renderReadout');
+  const r = body('drawReadout');
   assert.ok(r.indexOf("box.classList.toggle('offsetup', Boolean(warn));") < r.indexOf('if (!readoutOpen)'), 'folded too');
   // the wrapper and the box still let the pointer through to the charts under them; the buttons and the panel take it
   assert.equal(cssDecl('.readoutwrap', 'pointer-events'), 'none');
@@ -1852,13 +1816,12 @@ test('drive round 96 fix 1: the wheel over a help panel scrolls the panel, never
 });
 
 test('drive round 36: the tyre\'s load and squash each line up, inside the one cell', () => {
-  const b = body('renderReadout');
-  // the cell: in the air as before; otherwise the load and ", " as text, then the squash in its own element
-  assert.match(b, /const tyre = c\.airborne \? \[h\('span', \{ class: 'air' \}, look\.air\)\]\s*: \[`\$\{force\(c\.tyre\)\}, `, h\('span', \{ class: 'sq' \}, `\$\{\(c\.squash \* 1000\)\.toFixed\(1\)\} mm`\)\];/);
-  assert.equal(readoutLook().air, 'in the air', 'round 88: the words from readoutWords');
-  assert.match(b, /h\('td', \{\}, \.\.\.tyre\)/, 'one cell, the fourth');
-  assert.ok(b.indexOf("h('th', {}, name), h('td', {}, h('span', { class: 'tnum' }, travel), bar(c)), h('td', {}, force(springShown(snap, c))),") > 0, 'the cells before it (round 64: the bar in the Suspension cell)');
-  assert.ok(b.indexOf('h(\'td\', {}, ...tyre)') < b.indexOf("class: stop ? 'onstop' : 'dim'"), 'Stops stays the fifth');
+  const b = body('drawReadout');
+  // round 102: the details' Tyre cell: in the air as before; otherwise the load and ", " as text, then the squash in its own element
+  assert.ok(b.includes("const load = force(c.tyre), squash = `${(c.squash * 1000).toFixed(1)} mm`;"));
+  assert.ok(b.includes("() => (c.airborne ? [h('span', { class: 'air' }, look.air)] : [`${load}, `, h('span', { class: 'sq' }, squash)]));"));
+  assert.equal(panelLook().air, 'in the air', 'the words from panelWords');
+  assert.match(body('detailCells'), /r\.spring, r\.stiff, r\.tyre, r\.stop, r\.slip\)/, 'the Tyre cell after Spring and Stiffness, before Stops');
   // css: the squash's place is fixed, right-aligned, and holds "50.0 mm" (7 characters)
   const rules = [...css.replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{}]+)\{([^}]*)\}/g)].map(m => [m[1].trim(), m[2]]);
   const sq = rules.find(([s]) => s === '.simtable .sq');
@@ -1867,13 +1830,11 @@ test('drive round 36: the tyre\'s load and squash each line up, inside the one c
   assert.match(sq[1], /text-align:right/);
   const w = Number(sq[1].match(/width:(\d+)ch/)[1]);
   assert.ok(w >= '50.0 mm'.length, `${w}ch holds 50.0 mm`);
-  // the longest tyre text, "12.00 kN, " plus the squash's place, fits the column (20ch); round 88: readoutWords holds the
-  // same width for the squash's place
-  const col = Number(readoutLook().widths[3].match(/^(\d+)ch$/)[1]);
-  assert.equal(col, 20);
+  // panelWords holds the same width for the squash's place in the Tyre column's least width
   assert.match(src, new RegExp(`\\nconst SQUASH_CH = ${w};`));
-  assert.ok('12.00 kN, '.length + w <= col, 'the longest tyre text fits its column');
-  assert.ok(col - ('12.00 kN, '.length + w) >= 0);
+  assert.ok(body('panelWords').includes('charUnits(`${f}, `) + SQUASH_CH'));
+  const col = Number.parseFloat(panelLook().widths[3]);
+  assert.ok(col >= '12.00 kN, '.length + w, 'the longest tyre text fits its column');
   assert.match(css, /\.simtable \.air\{/, 'in the air keeps its colour rule');
 });
 
@@ -2271,20 +2232,19 @@ test('drive round 48: the map zooms out to the drive\'s own size: the wheel and 
   assert.equal([...src.matchAll(/mapZoom\(/g)].length, 3, 'storedMapRadius, mapWheel, useReplay');
 });
 
-test('drive round 48, round 52, round 60, round 84b, round 94: the options row, from the left: Pedals, Road, Wheels welded, Collision boxes, Tyres, Heavy parts, then the view\'s ?', () => {
+test('drive round 48, round 52, round 60, round 84b, round 94, round 102: the options row, from the left: Road, Wheels welded, Collision boxes, Tyres, Heavy parts, then the view\'s ?', () => {
   const l = shown(body('layout'));
   const opts = l.slice(l.indexOf("class: 'viewctl viewopts'"), l.indexOf("id: 'viewempty'"));
   const row = opts.slice(opts.indexOf("h('div', { class: 'viewrow' }"));
   // round 84b: Float moved to the top row, Heavy parts added after Tyres;
-  // its follow-up 1: kN and Dampers off moved to the top row too; round 94: Road right after Pedals
-  const names = ['Pedals', 'Road', 'Wheels welded', 'Collision boxes', 'Tyres', 'Heavy parts'];
+  // its follow-up 1: kN and Dampers off moved to the top row too; round 94: Road right after Pedals; round 102: Pedals gone
+  const names = ['Road', 'Wheels welded', 'Collision boxes', 'Tyres', 'Heavy parts'];
   const seen = [...row.matchAll(/\}\), '([^']+)'\)/g)].map(m => m[1]);
   assert.deepEqual(seen, names, 'round 60: the two chart checkboxes are gone, nothing else in between');
   const labels = [...row.matchAll(/h\('label', \{ class: 'exag[^']*'[^}]*\}/g)].map(m => m[0]);
-  assert.equal(labels.length, 6);
-  assert.match(labels[0], /id: 'pedalwrap'/, 'round 60: the first label of the row');
-  assert.match(labels[1], /id: 'roadwrap'/);
-  assert.match(labels[2], /id: 'weldbox'/);
+  assert.equal(labels.length, 5);
+  assert.match(labels[0], /id: 'roadwrap'/, 'round 102: the first label of the row');
+  assert.match(labels[1], /id: 'weldbox'/);
   // round 88 fix 1: read as it shows in English, so a label wrapped in tr is seen too
   assert.ok(!srcShown.includes("'Sideways chart'),") && !srcShown.includes("'G chart'),"), 'no label G chart or Sideways chart anywhere');
   for (const id of ['slidewrap', 'ggwrap', 'slidebox', 'ggbox']) assert.ok(!src.includes(`'${id}'`) && !src.includes(`#${id}`) && !css.includes(`#${id}`), id);
@@ -2517,7 +2477,7 @@ test('drive round 84b follow-up 2: every label of the 3D view\'s rows hidden thr
   const ctl = l.slice(l.indexOf("h('div', { class: 'viewctl' }"), l.indexOf("id: 'viewempty'"));
   // the labels of both rows that start hidden, with their classes (taken from the page, not listed by hand)
   const hidden = [...ctl.matchAll(/h\('label', \{ class: '([^']*)', id: '([^']+)', hidden: true/g)].map(m => ({ id: m[2], classes: m[1].split(' ') }));
-  assert.deepEqual(hidden.map(h => h.id).sort(), ['dampbox', 'pedalwrap', 'roadwrap', 'weldbox']);
+  assert.deepEqual(hidden.map(h => h.id).sort(), ['dampbox', 'roadwrap', 'weldbox']); // round 102: no pedalwrap
   const rules = [...css.replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{}]+)\{([^}]*)\}/g)].map((m, at) => ({ sels: m[1].split(',').map(s => s.trim()), decl: m[2], at }));
   // specificity [ids, classes + attributes]; no element selectors in these rules
   const spec = sel => [(sel.match(/#[\w-]+/g) || []).length, (sel.match(/\.[\w-]+/g) || []).length + (sel.match(/\[[^\]]*\]/g) || []).length];
@@ -2534,47 +2494,37 @@ test('drive round 84b follow-up 2: every label of the 3D view\'s rows hidden thr
   assert.match(css, /\.viewctl #dampbox\[hidden\]\{display:none\}/);
 });
 
-// ------------------------------------------------------------------ round 52: the pedals next to the car
+// ------------------------------------------------------------------ round 52: the pedals (round 102: the panel's, on every car)
 
-test('drive round 52: a Pedals checkbox right after G chart (round 60: first in the row), ticked at first, kept, shown with a drive', () => {
+test('drive round 52 (round 102): no Pedals checkbox: the pedals are the panel\'s on every car, shown while a drive is loaded', () => {
   const l = shown(body('layout'));
-  const opts = l.slice(l.indexOf("class: 'viewctl viewopts'"), l.indexOf("id: 'viewempty'"));
-  assert.match(opts, /h\('div', \{ class: 'viewrow' \},\s*h\('label', \{ class: 'exag', id: 'pedalwrap', hidden: true,\s*title: 'The brake and throttle pedals as two bars next to the car, while a drive is played' \},\s*h\('input', \{ type: 'checkbox', id: 'pedalbox', checked: localStorage\.getItem\(PEDAL_KEY\) !== 'hidden',/);
-  assert.ok(src.includes("const PEDAL_KEY = 'acr-car-lab-pedals';"));
-  const label = opts.slice(opts.indexOf("id: 'pedalwrap'"), opts.indexOf("id: 'weldbox'"));
-  // (round 94: the next label is Road's)
-  assert.match(label, /\}\), 'Pedals'\),\s*(?:\/\/[^\n]*\s*)?h\('label', \{ class: 'exag', id: 'roadwrap', /, 'the text Pedals, then the next label');
-  // ticking or unticking: kept, and the moment drawn again at the next frame, also while paused
-  assert.match(label, /onchange: e => \{\s*localStorage\.setItem\(PEDAL_KEY, e\.target\.checked \? 'shown' : 'hidden'\);\s*RP\.dirty = true;[^\n]*\s*\}/);
-  assert.equal([...src.matchAll(/localStorage\.setItem\(PEDAL_KEY/g)].length, 1);
-  // shown with a drive only, as the map
-  assert.match(body('renderAll'), /\$\('#replaymapbox'\)\.hidden = !S\.replay;\s*\$\('#pedalwrap'\)\.hidden = !S\.replay;/);
-  assert.match(css, /\.viewctl #pedalwrap\[hidden\]\{display:none\}/);
+  assert.ok(!/pedalwrap|pedalbox/.test(l), 'no label and no checkbox');
+  assert.ok(!src.includes('PEDAL_KEY') && !src.includes('acr-car-lab-pedals'), 'its key neither read nor written');
+  assert.ok(!body('renderAll').includes('pedalwrap'));
+  assert.ok(!css.includes('pedalwrap'));
+  assert.ok(!src.includes("'The brake and throttle pedals as two bars next to the car, while a drive is played'"), 'nor its title');
 });
 
-test('drive round 52: the scene of the moment drawn gets the pedals of the record shown while Pedals is ticked, else null', () => {
+test('drive round 52 (round 102): the moment drawn gives the panel the pedals of the record shown, and the 3D view none', () => {
   const d = body('drawMoment');
-  // other cars: the view's bars while Pedals is ticked, else none; round 107: the panel's car gives the view none, and the panel the values
-  assert.match(d, /const values = \{ gas: R\.cols\.gas\[mo\.index\], brake: R\.cols\.brake\[mo\.index\] \};/);
-  assert.match(d, /const pedals = newPanel\(\) \? null : document\.getElementById\('pedalbox'\)\?\.checked \? values : null;/);
-  assert.match(d, /snap\.pedals = newPanel\(\) \? values : null;/);
-  assert.match(d, /view\.set\(\{[^;]*brake: R\.cols\.brake\[mo\.index\], pedals[ ,}]/);
+  assert.match(d, /snap\.pedals = \{ gas: R\.cols\.gas\[mo\.index\], brake: R\.cols\.brake\[mo\.index\] \};/);
+  const set = d.slice(d.indexOf('view.set('), d.indexOf(');', d.indexOf('view.set(')));
+  assert.ok(set.length > 0 && !set.includes('pedals'), 'the view is given no pedals');
   // the same record as the readout's gear, speed and revs
   assert.match(d, /gearText\(R\.cols\.gear\[mo\.index\]\)/);
   assert.match(d, /R\.cols\.speedKmh\[mo\.index\]/);
-  assert.ok(d.indexOf('const pedals') < d.indexOf('view.set('));
   assert.ok(d.indexOf('snap.pedals') < d.indexOf('drawReadout('));
+  // drawReadout hands them on (updatePedals shows them only with a drive: setupsPageText.test.js, round 107 fix 1)
+  assert.match(body('drawReadout'), /const pedals = snap\?\.pedals \?\? null;/);
+  assert.match(body('drawReadout'), /updatePedals\(parts, pedals\);/);
 });
 
-test('drive round 52: the help says what the two bars are, right after the ground lines paragraph (the 3D view\'s since round 84c); --throttle beside every --brake', () => {
-  const b = shown(body('renderReplayBar'));
-  const help = b.slice(b.indexOf("id: 'replay-help'"));
+test('drive round 52 (round 102): the 3D view\'s help has no pedals paragraph (the panel\'s help has their line); --throttle beside every --brake', () => {
   const sh = shown(body('showHelp'));
   const ground = "h('p', {}, 'A track is blue where its wheel is in the air, and red where the wheel is on its bump stop. The timeline marks the same places.'),";
-  const pedals = "...(newPanel() ? [] : [h('p', {}, 'The two bars next to the car are the pedals: red is the brake, green is the throttle. A full bar is a pedal pressed all the way.')]),";
-  assert.ok(sh.includes(ground + '\n      ' + pedals), 'directly after the ground lines paragraph');
-  assert.equal(srcShown.split(pedals).length, 2, 'once');
-  assert.ok(!help.includes(pedals), 'not in the timeline\'s help');
+  assert.ok(sh.includes(ground + "\n      h('p', {}, 'Yellow arrow:"), 'the ground lines paragraph, then the yellow arrow\'s');
+  assert.ok(!srcShown.includes('The two bars next to the car are the pedals'));
+  assert.ok(srcShown.includes("'A full bar is a pedal pressed all the way.'") || src.includes("tr('A full bar is a pedal pressed all the way.')"), 'the panel\'s sentence stays');
   // the colour: in every block that sets --brake, green, light and dark
   const brake = [...css.matchAll(/--brake:#[0-9A-Fa-f]{6};/g)].length;
   assert.ok(brake >= 3);
@@ -2585,11 +2535,10 @@ test('drive round 52: the help says what the two bars are, right after the groun
   assert.match(css.slice(0, css.indexOf('@media')), /--throttle:#2E9E55;/);
 });
 
-test('drive round 52: the README names the two pedal bars', () => {
+test('drive round 52: the README names the two pedal bars (round 102: in the panel, no checkbox)', () => {
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
-  // fix 1: where they stand
-  assert.ok(readme.includes('Two bars to the right of the car as drawn show the pedals: red the brake, green the throttle'));
-  assert.ok(readme.includes('**Pedals**'));
+  assert.ok(readme.includes('In the panel of values, two bars in the bottom right corner of the main panel show the pedals: red the brake, green the throttle, and a full bar is a pedal pressed all the way.'));
+  assert.ok(!readme.includes('**Pedals**') && !readme.includes('Two bars to the right of the car'));
 });
 
 // ------------------------------------------------------------------ round 52: the sideways chart's edge
@@ -3108,136 +3057,26 @@ test('drive round 62: the view\'s help and the README name the keys', () => {
   assert.ok(readme.includes('The keys W, A, S and D turn the view, Q zooms out and E zooms in (not while typing in a field).'));
 });
 
-test('drive round 64: each wheel\'s travel bar lies in its row, in the Suspension cell after the signed number', () => {
-  const r = body('renderReadout');
-  // the Suspension cell: the number in its own field, then the bar of the same wheel
-  assert.ok(r.includes("h('th', {}, name), h('td', {}, h('span', { class: 'tnum' }, travel), bar(c)), h('td', {}, force(springShown(snap, c))),"),
-    'the bar is in the Suspension cell, after the number');
-  // the bar's places come from the pure travelBar (derived.js), with the stops of the axle, the travel at rest and now
-  assert.match(src, /^import \{ Axle, WEIGHT_WINDOW_S, frontShare, frontShareAround, [^}]*\btravelBar\b[^}]*\} from '\.\/derived\.js';$/m); // round 84 and its follow-up 1: and the weight bar's share; round 98: and the panel's
-  const bar = r.slice(r.indexOf('const bar = c => {'), r.indexOf('\n  };', r.indexOf('const bar = c => {')));
-  assert.ok(bar.length > 0, 'a bar for each row');
-  assert.match(bar, /const rest = S\.measures\[c\.w\]\.m\.travel;/);
-  assert.match(bar, /const p = travelBar\(S\.axles\[c\.w\]\.stopTravels\(\), rest, rest \+ c\.fromRest\);/);
-  // it only places elements from what travelBar returns, along the bar (left and width), never up and down
-  assert.match(bar, /h\('span', \{ class: 'tzone droopzone', style: `left:\$\{at\(p\.droopZone\[0\]\)\};width:\$\{at\(p\.droopZone\[1\] - p\.droopZone\[0\]\)\}` \}\)/);
-  assert.match(bar, /h\('span', \{ class: 'tzone bumpzone', style: `left:\$\{at\(p\.bumpZone\[0\]\)\};width:\$\{at\(p\.bumpZone\[1\] - p\.bumpZone\[0\]\)\}` \}\)/);
-  assert.match(bar, /h\('span', \{ class: 'trest', style: `left:\$\{at\(p\.rest\)\}` \}\)/);
-  assert.match(bar, /h\('span', \{ class: 'tnow', style: `left:clamp\(1px, \$\{at\(p\.now\)\}, calc\(100% - 1px\)\)` \}\)/); // fix 1
-  assert.ok(bar.indexOf("class: 'trest'") < bar.indexOf("class: 'tnow'"), 'the line now is drawn over the rest mark');
-  assert.doesNotMatch(bar, /bottom:|top:|stopTravels\(\)\.|Math\.(min|max)/, 'no places worked out here');
-  // per frame: no layout reads, no listeners
-  assert.doesNotMatch(r, /getBoundingClientRect|offsetWidth|clientWidth|addEventListener|onclick/);
-  // the block of upright bars and its row wrapper are gone, from the page and the styles
-  for (const gone of ['tbars', 'readrow']) {
-    assert.ok(!src.includes(gone), `page: ${gone}`);
-    assert.ok(!css.includes(gone), `css: ${gone}`);
-  }
-  // the table and the anti-roll bars' line are the box's own children, after the warning line
-  assert.match(r, /box\.replaceChildren\(\.\.\.\(warn \? \[h\('p', \{ class: 'readwarn bad' \}, warn\)\] : \[\]\),\s*h\('table', \{ class: 'simtable' \},/);
-  // collapsed: no bars
-  const folded = r.slice(r.indexOf('if (!readoutOpen)'), r.indexOf('return;', r.indexOf('if (!readoutOpen)')));
-  assert.ok(!folded.includes('bar(') && !folded.includes('tbar'), 'the collapsed bar has no travel bars');
-  // css
-  const rules = [...css.replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{}]+)\{([^}]*)\}/g)].map(m => [m[1].trim(), m[2]]);
-  const decl = (sel, prop) => {
-    const m = rules.filter(([s]) => s.split(',').map(x => x.trim()).includes(sel)).map(([, b]) => b.match(new RegExp(`(?:^|;)${prop}:([^;]+)`))).find(Boolean);
-    return m && m[1].trim();
-  };
-  // the number: right-aligned in a fixed field that holds "+100 mm" and "−100 mm"
-  assert.equal(decl('.simtable .tnum', 'display'), 'inline-block');
-  assert.equal(decl('.simtable .tnum', 'text-align'), 'right');
-  const num = Number.parseFloat(decl('.simtable .tnum', 'width'));
-  assert.ok(decl('.simtable .tnum', 'width').endsWith('ch') && num >= '+100 mm'.length && num >= '−100 mm'.length);
-  // the bar: lying on its side, 8 px tall, centred on the row's text, between 80 and 100 px long
-  const tbar = '.simtable .tbar';
-  assert.equal(decl(tbar, 'display'), 'inline-block');
-  assert.equal(decl(tbar, 'position'), 'relative');
-  assert.equal(decl(tbar, 'height'), '8px');
-  assert.equal(decl(tbar, 'vertical-align'), 'middle');
-  assert.equal(decl(tbar, 'overflow'), 'hidden');
-  const barPx = Number.parseFloat(decl(tbar, 'width'));
-  assert.ok(decl(tbar, 'width').endsWith('px') && barPx >= 80 && barPx <= 100, `${barPx} px`);
-  // zones, mark and line span the bar's height; the mark is 1 px and quieter, the line 2 px and bright, centred
-  for (const s of ['.simtable .tzone', '.simtable .trest', '.simtable .tnow']) {
-    assert.equal(decl(s, 'position'), 'absolute', s);
-    assert.equal(decl(s, 'top'), '0', s);
-    assert.equal(decl(s, 'bottom'), '0', s);
-  }
-  assert.equal(decl('.simtable .trest', 'width'), '1px');
-  assert.equal(decl('.simtable .tnow', 'width'), '2px');
-  assert.equal(decl('.simtable .tnow', 'margin-left'), '-1px');
-  assert.equal(decl('.simtable .tnow', 'background'), 'var(--fg-strong)');
-  assert.ok(!['var(--fg-strong)', 'var(--fg)'].includes(decl('.simtable .trest', 'background')), 'the mark is quieter than the line');
-  assert.ok(decl('.bumpzone', 'background') && decl('.droopzone', 'background'), 'the zones keep their colours');
-  // the Suspension column holds the number's field and the bar: 2ch of gap, the field, the room before the bar, the bar
-  const cols = readoutLook().widths; // round 88: from readoutWords
-  const room = Number.parseFloat(decl(tbar, 'margin-left'));
-  assert.ok(decl(tbar, 'margin-left').endsWith('ch'));
-  assert.equal(cols[1], `calc(${2 + num + room}ch + ${barPx}px)`);
-  // the head Suspension starts where the number's field starts, so it stands over the number and the bar
-  assert.equal(decl('.simtable thead th:nth-child(2)', 'text-align'), 'left');
-  assert.equal(decl('.simtable thead th:nth-child(2)', 'padding-left'), '2ch');
-  assert.ok(css.indexOf('.simtable thead th:nth-child(2){') > css.indexOf('.simtable td:nth-child(n+2),.simtable thead th:nth-child(n+2){'),
-    'after the right-aligned heads, which have the same specificity');
-  // greyed with a drive that does not fit: the bar is in the Suspension cell, which is greyed; no rule greys it twice
-  const grey = rules.filter(([s, b]) => s.includes('.offsetup') && b.includes('opacity:.55')).flatMap(([s]) => s.split(',').map(x => x.trim()));
-  assert.ok(grey.includes('.readout.offsetup .simtable td:nth-child(2)'));
-  assert.ok(!rules.some(([s]) => s.includes('.offsetup') && /\.t(bar|zone|rest|now)|zone\b/.test(s)), 'not greyed a second time');
-  // the README follows the page
+test('drive round 102: the README describes the panel of values on every car: the main panel, the details, the wheels, the weight trail, the suspension chart, the tooltips', () => {
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
-  assert.ok(readme.includes('(each corner\'s travel from rest with a bar beside it showing where the wheel is in its whole travel, droop stop on the left and bump stop on the right, the rubber zones shaded and a thin mark where it rests; the force through spring and stops, the tyre\'s load and squash, what a bump or droop stop carries at the wheel, the anti-roll bars;'));
-  assert.ok(!readme.includes('a bar per wheel showing where it is between its droop and bump stops'));
-});
-
-test('drive round 64: the table\'s spring column is headed Spring, and the box is no wider than with the upright bars', () => {
-  const r = body('renderReadout');
-  // round 88: the heads from readoutWords, built in their order
-  assert.ok(r.includes("...look.heads.map(t => h('th', {}, t))"));
-  assert.deepEqual(readoutLook().heads.slice(0, 3), ['Suspension', 'Spring', 'Tyre: load, squash'], 'the head is exactly Spring');
-  assert.ok(!src.includes("'Spring force'"), 'the old head is gone');
-  // the help line begins "Spring:" and is otherwise as it was; Stops still says "as for the spring force"
-  const { common } = READOUT_HELP(); // round 88: as readoutHelpLines makes them
-  assert.ok(common.includes("Spring: the force of the spring at the wheel. The suspension's levers are taken into account: it is the force in the spring itself × the motion ratio."));
-  assert.ok(!common.some(s => s.startsWith('Spring force:')));
-  assert.ok(common.includes('Stops: the force of a rubber bump stop or droop stop at the wheel. The levers are taken into account as for the spring force.'));
-  // the box's width: today's table (74ch) and the upright bars beside it (24 px of gap, 2 x 14 px and 4 px between) against
-  // the table now, for any monospace font from 6 to 7.5 px per ch (Consolas at 11.5 px: 6.3 px)
-  // round 88: the table is as wide as its columns (readoutWords), in English
-  const t = readoutLook().widths.join(' ').match(/^(\d+)ch calc\((\d+)ch \+ (\d+)px\) (\d+)ch (\d+)ch (\d+)ch$/);
-  const [ch, px] = [[1, 2, 4, 5, 6].reduce((a, i) => a + Number(t[i]), 0), Number(t[3])];
-  assert.deepEqual([ch, px], [66, 90]);
-  for (let w = 6; w <= 7.5; w += 0.1) assert.ok(ch * w + px < 74 * w + 24 + 2 * 14 + 4, `${w.toFixed(1)} px per ch: ${ch * w + px} px`);
-});
-
-test('drive round 64 fix 1: the names column is 10ch, the buttons over it still fit, and the line of the wheel now stays whole', () => {
-  const rules = [...css.replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{}]+)\{([^}]*)\}/g)].map(m => [m[1].trim(), m[2]]);
-  const decl = (sel, prop) => {
-    const m = rules.filter(([s]) => s.split(',').map(x => x.trim()).includes(sel)).map(([, b]) => b.match(new RegExp(`(?:^|;)${prop}:([^;]+)`))).find(Boolean);
-    return m && m[1].trim();
-  };
-  const names = Number(readoutLook().widths[0].match(/^(\d+)ch$/)[1]); // round 88: from readoutWords, the column's least
-  assert.equal(names, 10);
-  // the names have the whole column: no padding after them (the Suspension column holds its own 2ch of gap), so
-  // "Front right" (53.9 px measured) has 63 px and is not cut off
-  assert.equal(decl('.simtable th:first-child', 'padding-right'), '0');
-  assert.ok(names * 6.32 - Number.parseFloat(decl('.simtable th:first-child', 'padding-right')) >= 53.9 + 8, 'Front right and 8 px or more');
-  // the fold button and the ? stand over the names column: the box's border (1 px) and padding (9 px), then the column;
-  // both end inside it for any monospace font of 6 px per ch or more
-  const pad = Number.parseFloat(css.match(/\.readout\{[^}]*padding:6px (\d+)px/)[1]);
-  assert.equal(pad, 9);
-  const colEnd = 1 + pad + names * 6;
-  const fold = Number.parseFloat(decl('#readout-fold', 'left')) + Number.parseFloat(decl('#readout-fold', 'width'));
-  const help = Number.parseFloat(decl('#readout-helpbtn', 'left')) + Number.parseFloat(decl('.minihelp', 'width'));
-  assert.ok(fold <= help && help <= colEnd, `fold ${fold} px, ? ${help} px, the names column ends at ${colEnd} px`);
-  assert.ok(56 <= colEnd, 'the ? as measured (56 px) too');
-  // the line of the wheel now: its place held 1 px inside each end, so with its 2 px centred (margin-left -1px) it is
-  // whole at both ends of the bar, which clips (overflow hidden); between those it is where it was
-  const r = body('renderReadout');
-  assert.ok(r.includes("h('span', { class: 'tnow', style: `left:clamp(1px, ${at(p.now)}, calc(100% - 1px))` })"));
-  assert.equal(decl('.simtable .tnow', 'width'), '2px');
-  assert.equal(decl('.simtable .tnow', 'margin-left'), '-1px');
-  assert.equal(decl('.simtable .tbar', 'overflow'), 'hidden');
+  for (const phrase of [
+    'The panel of values in the top left is always there, on every car.',
+    'The main panel has a standing bar for each wheel, the rear wheels on the left and the front wheels on the right, with the wheel\'s travel from rest in mm beside it.',
+    'A bar is the wheel\'s whole travel, droop stop at the bottom and bump stop at the top,',
+    'The arrow at the right edge of the main panel opens the details beside it (the choice kept): for each wheel the Spring value, which is the force of the spring alone at the wheel (a stop\'s force is not in it),',
+    'The mouse over the car shows the two shares at that place.',
+    'The four wheels of the car in the panel are spin and lock meters: a wheel fills toward the front of the car in green when it spins, and toward the rear in red when it locks.',
+    'A wheel filled to its end is 100%: a locked wheel stands still, and a spinning wheel turns twice as fast as the ground under it moves.',
+    '**Trail**, over the car, makes the weight\'s dot leave a dot at each place it has been while the drive plays,',
+    'The **Suspension chart**, opened from its tab under the map, shows how much of its travel each wheel uses',
+    'Over the G chart, the sideways chart and the suspension chart the mouse shows the value under it:',
+    '**Road**, first in the row of options in the bottom right (on at first, the choice kept),',
+  ]) assert.ok(readme.includes(phrase), phrase);
+  for (const gone of ['table of values', 'droop stop on the left', 'untick **Pedals**', '**Road**, next to', 'Lancia Stratos only', 'The numbers in the top left']) {
+    assert.ok(!readme.includes(gone), gone);
+  }
+  // the Spin / lock percent as the panel's help says it
+  assert.ok(readme.includes('how much faster (spin) or slower (lock) the wheel turns than the ground under it moves, in percent of the ground\'s speed (below 20 km/h, in percent of 20 km/h)'));
 });
 
 // ------------------------------------------------------------------ round 65: the setup's values are locked while a drive is loaded
@@ -3432,182 +3271,47 @@ test('round 81: the player shows the length of the drive after the stage name, w
   assert.ok(readme.includes("Next to the stage's name the row shows how long the drive is, in km."));
 });
 
-// ------------------------------------------------------------------ round 84: the weight bar on the anti-roll bars' line
+// ------------------------------------------------------------------ round 84: the weight bar (round 102: the panel's two)
 
-test('drive round 84: the texts beside the weight bar, whole percents in fields of three characters that add up to 100', () => {
-  // round 88: shareTexts gives the two numbers, each for a field of its own; the words are readoutWords', outside the
-  // fields (null marks the field's place). The line reads as before
+test('drive round 84: the numbers of a weight bar, whole percents in fields of three characters that add up to 100', () => {
+  // round 88: shareTexts gives the two numbers, each for a field of its own; round 102: the panel writes them at the ends
+  // of its two weight bars without the field's spaces (updatePanel)
   const numbers = new Function(`${body('shareTexts')}\nreturn shareTexts;`)();
+  assert.deepEqual(numbers(0), ['100%', '  0%']);
   assert.deepEqual(numbers(0.584), [' 42%', ' 58%']);
+  assert.deepEqual(numbers(1), ['  0%', '100%']);
   assert.deepEqual(numbers(null), ['  —', '  —']);
-  const look = readoutLook();
-  const shareTexts = share => numbers(share).map((num, i) => [look.rear, look.front][i].map(p => p ?? num).join(''));
-  assert.deepEqual(shareTexts(0), ['rear 100%', '  0% front']);
-  assert.deepEqual(shareTexts(0.584), ['rear  42%', ' 58% front']);
-  assert.deepEqual(shareTexts(1), ['rear   0%', '100% front']);
-  assert.deepEqual(shareTexts(null), ['rear   —', '  — front']);
-  // the front's is rounded, the rear's is 100 minus it, so they always add up to 100; the lengths never change
+  // the share's own is rounded, the other side's is 100 minus it, so they always add up to 100; the lengths never change
   for (let i = 0; i <= 1000; i++) {
-    const [rear, front] = shareTexts(i / 1000);
-    assert.match(rear, /^rear [ \d]{2}\d%$/);
-    assert.match(front, /^[ \d]{2}\d% front$/);
-    assert.equal(Number(rear.slice(5, 8)) + Number(front.slice(0, 3)), 100, `${i / 1000}`);
-    assert.equal(Number(front.slice(0, 3)), Math.round(100 * (i / 1000)), `${i / 1000}`);
+    const [other, own] = numbers(i / 1000);
+    assert.match(other, /^[ \d]{2}\d%$/);
+    assert.match(own, /^[ \d]{2}\d%$/);
+    assert.equal(Number(other.slice(0, 3)) + Number(own.slice(0, 3)), 100, `${i / 1000}`);
+    assert.equal(Number(own.slice(0, 3)), Math.round(100 * (i / 1000)), `${i / 1000}`);
   }
+  assert.match(body('updatePanel'), /const \[rearNum, frontNum\] = shareTexts\(front\), \[rightNum, leftNum\] = shareTexts\(left\);/);
+  assert.ok(body('updatePanel').includes('putText(el, text.trim())'));
 });
 
-test('drive round 84: the weight bar is built on the anti-roll bars\' line, after its text, never in the collapsed bar', () => {
-  const r = body('renderReadout');
-  // round 88: the text a key with its two values
-  assert.ok(r.includes("h('p', { class: 'arbline' }, h('span', {}, tr('Anti-roll bars: front {0}, rear {1}', kn(arb.front), kn(arb.rear))), weight()));"),
-
-    'the anti-roll text first, then the weight');
-  // the share now from the corners the table shows, the share at rest from the rest rows' tyre loads
-  assert.match(r, /const restTyre = w => S\.axles\[w\]\.load \+ S\.axles\[w\]\.unsprungMass \* 9\.81;/);
-  assert.match(r, /snap\.push\(\{ w, side, fromRest: 0, tyre: restTyre\(w\), squash: M\.squash,/);
-  const w = r.slice(r.indexOf('const weight = () => {'), r.indexOf('\n  };', r.indexOf('const weight = () => {')));
-  assert.ok(w.length > 0, 'a builder for the weight');
-  assert.ok(w.includes("const now = share === undefined ? frontShare(snap) : share, rest = frontShare(['front', 'front', 'rear', 'rear'].map(w => ({ w, tyre: restTyre(w) })));")); // follow-up 1: or the share given
-  assert.ok(w.includes('const [rearNum, frontNum] = shareTexts(now);'));
-  // the rear's text ("rear ..."), the bar, the front's text ("... front"), in this order; round 88: each a word and the
-  // number's field, the word outside the field
-  const sh = body('shareTexts');
-  assert.ok(sh.includes("return [`${String(100 - front).padStart(3)}%`, `${String(front).padStart(3)}%`];"));
-  assert.ok(w.includes("const words = (pieces, num) => pieces.map(p => p ?? h('span', { class: 'wnum' }, num));"));
-  const rear = w.indexOf("h('span', { class: 'wtext wrear' }, ...words(look.rear, rearNum))");
-  const bar = w.indexOf("h('span', { class: 'wbar'");
-  const front = w.indexOf("h('span', { class: 'wtext wfront' }, ...words(look.front, frontNum))");
-  assert.ok(rear > 0 && bar > rear && front > bar, 'rear, bar, front');
-  // its title and label, word for word
-  // round 88: the tip is one of the table's words, looked up once (readoutWords), each sentence its own key
-  assert.equal(readoutLook().tip, "Share of the car's weight on the front tyres. The thin mark is the share at rest.");
-  assert.ok(w.includes("h('span', { class: 'wbar', role: 'img', title: look.tip, 'aria-label': look.tip },"));
-  // the rest mark and the line now, in the travel bars' look and places; the line only with a share; no zones
-  assert.ok(w.includes("h('span', { class: 'trest', style: `left:${at(rest)}` })"));
-  assert.ok(w.includes("...(now === null ? [] : [h('span', { class: 'tnow', style: `left:clamp(1px, ${at(now)}, calc(100% - 1px))` })])"));
-  assert.ok(w.indexOf("class: 'trest'") < w.indexOf("class: 'tnow'"), 'the line is drawn over the mark');
-  assert.doesNotMatch(w, /zone/);
-  // collapsed: no weight
-  const folded = r.slice(r.indexOf('if (!readoutOpen)'), r.indexOf('return;', r.indexOf('if (!readoutOpen)')));
-  assert.ok(folded.length > 0 && !folded.includes('weight') && !folded.includes('wbar') && !folded.includes('arbline'));
-  assert.ok(r.indexOf('if (!readoutOpen)') < r.indexOf('weight()'), 'built after the collapsed branch returned');
-  // the help: right after the anti-roll bars' paragraph (the whole list is in the round 33 test)
-  const { common } = READOUT_HELP(); // round 88: as readoutHelpLines makes them
-  const weightHelp = "Weight: the share of the car's weight that is on the front tyres. The thin mark on the bar is the share at rest. Braking moves it to the front, accelerating to the rear. In a replay it is the share over the half second around the moment shown, so that bumps do not make it jump."; // follow-up 1
-  assert.equal(common.indexOf(weightHelp), common.findIndex(s => s.startsWith('Anti-roll bars:')) + 1);
-  // the README
-  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
-  assert.ok(readme.includes("in kg, or in kN with **kN** ticked; beside the anti-roll bars, a bar of the share of the car's weight on the front tyres now, in a replay taken over the half second around the moment shown, with a thin mark at the share at rest) are always"));
-});
-
-test('drive round 84: the weight bar\'s styles: at the right end of the line, wide, the travel bars\' look, greyed with the line', () => {
+test('drive round 84 (round 102): the anti-roll bars\' line under the details: a row that wraps, adding nothing to their width, greyed off the setup; the old weight bar\'s styles gone', () => {
   const rules = [...css.replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{}]+)\{([^}]*)\}/g)].map(m => [m[1].trim(), m[2]]);
   const decl = (sel, prop) => {
     const m = rules.filter(([s]) => s.split(',').map(x => x.trim()).includes(sel)).map(([, b]) => b.match(new RegExp(`(?:^|;)${prop}:([^;]+)`))).find(Boolean);
     return m && m[1].trim();
   };
-  // the line: a row that wraps, the anti-roll text and the weight 3ch apart; it adds nothing to the box's width
   const line = '.readout .arbline';
   assert.equal(decl(line, 'display'), 'flex');
   assert.equal(decl(line, 'flex-wrap'), 'wrap');
-  assert.equal(decl(line, 'align-items'), 'center');
-  assert.equal(decl(line, 'column-gap'), '3ch');
   assert.equal(decl(line, 'width'), '0');
   assert.equal(decl(line, 'min-width'), '100%');
   assert.equal(decl(line, 'font'), '11px "SF Mono",Menlo,Consolas,monospace', 'monospace, as before');
-  // the weight takes the rest of the line, so it ends at the right end; the bar grows, never under 90 px
-  assert.equal(decl('.readout .wshare', 'flex'), '1 0 auto');
-  assert.equal(decl('.readout .wshare', 'display'), 'flex');
-  assert.equal(decl('.readout .wbar', 'flex'), '1 1 90px');
-  assert.equal(decl('.readout .wbar', 'min-width'), '90px');
-  // the texts: fixed fields as long as the texts, their spaces kept; the front's from the right. Round 88: the fields hold
-  // the numbers alone (" 42%", " 58%"), the words outside them: in English the texts are as wide as before, "rear " and
-  // a field of 4ch, a field and " front"
-  assert.equal(decl('.readout .wtext', 'white-space'), 'pre');
-  assert.equal(decl('.readout .wtext', 'flex'), 'none');
-  assert.equal(decl('.readout .wnum', 'width'), `${' 42%'.length}ch`);
-  assert.equal('rear '.length + ' 42%'.length, 'rear  42%'.length);
-  assert.equal(' 58%'.length + ' front'.length, ' 58% front'.length);
-  assert.equal(decl('.readout .wfront .wnum', 'text-align'), 'right');
-  // the travel bars' look: their height, background, corners and clipping; the mark and the line are theirs
-  const tbar = css.match(/\.simtable \.tbar\{([^}]*)\}/)[1].replace(/\s+/g, '');
-  for (const [p, v] of [['height', '8px'], ['background', 'var(--line)'], ['border-radius', '2px'], ['overflow', 'hidden']]) {
-    assert.ok(tbar.includes(`${p}:${v}`), `the travel bars' ${p}`);
-    assert.equal(decl('.readout .wbar', p), v, p);
-  }
-  assert.equal(decl('.readout .wbar', 'position'), 'relative');
-  for (const p of ['position', 'top', 'bottom', 'width', 'margin-left', 'background']) {
-    assert.equal(decl('.wbar .trest', p), decl('.simtable .trest', p), `mark ${p}`);
-    assert.equal(decl('.wbar .tnow', p), decl('.simtable .tnow', p), `line ${p}`);
-  }
-  // the table's own bars keep their scope and size
-  assert.equal(decl('.simtable .tbar', 'width'), '90px');
-  assert.ok(!rules.some(([s]) => s.split(',').map(x => x.trim()).some(x => /^\.t(bar|rest|now)$/.test(x))), 'no unscoped travel-bar rule');
-  // greyed with the rest of the line, not a second time
+  assert.match(body('detailCells'), /const arb = h\('p', \{ class: 'arbline' \}\);/);
+  assert.ok(body('drawReadout').includes("putText(cells.arb, tr('Anti-roll bars: front {0}, rear {1}', kn(arb.front), kn(arb.rear)));"));
   assert.ok(rules.some(([s, b]) => s.split(',').map(x => x.trim()).includes('.readout.offsetup .arbline') && b.includes('opacity:.55')));
-  assert.ok(!rules.some(([s]) => s.includes('.offsetup') && /\.w(bar|share|text|rear|front)/.test(s)), 'not greyed a second time');
-});
-
-test('drive round 84: the readout drawn on a stand-in document: at rest the line on the mark, the numbers add up to 100', async () => {
-  const { frontShare, travelBar } = await import('../js/setups/derived.js');
-  const doc = {
-    createElement: tag => ({ tag, className: '', attrs: {}, kids: [], setAttribute(k, v) { this.attrs[k] = v; }, append(...k) { this.kids.push(...k); } }),
-  };
-  const hSrc = src.slice(src.indexOf('const h = (tag'), src.indexOf('\n};\n', src.indexOf('const h = (tag')) + 3);
-  const box = { hidden: true, kids: [], classList: { toggle() {} }, replaceChildren(...k) { this.kids = k; } };
-  const axle = load => ({ load, unsprungMass: 35, stopTravels: () => ({ droopEnd: -0.1, droop: -0.08, bump: 0.08, bumpEnd: 0.1 }) });
-  const M = { squash: 0.009, m: { travel: 0 } };
-  const S = { measures: { front: M, rear: M }, axles: { front: axle(3100), rear: axle(2300) }, replay: null };
-  // round 88: with readoutWords, the table's words and widths
-  const make = open => pageFunction('document', '$', 'S', 'travelBar', 'frontShare', 'travelText', 'checkText', 'syncReadoutHelp', 'readoutOpen',
-    'charUnits', `let lastReadout;\nconst springShown = (snap, c) => c.force ?? S.axles[c.w].load; // these tests lay the table out; the Spring rule has its own\n${hSrc}\n${READOUT_WORDS()}${body('shareTexts')}\n${body('renderReadout')}\nreturn renderReadout;`)(
-    doc, sel => (sel === '#readout' ? box : undefined), S, travelBar, frontShare, d => `${d} mm`, () => '', () => {}, open, charUnits);
-  const find = (n, cls) => (typeof n !== 'object' ? null
-    : n.className.split(' ').includes(cls) ? n : n.kids.reduce((f, k) => f ?? find(k, cls), null));
-  const weightOf = () => {
-    const line = box.kids.map(k => find(k, 'arbline')).find(Boolean);
-    assert.ok(line, 'the anti-roll bars\' line');
-    assert.match(line.kids[0].kids[0], /^Anti-roll bars: front 0 kg, rear 0 kg$/, 'its text first');
-    const ws = line.kids[1];
-    assert.equal(ws.className, 'wshare');
-    assert.deepEqual(ws.kids.map(k => k.className), ['wtext wrear', 'wbar', 'wtext wfront'], 'rear, bar, front');
-    const [rear, bar, front] = ws.kids;
-    assert.equal(bar.attrs.title, "Share of the car's weight on the front tyres. The thin mark is the share at rest.");
-    assert.equal(bar.attrs['aria-label'], bar.attrs.title);
-    const pos = cls => { const k = bar.kids.find(c => c.className === cls); return k && Number(k.attrs.style.match(/(-?[\d.]+)%/)[1]); };
-    // round 88: each text is a word and the number's field; its text is theirs joined
-    const textOf = n => (typeof n === 'string' ? n : n.kids.map(textOf).join(''));
-    return { rear: textOf(rear), front: textOf(front), mark: pos('trest'), now: pos('tnow'), parts: bar.kids.map(k => k.className) };
-  };
-  // no snapshot: the car at rest on the selected setup
-  make(true)();
-  const atRest = weightOf();
-  const share = (3100 + 35 * 9.81) / (3100 + 2300 + 2 * 35 * 9.81);
-  assert.deepEqual(atRest.parts, ['trest', 'tnow'], 'the mark, then the line over it');
-  assert.equal(atRest.mark, Number((100 * share).toFixed(1)));
-  assert.equal(atRest.now, atRest.mark, 'the line sits on the mark');
-  assert.match(atRest.rear, /^rear [ \d]{2}\d%$/);
-  assert.match(atRest.front, /^[ \d]{2}\d% front$/);
-  assert.equal(Number(atRest.rear.slice(5, 8)) + Number(atRest.front.slice(0, 3)), 100);
-  assert.equal(Number(atRest.front.slice(0, 3)), Math.round(100 * share), 'the rest share');
-  // braking: more on the front tyres than at rest; the line right of the mark, the mark where it was
-  const corner = (w, side, tyre, airborne = false) => ({ w, side, fromRest: 0, force: 1000, tyre, squash: 0.01, stops: { bump: 0, droop: 0 }, airborne });
-  const braking = [corner('front', 1, 4000), corner('front', -1, 4000), corner('rear', 1, 1500), corner('rear', -1, 1500)];
-  make(true)(braking, { front: 0, rear: 0 });
-  const b = weightOf();
-  assert.equal(b.mark, atRest.mark);
-  assert.ok(b.now > b.mark, `${b.now} right of ${b.mark}`);
-  assert.deepEqual([b.rear, b.front], ['rear  27%', ' 73% front']);
-  // all four in the air: the mark only, and dashes
-  make(true)(braking.map(c => ({ ...c, airborne: true })), { front: 0, rear: 0 });
-  const air = weightOf();
-  assert.deepEqual(air.parts, ['trest']);
-  assert.equal(air.mark, atRest.mark);
-  assert.deepEqual([air.rear, air.front], ['rear   —', '  — front']);
-  // collapsed: no weight bar anywhere
-  make(false)();
-  assert.equal(box.kids.map(k => find(k, 'wbar')).find(Boolean), undefined);
-  assert.equal(box.kids.length, 1);
+  // the old table's travel bars and weight bar: no rule and no class left
+  const gone = /\.(wshare|wbar|wtext|wnum|wrear|wfront|tbar|tnow|trest|tzone|tnum)\b/;
+  assert.ok(!rules.some(([s]) => gone.test(s)), 'no rule');
+  assert.ok(!/class: '(wshare|wbar|wtext|wnum|tbar|tnow|trest|tzone|tnum)\b/.test(src), 'no element');
 });
 
 // ------------------------------------------------------------------ round 84c: each help text in the help of the thing it explains
@@ -3624,7 +3328,6 @@ const VIEW_HELP_DRIVE = [
   'The lines in front of the car are the tracks of the front wheels. The lines behind the car are the tracks of the rear wheels.',
   'The fainter lines beside the tracks continue the ground 0.75 m to each side, with the slope under each wheel.',
   'A track is blue where its wheel is in the air, and red where the wheel is on its bump stop. The timeline marks the same places.',
-  'The two bars next to the car are the pedals: red is the brake, green is the throttle. A full bar is a pedal pressed all the way.',
   'Yellow arrow: the car\'s total acceleration, from braking or speeding up together with cornering. It points the way the tyres push the car. The number at its tip is its size in g.',
   'Blue arrow: the direction the car moves in. The number at its tip is the slide angle: the angle between where the car points and where it moves.',
   VIEW_HELP_REST[3],
@@ -3641,12 +3344,12 @@ function viewHelpPage() {
   const S = { replay: null, measures: {} }, SIM = { on: false }, RP = { on: false }, view = {};
   const fns = ['showHelp', 'toggleHelp', 'startSim', 'startReplay'].map(body).join('\n');
   const page = pageFunction('h', '$', 'localStorage', 'S', 'SIM', 'RP', 'view',
-    `const stopSim = () => { SIM.on = false; };\nconst newPanel = () => Boolean(S.panelCar);\nconst fitHelps = () => {};\nconst requestAnimationFrame = () => 1;\nconst simFrame = null, replayFrame = null;\n${fns}\nreturn { showHelp, toggleHelp, startSim, startReplay };`)(h, $, localStorage, S, SIM, RP, view);
+    `const stopSim = () => { SIM.on = false; };\nconst fitHelps = () => {};\nconst requestAnimationFrame = () => 1;\nconst simFrame = null, replayFrame = null;\n${fns}\nreturn { showHelp, toggleHelp, startSim, startReplay };`)(h, $, localStorage, S, SIM, RP, view);
   const lines = () => panel.kids.map(p => { assert.equal(p.tag, 'p'); return p.kids.join(''); });
   return { ...page, panel, btnAttrs, kept, S, SIM, RP, lines };
 }
 
-test('drive round 84c: the 3D view\'s help, rendered: four lines without a drive, eight with one (round 94: nine), in the order and words approved', () => {
+test('drive round 84c: the 3D view\'s help, rendered: four lines without a drive, eight with one (round 94: nine; round 102: eight, the pedals paragraph gone), in the order and words approved', () => {
   const p = viewHelpPage();
   p.showHelp(true);
   assert.deepEqual(p.lines(), VIEW_HELP_REST);
@@ -3808,82 +3511,29 @@ test('drive round 84c follow-up 1: the G chart\'s help is its two lines, the axe
 
 // ------------------------------------------------------------------ round 84 follow-up 1: the weight bar averaged in a replay
 
-test('drive round 84 follow-up 1: in a replay the weight bar gets the share averaged around the record drawn; press and lift its own', () => {
+test('drive round 84 follow-up 1: in a replay the weight bars get the shares around the record drawn; press and lift their own', () => {
   const d = body('drawMoment');
-  // the corners keep the moment's own loads (the Tyre column), the bar gets the average over WEIGHT_WINDOW_S
-  assert.ok(d.includes('snap.push({ w, side: wh.side, fromRest: wh.travel - M.m.travel, force: F.spring, tyre: wh.load,'), 'the Tyre column: the moment\'s load');
-  // round 98: through drawReadout, which also takes the left share (the graphical panel's), from the same window
+  // the corners keep the moment's own loads (the details' Tyre column), the bars get the shares over WEIGHT_WINDOW_S
+  assert.ok(d.includes('snap.push({ w, side: wh.side, fromRest: wh.travel - M.m.travel, tyre: wh.load,'), 'the Tyre column: the moment\'s load');
+  // round 98: through drawReadout, which also takes the left share, from the same window
   assert.ok(d.includes('  const weight = [R.cols.t, R.cols.wheelLoad, mo.index, WEIGHT_WINDOW_S];\n'));
   assert.ok(d.includes('  drawReadout(snap, arb, frontShareAround(...weight), leftShareAround(...weight));\n'));
   assert.equal(d.split('drawReadout(').length, 2, 'drawn once');
   // from the drive and the record only: nothing kept from frame to frame
   const call = d.match(/const weight = \[([^\]]*)\]/)[1];
   assert.doesNotMatch(call, /RP\.|R\.time|lastReadout/);
-  // press and lift, and the car at rest: no share given, so the bar shows the corners' own
+  // press and lift, and the car at rest: no share given, so the bars show the corners' own (updatePanel)
   assert.ok(src.includes('  drawReadout(snap, SIM.sim.arbForce);\n'));
-  for (const name of ['setReadoutOpen']) assert.ok(body(name).includes('drawReadout(...lastReadout);'), name);
-  assert.ok(body('drawReadout').includes('renderReadout(snap, arb, front);'), 'the table gets the front share as before');
-  const r = body('renderReadout');
-  assert.match(r, /^function renderReadout\(snap, arb, share\) \{/m);
-  assert.ok(r.includes('lastReadout = [snap, arb, share];'), 'kept for the redraw in the other unit, and open or collapsed');
+  assert.match(body('updatePanel'), /if \(front === undefined\) front = frontShare\(snap\);\n {2}if \(left === undefined\) left = leftShare\(snap\);/);
+  for (const name of ['setReadoutOpen', 'setReadoutDetails']) assert.ok(body(name).includes('drawReadout(...lastReadout);'), name);
+  // round 102: drawReadout is the one entry, on every car
+  const r = body('drawReadout');
+  assert.match(r, /^\nfunction drawReadout\(snap, arb, front, left\) \{/);
+  assert.ok(r.includes('lastReadout = [snap, arb, front, left];'), 'kept for the redraw in the other unit, and open or collapsed');
   // the window is the one constant, used in this one place; round 100: and by the weight trail, whose points are the dot's
   assert.equal(src.replace(/\/\/[^\n]*/g, '').split('WEIGHT_WINDOW_S').length - 1, 3, 'imported, and used here and by the weight trail (comments aside)');
   assert.ok(body('trailState').includes('weightPoints(R.cols, WEIGHT_WINDOW_S)'), 'the weight trail: the same window');
   assert.doesNotMatch(src, /frontShareAround\([^)]*\b0\.\d/, 'no window written out');
-});
-
-test('drive round 84 follow-up 1: drawn on a stand-in document, the bar shows the share given and the Tyre column the corners\' loads', async () => {
-  const { frontShare, travelBar } = await import('../js/setups/derived.js');
-  const doc = {
-    createElement: tag => ({ tag, className: '', attrs: {}, kids: [], setAttribute(k, v) { this.attrs[k] = v; }, append(...k) { this.kids.push(...k); } }),
-  };
-  const hSrc = src.slice(src.indexOf('const h = (tag'), src.indexOf('\n};\n', src.indexOf('const h = (tag')) + 3);
-  const box = { hidden: true, kids: [], classList: { toggle() {} }, replaceChildren(...k) { this.kids = k; } };
-  const axle = load => ({ load, unsprungMass: 35, stopTravels: () => ({ droopEnd: -0.1, droop: -0.08, bump: 0.08, bumpEnd: 0.1 }) });
-  const M = { squash: 0.009, m: { travel: 0 } };
-  const S = { measures: { front: M, rear: M }, axles: { front: axle(3100), rear: axle(2300) }, replay: null };
-  // round 88: with readoutWords, the table's words and widths
-  const page = pageFunction('document', '$', 'S', 'travelBar', 'frontShare', 'travelText', 'checkText', 'syncReadoutHelp', 'readoutOpen',
-    'charUnits', `let lastReadout;\nconst springShown = (snap, c) => c.force ?? S.axles[c.w].load; // these tests lay the table out; the Spring rule has its own\n${hSrc}\n${READOUT_WORDS()}${body('shareTexts')}\n${body('renderReadout')}\n`
-    + 'return { render: renderReadout, last: () => lastReadout };')(
-    doc, sel => (sel === '#readout' ? box : undefined), S, travelBar, frontShare, v => `${v} mm`, () => '', () => {}, true, charUnits);
-  const find = (n, cls) => (typeof n !== 'object' ? null
-    : n.className.split(' ').includes(cls) ? n : n.kids.reduce((f, k) => f ?? find(k, cls), null));
-  const shown = () => {
-    const ws = box.kids.map(k => find(k, 'wshare')).find(Boolean);
-    const [rear, bar, front] = ws.kids;
-    const pos = cls => { const k = bar.kids.find(c => c.className === cls); return k && Number(k.attrs.style.match(/(-?[\d.]+)%/)[1]); };
-    const tbody = box.kids.find(k => k.tag === 'table').kids.find(k => k.tag === 'tbody');
-    // round 88: each text is a word and the number's field; its text is theirs joined
-    const textOf = n => (typeof n === 'string' ? n : n.kids.map(textOf).join(''));
-    return { texts: [textOf(rear), textOf(front)], now: pos('tnow'), mark: pos('trest'), tyres: tbody.kids.map(tr => tr.kids[3].kids[0]) };
-  };
-  const corner = (w, side, tyre) => ({ w, side, fromRest: 0, force: 1000, tyre, squash: 0.01, stops: { bump: 0, droop: 0 }, airborne: false });
-  const snap = [corner('front', 1, 4000), corner('front', -1, 4000), corner('rear', 1, 1500), corner('rear', -1, 1500)];
-  const tyres = ['408 kg, ', '408 kg, ', '153 kg, ', '153 kg, '];
-  // a replay: the share given, the Tyre column still the record's own loads, the rest mark where it is at rest
-  page.render(snap, { front: 0, rear: 0 }, 0.25);
-  const given = shown();
-  assert.deepEqual(given.texts, ['rear  75%', ' 25% front']);
-  assert.equal(given.now, 25);
-  assert.deepEqual(given.tyres, tyres);
-  page.render();
-  const rest = shown();
-  assert.equal(given.mark, rest.mark, 'the rest mark does not change');
-  // a share of null given: the mark only and dashes, though the corners have their loads
-  page.render(snap, { front: 0, rear: 0 }, null);
-  const none = shown();
-  assert.deepEqual(none.texts, ['rear   —', '  — front']);
-  assert.equal(none.now, undefined);
-  assert.deepEqual(none.tyres, tyres);
-  // no share given (press and lift): the corners' own share
-  page.render(snap, { front: 0, rear: 0 });
-  assert.deepEqual(shown().texts, ['rear  27%', ' 73% front']);
-  // kept for the redraw: in the other unit, or collapsed and opened again, the share stays the one given
-  page.render(snap, { front: 0, rear: 0 }, 0.25);
-  assert.deepEqual(page.last(), [snap, { front: 0, rear: 0 }, 0.25]);
-  page.render(...page.last());
-  assert.deepEqual(shown().texts, ['rear  75%', ' 25% front']);
 });
 
 test('drive round 84 follow-up 1: the share at a moment is the same after playing forward to it, backward to it and jumping to it', async () => {
@@ -4078,32 +3728,30 @@ test('drive round 98 fix 1: the suspension chart lies over the bottom right colu
   assert.match(body('layout'), /for \(const box of \['\.viewstage', '#replayggbox', '#replayslidebox', '#replaysuspbox', '#replaymapbox'\]\) resized\.observe\(\$\(box\)\);/);
 });
 
-test('drive round 99: the suspension chart is there only with a drive on a car of NEW_PANEL_CARS, collapsed at first, opened from its tab', () => {
+test('drive round 99: the suspension chart is there only with a drive (round 102: on every car), collapsed at first, opened from its tab', () => {
   const store = {}, ls = { setItem: (k, v) => { store[k] = v; }, getItem: k => store[k] ?? null };
   let focused = null;
   const el = id => ({ id, hidden: true, focus() { focused = id; } });
   const ids = ['replayggbox', 'ggtab', 'ggstrip', 'replayslidebox', 'slidetab', 'slidestrip', 'replaysuspbox', 'susptab', 'suspstrip'];
-  const make = (replay, car) => {
+  const make = replay => {
     const els = Object.fromEntries(ids.map(id => [id, el(id)])), drawn = [];
-    const f = new Function('document', 'localStorage', '$', 'S', 'slug', 'GG_KEY', 'SLIDE_KEY', 'SUSP_KEY', 'drawGG', 'drawSlide', 'drawSusp', 'hideChartTip',
-      `${src.match(/\nconst NEW_PANEL_CARS = [^;]*;/)[0]}\n${src.match(/\nconst newPanel = [^;]*;/)[0]}\n${src.match(/\nconst suspOn = [^;]*;/)[0]}\n`
-      + `${src.match(/\nconst CHARTS = [^;]*;/)[0]}\n${src.match(/\nconst CHART_OPEN = [^\n]*\n/)[0]}\n${body('setChartOpen')}\n${body('showCharts')}\n`
+    const f = new Function('document', 'localStorage', '$', 'S', 'GG_KEY', 'SLIDE_KEY', 'SUSP_KEY', 'drawGG', 'drawSlide', 'drawSusp', 'hideChartTip',
+      `${src.match(/\nconst CHARTS = [^;]*;/)[0]}\n${src.match(/\nconst CHART_OPEN = [^\n]*\n/)[0]}\n${body('setChartOpen')}\n${body('showCharts')}\n`
       + 'return { setChartOpen, showCharts, CHART_OPEN };')(
-      { getElementById: id => els[id] ?? null, activeElement: null }, ls, sel => els[sel.slice(1)], { replay }, car,
+      { getElementById: id => els[id] ?? null, activeElement: null }, ls, sel => els[sel.slice(1)], { replay },
       'acr-car-lab-ggchart', 'acr-car-lab-slidechart', 'acr-car-lab-suspchart', () => drawn.push('gg'), () => drawn.push('slide'), () => drawn.push('susp'), () => {});
     f.showCharts();
     return { ...f, els, drawn, susp: () => [els.replaysuspbox.hidden, els.susptab.hidden] };
   };
-  // the Stratos with a drive: the tab, collapsed at first; no drive: nothing; another car, drive or not: nothing
-  assert.deepEqual(make({}, 'lancia-stratos').susp(), [true, false], 'the Stratos in a replay: its tab');
-  assert.deepEqual(make(null, 'lancia-stratos').susp(), [true, true], 'no drive: neither');
-  for (const car of ['alfa-romeo-giulia-gta', 'renault-alpine-a110', 'skoda-fabia-rs-rally2']) {
-    const p = make({}, car);
-    assert.deepEqual(p.susp(), [true, true], car);
-    assert.deepEqual([p.els.ggtab.hidden, p.els.slidetab.hidden], [false, false], `${car}: the two other charts are there`);
-  }
+  // with a drive: the tab, collapsed at first, beside the two other charts' tabs; no drive: nothing
+  const first = make({});
+  assert.deepEqual(first.susp(), [true, false], 'in a replay: its tab');
+  assert.deepEqual([first.els.ggtab.hidden, first.els.slidetab.hidden], [false, false], 'the two other charts are there');
+  assert.deepEqual(make(null).susp(), [true, true], 'no drive: neither');
+  // nothing in it asks which car the page is: the same on every car
+  assert.ok(!/\bslug\b/.test(body('showCharts')) && !/\bslug\b/.test(body('setChartOpen')));
   // opened from its tab: kept 'shown' under its key, drawn, the focus to its strip; collapsed: kept 'hidden', not drawn
-  const p = make({}, 'lancia-stratos');
+  const p = make({});
   p.setChartOpen('susp', true);
   assert.equal(store['acr-car-lab-suspchart'], 'shown');
   assert.deepEqual(p.susp(), [false, true]);
@@ -4115,13 +3763,13 @@ test('drive round 99: the suspension chart is there only with a drive on a car o
   assert.equal(focused, null);
   // kept open from before: open; anything else: collapsed
   store['acr-car-lab-suspchart'] = 'shown';
-  assert.equal(make({}, 'lancia-stratos').CHART_OPEN.susp, true);
-  assert.deepEqual(make({}, 'lancia-stratos').susp(), [false, true]);
+  assert.equal(make({}).CHART_OPEN.susp, true);
+  assert.deepEqual(make({}).susp(), [false, true]);
   store['acr-car-lab-suspchart'] = 'yes';
-  assert.equal(make({}, 'lancia-stratos').CHART_OPEN.susp, false);
-  // nothing of it is worked out on another car: drawMoment asks suspOn before it makes or marks the chart's state
+  assert.equal(make({}).CHART_OPEN.susp, false);
+  // round 102: drawMoment works its state out on every car, after the sideways chart's (no switch any more)
   const d = body('drawMoment');
-  assert.ok(d.indexOf('drawSlide();') < d.indexOf('if (!suspOn()) return;') && d.indexOf('if (!suspOn()) return;') < d.indexOf('suspState('));
+  assert.ok(d.indexOf('drawSlide();') < d.indexOf('suspState(') && !src.includes('suspOn'));
   assert.equal([...src.matchAll(/\bsuspState\(/g)].length, 2, 'defined, and called by drawMoment only');
   assert.match(d, /const \[uFirst, uLast\] = ggSpan\(su\.time \?\? R\.time, R\.time, R\.cols\.t\[0\], su\.step, su\.starts\.length - 1\);\s*for \(let p = uFirst; p <= uLast; p\+\+\) markSusp\(su, p\);/);
   // the strip collapses without an event
@@ -4404,7 +4052,7 @@ test('drive round 100: drawMoment marks the weight trail\'s pieces before the pa
   const m = body('trailMoment');
   assert.match(m, /if \(!trailOn\(\)\) return;\n {2}const st = trailState\(R\);\n {2}if \(!TRAIL_SHOW\.trail\) return;/);
   assert.match(m, /ggSpan\(st\.time \?\? R\.time, R\.time, R\.cols\.t\[0\], st\.pts\.step, st\.seen\.length\);\n {2}for \(let p = first; p <= last; p\+\+\) if \(!st\.seen\[p\]\) markTrail\(st, p\);/);
-  assert.match(src, /\nconst trailOn = \(\) => \(TRAIL_SHOW\.trail \|\| TRAIL_SHOW\.whole\) && Boolean\(S\.replay\) && newPanel\(\);\n/);
+  assert.match(src, /\nconst trailOn = \(\) => \(TRAIL_SHOW\.trail \|\| TRAIL_SHOW\.whole\) && Boolean\(S\.replay\);\n/); // round 102: every car
   // the keys, off at first
   for (const k of ["TRAIL_KEY = 'acr-car-lab-weighttrail'", "TRAIL_WHOLE_KEY = 'acr-car-lab-weightwhole'"]) assert.ok(src.includes(`const ${k};`), k);
   assert.match(src, /const TRAIL_SHOW = \{ trail: localStorage\.getItem\(TRAIL_KEY\) === 'shown', whole: localStorage\.getItem\(TRAIL_WHOLE_KEY\) === 'shown' \};/);
@@ -4472,8 +4120,7 @@ async function tipPage(car = 'lancia-stratos') {
     'travelAtShare', 'signed', 'drawGG', 'drawSlide', 'drawSusp', 'clearTrail'];
   const values = [document, sel => els[sel.slice(1)] ?? null, RP, S, car, CHART_OPEN, readoutKept, TRAIL_SHOW, WHEELS, ggPlace, slidePlace,
     travelAtShare, new Function(`${constSrc('signed')}return signed;`)(), () => {}, () => {}, () => {}, () => cleared.push('car')];
-  const code = `${src.match(/\nconst NEW_PANEL_CARS = [^;]*;/)[0]}\n${src.match(/\nconst newPanel = [^;]*;/)[0]}\n${src.match(/\nconst suspOn = [^;]*;/)[0]}\n`
-    + `${constSrc('PANEL')}${constSrc('carAt')}${constSrc('wheelBox')}${constSrc('SLIP_MOST')}${body('slipText')}\n`
+  const code = `${constSrc('PANEL')}${constSrc('carAt')}${constSrc('wheelBox')}${constSrc('SLIP_MOST')}${body('slipText')}\n`
     + `${constSrc('suspLayout')}${constSrc('suspAt')}${constSrc('latLast')}`
     + `${body('latText')}\n${body('longText')}\n${body('travelText')}\n${body('showCharts')}\n`
     + `${body('clearGG')}\n${body('clearSlide')}\n${body('clearSusp')}\n${body('trailDoubleClick')}\n${TIP_SECTION()}\n`
@@ -4809,22 +4456,20 @@ test('drive round 101 fix 1: the weight dot in the accent colour, as the charts\
   assert.ok(!/dot[^.]*\b(white|black|grey|gray|cyan|blue|accent|bright)\b/i.test(shown(body('readoutHelpLines'))));
 });
 
-test('drive round 101: nothing of the suspension chart\'s or the car\'s tooltip on another car', async () => {
-  const p = await tipPage('alfa-romeo-gta-1300-junior-1972');
-  const L = p.suspLayout(150, 150);
-  p.RP.susp = { L, bars: [0, 1, 2, 3].map(() => ({ rest: 0.1, ends: { lo: 0, hi: 0.2 } })) };
-  assert.equal(p.chartTipText('susp', L.bars[0].x + 2, L.bars[0].y + 2), null);
-  p.carTipMove(p.ev({ id: 'view' }, 375, 232));
-  assert.equal(p.tip.hidden, true);
-  assert.equal(p.carTipAt(375, 232), null);
-  // the G chart's and the sideways chart's are every car's
-  p.RP.gg = { W: 150, H: 150, edge: 1.5 };
-  assert.equal(p.chartTipText('gg', 75, 75), '0.00 / 0.00');
-  // and on the Stratos the same places give them
+test('drive round 101 (round 102): the suspension chart\'s and the car\'s tooltips on every car, the same places giving the same texts', async () => {
   const s = await tipPage();
-  s.RP.susp = p.RP.susp;
-  assert.equal(s.chartTipText('susp', L.bars[0].x + 2, L.bars[0].y + 2).slice(0, 3), 'FL ');
-  assert.equal(s.carTipAt(375, 232), 'Front 50% / Left 50%');
+  const L = s.suspLayout(150, 150);
+  const susp = { L, bars: [0, 1, 2, 3].map(() => ({ rest: 0.1, ends: { lo: 0, hi: 0.2 } })) };
+  for (const car of ['lancia-stratos', 'alfa-romeo-gta-1300-junior-1972', 'mini-cooper-s-1964', 'skoda-fabia-rs-rally2-2022']) {
+    const p = await tipPage(car);
+    p.RP.susp = susp;
+    assert.equal(p.chartTipText('susp', L.bars[0].x + 2, L.bars[0].y + 2).slice(0, 3), 'FL ', car);
+    assert.equal(p.carTipAt(375, 232), 'Front 50% / Left 50%', car);
+    p.RP.gg = { W: 150, H: 150, edge: 1.5 };
+    assert.equal(p.chartTipText('gg', 75, 75), '0.00 / 0.00', car);
+  }
+  // the tooltip's section asks nothing of the car
+  assert.ok(!/\bslug\b|newPanel|NEW_PANEL_CARS|suspOn/.test(TIP_SECTION()));
 });
 
 test('drive round 101: the four drawing areas lose their title; their help panels hold what the titles said; labels stay', () => {
@@ -4845,7 +4490,7 @@ test('drive round 101: the four drawing areas lose their title; their help panel
   assert.ok(susp.includes('how much of its travel each wheel uses') && susp.includes('Up is compressed, down is extended.') && susp.includes('Double-click the chart to clear the part you have played.'));
   // the car's title stays (the box lets the pointer through, so it is the drawing's text, never a browser tooltip)
   assert.match(body('drawPanel'), /const carTitle = sv\('title', \{\}, look\.car\)/);
-  assert.match(body('renderPanel'), /putText\(shape\.carTitle, carText\);/);
+  assert.match(body('drawReadout'), /putText\(shape\.carTitle, carText\);/); // round 102: the panel's one entry
 });
 
 test('drive round 101 fix 1 (amendment): the arrow over the panel\'s car, set and cleared with its tooltip; the hand elsewhere and while dragging', async () => {
@@ -4973,10 +4618,11 @@ test('drive round 103: a wheel\'s tooltip follows the moment drawn under a still
   assert.match(body('updatePanel'), /shape\.slip\[k\] = c\.slip;\n {4}slipFill\(shape\.fills\[k\], wheelBox\(k\), c\.slip\);/);
 });
 
-test('drive round 103: drawMoment gives each corner its spin or lock at the record drawn, on the panel\'s cars only, from the setup\'s free radii', () => {
+test('drive round 103: drawMoment gives each corner its spin or lock at the record drawn (round 102: on every car), from the setup\'s free radii', () => {
   const d = body('drawMoment');
-  assert.ok(d.includes('  if (newPanel()) {\n    const slips = wheelSlip(R.cols, slipRadii());\n'
-    + '    for (const c of snap) c.slip = slips[mo.index * 4 + WHEELS.findIndex(([w, side]) => w === c.w && side === c.side)];\n  }\n'));
+  assert.ok(d.includes('  const slips = wheelSlip(R.cols, slipRadii());\n'
+    + '  for (const c of snap) c.slip = slips[mo.index * 4 + WHEELS.findIndex(([w, side]) => w === c.w && side === c.side)];\n'));
+  assert.ok(!/newPanel|NEW_PANEL_CARS/.test(src), 'no switch');
   assert.ok(src.includes("\nconst slipRadii = () => WHEELS.map(([w]) => S.measures[w].tyre.radius);\n"));
   assert.equal([...src.matchAll(/\bwheelSlip\(/g)].length, 1, 'worked out in drawMoment only (cached per drive and radii)');
   // no marks of the whole drive (A4)
@@ -5144,21 +4790,14 @@ test('drive round 105 fix 8: the values at 11.5 px, and the open row\'s contents
   }
 });
 
-test('drive round 107: the 3D view\'s help leaves out the pedals paragraph on the panel\'s car, and keeps it on the other cars', () => {
-  const pedals = 'The two bars next to the car are the pedals: red is the brake, green is the throttle. A full bar is a pedal pressed all the way.';
-  const other = viewHelpPage();
-  other.S.replay = {};
-  other.showHelp(true);
-  assert.deepEqual(other.lines(), VIEW_HELP_DRIVE);
-  assert.ok(other.lines().includes(pedals));
-  const panel = viewHelpPage();
-  panel.S.replay = {};
-  panel.S.panelCar = true;
-  panel.showHelp(true);
-  assert.deepEqual(panel.lines(), VIEW_HELP_DRIVE.filter(l => l !== pedals));
-  assert.equal(panel.lines().length, VIEW_HELP_DRIVE.length - 1);
-  // without a drive the lines are the same on both
-  panel.S.replay = null;
-  panel.showHelp(true);
-  assert.deepEqual(panel.lines(), VIEW_HELP_REST);
+test('drive round 107 (round 102): the 3D view\'s help has no pedals paragraph on any car, with a drive or without', () => {
+  const p = viewHelpPage();
+  p.S.replay = {};
+  p.showHelp(true);
+  assert.deepEqual(p.lines(), VIEW_HELP_DRIVE);
+  assert.ok(!p.lines().some(l => /pedal/i.test(l)));
+  p.S.replay = null;
+  p.showHelp(true);
+  assert.deepEqual(p.lines(), VIEW_HELP_REST);
+  assert.ok(!/newPanel|panelCar/.test(body('showHelp')), 'nothing in it asks which car');
 });
