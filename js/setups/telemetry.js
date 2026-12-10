@@ -904,9 +904,9 @@ export function travelTimes(cols, travel, ends, rows, from = 0, to = cols.n - 1,
   return out;
 }
 
-/** Round 99: the time one dot stands for, the same in the four bars and in both layers: the busiest row of the whole
- *  drive (times: travelTimes', the four wheels) over `most`, the dots that fit across a bar, so that row just fills its
- *  bar. 0 when no row has any time. */
+/** Round 99: the time one dot stands for in a layer, the same in its four bars: the layer's busiest row (times:
+ *  travelTimes', the four wheels; the whole drive's or the part played's) over `most`, the dots that fit across a bar,
+ *  so that row just fills its bar. 0 when no row has any time. */
 export function travelDotUnit(times, most) {
   let top = 0;
   for (const rows of times) for (const v of rows) if (v > top) top = v;

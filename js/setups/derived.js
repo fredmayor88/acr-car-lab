@@ -448,6 +448,26 @@ export function stiffnessProfile(axle, s, ends) {
   return { at: Float64Array.from(at), rate, spring };
 }
 
+/**
+ * Fix 1 of round 98: the stiffness at the wheel (N/m) at travel t (m, as the profile's `at`), from a stiffnessProfile:
+ * its real `rate` (not the drawing's held widths). Each step's rate stands at the step's middle, and between two
+ * middles it goes in a straight line from the one to the other; before the first middle the first step's, after the
+ * last the last step's. -> a number, or null for a t that is not a finite number or a profile without steps
+ */
+export function stiffnessAt(profile, t) {
+  const { at, rate } = profile, n = rate.length;
+  if (!n || !Number.isFinite(t)) return null;
+  const mid = i => (at[i] + at[i + 1]) / 2;
+  if (t <= mid(0)) return rate[0];
+  if (t >= mid(n - 1)) return rate[n - 1];
+  let lo = 0, hi = n - 1; // mid(lo) < t < mid(hi)
+  while (hi - lo > 1) {
+    const m = (lo + hi) >> 1;
+    if (mid(m) <= t) lo = m; else hi = m;
+  }
+  return rate[lo] + (t - mid(lo)) / (mid(hi) - mid(lo)) * (rate[hi] - rate[lo]);
+}
+
 /** Where the droop stop and the bump stop start to touch on a bar (travelEnds' `ends`), held inside its ends; the wrong
  *  way round, half way between them (as in travelBar). -> [droop, bump] (m) */
 function stopStarts(ends) {

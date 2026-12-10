@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { Axle, CREW_KG, STIFFNESS_STEP, WEIGHT_WINDOW_S, frontShare, frontShareAround, heldWidths, leftShare, leftShareAround, rubberForce, sprungLoads, springForce,
-  BAR_LAYERS, springWidth, stepZones, stiffnessProfile, stopWidth, travelBar, travelEnds, unsprungKg } from '../js/setups/derived.js';
+  BAR_LAYERS, springWidth, stepZones, stiffnessAt, stiffnessProfile, stopWidth, travelBar, travelEnds, unsprungKg } from '../js/setups/derived.js';
 import { AxleSim, BodySim } from '../js/setups/dynamics.js';
 import { check } from '../js/setups/model.js';
 
@@ -453,6 +453,26 @@ test('drive round 98: the profile\'s two values on a made-up axle, and the drawn
   // what the stops add falls back near the end (the rubber's flat part): the rule is doing work there
   assert.ok(added.slice(iBump).some((r, k, a) => k > 0 && r < a[k - 1]), 'the profile itself is not held');
   assert.ok(drawn.some((v, i) => v > outer[i]), 'held somewhere');
+});
+
+test('drive round 98 fix 1: the stiffness at a travel, from the profile: the rate of each step at its middle, a straight line between, the end ones beyond', () => {
+  // steps of 10 mm: 10 kN/m, 20 kN/m, then 50 kN/m; their middles at 5, 15 and 25 mm
+  const p = { at: Float64Array.from([0, 0.01, 0.02, 0.03]), rate: Float64Array.from([10000, 20000, 50000]) };
+  assert.equal(stiffnessAt(p, 0.005), 10000);
+  assert.equal(stiffnessAt(p, 0.015), 20000);
+  assert.ok(Math.abs(stiffnessAt(p, 0.01) - 15000) < 1e-9, 'half way between two middles');
+  assert.ok(Math.abs(stiffnessAt(p, 0.0175) - 27500) < 1e-9, 'a quarter of the way from 20 to 50');
+  assert.equal(stiffnessAt(p, 0), 10000, 'before the first middle: the first step');
+  assert.equal(stiffnessAt(p, -1), 10000);
+  assert.equal(stiffnessAt(p, 0.03), 50000, 'after the last middle: the last step');
+  assert.equal(stiffnessAt(p, 9), 50000);
+  assert.equal(stiffnessAt(p, NaN), null);
+  assert.equal(stiffnessAt({ at: Float64Array.from([0]), rate: new Float64Array(0) }, 0), null);
+  // the real rate, not the drawing's: on the Stratos at rest the wheel rate, on the bump stop far stiffer
+  const ax = load('lancia-stratos').axles.front, m = ax.measure({}, 0.3), stops = ax.stopTravels();
+  const prof = stiffnessProfile(ax, { ring: ax.ring0, k: ax.k0, rod: 0 }, travelEnds(stops, m.travel));
+  assert.ok(Math.abs(stiffnessAt(prof, m.travel) / m.wheelRate - 1) < 0.02, `${stiffnessAt(prof, m.travel)} against ${m.wheelRate}`);
+  assert.ok(stiffnessAt(prof, stops.bump + 0.005) > 2 * m.wheelRate);
 });
 
 test('drive round 98: the widths of the two layers: the spring in proportion up to 0.4, what the stops add in proportion up to 0.6', () => {

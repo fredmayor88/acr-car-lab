@@ -54,7 +54,7 @@ checked against the running game; what differs on the other cars is listed under
   from: the car's skeleton sockets `Socket_Audio_Engine` and `Socket_Audio_Transmission`; their
   sizes are not in the game files; the gearbox only where the body's skeleton has its point, 18 of
   the 20 cars on game 0.7) are drawn schematically; each of the three parts carries a small
-  pictogram at its centre, flat on the screen (a drop, an engine symbol, a cog); **Heavy parts** (on at first, the choice kept)
+  pictogram at its centre, flat on the screen (a drop, an engine symbol, a cog); **Heavy parts** (off at first, the choice kept)
   shows or hides the three parts, boxes and pictograms, the driver and co-driver staying. **Collision boxes** (off at first) shows the boxes the game uses for the body
   hitting things (from the car's Blueprint); their flat bottom is the floor, which stops the body
   when it reaches the ground. **Dampers off** leaves the suspension dampers out (the tyres keep
@@ -194,7 +194,7 @@ How the numbers are made:
 ### What the page counts
 
 Like every page it is counted once per load (GoatCounter, under its own path
-`/<slug>/setups/`). It also sends twenty-one events through `js/tracking.js`, each at most once per page
+`/<slug>/setups/`). It also sends twenty-two events through `js/tracking.js`, each at most once per page
 view: `setups-open-save` (a save file opened), `setups-open-save-error` (the file picked was not
 the setups file, or could not be read), `setups-pick-default` and `setups-pick-own` (a setup
 picked from the list), `setups-edit-value` (a value changed), `setups-click-wireframe` (a click
@@ -209,6 +209,7 @@ from the companion app), `setups-replay-play` (**Play** pressed on a loaded driv
 `setups-slide-jump` (a slide clicked in that list),
 `setups-gchart-on` (the G chart opened),
 `setups-sideways-chart-on` (the sideways chart opened),
+`setups-suspension-chart-on` (the suspension chart opened),
 `setups-map-slides-on` (**Slides** ticked on the map), `setups-share` (a click on **Share setup**) and
 `setups-open-link` (a link's setup put on screen). No value, name or
 file content is sent, only the event's name.

@@ -13,7 +13,9 @@
      reads as one beside muted text of the same lightness */
   --link-text:#0069A6; --link-line:rgba(0,105,166,.35);
   --line:rgba(123,133,142,.28);
-  --surface:rgba(255,255,255,.62); --field:#fff;
+  /* the panels' ground: opaque, the colour white at 62 % over --bg made (it was that white, see-through: the boxes
+     over the 3D view showed its lines through them) */
+  --surface:#FBFAF7; --field:#fff;
   --accent-edge:rgba(20,143,172,.35); --accent-wash:rgba(20,143,172,.05);
   /* chart roles: the ring round a dot, text on a data dot, hover marks and tooltips */
   --halo:#F5F2EB; --on-data:#F5F2EB; --ink:#212529;
@@ -753,22 +755,31 @@ body.vresizing,body.vresizing *{cursor:ns-resize !important;user-select:none}
 .readout .wbar{position:relative;flex:1 1 90px;min-width:90px;height:8px;background:var(--line);border-radius:2px;overflow:hidden}
 
 /* round 98: the graphical panel (page.js renderPanel, on the cars of newPanel; the box is marked .panel then): the main
-   panel, a drawing of fixed size with the details button along its right edge, then the details panel when it is open.
-   The box grows to the right with it; the main panel keeps its width and place */
-.readout.panel .readpanel{display:flex;align-items:flex-start}
-.readout.panel .readmain{flex:none;display:flex;align-items:stretch}
-.readout.panel .readsvg{display:block;flex:none}
-.readout.panel .readdetails{flex:none;margin-left:12px}
+   panel, a drawing of fixed size, the details button, then the details panel when it is open. The box grows to the right
+   with it; the main panel keeps its width and place. Fix 1: the three are the row's three flex items, side by side, so
+   none lies over another; the drawing and the details stand at the top, the button stretches over the row's height */
+.readout.panel .readpanel{display:flex;align-items:stretch}
+.readout.panel .readsvg{display:block;flex:none;align-self:flex-start}
+.readout.panel .readdetails{flex:none;align-self:flex-start;margin-left:10px}
 .readout.panel .readdetails[hidden]{display:none}
-/* the details button: a strip along the main panel's right edge, its arrow as the charts' strips have it (.chartstrip);
-   the box lets the pointer through, the button takes it */
-.readout.panel .readmore{flex:none;width:15px;margin-left:6px;padding:0;box-sizing:border-box;border:0;border-left:1px solid var(--line);
-  display:flex;align-items:center;justify-content:center;font:17px/1 -apple-system,"Segoe UI","Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif;
-  color:var(--muted-text);background:none;cursor:pointer;pointer-events:auto}
+/* the details button, fix 1: a strip of its own between the two panels over the row's whole height, in the look of the
+   charts' strips (.chartstrip): 15 px, a line between it and the drawing, and one between it and the open details; over
+   anything near it (z-index), so nothing lies over it. The box lets the pointer through, the button takes it */
+.readout.panel .readmore{position:relative;z-index:1;flex:none;width:15px;margin-left:6px;padding:0;box-sizing:border-box;border:0;
+  border-left:1px solid var(--line);display:flex;align-items:center;justify-content:center;
+  font:17px/1 -apple-system,"Segoe UI","Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif;color:var(--muted-text);background:var(--surface);
+  cursor:pointer;pointer-events:auto}
+.readout.panel .readmore[aria-expanded="true"]{border-right:1px solid var(--line)}
 .readout.panel .readmore:hover{color:var(--accent-text);background:var(--accent-wash)}
 .readout.panel .readmore:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 /* the details' first head is Spring: right-aligned as the other value heads (the table's second head is its Suspension) */
 .readout.panel .readdetails .simtable thead th:nth-child(2){text-align:right;padding-left:0}
+/* fix 1: no band over the drawing; the fold button stays in the box's top left corner and the ? stands under it, in the
+   drawing's left column (PANEL.left in page.js); under the warning, at the top of that column */
+.readout.panel ~ #readout-helpbtn{left:10px;top:29px}
+.readout.panel.offsetup ~ #readout-helpbtn{top:calc(7px + var(--readwarn-h, 24px))}
+/* the help's headings (page.js helpNode): a small heading with a line over it */
+.boxhelp .helphead{margin:10px 0 6px;padding-top:8px;border-top:1px solid var(--line);font-size:11.5px;font-weight:600;color:var(--muted-text)}
 /* the drawing's parts, in the page's colours so both themes work. Each suspension bar: its track, the stops' zones faint
    over the whole width, what a stop adds in the zone's colour, the spring over it, the rest mark and the line of now */
 .readsvg text{font:11px "SF Mono",Menlo,Consolas,monospace;fill:var(--fg)}
@@ -927,13 +938,19 @@ body.vresizing,body.vresizing *{cursor:ns-resize !important;user-select:none}
    the top right column (.viewctl), right edges level; the column lets the pointer through, the box takes it. Its canvas
    in the G chart's two sizes. `.viewctl button` (0,1,1) is more specific than .chartstrip and .charttab alone, so what
    it would change on the strip and the tab is given back here (the ?: .viewctl .minihelp; the size button: .ggbar .ggsize) */
-.replaysuspbox{position:relative;pointer-events:auto;box-sizing:border-box;background:var(--surface);
+.replaysuspbox{position:relative;z-index:2;pointer-events:auto;box-sizing:border-box;background:var(--surface);
   border:1px solid var(--line);border-radius:2px;padding-left:15px}
 .replaysuspbox[hidden]{display:none}
+/* drive round 98 fix 1: open, the box lies over the bottom right column (.viewctl.viewopts and its gear box, which have no
+   z-index) and its ? help over both (the help is inside the box's z-index 2; #simhelp's 6 stays over it); with its help
+   open over the table of values too, as the chart column's (.replayboxes) */
+.replaysuspbox:has(.boxhelp:not([hidden])){z-index:3}
 .viewctl .chartstrip{padding:0;border:0;border-right:1px solid var(--line);border-radius:0;font:17px/1 -apple-system,"Segoe UI","Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif}
 .viewctl .charttab{padding:3px 8px 3px 4px}
 .replaysusp{display:block;width:150px;aspect-ratio:1;touch-action:manipulation}
-.replaysuspbox.big .replaysusp{width:min(300px, max(150px, calc(100cqw - 180px)))}
+/* fix 1: big, never out of the view stage: no taller than the room page.js (fitSusp) hands over as --susp-room, from the
+   box's top to 10 px above the stage's bottom; never smaller than the small size */
+.replaysuspbox.big .replaysusp{width:max(150px, min(300px, calc(100cqw - 180px), var(--susp-room, 300px)))}
 /* its help opens down from the box, right edges level, as the map's does */
 #susp-help{right:-1px;top:100%;margin-top:6px}
 /* a drive that does not fit the selected setup: the chart greyed, as the graphical panel's drawing is */

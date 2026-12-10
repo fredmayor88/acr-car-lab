@@ -85,10 +85,7 @@ test('the Setups page sends its twenty-two events, and the README names them', (
   assert.doesNotMatch(src, /(?<![.\w])track\(/);
   assert.equal([...src.matchAll(/trackEvent\(/g)].length, 21);
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
-  // round 99: the README is the controller's to change; until it names the suspension chart's event, that one is left out
-  // here (take this set out once it does)
-  const notInReadmeYet = new Set(['setups-suspension-chart-on']);
-  for (const n of names) if (!notInReadmeYet.has(n)) assert.ok(readme.includes('`' + n + '`'), n);
+  for (const n of names) assert.ok(readme.includes('`' + n + '`'), n);
 });
 
 function withLocation(loc, fn) {

@@ -47,7 +47,10 @@ const srcShown = shown(src);
 /** Round 88: the lines of the table's help panel, a drive loaded ('drive') or not ('rest'), as the page makes them. */
 const readoutHelp = mode => pageFunction(`${body('readoutHelpLines')}\nreturn readoutHelpLines;`)()(mode);
 /** The same, as round 87's constants held them: the first lines of each mode, and the lines both modes share. */
-const READOUT_HELP = () => ({ rest: readoutHelp('rest').slice(0, 1), drive: readoutHelp('drive').slice(0, 2), common: readoutHelp('rest').slice(1) });
+// fix 1 of round 98: a line can be a list of texts and { strong } parts: here as the text it shows
+const helpText = item => [item].flat().map(k => (typeof k === 'string' ? k : k.strong)).join('');
+const READOUT_HELP = () => ({ rest: readoutHelp('rest').slice(0, 1).map(helpText), drive: readoutHelp('drive').slice(0, 2).map(helpText),
+  common: readoutHelp('rest').slice(1).map(helpText) });
 
 // round 88: the table of values takes its words and its columns' widths from readoutWords; these are its declarations,
 // for a harness of renderReadout, and what it gives, run as the page runs it
@@ -1268,7 +1271,10 @@ test('drive round 33: the table of values has its own help, kept apart from the 
   const { rest, drive, common } = READOUT_HELP();
   assert.deepEqual(rest, ["These values are worked out from the car's data and the setup selected here, for the car at rest or as you drag its suspension."]);
   assert.deepEqual(drive, ['In a replay the game recorded two of these values: how far each spring is compressed, and the load on each tyre.',
-    'The rest is worked out from them with the setup selected here: the travel from rest, the spring force, the stops and the anti-roll bars. They are right only with the setup you drove.']);
+    'The rest is worked out from them with the setup selected here: the travel from rest, the spring force, the stops and the anti-roll bars. They are right only with the setup you drove. That is why it is very important to select the correct setup.']);
+  // fix 1 of round 98: the last sentence of the drive's second line in bold, after a space
+  assert.deepEqual(readoutHelp('drive')[1].slice(1), [{ strong: 'That is why it is very important to select the correct setup.' }]);
+  assert.ok(readoutHelp('drive')[1][0].endsWith('you drove. '));
   assert.deepEqual(common, ['Suspension: how far the wheel has moved from where it rests. + means compressed, − means extended.',
     'The bar next to the number: where the wheel is in its whole travel, droop stop on the left, bump stop on the right. The bright line is the wheel now, the thin mark is where it rests.',
     "Spring: the force of the spring at the wheel. The suspension's levers are taken into account: it is the force in the spring itself × the motion ratio.",
@@ -1279,10 +1285,13 @@ test('drive round 33: the table of values has its own help, kept apart from the 
     'kg is the weight of that many kilograms. Tick kN for kilonewtons.',
     "The dampers' forces are not shown."]);
   // (shown writes a ' in a text as \'; the page's own literals of these lines had none escaped)
-  for (const s of [...rest, ...drive, ...common]) assert.equal(srcShown.replace(/\\'/g, "'").split(s).length, 2, `once: ${s}`);
+  const parts = ['The rest is worked out from them with the setup selected here: the travel from rest, the spring force, the stops and the anti-roll bars. They are right only with the setup you drove.',
+    'That is why it is very important to select the correct setup.'];
+  for (const s of [...rest, drive[0], ...parts, ...common]) assert.equal(srcShown.replace(/\\'/g, "'").split(s).length, 2, `once: ${s}`);
   const sync = body('syncReadoutHelp');
   assert.match(sync, /const mode = S\.replay \? 'drive' : 'rest';/);
-  assert.match(sync, /readoutHelpLines\(mode\)\.map\(t => h\('p', \{\}, t\)\)/);
+  assert.match(sync, /readoutHelpLines\(mode\)\.map\(helpNode\)/); // fix 1 of round 98: a heading, or a line with its bold parts
+  assert.match(body('helpNode'), /h\('strong', \{\}, k\.strong\)/);
   assert.match(sync, /readoutHelpMode === mode/);
   assert.match(sync, /\$\('#readout-help'\)\.replaceChildren\(/);
   assert.ok(!body('closeBoxHelps').includes('readout-help'), 'a drive loaded or closed leaves it as it is');
@@ -1552,9 +1561,9 @@ test('drive round 96: the ? stands under the warning however many lines it takes
   const props = {};
   const wrap = { style: { setProperty: (k, v) => { props[k] = v; }, removeProperty: k => { delete props[k]; } } };
   let warnEl = null, sized = 0, fitted = 0;
-  const f = pageFunction('document', 'sizeView', 'fitHelps', `${body('readoutResized')}\nreturn readoutResized;`)(
+  const f = pageFunction('document', 'sizeView', 'fitHelps', 'fitSusp', `${body('readoutResized')}\nreturn readoutResized;`)(
     { getElementById: id => (id === 'readoutwrap' ? wrap : null), querySelector: sel => (sel === '#readout > .readwarn' ? warnEl : null) },
-    () => { sized++; }, () => { fitted++; });
+    () => { sized++; }, () => { fitted++; }, () => {});
   for (const n of [1, 2, 3, 4]) {
     warnEl = { getBoundingClientRect: () => ({ height: 18 * n + 6 }) };
     f([{ target: { id: 'readout' } }]);
@@ -1569,7 +1578,7 @@ test('drive round 96: the ? stands under the warning however many lines it takes
   // round 96 fix 1: whatever changed size, the open help panels are fitted again
   assert.equal(fitted, 6, 'at every call');
   // the one observer, made when the page is laid out, watches both, and (fix 1) the stage and the chart boxes (round 99: three)
-  assert.match(body('layout'), /const resized = new ResizeObserver\(readoutResized\);\s*resized\.observe\(\$\('#readout'\)\);\s*resized\.observe\(\$\('#replaybar'\)\);\s*for \(const box of \['\.viewstage', '#replayggbox', '#replayslidebox', '#replaysuspbox'\]\) resized\.observe\(\$\(box\)\);/);
+  assert.match(body('layout'), /const resized = new ResizeObserver\(readoutResized\);\s*resized\.observe\(\$\('#readout'\)\);\s*resized\.observe\(\$\('#replaybar'\)\);\s*(?:\/\/[^\n]*\n\s*)?for \(const box of \['\.viewstage', '#replayggbox', '#replayslidebox', '#replaysuspbox', '#replaymapbox'\]\) resized\.observe\(\$\(box\)\);/);
 });
 
 // ---- round 96 fix 1: the table over the charts while the warning shows; the help panels never cut, scrolled when long
@@ -2472,17 +2481,22 @@ test('drive round 84b and its follow-up 1 (round 89: in two rows; round 97: Angl
   }
 });
 
-test('drive round 84b: Heavy parts directly after Tyres, its title, ticked unless kept hidden, the view redrawn at once, no tracking', () => {
+test('drive round 84b: Heavy parts directly after Tyres, its title, ticked only when kept shown (round 98 fix 1: off at first), the view redrawn at once, no tracking', () => {
   const l = shown(body('layout'));
   const opts = l.slice(l.indexOf("class: 'viewctl viewopts'"), l.indexOf("id: 'viewempty'"));
   // follow-up 1: Dampers off moved to the top row, so the label is followed by the view's help (the slice ends at its id)
   const label = opts.slice(opts.indexOf("'Tyres'),"), opts.indexOf("id: 'simhelp'"));
-  assert.match(label, /^'Tyres'\),\s*(?:\/\/[^\n]*\s*)*h\('label', \{ class: 'exag', title: 'The engine, the gearbox and the fuel tank' \},\s*h\('input', \{ type: 'checkbox', id: 'parts', checked: localStorage\.getItem\(PARTS_KEY\) !== 'hidden',\s*onchange: e => \{\s*localStorage\.setItem\(PARTS_KEY, e\.target\.checked \? 'shown' : 'hidden'\);\s*view\.showParts = e\.target\.checked;\s*view\.draw\(\);\s*\} \}\), 'Heavy parts'\),\s*(?:\/\/[^\n]*\s*)*h\('div', \{ class: 'simhelp', $/, 'directly after Tyres, the last checkbox of the row');
+  assert.match(label, /^'Tyres'\),\s*(?:\/\/[^\n]*\s*)*h\('label', \{ class: 'exag', title: 'The engine, the gearbox and the fuel tank' \},\s*h\('input', \{ type: 'checkbox', id: 'parts', checked: localStorage\.getItem\(PARTS_KEY\) === 'shown',\s*onchange: e => \{\s*localStorage\.setItem\(PARTS_KEY, e\.target\.checked \? 'shown' : 'hidden'\);\s*view\.showParts = e\.target\.checked;\s*view\.draw\(\);\s*\} \}\), 'Heavy parts'\),\s*(?:\/\/[^\n]*\s*)*h\('div', \{ class: 'simhelp', $/, 'directly after Tyres, the last checkbox of the row');
   assert.doesNotMatch(label, /trackEvent/, 'no tracking event');
   assert.ok(src.includes("const PARTS_KEY = 'acr-car-lab-parts';"));
   assert.equal([...src.matchAll(/localStorage\.setItem\(PARTS_KEY/g)].length, 1);
   assert.equal([...src.matchAll(/localStorage\.getItem\(PARTS_KEY\)/g)].length, 1, 'read once, by the checkbox');
   assert.equal(src.split("id: 'parts'").length, 2, 'one Heavy parts');
+  // round 98 fix 1: nothing kept is off; a choice made by hand ('shown' or 'hidden') is kept
+  const checked = src.match(/id: 'parts', checked: ([^,]+),/)[1];
+  const tick = v => new Function('localStorage', 'PARTS_KEY', `return ${checked};`)({ getItem: k => (k === 'acr-car-lab-parts' ? v : 'x') }, 'acr-car-lab-parts');
+  assert.deepEqual([null, 'shown', 'hidden', 'yes'].map(tick), [false, true, false, false]);
+  assert.ok(readFileSync(new URL('../README.md', import.meta.url), 'utf8').includes('**Heavy parts** (off at first, the choice kept)'));
   // the view starts in the stored state: as soon as it is made, from the checkbox
   assert.match(l, /\n {2}view = new View3D\(\$\('#view'\)\);\n {2}view\.showParts = \$\('#parts'\)\.checked;/);
 });
@@ -2677,7 +2691,7 @@ test('drive round 59, round 60: opening the G chart or the sideways chart from i
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
   assert.ok(readme.includes('`setups-gchart-on` (the G chart opened)'));
   assert.ok(readme.includes('`setups-sideways-chart-on` (the sideways chart opened)'));
-  assert.ok(readme.includes('It also sends twenty-one events'));
+  assert.ok(readme.includes('It also sends twenty-two events'));
   // round 60: the strips collapse without an event; setChartOpen and showCharts send none
   for (const name of ['setChartOpen', 'showCharts', 'renderAll']) assert.ok(!body(name).includes('trackEvent'), name);
   for (const strip of ['ggstrip', 'slidestrip']) {
@@ -3995,7 +4009,9 @@ test('drive round 99: the suspension chart\'s box is built in layout under the m
   assert.equal(cssDecl('.replaysuspbox[hidden]', 'display'), 'none');
   assert.equal(cssDecl('.replaysusp', 'width'), '150px');
   assert.equal(cssDecl('.replaysusp', 'aspect-ratio'), '1');
-  assert.equal(cssDecl('.replaysuspbox.big .replaysusp', 'width'), cssDecl('.replayggbox.big .replaygg', 'width'));
+  // (drive round 98 fix 1: the big size is the G chart's, held to the room fitSusp hands over: the next test)
+  assert.equal(cssDecl('.replayggbox.big .replaygg', 'width'), 'min(300px, max(150px, calc(100cqw - 180px)))');
+  assert.equal(cssDecl('.replaysuspbox.big .replaysusp', 'width'), 'max(150px, min(300px, calc(100cqw - 180px), var(--susp-room, 300px)))');
   assert.equal(cssDecl('.viewctl .chartstrip', 'padding'), '0');
   assert.equal(cssDecl('.viewctl .chartstrip', 'border'), '0');
   assert.equal(cssDecl('.viewctl .chartstrip', 'border-right'), '1px solid var(--line)');
@@ -4003,6 +4019,46 @@ test('drive round 99: the suspension chart\'s box is built in layout under the m
   assert.equal(cssDecl('.viewctl .charttab', 'padding'), cssDecl('.charttab', 'padding'));
   assert.equal(cssDecl('.replaysuspbox.offsetup .replaysusp', 'opacity'), cssDecl('.readout.offsetup .readsvg', 'opacity'));
   assert.equal(cssDecl('.replaysuspbox.offsetup .replaysusp', 'filter'), cssDecl('.readout.offsetup .readsvg', 'filter'));
+});
+
+test('drive round 98 fix 1: the suspension chart lies over the bottom right column, its help over both; big, it is held inside the view stage', () => {
+  // the stacking: the box over .viewctl.viewopts (no z-index on either column), its help panel inside it; over the
+  // table of values while its help is open, as the chart column is; #simhelp still over it
+  assert.equal(cssDecl('.replaysuspbox', 'position'), 'relative');
+  assert.equal(cssDecl('.replaysuspbox', 'z-index'), '2');
+  assert.equal(cssDecl('.replaysuspbox:has(.boxhelp:not([hidden]))', 'z-index'), cssDecl('.replayboxes:has(.boxhelp:not([hidden]))', 'z-index'));
+  for (const sel of ['.viewctl', '.viewctl.viewopts', '.viewopts .viewrow']) assert.equal(cssDecl(sel, 'z-index'), undefined, sel);
+  assert.ok(Number(cssDecl('.boxhelp', 'z-index')) > 0 && Number(cssDecl('#simhelp', 'z-index')) > 3);
+  assert.equal(cssDecl('.readoutwrap:has(> .readout.offsetup)', 'z-index'), '2');
+  // the room: from the box's top to 10 px above the stage's bottom, less the box's border and bar; written only when it
+  // changes, with the chart drawn again for it; nothing while the box is hidden
+  const props = {};
+  let drawn = 0;
+  const box = { hidden: false, getBoundingClientRect: () => ({ top: 222, height: 176 }),
+    style: { getPropertyValue: k => props[k] ?? '', setProperty: (k, v) => { props[k] = v; } } };
+  const canvas = { getBoundingClientRect: () => ({ height: 150 }) };
+  let stageBottom = 540;
+  const document = { getElementById: id => ({ replaysuspbox: box, replaysusp: canvas })[id], querySelector: s => (s === '.viewstage' ? { getBoundingClientRect: () => ({ bottom: stageBottom }) } : null) };
+  const fit = pageFunction('document', 'drawSusp', `${src.match(/\nconst SUSP_STAGE_MARGIN = [^;]*;/)[0]}\n${body('fitSusp')}\nreturn fitSusp;`)(document, () => { drawn++; });
+  fit();
+  assert.equal(props['--susp-room'], '282px', '540 - 10 - 222 - (176 - 150)');
+  assert.equal(drawn, 1);
+  fit();
+  assert.equal(drawn, 1, 'the same room: nothing written, nothing drawn');
+  stageBottom = 400.6;
+  fit();
+  assert.equal(props['--susp-room'], '142px', 'a lower stage: less room, whole px down');
+  stageBottom = 100;
+  fit();
+  assert.equal(props['--susp-room'], '0px', 'never below nothing (app.css keeps the small size)');
+  box.hidden = true;
+  stageBottom = 900;
+  fit();
+  assert.equal(props['--susp-room'], '0px', 'hidden: nothing done');
+  assert.equal(drawn, 3);
+  // fitted whenever the helps are, before them; and the map box, under which the box moves, is watched too
+  assert.match(body('readoutResized'), /\n {2}fitSusp\(\);\n {2}fitHelps\(\);\n\}/);
+  assert.match(body('layout'), /for \(const box of \['\.viewstage', '#replayggbox', '#replayslidebox', '#replaysuspbox', '#replaymapbox'\]\) resized\.observe\(\$\(box\)\);/);
 });
 
 test('drive round 99: the suspension chart is there only with a drive on a car of NEW_PANEL_CARS, collapsed at first, opened from its tab', () => {
@@ -4031,7 +4087,6 @@ test('drive round 99: the suspension chart is there only with a drive on a car o
   }
   // opened from its tab: kept 'shown' under its key, drawn, the focus to its strip; collapsed: kept 'hidden', not drawn
   const p = make({}, 'lancia-stratos');
-  p.els.focusAt = null;
   p.setChartOpen('susp', true);
   assert.equal(store['acr-car-lab-suspchart'], 'shown');
   assert.deepEqual(p.susp(), [false, true]);
@@ -4051,7 +4106,7 @@ test('drive round 99: the suspension chart is there only with a drive on a car o
   const d = body('drawMoment');
   assert.ok(d.indexOf('drawSlide();') < d.indexOf('if (!suspOn()) return;') && d.indexOf('if (!suspOn()) return;') < d.indexOf('suspState('));
   assert.equal([...src.matchAll(/\bsuspState\(/g)].length, 2, 'defined, and called by drawMoment only');
-  assert.match(d, /const \[uFirst, uLast\] = ggSpan\(su\.time \?\? R\.time, R\.time, R\.cols\.t\[0\], su\.step, su\.starts\.length - 1\);\s*for \(let p = uFirst; p <= uLast; p\+\+\) if \(!su\.seen\[p\]\) markSusp\(su, p\);/);
+  assert.match(d, /const \[uFirst, uLast\] = ggSpan\(su\.time \?\? R\.time, R\.time, R\.cols\.t\[0\], su\.step, su\.starts\.length - 1\);\s*for \(let p = uFirst; p <= uLast; p\+\+\) markSusp\(su, p\);/);
   // the strip collapses without an event
   assert.ok(!body('setChartOpen').includes('trackEvent') && !body('showCharts').includes('trackEvent'));
 });
@@ -4138,13 +4193,14 @@ test('drive round 99: drawSusp: the whole drive counted at the first draw, three
   assert.deepEqual(st.played.map(a => Array.from(a)), p.tele.travelTimes(p.cols, p.travel, ends, 18, 0, starts[10] - 1).map(a => Array.from(a)), 'pieces 0 to 9');
   assert.equal(st.unit, p.tele.travelDotUnit(whole, 19), 'the whole drive\'s busiest row fills its bar');
   assert.ok(whole[0][17] > 0 && whole[0][17] < 0.01, 'the one record beyond the bump end is in the top row');
-  // the layers: three offscreen canvases, each row's dots as travelDots gives them with the one unit
+  // the layers: three offscreen canvases, each row's dots as travelDots gives them with its layer's own unit (fix 1)
   const [base, cloud, off] = [st.base, st.cloud, st.off];
   assert.ok(base && cloud && off && new Set([base, cloud, off]).size === 3);
-  const dots = times => times.reduce((sum, a) => sum + Array.from(a).reduce((s, v) => s + p.tele.travelDots(v, st.unit, 19), 0), 0);
-  assert.equal(callsOf(cloud.log, 'arc').length, dots(whole));
-  assert.equal(callsOf(off.log, 'arc').length, dots(st.played));
-  assert.ok(dots(whole) > 100 && dots(st.played) > 0);
+  assert.equal(st.playedUnit, p.tele.travelDotUnit(st.played, 19), 'the part played\'s busiest row fills its bar');
+  const dots = (times, unit) => times.reduce((sum, a) => sum + Array.from(a).reduce((s, v) => s + p.tele.travelDots(v, unit, 19), 0), 0);
+  assert.equal(callsOf(cloud.log, 'arc').length, dots(whole, st.unit));
+  assert.equal(callsOf(off.log, 'arc').length, dots(st.played, st.playedUnit));
+  assert.ok(dots(whole, st.unit) > 100 && dots(st.played, st.playedUnit) > 0);
   assert.ok(callsOf(cloud.log, 'arc').length > 0 && cloud.log.some(([k, a, b]) => k === '=' && a === 'fillStyle' && b === '--muted-text'));
   assert.ok(off.log.some(([k, a, b]) => k === '=' && a === 'fillStyle' && b === '--fg-strong'));
   // the top row of the front left bar: a short hit beyond the bump end is one dot (with the bar's middle at 12 + 28.5)
@@ -4169,14 +4225,15 @@ test('drive round 99: drawSusp: the whole drive counted at the first draw, three
   const sizes = [base, cloud, off].map(cv => cv.log.length);
   p.drawSusp();
   assert.deepEqual([base, cloud, off].map(cv => cv.log.length), sizes, 'the layers are kept');
-  // a piece marked: the part played's rows that changed are cleared and drawn again, nothing else
-  const before = dots(st.played);
+  // pieces marked: only the part played's layer is drawn on, with its unit worked out again (what is drawn again, rows or
+  // the whole layer: the fix 1 test below)
+  const unitBefore = st.unit;
   for (let q = 10; q < 40; q++) p.markSusp(st, q);
   p.drawSusp();
   assert.deepEqual([base, cloud].map(cv => cv.log.length), sizes.slice(0, 2));
-  const changed = off.log.slice(sizes[2]);
-  assert.ok(callsOf(changed, 'clearRect').length > 0 && callsOf(changed, 'clearRect').every(([, x, , w, h]) => w === 57 && h === 3 && (x === 12 || x === 81)), 'rows only');
-  assert.ok(dots(st.played) > before);
+  assert.ok(off.log.length > sizes[2]);
+  assert.equal(st.unit, unitBefore, 'the whole drive\'s unit is left');
+  assert.equal(st.playedUnit, p.tele.travelDotUnit(st.played, 19));
   // Whole drive unticked: the faint layer is not drawn; ticked again: drawn from the kept canvas
   p.whole.checked = false;
   const at2 = main.length;
@@ -4204,9 +4261,8 @@ test('drive round 99: drawSusp: double-click clears the part played; another siz
   assert.equal(callsOf(st.off.log, 'arc', offAt).length, 0, 'no dot left');
   assert.ok(callsOf(st.off.log, 'clearRect', offAt).length > 0);
   assert.deepEqual(st.whole.map(a => Array.from(a)), wholeBefore);
-  // pieces reached again count again, each once whatever the order: drawMoment marks only the ones not seen
-  assert.match(body('drawMoment'), /if \(!su\.seen\[p\]\) markSusp\(su, p\);/);
-  for (const q of [25, 23, 24, 23, 25]) if (!st.seen[q]) p.markSusp(st, q);
+  // pieces reached again count again, each once whatever the order: markSusp itself leaves a piece already marked (fix 1)
+  for (const q of [25, 23, 24, 23, 25]) p.markSusp(st, q);
   const { starts } = p.tele.ggPieceStarts(p.cols);
   const once = p.tele.travelTimes(p.cols, p.travel, st.ends, 18, starts[23], starts[26] - 1);
   assert.ok(once[0].some(v => v > 0));
@@ -4249,6 +4305,66 @@ test('drive round 99: drawSusp: double-click clears the part played; another siz
   const quiet = p.c.log.length;
   p.drawSusp();
   assert.equal(p.c.log.length, quiet);
+});
+
+test('drive round 98 fix 1: the part played has its own unit: its busiest row fills its bar, the whole drive is left, clear starts it again, redrawn whole only when the unit changes some row', async () => {
+  const p = await suspPage();
+  // every wheel at 0 m (row 9 of 18) but in pieces 30 to 59, where it is at 0.05 m (row 13); the first 0.3 s standing
+  const { starts } = p.tele.ggPieceStarts(p.cols);
+  const travel = new Float32Array(p.cols.n * 4);
+  for (let i = starts[30]; i < p.cols.n; i++) for (let k = 0; k < 4; k++) travel[i * 4 + k] = 0.05;
+  p.S.replay.replay = { travel };
+  const st = p.suspState(p.S.replay), rowY = r => st.L.bars[0].y + st.L.barH - (r + 0.5) * 3;
+  st.now = [0, 0, 0, 0];
+  p.markSusp(st, 10);
+  p.drawSusp();
+  const { cloud, off } = st, cloudLog = cloud.log.length, wholeUnit = st.unit;
+  assert.equal(wholeUnit, p.tele.travelDotUnit(st.whole, 19));
+  // a short part played of a long drive: its one row fills the bar, where the whole drive's unit gives it one dot
+  assert.equal(st.playedUnit, p.tele.travelDotUnit(st.played, 19));
+  assert.ok(st.playedUnit < wholeUnit / 10, 'the two units are apart');
+  assert.equal(p.tele.travelDots(st.played[0][9], wholeUnit, 19), 1);
+  const arcsAt = (log, r, from) => callsOf(log, 'arc', from).filter(([, x, y]) => y === rowY(r) && x < 75);
+  assert.equal(arcsAt(off.log, 9, 0).length, 19, 'row 9 of the front left bar: full');
+  // another piece in the same row: the unit grows, but no row's dots change with it, so nothing is drawn
+  let at = off.log.length;
+  p.markSusp(st, 11);
+  p.drawSusp();
+  assert.ok(st.playedUnit > 0 && st.playedUnit === p.tele.travelDotUnit(st.played, 19));
+  assert.equal(callsOf(off.log, 'arc', at).length + callsOf(off.log, 'clearRect', at).length, 0, 'nothing to draw');
+  // a piece in row 13: the unit is left (row 9 is still the busiest), only the row that changed, in each bar
+  const u = st.playedUnit;
+  at = off.log.length;
+  p.markSusp(st, 30);
+  p.drawSusp();
+  assert.equal(st.playedUnit, u);
+  const rows = callsOf(off.log, 'clearRect', at);
+  assert.equal(rows.length, 4, 'one row in each bar');
+  assert.deepEqual(rows.map(a => a.slice(1)), st.L.bars.map(b => [b.x, b.y + st.L.barH - 14 * 3, 57, 3]));
+  const half = arcsAt(off.log, 13, at).length;
+  assert.ok(half >= 8 && half <= 11, `about half a bar: ${half}`);
+  // three more: row 13 the busiest, a unit that changes row 9's dots: the layer is drawn again whole
+  at = off.log.length;
+  for (const q of [31, 32, 33]) p.markSusp(st, q);
+  p.drawSusp();
+  assert.ok(st.playedUnit > u);
+  assert.deepEqual(callsOf(off.log, 'clearRect', at).map(a => a.slice(1)), [[0, 0, 150, 150]], 'the whole layer');
+  assert.equal(arcsAt(off.log, 13, at).length, 19, 'row 13 now fills its bar');
+  assert.equal(arcsAt(off.log, 9, at).length, p.tele.travelDots(st.played[0][9], st.playedUnit, 19));
+  assert.ok(arcsAt(off.log, 9, at).length < 19);
+  // the whole drive's picture and unit: left as they were by all that playing
+  assert.equal(cloud.log.length, cloudLog);
+  assert.equal(st.unit, wholeUnit);
+  // double-click: the part played's unit starts again from nothing; the next piece fills its row again
+  p.clearSusp();
+  assert.equal(st.playedUnit, 0);
+  p.markSusp(st, 12);
+  at = off.log.length;
+  p.drawSusp();
+  assert.equal(st.playedUnit, p.tele.travelDotUnit(st.played, 19));
+  assert.equal(arcsAt(off.log, 9, at).length, 19);
+  assert.equal(arcsAt(off.log, 13, at).length, 0);
+  assert.equal(cloud.log.length, cloudLog);
 });
 
 test('drive round 99: the chart\'s bars and the main panel\'s share one rule for their ends, zones and rest (standingBar)', () => {

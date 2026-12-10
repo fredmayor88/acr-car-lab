@@ -2236,9 +2236,11 @@ test('round 99: the dots: one unit for the four bars, rounded, at least one, nev
   assert.equal(dots(100), 3, 'never more than fit');
   for (const bad of [NaN, -1, undefined]) assert.equal(dots(bad), 0, String(bad));
   assert.equal(travelDots(5, 0, 3), 0, 'no unit: no dots');
-  // the same unit for the part played: a row played half its whole time has about half its dots, never more
-  const unit = travelDotUnit(times, 3);
-  for (const k of [0, 1, 3]) for (let r = 0; r < 3; r++) assert.ok(travelDots(times[k][r] / 2, unit, 3) <= travelDots(times[k][r], unit, 3));
+  // drive round 98 fix 1: each layer its own unit, from its own rows: a part played of half the time in every row has
+  // half the unit, so the same dots as the whole
+  const unit = travelDotUnit(times, 3), half = times.map(a => a.map(v => v / 2));
+  assert.equal(travelDotUnit(half, 3), unit / 2);
+  for (const k of [0, 1, 3]) for (let r = 0; r < 3; r++) assert.equal(travelDots(half[k][r], unit / 2, 3), travelDots(times[k][r], unit, 3));
   // piled outward from the middle line, alternating sides
   assert.deepEqual(pileOffsets(0), []);
   assert.deepEqual(pileOffsets(1), [0]);
