@@ -117,7 +117,7 @@ export class View3D {
         const W = this.canvas.clientWidth, H = this.canvas.clientHeight;
         const a = this.project(h.at, W, H), b = this.project([h.at[0], h.at[1] + 0.1, h.at[2]], W, H);
         const ppm = a && b ? Math.max(40, Math.hypot(a[0] - b[0], a[1] - b[1]) / 0.1) : 300;
-        this.grab = { x: h.x, z: h.z, y0: e.clientY, ppm, id: e.pointerId, line: h.line ?? null };
+        this.grab = { x: h.x, z: h.z, y0: e.clientY, ppm, id: e.pointerId, line: h.line ?? null, held: !!h.cg };
         this.onGrab?.(h.x, h.z);
       }
     }
@@ -424,7 +424,10 @@ export class View3D {
     // sliding past the centre-of-mass point, it holds there for a few pixels
     const c = this.handles().cg.find(h => h.line === l.kind);
     const pc = c && this.project(c.at, W, H);
-    if (pc && Math.abs(px - pc[0]) <= CG_SNAP) {
+    // and once on it, it keeps the hand until the pointer is CG_HOLD pixels away, so a long lift does not tip the car
+    const dc = pc ? Math.abs(px - pc[0]) : Infinity;
+    this.grab.held = dc <= CG_SNAP || (this.grab.held && dc <= CG_HOLD);
+    if (this.grab.held) {
       t = Math.abs(l.to[0] - l.from[0]) > 1e-6 ? (c.x - l.from[0]) / (l.to[0] - l.from[0]) : (c.z - l.from[1]) / (l.to[1] - l.from[1]);
     }
     const x = l.from[0] + (l.to[0] - l.from[0]) * t, z = l.from[1] + (l.to[1] - l.from[1]) * t;
@@ -519,6 +522,7 @@ export function backdropColour(surface, bg) {
 }
 
 const LIFT_HEIGHT = 0.36; // above the body's reference: about the tops of the wheels
+const CG_HOLD = 30; // pixels: a hand that is on a centre-of-mass point stays on it until the pointer is this far from it
 const CG_SNAP = 9; // pixels: how close a grab or a slide comes to a centre-of-mass point to take it
 
 /**

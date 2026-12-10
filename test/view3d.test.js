@@ -1070,3 +1070,76 @@ test('drive round 97: Angles ×10 is gone: toe and camber are drawn at their rea
     assert.ok(!/exaggerat|id: 'exag'|Angles ×10/.test(src), f);
   }
 });
+
+// drive round 109: the centre-of-mass point of a dashed line holds the hand it has
+function handView() {
+  const v = Object.create(View3D.prototype);
+  // the front axle line seen from the front: 400 px wide across the screen, the point in the middle at x = 500
+  const canvas = { clientWidth: 1000, clientHeight: 600, getBoundingClientRect: () => ({ left: 0, top: 0 }), setPointerCapture() {} };
+  Object.assign(v, { canvas, mode: 'push', pointers: new Map(), grab: null, slid: [] });
+  v.project = p => [500 - p[0] * 250, 300 - p[1] * 100];
+  v.liftPoint = (x, z) => [x, 0, z];
+  v.handles = () => {
+    const line = { kind: 'front', from: [0.8, 1], to: [-0.8, 1] };
+    line.ends = [v.liftPoint(...line.from), v.liftPoint(...line.to)];
+    return { wheels: [], lines: [line], cg: [{ x: 0, z: 1, at: v.liftPoint(0, 1), line: 'front', cg: true }] };
+  };
+  v.onSlide = (x, z) => v.slid.push([x, z]);
+  v.draw = () => {};
+  v.grabAt = px => v.down({ button: 0, pointerId: 1, clientX: px, clientY: 300 });
+  v.release = () => v.up({ pointerId: 1 });
+  return v;
+}
+const onPoint = v => Math.abs(v.grab.x) < 1e-9;
+const alongLine = (px) => 0.8 - 1.6 * (px - 300) / 400; // the line's x under the pointer at px
+
+test('round 109: grabbed on the centre-of-mass point, the hand stays on it to 30 px and leaves it beyond', () => {
+  const v = handView();
+  v.grabAt(502);
+  assert.ok(v.grab.held && onPoint(v), 'the grab took the point');
+  v.slideAlongLine(525);
+  assert.ok(onPoint(v), '25 px to the side: still on the point');
+  v.slideAlongLine(530);
+  assert.ok(onPoint(v), '30 px: still on the point');
+  v.slideAlongLine(531);
+  assert.ok(!onPoint(v) && Math.abs(v.grab.x - alongLine(531)) < 1e-9, '31 px: it follows the pointer along the line');
+});
+
+test('round 109: a hand that left the point takes it again only within 9 px, then holds to 30 px again', () => {
+  const v = handView();
+  v.grabAt(500);
+  v.slideAlongLine(540);
+  assert.ok(!onPoint(v));
+  v.slideAlongLine(520);
+  assert.ok(!onPoint(v) && Math.abs(v.grab.x - alongLine(520)) < 1e-9, 'back at 20 px: not on the point');
+  v.slideAlongLine(509);
+  assert.ok(onPoint(v), 'back within 9 px: on the point again');
+  v.slideAlongLine(525);
+  assert.ok(onPoint(v), 'out to 25 px: still on it');
+});
+
+test('round 109: a grab elsewhere on the line takes the point within 9 px and holds it to 30 px on the far side', () => {
+  const v = handView();
+  v.grabAt(350);
+  assert.ok(!v.grab.held);
+  v.slideAlongLine(480);
+  assert.ok(!onPoint(v), '20 px before the point: not on it');
+  v.slideAlongLine(492);
+  assert.ok(onPoint(v), 'within 9 px: taken');
+  v.slideAlongLine(525);
+  assert.ok(onPoint(v), '25 px past it: held');
+  v.slideAlongLine(531);
+  assert.ok(!onPoint(v), '31 px past it: left');
+});
+
+test('round 109: a new grab away from the point does not start held, after one that was on it', () => {
+  const v = handView();
+  v.grabAt(500);
+  assert.ok(v.grab.held);
+  v.release();
+  assert.equal(v.grab, null);
+  v.grabAt(350);
+  assert.ok(v.grab && !v.grab.held, 'the new grab starts off the point');
+  v.slideAlongLine(520);
+  assert.ok(!onPoint(v), '20 px away: not held by the earlier grab');
+});
