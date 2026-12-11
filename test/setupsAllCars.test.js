@@ -944,7 +944,6 @@ test('drive round 110: every car has body.underside: its extents and a profile e
       assert.ok(r.length === 5 && Number.isFinite(r[0]) && Number.isFinite(r[1]) && num(r[2]) && num(r[3]),
         `${slug}: ${JSON.stringify(r)}`);
       assert.ok(r[2] === null || r[2] >= r[1], `${slug}: the strip below the full width at ${r[0]}`);
-      assert.ok(r[3] === null || r[3] >= r[1], `${slug}: the board below the full width at ${r[0]}`);
       assert.ok(r[3] === null || r[2] === null || r[3] <= r[2], `${slug}: the board above the strip at ${r[0]}`);
       assert.ok(Array.isArray(r[4]) && r[4].length === 5 && r[4].every(num), `${slug}: the lanes at ${r[0]}`);
       const lanes = r[4].filter(y => y !== null);

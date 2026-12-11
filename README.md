@@ -353,8 +353,9 @@ Both data files are built on a machine with the game installed, in this order:
    `induction` from the game's car table `DT_Cars`, and its `position`, `front`, `mid` or `rear`
    by where the data puts it); `--car <slug>` for one. `body.underside` is the underside of the
    body as the game's own body mesh has it (`Deformable/SK_Body` and its panels, read and placed
-   by `tools/body_mesh.py`): the lowest point every 0.1 m along the car, over the full width and
-   on the centre strip, and the body's length and width; the page draws the floor and measures ride
+   by `tools/body_mesh.py`): the lowest corner point (mesh vertex) every 0.1 m along the car, over
+   the full width and on the centre strip, and the body's length and width; the page draws the
+   floor and measures ride
    height from it (**Ride height** above). Each row also has the lowest point under a board held
    across the car, as wide as the room between the left and the right wheels
    (`boardHalfWidth`: at the narrower axle, half the track less half the widest tyre the car can
@@ -362,7 +363,10 @@ Both data files are built on a machine with the game installed, in this order:
    without the mud flaps and other parts that hang outside the wheels. The board is cut into five
    lanes of equal width (`lanes`: 5; lane 0 on the car's right, lane 4 on its left), and each row
    also has the lowest point in each lane (`null` where a lane has none), so it is known where across
-   the car the low part is; the lowest of the five is the board's. The track and the tyre
+   the car the low part is; the lowest of the five is the board's. The board and its lanes are read
+   from the mesh's surfaces (its triangles), not only its corner points: a flat panel crossing a
+   0.1 m cell with no corner in it still counts, so the board can be lower than every corner point
+   of its row. The track and the tyre
    widths are read from the game's files by this same step (the values the next step writes into
    the `.game.json`); the page does not use the board or the lanes yet. Needs an acr-setup-engineer checkout
    next to this one (only imported, never changed).

@@ -7,7 +7,7 @@ also holds the checks of the placement that work on plain values (which meshes a
 Blueprint's construction-script nodes, the components' own transforms), so the tests need neither
 the game nor the neighbouring acr-setup-engineer checkout.
 
-The SkeletalMesh export is not walked field by field. Three things are found by pattern, and each
+The SkeletalMesh export is not walked field by field. Four things are found by pattern, and each
 is checked, so a mesh read wrongly stops the build with the mesh's name:
 - ImportedBounds: 7 doubles (origin, box extent, sphere radius), right after the export's
   properties, the object's int32 0 and the strip flags 05 00 (BOUNDS_PREFIX): the first place
@@ -25,9 +25,18 @@ is checked, so a mesh read wrongly stops the build with the mesh's name:
   alone also match bone-index data on 9 meshes). Checked: the vertex buffer that follows it
   (FStaticMeshVertexBuffer: strip flags 05 00, the number of UV channels, then its vertex count)
   counts the same vertices.
+- LOD 0's triangles: its index buffer (FMultiSizeIndexContainer) ends exactly where the position
+  buffer starts: the index size (uint8), the bulk array's element size and count (int32 each), then
+  count indices, three per triangle. Found as the header, 2 or 4 bytes per element, whose count of
+  elements ends at the position buffer (on ACR 0.7, 4 bytes on all 352 meshes the build reads).
+  Checked: the index size is 2 or 4 and equals the element size, the count is a multiple of 3, every
+  index is under the vertex count.
+
+What the underside reads from where: the extents, `halfWidth`, the full width's and the centre
+strip's lowest points per station come from the meshes' corner points (their vertices); the board
+and its lanes come from their surfaces (the triangles; see surface_cells).
 """
 import array
-import bisect
 import math
 import re
 import struct
@@ -134,7 +143,7 @@ def read_skeleton(blob, names, start, label):
 
 def read_positions(blob, start, label):
     """LOD 0's vertex positions: the first FPositionVertexBuffer after `start`, as a flat
-    array('f') x, y, z, x, y, z, ... (cm)."""
+    array('f') x, y, z, x, y, z, ... (cm), and where the buffer starts."""
     k = start
     while True:
         k = blob.find(b'\x0c\x00\x00\x00', k)
@@ -155,7 +164,53 @@ def read_positions(blob, start, label):
     positions.frombytes(blob[k + 16:end])
     if positions.itemsize != 4:
         _fail(label, 'float32 is not 4 bytes here')
-    return positions
+    return positions, k
+
+
+INDEX_SIZES = (2, 4)
+
+
+def read_indices(blob, start, end, vertices, label):
+    """LOD 0's index buffer, which ends at `end` (where the position buffer starts), after `start`
+    (the skeleton's end): array of indices, three per triangle. Located as a 9-byte header (index
+    size, uint8; element size and count, int32) whose `count` elements of its element size (2 or 4)
+    end exactly at `end`; then checked, naming `label`: the index size is 2 or 4 and equals the element
+    size, the count is a multiple of 3, every index is under `vertices`. Several headers that pass
+    stop the build too."""
+    found = []
+    for elem in INDEX_SIZES:
+        for count in range(1, (end - start - 9) // elem + 1):
+            o = end - 9 - count * elem
+            if struct.unpack_from('<i', blob, o + 5)[0] == count and struct.unpack_from('<i', blob, o + 1)[0] == elem:
+                found.append((o, blob[o], elem, count))
+    if not found:
+        _fail(label, f'no index buffer right before the position buffer at byte {end}')
+    passed, failures = [], []
+    for o, size, elem, count in found:
+        where = f'the index buffer at byte {o}'
+        if size not in INDEX_SIZES:
+            failures.append(f'{where} has index size {size}, not 2 or 4')
+            continue
+        if size != elem:
+            failures.append(f'{where} has element size {elem}, its index size {size}')
+            continue
+        if count % 3:
+            failures.append(f'{where} has {count} indices, not a multiple of 3')
+            continue
+        indices = array.array('H' if elem == 2 else 'I')
+        indices.frombytes(blob[o + 9:end])
+        if indices.itemsize != elem:
+            _fail(label, f'array {indices.typecode} is not {elem} bytes here')
+        top = max(indices)
+        if top >= vertices:
+            failures.append(f'{where} has index {top}, not under the {vertices} vertices')
+            continue
+        passed.append((o, indices))
+    if len(passed) > 1:
+        _fail(label, f'{len(passed)} index buffers end at the position buffer (bytes {[o for o, _ in passed]})')
+    if not passed:
+        _fail(label, failures[0])
+    return passed[0][1]
 
 
 def vertex_box(positions):
@@ -168,17 +223,20 @@ def vertex_box(positions):
 def read_mesh(blob, names, label):
     """One cooked SkeletalMesh export (`blob`, its bytes; `names`, its package's name table):
     {'bounds': (origin, extent, radius), 'bones': [(name, parent, q, t, s)], 'positions':
-    array('f')}. `label` names the mesh in every failure."""
+    array('f'), 'indices': array of LOD 0's triangle corners, three per triangle}. `label` names the
+    mesh in every failure."""
     at, (origin, extent, radius) = read_bounds(blob, label)
     after, bones = read_skeleton(blob, names, at + 56, label)
-    positions = read_positions(blob, after, label)
+    positions, starts = read_positions(blob, after, label)
+    indices = read_indices(blob, after, starts, len(positions) // 3, label)
     lo, hi = vertex_box(positions)
     for i, axis in enumerate('xyz'):
         for got, want in ((origin[i] - extent[i], lo[i]), (origin[i] + extent[i], hi[i])):
             if not abs(got - want) <= BOUNDS_TOLERANCE_CM:
                 _fail(label, f'the bounds ({got:.3f} cm in {axis}) and LOD 0\'s vertex box ({want:.3f} cm) '
                              f'differ by more than {BOUNDS_TOLERANCE_CM * 10} mm')
-    return {'boundsAt': at, 'bounds': (origin, extent, radius), 'bones': bones, 'positions': positions}
+    return {'boundsAt': at, 'bounds': (origin, extent, radius), 'bones': bones, 'positions': positions,
+            'indices': indices}
 
 
 def qrot(q, v):
@@ -297,36 +355,110 @@ def lane_edges(board, lanes=LANES):
     return [round(-board + k * 2 * board / lanes, 6) for k in range(lanes + 1)]
 
 
-def lane_of(x, edges):
-    """The lane (0 = the car's right, x < 0) of a vertex at x: the k with edges[k] <= x < edges[k + 1];
-    None outside the board, -b < x < b (x = -b and x = +b are in none)."""
-    if not edges[0] < x < edges[-1]:
-        return None
-    return bisect.bisect_right(edges, x) - 1
+def cell_bounds(k, step=STEP):
+    """Station k's span along the car as a closed interval (m): [k step, (k + 1) step], rounded to 6
+    decimals, so a point at z on the bound (5 decimals, body_frame) compares equal to it. The same
+    bounds `station` puts a corner point between (it gives a point on a bound the station above; a
+    surface on a bound is in both)."""
+    return round(k * step, 6), round((k + 1) * step, 6)
 
 
-def underside(body_cm, panels_cm, at, board, step=STEP, strip=STRIP, lanes=LANES):
-    """The underside of a body from its placed vertices. `body_cm`: the body mesh (SK_Body), `panels_cm`:
-    a list of the panels' vertex lists, all in the Blueprint's frame (cm); `at`: body_frame's; `board`:
-    the half width of the board across the car (board_half_width, m).
+def _clip(poly, axis, bound, keep_above):
+    """A convex polygon ([(x, y, z)]) cut by the vertical plane `axis` (0: x, 2: z) = `bound`, keeping
+    the side >= bound (keep_above) or <= bound; the plane itself is kept (closed)."""
+    out = []
+    n = len(poly)
+    for i in range(n):
+        p, q = poly[i], poly[(i + 1) % n]
+        p_in = p[axis] >= bound if keep_above else p[axis] <= bound
+        q_in = q[axis] >= bound if keep_above else q[axis] <= bound
+        if p_in:
+            out.append(p)
+        if p_in != q_in:
+            t = (bound - p[axis]) / (q[axis] - p[axis])
+            r = [p[c] + (q[c] - p[c]) * t for c in range(3)]
+            r[axis] = bound
+            out.append(tuple(r))
+    return out
 
-    -> {'zRear', 'zFront': the rear-most and front-most vertex of body and panels; 'halfWidth': the
-    largest |x| of the body alone; 'boardHalfWidth': `board`; 'step'; 'profile': [[z at the station's
-    centre, the lowest y over the full width, the lowest y on the centre strip |x| < strip or None, the
-    lowest y under the board |x| < board or None, [the lowest y in each lane, or None]]] for every
-    station from the rear-most to the front-most, in rising z; 'lanes': the number of lanes}, metres
-    in the physics body's frame, 4 decimals. The board is what a plank as wide as the room between the
-    wheels, held across the car, touches first: it leaves out what hangs outside the wheels (mud flaps,
-    sills). The lanes cut the board into `lanes` equal strips (lane_edges, lane_of), from the car's
-    right (lane 0) to its left, so the lowest point is known where it is across the car; the least of
-    a row's lanes is its board value."""
+
+def surface_cells(points, indices, edges, step=STEP):
+    """The lowest point of a mesh's surface in every lane cell it reaches: {(station k, lane j): y}.
+    `points`: the mesh's placed corner points [(x, y, z)] (m, body frame); `indices`: its triangles,
+    three corners each; `edges`: lane_edges'. A cell is closed: station k's span along the car
+    (cell_bounds) by lane j's across, edges[j] .. edges[j + 1], both ends included, so a surface on a
+    shared edge counts for both cells and the board reaches x = +-b itself.
+
+    Each triangle is clipped, in plan, to every cell its box meets (the four vertical planes of the
+    cell, Sutherland-Hodgman on the triangle in 3D), and the clipped piece's lowest corner is its
+    lowest point there (a plane piece is lowest at a corner). That holds for a triangle that is a
+    line in plan (a vertical panel) and for one of zero area. A triangle whose box lies inside one
+    cell gives its lowest corner without clipping."""
+    out = {}
+    lo_b, hi_b = edges[0], edges[-1]
+    lanes = len(edges) - 1
+    bounds = {}
+    for t in range(0, len(indices) - 2, 3):
+        a, b, c = points[indices[t]], points[indices[t + 1]], points[indices[t + 2]]
+        x0, x1 = min(a[0], b[0], c[0]), max(a[0], b[0], c[0])
+        if x1 < lo_b or x0 > hi_b:
+            continue
+        z0, z1 = min(a[2], b[2], c[2]), max(a[2], b[2], c[2])
+        k0, k1 = station(z0, step), station(z1, step)
+        if k0 not in bounds:
+            bounds[k0] = cell_bounds(k0, step)
+        if z0 == bounds[k0][0]:
+            k0 -= 1                      # on the station's lower bound: the station below reaches it too
+        js = [j for j in range(lanes) if edges[j] <= x1 and edges[j + 1] >= x0]
+        for k in range(k0, k1 + 1):
+            if k not in bounds:
+                bounds[k] = cell_bounds(k, step)
+            zl, zh = bounds[k]
+            for j in js:
+                xl, xh = edges[j], edges[j + 1]
+                if xl <= x0 and x1 <= xh and zl <= z0 and z1 <= zh:
+                    y = min(a[1], b[1], c[1])
+                else:
+                    poly = [a, b, c]
+                    for axis, bound, above in ((0, xl, True), (0, xh, False), (2, zl, True), (2, zh, False)):
+                        poly = _clip(poly, axis, bound, above)
+                        if not poly:
+                            break
+                    if not poly:
+                        continue
+                    y = min(p[1] for p in poly)
+                if (k, j) not in out or y < out[k, j]:
+                    out[k, j] = y
+    return out
+
+
+def underside(body, panels, at, board, step=STEP, strip=STRIP, lanes=LANES):
+    """The underside of a body from its placed meshes. `body`: the body mesh (SK_Body), `panels`: the
+    panels', each (corner points in the Blueprint's frame, cm; triangle indices, three per triangle);
+    `at`: body_frame's; `board`: the half width of the board across the car (board_half_width, m).
+
+    -> {'zRear', 'zFront': the rear-most and front-most corner point of body and panels; 'halfWidth':
+    the largest |x| of the body's corner points alone; 'boardHalfWidth': `board`; 'lanes'; 'step';
+    'profile': [[z at the station's centre, the lowest corner point over the full width, the lowest
+    corner point on the centre strip |x| < strip or None, the board's lowest point or None, [the
+    lowest point of the surfaces in each lane, or None]]] for every station from the rear-most to the
+    front-most, in rising z}, metres in the physics body's frame, 4 decimals.
+
+    The first three values of a row are read from the corner points (a point in the station
+    `station` gives it); the last two from the surfaces (surface_cells: a lane cell is closed, so
+    the board now includes x = +-b itself and a surface on a station's bound counts for both
+    stations). The board is what a plank as wide as the room between the wheels, held across the
+    car, touches first: it leaves out what hangs outside the wheels (mud flaps, sills). Its lanes cut
+    it into `lanes` equal strips (lane_edges), from the car's right (lane 0) to its left; the board's
+    value is the least of its lanes. A surface that crosses a station without a corner point there
+    can make the board lower than every corner point of its row."""
     edges = lane_edges(board, lanes)
-    low, low_strip, low_board, low_lane = {}, {}, {}, {}
+    low, low_strip, low_lane = {}, {}, {}
     z_lo = z_hi = None
     half = 0.0
-    for which, points in [(0, body_cm)] + [(1, p) for p in panels_cm]:
-        for cm in points:
-            x, y, z = at(cm)
+    for which, (points_cm, indices) in [(0, body)] + [(1, p) for p in panels]:
+        placed = [at(cm) for cm in points_cm]
+        for x, y, z in placed:
             if which == 0 and abs(x) > half:
                 half = abs(x)
             if z_lo is None or z < z_lo:
@@ -342,21 +474,20 @@ def underside(body_cm, panels_cm, at, board, step=STEP, strip=STRIP, lanes=LANES
                 low[k] = y
             if abs(x) < strip and (k not in low_strip or y < low_strip[k]):
                 low_strip[k] = y
-            if abs(x) < board and (k not in low_board or y < low_board[k]):
-                low_board[k] = y
-            lane = lane_of(x, edges)
-            if lane is not None and ((k, lane) not in low_lane or y < low_lane[k, lane]):
-                low_lane[k, lane] = y
+        for key, y in surface_cells(placed, indices, edges, step).items():
+            if key not in low_lane or y < low_lane[key]:
+                low_lane[key] = y
     if z_lo is None:
         raise AssertionError('no vertices')
     profile = []
     for k in range(station(z_lo, step), station(z_hi, step) + 1):
         if k not in low:
             raise AssertionError(f'no vertex between z {k * step:.2f} and {(k + 1) * step:.2f} m')
+        cells = [round(low_lane[k, j], 4) if (k, j) in low_lane else None for j in range(lanes)]
+        known = [y for y in cells if y is not None]
         profile.append([round((k + 0.5) * step, 4), round(low[k], 4),
                         round(low_strip[k], 4) if k in low_strip else None,
-                        round(low_board[k], 4) if k in low_board else None,
-                        [round(low_lane[k, j], 4) if (k, j) in low_lane else None for j in range(lanes)]])
+                        min(known) if known else None, cells])
     return {'zRear': round(z_lo, 4), 'zFront': round(z_hi, 4), 'halfWidth': round(half, 4),
             'boardHalfWidth': board, 'lanes': lanes, 'step': step, 'profile': profile}
 
@@ -366,9 +497,10 @@ def check_underside(u, label, step=STEP, strip=STRIP, lanes=LANES):
     0.65 to 1.0 m, the board's half width between the centre strip's and the body's, the lowest
     centre-strip y between z -1 and +1 m in -0.50 .. -0.30 m, the profile's stations in rising z,
     `step` apart, none missing, five values each; on every row with a centre-strip y the board's y is
-    there, not under the full width's and not over the centre strip's (the board holds the strip and
-    lies within the full width); `lanes` lanes, and the least of a row's lane values is its board y
-    exactly (a row with a board y has a lane value, a row without one five None)."""
+    there and not over the centre strip's (the board's surfaces hold the strip's corner points); `lanes`
+    lanes, and the least of a row's lane values is its board y exactly (a row with a board y has a lane
+    value, a row without one five None). The board's y may be under the full width's: that is read from
+    the corner points, the board from the surfaces, which can reach lower inside a station."""
     length = u['zFront'] - u['zRear']
     if not 3.0 <= length <= 4.7:
         _fail(label, f'the body is {length:.3f} m long (zRear {u["zRear"]}, zFront {u["zFront"]})')
@@ -391,8 +523,6 @@ def check_underside(u, label, step=STEP, strip=STRIP, lanes=LANES):
             _fail(label, f'at z {z} the least of the lanes is {least}, the board\'s y {y_board}')
         if y_centre is not None and y_board is None:
             _fail(label, f'at z {z} the board\'s y None where the centre strip has {y_centre}')
-        if y_board is not None and y_board < y_all:
-            _fail(label, f'at z {z} the board\'s y {y_board} is under the full width\'s {y_all}')
         if y_board is not None and y_centre is not None and y_board > y_centre:
             _fail(label, f'at z {z} the board\'s y {y_board} is over the centre strip\'s {y_centre}')
     for a, b in zip(rows, rows[1:]):

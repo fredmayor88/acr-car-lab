@@ -352,6 +352,8 @@ def underside_of(slug, bc, avatar, folder, meshes, board):
     the bone of its own root bone's name. A panel's vertices are local to that bone (its reference
     pose in the skin, composed from the skin's root); SK_Body's root bone is the skin's root, so its
     vertices are in the Blueprint's frame. Then Blueprint cm -> the physics body, body_frame's way.
+    Each mesh's triangles (LOD 0's index buffer) go with its vertices: the board and its lanes are
+    read from those surfaces, the rest of the underside from the vertices (body_mesh.underside).
 
     Asserted, naming the car: exactly one body mesh (body_mesh.body_mesh_path), hung like the panels;
     DeformableCollider under the root with no socket, its template (in either Blueprint) a skeletal
@@ -392,7 +394,7 @@ def underside_of(slug, bc, avatar, folder, meshes, board):
             assert path != body_path, f'{slug}: SK_Body hangs from {root}, not a bone under DeformableCollider'
             continue
         q, t = BM.bone_transform(skin['bones'], root, f'{slug} {skin_path}')
-        placed = BM.place(mesh['positions'], q, t)
+        placed = (BM.place(mesh['positions'], q, t), mesh['indices'])   # its corner points and triangles
         if path == body_path:
             body = placed
         else:
