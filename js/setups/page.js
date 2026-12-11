@@ -4980,7 +4980,7 @@ const TIPS = {
       tr('That wheel cannot drop any further into a dip.')),
   ],
   rideHeight: [sentences(tr('How far the body can drop at each axle before its floor touches the ground.'),
-    tr("The floor's shape comes from the game's own model of the car, in the middle 60 cm of the car's width."),
+    tr("The floor's shape comes from the game's own model of the car."),
     tr('Mud flaps and suspension arms can hang lower.'), tr("The tyres' squash under the car's weight is included."))],
   wheelRate: [sentences(tr('How stiff the suspension is at the wheel.'),
     tr('Think about it as an effective spring rate after taking into account the levers.'))],

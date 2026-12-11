@@ -290,7 +290,7 @@ test('TIPS and APPROX: every paragraph, the bold lead-ins and what follows them'
       '<b>… mm of wheel travel free:</b> how far the wheel can still drop from ride height before it reaches the droop stop.',
       '<b>Topped out, pulls down … N:</b> the spring pushes up harder than the car weighs, so the suspension sits fully extended and the stop holds the body down with that force. That wheel cannot drop any further into a dip.',
     ],
-    rideHeight: ['How far the body can drop at each axle before its floor touches the ground. The floor\'s shape comes from the game\'s own model of the car, in the middle 60 cm of the car\'s width. Mud flaps and suspension arms can hang lower. The tyres\' squash under the car\'s weight is included.'],
+    rideHeight: ['How far the body can drop at each axle before its floor touches the ground. The floor\'s shape comes from the game\'s own model of the car. Mud flaps and suspension arms can hang lower. The tyres\' squash under the car\'s weight is included.'],
     wheelRate: ['How stiff the suspension is at the wheel. Think about it as an effective spring rate after taking into account the levers.'],
     motionRatio: ['How far the spring moves for each millimetre of wheel movement. 0.58 means 5.8 mm of spring for 10 mm of wheel. Wheel rate = spring rate × motion ratio².'],
     rake: ['How much the body is tilted nose-down or nose-up, measured between the two axles. 0 mm: the body is level. A positive number: the rear is higher than the front.'],

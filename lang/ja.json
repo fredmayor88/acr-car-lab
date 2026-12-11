@@ -496,7 +496,7 @@
   "the spring pushes up harder than the car weighs, so the suspension sits fully extended and the stop holds the body down with that force.": "スプリングが車の重さより強く押し上げるため、サスペンションは伸び切った状態にあり、ドループストップがその力でボディを押さえています。",
   "That wheel cannot drop any further into a dip.": "そのホイールはくぼみにそれ以上下がれません。",
   "How far the body can drop at each axle before its floor touches the ground.": "フロアが地面に触れるまでに、各アクスルの位置でボディがどれだけ下がれるかを示します。",
-  "The floor's shape comes from the game's own model of the car, in the middle 60 cm of the car's width.": "フロアの形状は、ゲーム自体の車両モデルから、車幅の中央60 cmの範囲で取っています。",
+  "The floor's shape comes from the game's own model of the car.": "フロアの形状は、ゲーム自体の車両モデルから取っています。",
   "Mud flaps and suspension arms can hang lower.": "マッドフラップやサスペンションアームは、これより低い位置にあることがあります。",
   "The tyres' squash under the car's weight is included.": "車の重さによるタイヤのつぶれ量も含まれます。",
   "How stiff the suspension is at the wheel.": "ホイール位置でのサスペンションの硬さです。",
