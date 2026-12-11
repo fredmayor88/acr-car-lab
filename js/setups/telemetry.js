@@ -1246,6 +1246,27 @@ export function playKey(playing, shift, dir) {
   return shift ? { playing: true, dir: -dir } : { playing: !playing, dir };
 }
 
+/** The most a double-click's two presses on the 3D view may be apart for it to count (ms): quicker than the browser's own 500. */
+export const DOUBLE_CLICK_MS = 300;
+
+/** Whether the latest two presses make a double-click that counts. `downs`: the times (ms) of the latest presses, oldest
+ *  first. True with at least two, and the last at most maxMs after the one before it. */
+export function fastDoubleClick(downs, maxMs = DOUBLE_CLICK_MS) {
+  if (downs.length < 2) return false;
+  const gap = downs[downs.length - 1] - downs[downs.length - 2];
+  return gap >= 0 && gap <= maxMs;
+}
+
+/** How long before a double-click a click's noted state is still one to put back (ms). */
+export const CLICK_UNDO_MS = 600;
+
+/** The state to put back after a double-click on the 3D view. `clicks`: the states noted before the latest clicks, oldest
+ *  first, each { at (ms), playing, dir, time }. -> the oldest of them within windowMs before now (`at <= now` and
+ *  `now - at <= windowMs`), or null when there is none. */
+export function clickUndo(clicks, now, windowMs = CLICK_UNDO_MS) {
+  return clicks.find(c => c.at <= now && now - c.at <= windowMs) ?? null;
+}
+
 /** Whether a key pressed with this target goes into a field the player types or picks in: an INPUT that
  *  takes text or numbers (not a checkbox, radio or button), a TEXTAREA, a SELECT, or anything content-editable.
  *  Facts: tag (upper case), type (of an INPUT), editable. The replay's keys and the 3D view's keys both ask it. */

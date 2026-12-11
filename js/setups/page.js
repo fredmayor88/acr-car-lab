@@ -24,7 +24,7 @@ import { addSetup, listSetups, parseSave, serializeSave, setupSurface, valuesFro
 import { connectFailure, createCompanion, permissionState, refusalText, saveChanged, saveThrough,
   connectsOnLoad, watchPermission } from './companion.js';
 import * as store from './store.js';
-import { RECORD_BYTES, columns, driveLine, drives, noDriveText, otherCarLine, dragSpan, followSpan, gAt, gearText, ggClamp, ggPoints, ggScale, ggSpan, ground, join, mapAround, mapPick, marks, keyForReplay, typingIn, mapPan, mapReach, mapZoom, panSpan, playKey,
+import { RECORD_BYTES, columns, driveLine, drives, noDriveText, otherCarLine, dragSpan, followSpan, gAt, gearText, ggClamp, ggPoints, ggScale, ggSpan, ground, join, mapAround, mapPick, marks, keyForReplay, typingIn, clickUndo, fastDoubleClick, mapPan, mapReach, mapZoom, panSpan, playKey,
   playStep, driveLengthM, distanceText, sidewaysScore, slideAt, slidePoints, slideBlock, slideRing, slideScale, slides, speedStep, travel, wheelStates, wheelTurns, zoomSpan,
   ggPieceStarts, ggPlace, pileOffsets, slidePlace, travelDotUnit, travelDots, travelTimes, weightPoints, wheelSlip } from './telemetry.js';
 import { DRIVE_FILE_EXT, DriveFileError, decodeDrive, driveFileName, encodeDrive, readDriveSetup } from './drivefile.js';
@@ -2281,6 +2281,7 @@ function showHelp(on) {
   $('#helpbtn').setAttribute('aria-expanded', String(on));
   help.replaceChildren(
     h('p', {}, sentences(tr('Drag to turn the view, right-drag to move it, scroll to zoom, double-click to reset.'),
+      S.replay ? tr('Click the view to play or pause.') : '',
       tr('Keys: W A S D turn the view, Q zooms out, E zooms in.'))),
     h('p', {}, tr("The car weighs what it does in the game, with 46 litres of fuel and the driver and co-driver aboard (drawn where they sit), so it rests as low as it does there: heavier and lower than the car's own data says.")),
     // press and lift is off in a replay, so there is no dot to grab
@@ -2431,6 +2432,18 @@ function mapWheel(e) {
 const MAP_SNAP_PX = 12; // how near the pointer must be to the map's line, in pixels
 
 /** Is the pointer over the map's box, but not over its Colours label or its ? button? Only with a run loaded. */
+// every box drawn over the view that lets the pointer through (pointer-events: none) belongs here
+const VIEW_BOXES = '.readout, .replaydash, #replaymapbox, .warnbox';
+
+/** Whether the pointer of e is over one of the boxes drawn over the 3D view (VIEW_BOXES, shown): a press there reaches the
+ *  canvas, but is not on the empty wireframe. */
+function overViewBox(e) {
+  return [...($('.viewstage')?.querySelectorAll(VIEW_BOXES) ?? [])].some(el => {
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+  });
+}
+
 function pointInMap(e) {
   const box = document.getElementById('replaymapbox');
   if (!S.replay || !box || box.hidden) return false;
@@ -2589,6 +2602,8 @@ function useReplay({ cols, drive, setup = null }, { choose = false } = {}) {
   DF.error = '';
   DF.saveError = '';
   DF.loading = 0;
+  CLICKS.length = 0; // a note of the drive before is not for this one
+  PRESSES.length = 0;
   S.replay = { cols, drive, setup, replay: null, marks: [], check: null, states: null, time: cols.t[0] ?? 0, playing: false, dir: 1, speed: replaySpeed() };
   S.replay.lengthM = driveLengthM(cols); // the length shown in the player's row, once per drive
   S.errors = {}; // the setup is locked now: a field's unfinished text is dropped, and the field shows the setup's value
@@ -2678,6 +2693,8 @@ function closeReplay() {
   RP.failed = null;
   RP.help = false;
   closeBoxHelps();
+  CLICKS.length = 0;
+  PRESSES.length = 0;
   S.replay = null;
   RL.state = 'closed';
   RL.progress = null;
@@ -3223,6 +3240,46 @@ function skipBy(dt) {
 /** A button that skips `dt` seconds of the drive. */
 function skipButton(dt, label, id, title) {
   return h('button', { type: 'button', class: 'pushbtn', id, title, 'aria-label': title, onclick: () => skipBy(dt) }, label);
+}
+
+// The replay's state before each of the latest two clicks on the 3D view (clickUndo), and the times of the latest two left
+// presses on it: a double-click is two clicks and then the view's own action (reset, clear the trail, centre the map), so
+// the gate below puts the replay back as it was before the first click, and does not let a slow pair count as a
+// double-click at all. Both are emptied when a drive is loaded or closed.
+const CLICKS = [], PRESSES = [];
+
+/** One left click on the 3D view (e: its release): what Space without Shift does (play in the direction set, or pause),
+ *  after noting the state it found. Nothing without a replay, and nothing over a box drawn on the view (overViewBox). */
+function viewClick(e) {
+  const R = S.replay;
+  if (!R || overViewBox(e)) return;
+  CLICKS.push({ at: performance.now(), playing: R.playing, dir: R.dir, time: R.time });
+  if (CLICKS.length > 2) CLICKS.shift();
+  togglePlay(playKey(R.playing, false, R.dir).dir);
+}
+
+/** A left press on the 3D view's canvas: its time is kept (the latest two). */
+function viewPress(e) {
+  if (e.button !== 0 || e.target?.id !== 'view') return;
+  PRESSES.push(e.timeStamp);
+  if (PRESSES.length > 2) PRESSES.shift();
+}
+
+/** The stage's double-click gate, a capture listener so it runs before the canvas's own (the view's reset). Only on the empty
+ *  wireframe in a replay (the canvas the target, not over a box drawn on it; anywhere else the event is left alone, so the
+ *  trail's and the map's double-clicks are as ever): two presses more than DOUBLE_CLICK_MS apart are not a double-click
+ *  (the event is stopped, the two clicks stay two clicks); a quick pair puts the replay back as it was before its first
+ *  click, and the event goes on to the view's reset. */
+function viewDoubleGate(e) {
+  const R = S.replay;
+  if (!R || e.target?.id !== 'view' || overViewBox(e)) return;
+  if (!fastDoubleClick(PRESSES)) { e.stopImmediatePropagation(); e.preventDefault(); return; }
+  const u = clickUndo(CLICKS, performance.now());
+  CLICKS.length = 0;
+  if (!u) return;
+  R.playing = u.playing; R.dir = u.dir; R.time = u.time;
+  RP.dirty = true;
+  updateReplayControls();
 }
 
 /**
@@ -4844,6 +4901,9 @@ function layout() {
   $('.viewstage').addEventListener('pointerdown', mapPointerDown, { capture: true });
   $('.viewstage').addEventListener('pointerleave', mapPointerLeave);
   $('.viewstage').addEventListener('pointerdown', mapDragDown, { capture: true });
+  $('.viewstage').addEventListener('pointerdown', viewPress, { capture: true });
+  // on the empty wireframe in a replay: a slow pair does not count as a double-click, a quick one leaves the replay as it was
+  $('.viewstage').addEventListener('dblclick', viewDoubleGate, { capture: true });
   $('.viewstage').addEventListener('dblclick', mapDoubleClick, { capture: true });
   // round 100: the double-click on the main panel's car, which lets the pointer through to the view
   $('.viewstage').addEventListener('dblclick', trailDoubleClick, { capture: true });
@@ -4876,6 +4936,8 @@ function layout() {
   view.onPull = lift => SIM.sim?.pull(Math.max(-HAND_REACH_DOWN, Math.min(0.5, lift)));
   view.onRelease = () => SIM.sim?.release();
   view.onSlide = (x, z) => { SIM.sim?.moveGrab(x, z); SIM.dirty = true; };
+  // one left click on the view plays or pauses a replay (viewClick); double-clicks in a replay go through viewDoubleGate
+  view.onClick = viewClick;
   if (DEV) window.__setupsView = view; // local testing only: lets a script find the handles
   onThemeChange(() => {
     view.draw(); drawTimeline(); drawMap();

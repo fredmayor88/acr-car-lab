@@ -1765,3 +1765,159 @@ test('round 132: move hands handLift of the travel to onPull, down and up', () =
   assert.equal(got[1], view3d.handLift(35 / ppm));
   assert.ok(got[0] < 0 && got[1] > 0 && Math.abs(got[0]) < 20 / ppm);
 });
+
+// ------------------------------------------------------------------ drive round 136: one left click of the mouse on the view
+
+function clickView() {
+  const v = keyView();
+  v.clicks = 0;
+  v.onClick = (...a) => { assert.equal(a.length, 1, 'the release event'); assert.equal(a[0].type, 'pointerup'); v.clicks++; };
+  return v;
+}
+const mouse = (x, y, extra = {}) => ({ pointerId: 1, pointerType: 'mouse', button: 0, clientX: x, clientY: y, ...extra });
+const release = (extra = {}) => ({ pointerId: 1, pointerType: 'mouse', type: 'pointerup', ...extra });
+
+test('round 136: CLICK_SLOP_PX is 4', () => {
+  assert.equal(view3d.CLICK_SLOP_PX, 4);
+});
+
+test('round 136: a press and release in one place is one click', () => {
+  const v = clickView();
+  v.down(mouse(100, 100));
+  v.up(release());
+  assert.equal(v.clicks, 1);
+});
+
+test('round 136: a move of 3 px is still a click and does not turn the view', () => {
+  const v = clickView();
+  v.down(mouse(100, 100));
+  const { yaw, pitch } = v.cam;
+  v.move(mouse(103, 100));
+  v.move(mouse(100, 103));
+  v.up(release());
+  assert.equal(v.clicks, 1);
+  assert.equal(v.cam.yaw, yaw);
+  assert.equal(v.cam.pitch, pitch);
+});
+
+test('round 136: a move of 10 px is no click, and the view turns by 10 px as today', () => {
+  const v = clickView();
+  v.down(mouse(100, 100));
+  const { yaw } = v.cam;
+  v.move(mouse(110, 100));
+  close(v.cam.yaw, yaw - 10 * 0.008, 'yaw');
+  v.up(release());
+  assert.equal(v.clicks, 0);
+});
+
+test('round 136: after a move of 3 px inside the circle, the turning counts from there', () => {
+  const v = clickView();
+  v.down(mouse(100, 100));
+  const { yaw } = v.cam;
+  v.move(mouse(103, 100));
+  v.move(mouse(110, 100));
+  close(v.cam.yaw, yaw - (10 - 3) * 0.008, 'yaw');
+  v.up(release());
+  assert.equal(v.clicks, 0);
+});
+
+test('round 136: a pointer that goes out and comes back is not a click', () => {
+  const v = clickView();
+  v.down(mouse(100, 100));
+  v.move(mouse(110, 100));
+  v.move(mouse(100, 100));
+  v.up(release());
+  assert.equal(v.clicks, 0);
+});
+
+test('round 136: pointercancel and pointerleave end a press without a click', () => {
+  for (const type of ['pointercancel', 'pointerleave']) {
+    const v = clickView();
+    v.down(mouse(100, 100));
+    v.up(release({ type }));
+    assert.equal(v.clicks, 0, type);
+    v.down(mouse(100, 100));
+    v.up(release());
+    assert.equal(v.clicks, 1, `${type}: the next press is clean`);
+  }
+});
+
+test('round 136: the right button, touch and pen are never a click; an event without a pointerType is not a mouse', () => {
+  let v = clickView();
+  v.down(mouse(100, 100, { button: 2 }));
+  v.up(release());
+  assert.equal(v.clicks, 0, 'right button');
+  for (const pointerType of ['touch', 'pen', undefined]) {
+    v = clickView();
+    v.down(mouse(100, 100, { pointerType }));
+    const { yaw } = v.cam;
+    v.move(mouse(103, 100, { pointerType }));
+    close(v.cam.yaw, yaw - 3 * 0.008, `${pointerType}: turns from the first pixel`);
+    v.up(release({ pointerType }));
+    assert.equal(v.clicks, 0, String(pointerType));
+    v.down(mouse(100, 100, { pointerType }));
+    v.up(release({ pointerType }));
+    assert.equal(v.clicks, 0, `${pointerType} without a move`);
+  }
+});
+
+test('round 136: a second pointer down during the press: no click', () => {
+  const v = clickView();
+  v.down(mouse(100, 100));
+  v.down(mouse(200, 100, { pointerId: 2, pointerType: 'touch' }));
+  v.up(release());
+  v.up(release({ pointerId: 2, pointerType: 'touch' }));
+  assert.equal(v.clicks, 0);
+  // a second pointer down first, the mouse pressed after it: no click either
+  v.down(mouse(200, 100, { pointerId: 2, pointerType: 'touch' }));
+  v.down(mouse(100, 100));
+  v.up(release());
+  assert.equal(v.clicks, 0);
+});
+
+test('round 136: two clicks one after the other are two calls', () => {
+  const v = clickView();
+  for (let i = 0; i < 2; i++) { v.down(mouse(100, 100)); v.up(release()); }
+  assert.equal(v.clicks, 2);
+});
+
+test('round 136: press and lift: a press that takes a handle is no click and pulls as before; one that takes none is a click', () => {
+  let v = handView();
+  v.clicks = 0; v.onClick = () => v.clicks++;
+  const got = [];
+  v.onPull = lift => got.push(lift);
+  v.down(mouse(500, 300));
+  assert.ok(v.grab, 'took the handle');
+  v.move(mouse(500, 320));
+  assert.equal(got.length, 1);
+  assert.equal(got[0], view3d.handLift(-20 / v.grab.ppm));
+  v.up(release());
+  assert.equal(v.clicks, 0);
+  v = handView();
+  v.clicks = 0; v.onClick = () => v.clicks++;
+  v.down(mouse(50, 50));
+  assert.equal(v.grab, null, 'no handle there');
+  v.up(release());
+  assert.equal(v.clicks, 1);
+});
+
+test('round 136: onClick gets the release event, and the dblclick listener only resets the view', () => {
+  const listeners = {};
+  globalThis.window ??= {};
+  globalThis.ResizeObserver ??= class { observe() {} };
+  const canvas = { getContext: () => ({}), addEventListener: (t, f) => { listeners[t] = f; }, setPointerCapture() {}, clientWidth: 0, clientHeight: 0 };
+  const v = new View3D(canvas);
+  v.draw = () => {};
+  const got = [];
+  v.onClick = (...a) => got.push(a);
+  v.down(mouse(100, 100));
+  const up = release();
+  v.up(up);
+  assert.equal(got.length, 1);
+  assert.equal(got[0].length, 1);
+  assert.equal(got[0][0], up, 'the release event itself');
+  assert.equal('onDoubleClick' in v, false, 'no double-click callback');
+  v.cam.yaw = 2;
+  listeners.dblclick();
+  assert.notEqual(v.cam.yaw, 2, 'the view is reset');
+});

@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import * as i18n from '../js/i18n.js';
 import { charUnits } from '../js/svg.js';
+import { playKey, clickUndo, fastDoubleClick } from '../js/setups/telemetry.js';
 
 const src = readFileSync(new URL('../js/setups/page.js', import.meta.url), 'utf8');
 const tele = readFileSync(new URL('../js/setups/telemetry.js', import.meta.url), 'utf8');
@@ -1927,9 +1928,10 @@ test('drive round 37: the 3D view\'s help is there in a replay too, without the 
   assert.match(r, /\$\('#helpbtn'\)\.hidden = false;/);
   assert.ok(!/'#helpbtn'\]\)/.test(r), 'a loaded drive does not hide the button');
   // the lines: today's four, or the three without the grab line, each sentence once
-  const sh = shown(body('showHelp'));
+  const sh = shown(body('showHelp')).replace(/\s+/g, ' ');
   // round 62 added the keys' sentence to this line
-  const line1 = "'Drag to turn the view, right-drag to move it, scroll to zoom, double-click to reset. Keys: W A S D turn the view, Q zooms out, E zooms in.'";
+  // round 136: the click sentence between the two, only in a replay
+  const line1 = "'Drag to turn the view, right-drag to move it, scroll to zoom, double-click to reset.', S.replay ? 'Click the view to play or pause.' : '', 'Keys: W A S D turn the view, Q zooms out, E zooms in.'";
   const grab = "'Grab a dot over a wheel, or anywhere on the dashed centre line, and drag to move the suspension.'";
   const u = "'The bold white U across each axle is its anti-roll bar.'";
   // round 88 fix 1: the weight sentence is one literal now; its words are looked for without a quote at a literal's edge,
@@ -1940,7 +1942,7 @@ test('drive round 37: the 3D view\'s help is there in a replay too, without the 
   assert.ok(at[0] > 0 && at[2] > at[1] && at[3] > at[2], 'today\'s order');
   assert.match(sh, /\.\.\.\(S\.replay \? \[\] : \[h\('p', \{\}, 'Grab a dot over a wheel, or anywhere on the dashed centre line, and drag to move the suspension\.'\)\]\)/);
   // round 88: the weight sentence is one key now, no longer split over two literals
-  for (const s of [line1, grab, u, "'The car weighs what it does in the game, with 46 litres of fuel and the driver and co-driver aboard "]) assert.equal(srcShown.split(s).length, 2, s);
+  for (const s of [line1, grab, u, "'The car weighs what it does in the game, with 46 litres of fuel and the driver and co-driver aboard "]) assert.equal(srcShown.replace(/\s+/g, ' ').split(s).length, 2, s);
   assert.ok(!sh.includes('localStorage'), 'showHelp stores nothing');
   assert.match(sh, /setAttribute\('aria-expanded', String\(on\)\)/);
   // loading a drive closes the panel (and says so), keeping the stored choice
@@ -3225,8 +3227,8 @@ test('drive round 62: the camera keys\' frame moves by the time passed, and draw
 });
 
 test('drive round 62: the view\'s help and the README name the keys', () => {
-  const sh = shown(body('showHelp'));
-  assert.ok(sh.includes("h('p', {}, 'Drag to turn the view, right-drag to move it, scroll to zoom, double-click to reset. Keys: W A S D turn the view, Q zooms out, E zooms in.'),"));
+  const sh = shown(body('showHelp')).replace(/\s+/g, ' ');
+  assert.ok(sh.includes("h('p', {}, sentences('Drag to turn the view, right-drag to move it, scroll to zoom, double-click to reset.', S.replay ? 'Click the view to play or pause.' : '', 'Keys: W A S D turn the view, Q zooms out, E zooms in.')),"));
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
   assert.ok(readme.includes('The keys W, A, S and D turn the view, Q zooms out and E zooms in (not while typing in a field).'));
 });
@@ -3502,7 +3504,9 @@ const VIEW_HELP_REST = [
 ];
 // follow-up 1: the anti-roll bar's line is the last in both modes (app.css mutes a help panel's last line)
 const VIEW_HELP_DRIVE = [
-  VIEW_HELP_REST[0], VIEW_HELP_REST[1],
+  // drive round 136: the click sentence between the two
+  'Drag to turn the view, right-drag to move it, scroll to zoom, double-click to reset. Click the view to play or pause. Keys: W A S D turn the view, Q zooms out, E zooms in.',
+  VIEW_HELP_REST[1],
   'The lines in front of the car are the tracks of the front wheels. The lines behind the car are the tracks of the rear wheels.',
   'The fainter lines beside the tracks continue the ground 0.75 m to each side, with the slope under each wheel.',
   'A track is blue where its wheel is in the air, and red where the wheel is on its bump stop. The timeline marks the same places.',
@@ -5007,4 +5011,224 @@ test('drive round 113: the 3D view\'s help says how the floor works, the same pa
   }
   // each sentence its own key, written out in the source
   for (const s of four) assert.ok(body('showHelp').includes(`tr('${s}')`) || body('showHelp').includes(`tr(${JSON.stringify(s)})`), s);
+});
+
+// ------------------------------------------------------------------ drive round 136: one click on the 3D view plays or pauses
+
+test('drive round 136: the 3D view\'s help has the click sentence between the two, in a replay only', () => {
+  const sentence = 'Click the view to play or pause.';
+  const p = viewHelpPage();
+  p.showHelp(true);
+  assert.ok(!p.lines().some(l => l.includes(sentence)), 'not without a drive');
+  assert.equal(p.lines()[0], 'Drag to turn the view, right-drag to move it, scroll to zoom, double-click to reset. Keys: W A S D turn the view, Q zooms out, E zooms in.');
+  p.S.replay = {};
+  p.showHelp(true);
+  const [first] = p.lines();
+  assert.equal(first.split(sentence).length, 2, 'once');
+  assert.ok(first.indexOf('double-click to reset.') < first.indexOf(sentence) && first.indexOf(sentence) < first.indexOf('Keys: W A S D'));
+  assert.ok(body('showHelp').includes("tr('Click the view to play or pause.')"));
+});
+
+test('drive round 136: the translations of the click sentence', () => {
+  const key = 'Click the view to play or pause.', after = 'Drag to turn the view, right-drag to move it, scroll to zoom, double-click to reset.';
+  const want = { es: 'Haz clic en la vista para reproducir o pausar.', ja: 'ビューをクリックすると再生または一時停止します。' };
+  for (const [lang, text] of Object.entries(want)) {
+    const raw = readFileSync(new URL(`../lang/${lang}.json`, import.meta.url), 'utf8');
+    const table = JSON.parse(raw);
+    assert.equal(table[key], text, lang);
+    const keys = Object.keys(table);
+    assert.equal(keys.indexOf(key), keys.indexOf(after) + 1, `${lang}: directly after the drag sentence`);
+    assert.ok(!raw.includes('\r'), `${lang}: LF`);
+  }
+});
+
+
+// ------------------------------------------------------------------ drive round 136 addendum 2: clicks, and double-clicks that must be quick
+
+/** The page's click, press and double-click gate and togglePlay on stand-ins, with a clock the test sets. */
+function clickPage(replay, { inBox = false } = {}) {
+  const calls = { updated: 0 };
+  const clock = { now: 100000 };
+  const S = { replay }, RP = { dirty: false };
+  const decl = src.match(/\nconst CLICKS = \[\], PRESSES = \[\];[^\n]*\n/);
+  assert.ok(decl, 'CLICKS and PRESSES declared');
+  const fns = ['togglePlay', 'viewClick', 'viewPress', 'viewDoubleGate'].map(body).join('\n');
+  const page = pageFunction('S', 'RP', 'playKey', 'clickUndo', 'fastDoubleClick', 'performance', 'trackEvent', 'updateReplayControls', 'overViewBox',
+    `${decl[0]}\n${fns}\nreturn { togglePlay, viewClick, viewPress, viewDoubleGate, CLICKS, PRESSES };`)(S, RP, playKey, clickUndo, fastDoubleClick,
+    { now: () => clock.now }, () => {}, () => { calls.updated++; }, () => inBox);
+  const ev = (extra = {}) => ({ button: 0, target: { id: 'view' }, timeStamp: 0, stopped: 0, prevented: 0,
+    stopImmediatePropagation() { this.stopped++; }, preventDefault() { this.prevented++; }, ...extra });
+  /** A press at the clock's time, the click it makes, and a clock that moves on by gap ms. */
+  const clickAfter = gap => { const e = ev({ timeStamp: clock.now }); p.viewPress(e); p.viewClick(e); clock.now += gap; };
+  const p = { ...page, S, RP, clock, calls, ev, clickAfter };
+  return p;
+}
+const driveAt = (extra = {}) => ({ cols: { t: [0, 1, 2, 3], n: 4 }, time: 1.5, playing: false, dir: 1, ...extra });
+/** A double-click as the browser sends it: two clicks 150 ms apart, then dblclick. Returns the dblclick event. */
+function doubleClick(p, gap = 150) {
+  p.clickAfter(gap); p.clickAfter(0);
+  const e = p.ev();
+  p.viewDoubleGate(e);
+  return e;
+}
+
+test('drive round 136: a click over a box drawn on the view neither plays nor notes anything; outside one it does both', () => {
+  const over = clickPage(driveAt(), { inBox: true });
+  over.viewClick(over.ev());
+  assert.equal(over.S.replay.playing, false);
+  assert.equal(over.CLICKS.length, 0);
+  const out = clickPage(driveAt());
+  out.viewClick(out.ev());
+  assert.equal(out.S.replay.playing, true);
+  assert.equal(out.CLICKS.length, 1);
+});
+
+test('drive round 136: overViewBox is true inside (edges too) a shown box of the view, false outside, for a hidden box or none', () => {
+  assert.match(src, /\n\/\/[^\n]*every box drawn over the view that lets the pointer through[^\n]*\nconst VIEW_BOXES = '\.readout, \.replaydash, #replaymapbox, \.warnbox';\n/);
+  const boxes = {};
+  const box = (l, t, r, b) => ({ getBoundingClientRect: () => ({ left: l, top: t, right: r, bottom: b, width: r - l, height: b - t }) });
+  const stage = { querySelectorAll: sel => { assert.equal(sel, '.readout, .replaydash, #replaymapbox, .warnbox'); return Object.values(boxes); } };
+  const over = pageFunction('$', `const VIEW_BOXES = '.readout, .replaydash, #replaymapbox, .warnbox';\n${body('overViewBox')}\nreturn overViewBox;`)(sel => (sel === '.viewstage' ? stage : null));
+  const at = (x, y) => over({ clientX: x, clientY: y });
+  assert.equal(at(50, 50), false, 'no box');
+  for (const name of ['.readout', '.replaydash', '#replaymapbox', '.warnbox']) {
+    for (const k of Object.keys(boxes)) delete boxes[k];
+    boxes[name] = box(10, 20, 110, 120);
+    assert.equal(at(50, 50), true, `${name}: inside`);
+    assert.equal(at(10, 20), true, `${name}: its corner`);
+    assert.equal(at(110, 120), true, `${name}: the far corner`);
+    assert.equal(at(111, 50), false, `${name}: outside`);
+    assert.equal(at(50, 121), false, `${name}: below`);
+  }
+  for (const k of Object.keys(boxes)) delete boxes[k];
+  boxes['.warnbox'] = box(10, 20, 10, 20);
+  assert.equal(at(10, 20), false, 'a hidden box (0 x 0)');
+});
+
+test('drive round 136: playing forward: click, click, fast double-click leaves it playing, forward, at the same time; the event goes on', () => {
+  const p = clickPage(driveAt({ playing: true }));
+  p.clickAfter(150);
+  p.S.replay.time = 1.7; p.clickAfter(0); // the drive moved in between
+  p.S.replay.time = 1.5;
+  const e = p.ev();
+  p.viewDoubleGate(e);
+  assert.deepEqual([p.S.replay.playing, p.S.replay.dir, p.S.replay.time], [true, 1, 1.5]);
+  assert.equal(e.stopped + e.prevented, 0, 'the event is not stopped');
+  assert.equal(p.CLICKS.length, 0);
+  assert.equal(p.RP.dirty, true);
+  assert.ok(p.calls.updated >= 1);
+});
+
+test('drive round 136: paused backwards: click plays backwards, click pauses, fast double-click: paused, backwards, same time', () => {
+  const p = clickPage(driveAt({ dir: -1 }));
+  p.clickAfter(150);
+  assert.equal(p.S.replay.playing, true);
+  p.S.replay.time = 0.9;
+  p.clickAfter(0);
+  assert.equal(p.S.replay.playing, false);
+  p.viewDoubleGate(p.ev());
+  assert.deepEqual([p.S.replay.playing, p.S.replay.dir, p.S.replay.time], [false, -1, 1.5]);
+});
+
+test('drive round 136: paused at the end, forward: a fast double-click leaves it paused at the end', () => {
+  const p = clickPage(driveAt({ time: 3 }));
+  p.clickAfter(150);
+  assert.equal(p.S.replay.time, 0, 'the first click started again from the start');
+  p.clickAfter(0);
+  p.viewDoubleGate(p.ev());
+  assert.deepEqual([p.S.replay.playing, p.S.replay.dir, p.S.replay.time], [false, 1, 3]);
+});
+
+test('drive round 136: presses 400 ms apart: the double-click is stopped and does not count, the replay stays where the clicks left it', () => {
+  const p = clickPage(driveAt());
+  p.clickAfter(400);
+  p.clickAfter(0);
+  const after = { ...p.S.replay };
+  const notes = [...p.CLICKS];
+  const e = p.ev();
+  p.viewDoubleGate(e);
+  assert.equal(e.stopped, 1);
+  assert.equal(e.prevented, 1);
+  assert.deepEqual({ ...p.S.replay }, after);
+  assert.deepEqual(p.CLICKS, notes, 'the notes are untouched');
+});
+
+test('drive round 136: a fast double-click with only old notes puts nothing back, and does not stop the event', () => {
+  const p = clickPage(driveAt());
+  p.clickAfter(150); p.clickAfter(0);
+  p.clock.now += 5000;
+  p.S.replay.time = 0.5; p.S.replay.playing = true;
+  const e = p.ev();
+  p.PRESSES.length = 0; p.PRESSES.push(1, 100); // fast presses, old notes
+  p.viewDoubleGate(e);
+  assert.deepEqual([p.S.replay.playing, p.S.replay.time], [true, 0.5]);
+  assert.equal(e.stopped + e.prevented, 0);
+});
+
+test('drive round 136: a double-click over a box drawn on the view is left alone, slow or fast', () => {
+  for (const gap of [400, 150]) {
+    const p = clickPage(driveAt());
+    p.clickAfter(gap); p.clickAfter(0);
+    const after = { ...p.S.replay };
+    const notes = [...p.CLICKS];
+    const boxed = clickPage(driveAt(), { inBox: true });
+    boxed.S.replay.time = 2;
+    const e = boxed.ev();
+    boxed.PRESSES.push(0, gap);
+    boxed.viewDoubleGate(e);
+    assert.equal(e.stopped + e.prevented, 0, `${gap} ms: the event is not touched`);
+    assert.deepEqual([boxed.S.replay.playing, boxed.S.replay.time], [false, 2]);
+    assert.ok(after && notes, 'unused');
+  }
+});
+
+test('drive round 136: without a replay, or on another target than the canvas, the gate does nothing at all', () => {
+  const none = clickPage(null);
+  const e = none.ev();
+  none.viewPress(e); none.viewClick(e); none.viewDoubleGate(e);
+  assert.equal(e.stopped + e.prevented, 0);
+  assert.equal(none.CLICKS.length, 0);
+  const p = clickPage(driveAt());
+  p.clickAfter(400); p.clickAfter(0);
+  const after = { ...p.S.replay };
+  const bar = p.ev({ target: { id: 'resizebar' } });
+  p.viewDoubleGate(bar);
+  assert.equal(bar.stopped + bar.prevented, 0);
+  assert.deepEqual({ ...p.S.replay }, after);
+  // a press on another target is not kept
+  p.PRESSES.length = 0;
+  p.viewPress(p.ev({ target: { id: 'other' }, timeStamp: 5 }));
+  p.viewPress(p.ev({ button: 2, timeStamp: 6 }));
+  assert.equal(p.PRESSES.length, 0);
+});
+
+test('drive round 136: the lists keep the latest two only', () => {
+  const p = clickPage(driveAt());
+  for (let i = 0; i < 5; i++) p.clickAfter(10);
+  assert.equal(p.CLICKS.length, 2);
+  assert.equal(p.PRESSES.length, 2);
+});
+
+test('drive round 136: the gate and the press listener are on the stage, and a drive loaded or closed empties the lists', () => {
+  assert.match(src, /\n {2}\$\('\.viewstage'\)\.addEventListener\('dblclick', viewDoubleGate, \{ capture: true \}\);\n/);
+  assert.match(src, /\n {2}\$\('\.viewstage'\)\.addEventListener\('pointerdown', viewPress, \{ capture: true \}\);\n/);
+  assert.match(src, /\n {2}view\.onClick = viewClick;\n/);
+  assert.ok(!src.includes('onDoubleClick'));
+  const use = body('useReplay');
+  assert.match(use, /CLICKS\.length = 0;[^\n]*\n\s*PRESSES\.length = 0;[\s\S]*S\.replay = \{/);
+  assert.match(body('closeReplay'), /CLICKS\.length = 0;[^\n]*\n\s*PRESSES\.length = 0;/);
+});
+
+test('drive round 136: viewClick does what Space without Shift does: plays or pauses in the direction set', () => {
+  const run = replay => {
+    const calls = [];
+    const decl = src.match(/\nconst CLICKS = \[\], PRESSES = \[\];[^\n]*\n/)[0];
+    new Function('S', 'togglePlay', 'playKey', 'performance', 'overViewBox', `${decl}${body('viewClick')}\nreturn viewClick;`)({ replay }, d => calls.push(d), playKey, { now: () => 0 }, () => false)({});
+    return calls;
+  };
+  assert.deepEqual(run(null), []);
+  assert.deepEqual(run({ playing: true, dir: -1 }), [-1]);
+  assert.deepEqual(run({ playing: true, dir: 1 }), [1]);
+  assert.deepEqual(run({ playing: false, dir: -1 }), [-1]);
+  assert.deepEqual(run({ playing: false, dir: 1 }), [1]);
 });

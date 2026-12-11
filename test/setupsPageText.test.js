@@ -1173,6 +1173,7 @@ test('in another language: the panel\'s and the 3D view\'s help panels, their se
   'Suspension: how far the wheel has moved from where it rests.': 'サスペンション：動き。',
   '+ means compressed, − means extended.': '+ は縮み。',
   'Drag to turn the view, right-drag to move it, scroll to zoom, double-click to reset.': 'ドラッグで回転。',
+  'Click the view to play or pause.': 'クリック。',
   'Keys: W A S D turn the view, Q zooms out, E zooms in.': 'キー：W A S D。',
   'Blue arrow: the direction the car moves in.': '青の矢印：進む方向。',
 }, () => {
@@ -1186,7 +1187,7 @@ test('in another language: the panel\'s and the 3D view\'s help panels, their se
     'a line the table does not have stays English, its sentences joined with a space');
   scoped(body('showHelp'), { S: { replay: {} }, $: sel => p.get(sel.slice(1)) }, 'showHelp(true)');
   const view = p.els.simhelp.kids.map(text);
-  assert.equal(view[0], 'ドラッグで回転。キー：W A S D。');
+  assert.equal(view[0], 'ドラッグで回転。クリック。キー：W A S D。');
   assert.equal(view.find(l => l.startsWith('青')), "青の矢印：進む方向。The number at its tip is the slide angle: the angle between where the car points and where it moves.");
 }));
 

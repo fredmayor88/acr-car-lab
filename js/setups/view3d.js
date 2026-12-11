@@ -71,6 +71,8 @@ function rotZ(a) { const c = Math.cos(a), s = Math.sin(a); return p => [c * p[0]
  * that, and over about HAND_FINE_SPAN metres the rate rises towards one to one. So at the very start the hand moves
  * 0.25 / 1.4 as far as the mouse, and far out 1 / 1.4 as far. The same both ways.
  */
+/** A left press of the mouse that stays within this many CSS pixels of where it went down, and ends with a pointerup, is a click (View3D.onClick). */
+export const CLICK_SLOP_PX = 4;
 export const HAND_FINE_START = 0.25;
 export const HAND_FINE_SPAN = 0.3; // m
 export const HAND_TRAVEL = 1.4;
@@ -96,6 +98,8 @@ export class View3D {
     // push mode: grab a lift point and drag it down (press) or up (lift)
     this.mode = 'orbit';
     this.onGrab = null; this.onPull = null; this.onRelease = null; this.onSlide = null;
+    this.onClick = null; // called with the release event for one left click of the mouse that turned nothing and took no handle
+    this.click = null; // the press that can still become a click: { id, x, y } where it went down; null once it cannot
     this.grab = null;
     this.handForce = 0; // the hand's force on the body (N, up), from the simulation
     this.pan = [0, 0, 0]; // right-button drag moves the view; added to the car-centred target
@@ -121,6 +125,7 @@ export class View3D {
 
   down(e) {
     this.canvas.setPointerCapture(e.pointerId);
+    this.click = null; // another press while one is down: neither is a click
     if (e.button === 2) { // right button: pan
       this.panning = { id: e.pointerId, last: [e.clientX, e.clientY] };
       return;
@@ -138,10 +143,16 @@ export class View3D {
         this.onGrab?.(h.x, h.z);
       }
     }
+    if (e.button === 0 && e.pointerType === 'mouse' && this.pointers.size === 1 && !this.grab) {
+      this.click = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    }
   }
   up(e) {
     if (this.panning && this.panning.id === e.pointerId) { this.panning = null; return; }
     this.pointers.delete(e.pointerId);
+    const click = this.click;
+    this.click = null;
+    if (click && click.id === e.pointerId && e.type === 'pointerup') this.onClick?.(e);
     if (this.grab && this.grab.id === e.pointerId) { this.grab = null; this.onRelease?.(); this.draw(); }
   }
   move(e) {
@@ -154,6 +165,12 @@ export class View3D {
     const prev = this.pointers.get(e.pointerId);
     if (!prev) return;
     const cur = [e.clientX, e.clientY];
+    // a press that can still be a click does not turn the view inside the slop circle; past it the turning goes on
+    // from the pointer's last place inside (this.pointers is kept up to date, nothing is turned)
+    if (this.click && this.click.id === e.pointerId) {
+      if (Math.hypot(cur[0] - this.click.x, cur[1] - this.click.y) <= CLICK_SLOP_PX) { this.pointers.set(e.pointerId, cur); return; }
+      this.click = null;
+    }
     if (this.grab && this.grab.id === e.pointerId) {
       // taken on a dashed line, left and right slides the hand along it
       if (this.grab.line) this.slideAlongLine(cur[0] - this.canvas.getBoundingClientRect().left);

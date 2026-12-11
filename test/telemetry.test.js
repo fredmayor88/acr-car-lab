@@ -2673,3 +2673,35 @@ test('round 103: wheelSlip is worked out once per drive and radii', async () => 
   assert.ok(other[83] > 0.03 && Math.abs(first[83]) < 1e-4);
   assert.notStrictEqual(wheelSlip(slipCols(40), R03), first, 'another drive: another');
 });
+
+// drive round 136 addendum 2: a double-click must be quick, and puts the replay back as it was
+import { clickUndo, CLICK_UNDO_MS, fastDoubleClick, DOUBLE_CLICK_MS } from '../js/setups/telemetry.js';
+
+test('drive round 136: fastDoubleClick is true when the last two presses are at most 300 ms apart', () => {
+  assert.equal(DOUBLE_CLICK_MS, 300);
+  assert.equal(fastDoubleClick([]), false);
+  assert.equal(fastDoubleClick([100]), false);
+  assert.equal(fastDoubleClick([100, 250]), true);
+  assert.equal(fastDoubleClick([100, 400]), true, 'exactly 300');
+  assert.equal(fastDoubleClick([100, 401]), false);
+  assert.equal(fastDoubleClick([0, 100, 500]), false, 'the last two count');
+  assert.equal(fastDoubleClick([0, 400, 500]), true);
+  assert.equal(fastDoubleClick([500, 100]), false);
+  assert.equal(fastDoubleClick([100, 250], 100), false, 'a limit of its own');
+});
+
+test('drive round 136: clickUndo gives the oldest note within 600 ms, or null', () => {
+  const note = (ago, tag) => ({ at: 10000 - ago, playing: false, dir: 1, time: tag });
+  assert.equal(CLICK_UNDO_MS, 600);
+  assert.equal(clickUndo([], 10000), null);
+  const a = note(200, 'a');
+  assert.equal(clickUndo([a], 10000), a);
+  const [old, young] = [note(300, 'old'), note(150, 'young')];
+  assert.equal(clickUndo([old, young], 10000), old);
+  assert.equal(clickUndo([note(900, 'stale'), young], 10000), young);
+  assert.equal(clickUndo([note(900, 'x'), note(601, 'y')], 10000), null);
+  const edge = note(600, 'edge');
+  assert.equal(clickUndo([edge], 10000), edge, 'exactly 600 ms old is taken');
+  assert.equal(clickUndo([{ ...a, at: 10001 }], 10000), null, 'a note from after now is not');
+  assert.equal(clickUndo([note(500, 'w')], 10000, 400), null, 'a window of its own');
+});

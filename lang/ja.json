@@ -299,6 +299,7 @@
   "Drag to resize the view.": "ドラッグでビューの大きさを変えます。",
   "Double-click: back to the default size.": "ダブルクリック：元の大きさに戻します。",
   "Drag to turn the view, right-drag to move it, scroll to zoom, double-click to reset.": "ドラッグで回転、右ドラッグで移動、スクロールでズーム、ダブルクリックでリセットします。",
+  "Click the view to play or pause.": "ビューをクリックすると再生または一時停止します。",
   "Keys: W A S D turn the view, Q zooms out, E zooms in.": "キー：W A S D でビューを回転、Q でズームアウト、E でズームインします。",
   "The car weighs what it does in the game, with 46 litres of fuel and the driver and co-driver aboard (drawn where they sit), so it rests as low as it does there: heavier and lower than the car's own data says.": "車の重さはゲーム内と同じで、燃料46リットルを積み、ドライバーとコ・ドライバーが乗った状態です（座る位置に描いています）。そのためゲーム内と同じ低さで静止し、車自体のデータより重く、低くなります。",
   "Grab a dot over a wheel, or anywhere on the dashed centre line, and drag to move the suspension.": "ホイールの上の点か、破線のセンターライン上のどこかをつかんでドラッグすると、サスペンションが動きます。",
