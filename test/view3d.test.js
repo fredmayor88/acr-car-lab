@@ -1705,3 +1705,44 @@ test('drive round 129 fix 1: crewSegs with people false leaves out the driver an
     view.showParts = true;
   });
 });
+
+// drive round 132: the hand's lift follows the mouse's travel on a curve, fine at the start
+test('round 132: handLift is 0 at 0, a quarter as steep at the start, odd, and rises steadily towards 1', () => {
+  const { handLift, HAND_FINE_START, HAND_FINE_SPAN } = view3d;
+  assert.equal(HAND_FINE_START, 0.25);
+  assert.equal(HAND_FINE_SPAN, 0.3);
+  assert.equal(handLift(0), 0);
+  const e = 1e-6;
+  assert.ok(Math.abs(handLift(e) / e - 0.25) < 1e-4, `slope at 0: ${handLift(e) / e}`);
+  for (const m of [0.01, 0.1, 0.5, 1.12, 2]) assert.equal(handLift(-m), -handLift(m));
+  const h = 0.001;
+  for (let m = 0; m < 2; m += h) {
+    const slope = (handLift(m + h) - handLift(m)) / h;
+    assert.ok(slope > 0.25 - 1e-3 && slope < 1, `slope at ${m}: ${slope}`);
+    assert.ok(handLift(m + h) > handLift(m), `rising at ${m}`);
+  }
+});
+
+test('round 132: handLift values from the formula, and the hand ends 0.225 m behind the mouse', () => {
+  const { handLift } = view3d;
+  const f = a => a - 0.75 * 0.3 * (1 - Math.exp(-a / 0.3));
+  for (const m of [0.1, 0.215, 0.5, 1.12]) assert.ok(Math.abs(handLift(m) - f(m)) < 1e-12, `at ${m}`);
+  assert.ok(Math.abs(handLift(0.215) - 0.10) < 0.003, `0.215 m: ${handLift(0.215)}`);
+  assert.ok(Math.abs(handLift(1.12) - 0.9) < 0.01, `1.12 m reaches about 0.9 m: ${handLift(1.12)}`);
+  assert.ok(Math.abs(handLift(0.72) - 0.5) < 0.02, `0.72 m reaches about 0.5 m: ${handLift(0.72)}`);
+  assert.ok(Math.abs(2 - handLift(2) - 0.225) < 0.001, `lag at 2 m: ${2 - handLift(2)}`);
+});
+
+test('round 132: move hands handLift of the travel to onPull, down and up', () => {
+  const v = handView();
+  const got = [];
+  v.onPull = lift => got.push(lift);
+  v.grabAt(500);
+  const { ppm } = v.grab;
+  v.move({ pointerId: 1, clientX: 500, clientY: 300 + 20 });
+  v.move({ pointerId: 1, clientX: 500, clientY: 300 - 35 });
+  assert.equal(got.length, 2);
+  assert.equal(got[0], view3d.handLift(-20 / ppm));
+  assert.equal(got[1], view3d.handLift(35 / ppm));
+  assert.ok(got[0] < 0 && got[1] > 0 && Math.abs(got[0]) < 20 / ppm);
+});

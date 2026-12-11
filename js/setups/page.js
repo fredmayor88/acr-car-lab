@@ -4871,8 +4871,8 @@ function layout() {
   $('#view').addEventListener('pointerdown', () => trackEvent('setups-click-wireframe'));
   view.onGrab = (x, z) => SIM.sim?.grab(x, z);
   // the hand reaches 50 cm up (enough to lift the car clear) and 90 cm down (HAND_REACH_DOWN: enough to press the floor
-  // onto the ground on any car and setup, with its force cap 7 x the weight down, 3 x up, in dynamics.js); a pixel of
-  // drag moves it as far as before, so the force grows as finely as before
+  // onto the ground on any car and setup, with its force cap 7 x the weight down, 3 x up, in dynamics.js); the hand's
+  // stiffness is unchanged, but it moves less than the mouse at first (handLift), so low forces take more travel
   view.onPull = lift => SIM.sim?.pull(Math.max(-HAND_REACH_DOWN, Math.min(0.5, lift)));
   view.onRelease = () => SIM.sim?.release();
   view.onSlide = (x, z) => { SIM.sim?.moveGrab(x, z); SIM.dirty = true; };

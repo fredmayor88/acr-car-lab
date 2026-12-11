@@ -65,6 +65,19 @@ export function orbitKeys(cam, keys, dt) {
 function rotY(a) { const c = Math.cos(a), s = Math.sin(a); return p => [c * p[0] + s * p[2], p[1], -s * p[0] + c * p[2]]; }
 function rotZ(a) { const c = Math.cos(a), s = Math.sin(a); return p => [c * p[0] - s * p[1], s * p[0] + c * p[1], p[2]]; }
 
+/**
+ * Drive round 132: the hand moves less than the mouse at first, so a small force takes a little more travel. At the very
+ * start the hand moves HAND_FINE_START (a quarter) as far as the mouse; over about HAND_FINE_SPAN metres of travel the
+ * rate comes back towards one to one, and far out the hand stays 0.225 m behind the mouse. The same both ways.
+ */
+export const HAND_FINE_START = 0.25;
+export const HAND_FINE_SPAN = 0.3; // m
+/** The hand's lift (m, up positive) for the mouse's travel m (m at the car's scale, up positive). */
+export function handLift(m) {
+  const a = Math.abs(m);
+  return Math.sign(m) * (a - (1 - HAND_FINE_START) * HAND_FINE_SPAN * (1 - Math.exp(-a / HAND_FINE_SPAN)));
+}
+
 export class View3D {
   constructor(canvas, { onChange } = {}) {
     this.canvas = canvas;
@@ -143,7 +156,7 @@ export class View3D {
       // taken on a dashed line, left and right slides the hand along it
       if (this.grab.line) this.slideAlongLine(cur[0] - this.canvas.getBoundingClientRect().left);
       // down the screen presses, up lifts: the point is pulled towards where the hand is
-      this.onPull?.(-(cur[1] - this.grab.y0) / this.grab.ppm);
+      this.onPull?.(handLift(-(cur[1] - this.grab.y0) / this.grab.ppm));
       this.pointers.set(e.pointerId, cur);
       return;
     }

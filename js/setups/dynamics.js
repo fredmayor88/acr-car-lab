@@ -165,8 +165,8 @@ export const FLOOR_POINTS = 12;
  * Drive round 114: how far down the hand reaches (m, below the grabbed point's rest; page.js onPull cuts the drag
  * there) and its largest push down (× the whole weight). Enough to press every car's floor onto the ground at either
  * axle or between them, on any legal ring and spring, with force to spare on the bump stops. Up stays as before: 0.5 m
- * (page.js) and 3 × the weight (grabMax). The hand's stiffness (grabK) is the same both ways, so a pixel of drag gives
- * the same force as before.
+ * (page.js) and 3 × the weight (grabMax). The hand's stiffness (grabK) is the same both ways; what
+ * round 132 changed is how far the hand moves for the mouse's travel (view3d.js handLift).
  */
 export const HAND_REACH_DOWN = 0.9;
 export const HAND_FORCE_DOWN = 7;
