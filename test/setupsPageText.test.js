@@ -660,7 +660,7 @@ test('renderEditor: the head for each kind of setup, locked and not, the changed
   assert.deepEqual(resets, [['reset', 'Back to 0.100'], ['reset', 'Back to 1']]);
   const sections = find({ kids: out }, n => n.tag === 'h3').map(text);
   assert.deepEqual(sections, ['Suspensions', 'Differentials', 'Brakes', 'Wheels', 'Gearbox']);
-  const tyres = out.at(-1);
+  const tyres = out[1]; // right after the head, before the first section
   assert.equal(ser(tyres), '<div.ctl.tyrectl><label>Tyres fitted</label><select><option>Tarmac Soft</option></select>'
     + '<span.hint>Picked per stage in the game, not part of the setup.</span></div>');
 });
@@ -3358,7 +3358,7 @@ test('drive round 92: the editor in the game\'s words: the setting names, the se
   assert.deepEqual(labels.map(text), ['Rigidez de los muelles (frontal)', 'Convergencia (frontal)', 'Gear Set']);
   assert.deepEqual(labels.map(l => l.attrs.for), ['in-k', 'in-t', 'in-g']);
   assert.deepEqual(find({ kids: out }, n => n.tag === 'h3').map(text), ['Suspensiones', 'Wheels', 'Caja de cambios']);
-  const tyres = find(out.at(-1), n => n.tag === 'option');
+  const tyres = find(out[1], n => n.tag === 'option');
   assert.deepEqual(tyres.map(o => [text(o), o.attrs.value]), [['Blando para asfalto', 'TS']]);
   // the setup's own name is untouched: only what is shown is in the game's words
   assert.equal(current.name, 'Tarmac · Balanced');

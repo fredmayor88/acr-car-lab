@@ -5195,7 +5195,7 @@ function renderMeasures() {
         h('tbody', {}, ...measureRows()))));
 }
 
-/** The tyres fitted: not a setup value, picked per stage in the game. Shown under the setup's last section, Brakes. */
+/** The tyres fitted: not a setup value, picked per stage in the game. Shown first, right under the setup's name and lines and above its first section, Gearbox, where it is not forgotten. */
 function tyrePicker() {
   const locked = setupLocked();
   return h('div', { class: 'ctl tyrectl' },
@@ -5404,8 +5404,8 @@ function renderEditor() {
       ...(locked ? [h('p', { class: 'cap lockline' }, sentences(tr('The setup is locked while a drive is loaded.'), tr('Close the drive to change it.')))] : []),
       // its own line, always there (empty while nothing changed), so the header keeps its height
       h('p', { class: 'cap changedline' }, !diff.size ? '' : diff.size > 1 ? tr('{0} values changed.', diff.size) : tr('{0} value changed.', diff.size))),
-    ...sections.map(s => h('div', { class: 'psection' }, h('h3', {}, gameText('section', s.name)), ...s.rows)),
-    tyrePicker());
+    tyrePicker(),
+    ...sections.map(s => h('div', { class: 'psection' }, h('h3', {}, gameText('section', s.name)), ...s.rows)));
   el.classList.toggle('locked', locked);
   // the field that had the focus gets it back; a locked editor has no field to take it
   if (focused && !locked) document.getElementById(focused)?.focus();

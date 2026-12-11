@@ -827,10 +827,11 @@ test('the centre-of-mass handle takes the mass of the body at z0 of the simulati
 });
 
 // The tyres are picked per stage in the game, next to the brakes in its own screens; the page
-// shows the picker in the same place: under the Brakes section, the last one of every car's setup.
-test('the tyre picker sits under the Brakes section, on every car', () => {
+// shows the picker first, right under the setup's name and lines and above its first section (Gearbox on the cars that
+// have one, else Suspensions), where it is not forgotten. The editor draws the same for every car.
+test('the tyre picker comes before the first section of the setup, on every car', () => {
   for (const slug of cars) {
-    assert.equal(json(`setups-data/${slug}.json`).params.at(-1).section, 'Brakes', slug);
+    assert.match(json(`setups-data/${slug}.json`).params[0].section, /^(Gearbox|Suspensions)$/, slug);
   }
   const src = readFileSync('js/setups/page.js', 'utf8');
   const fn = name => {
@@ -841,7 +842,8 @@ test('the tyre picker sits under the Brakes section, on every car', () => {
   assert.doesNotMatch(fn('renderMeasures'), /compound|Tyres fitted/, 'not under the measurements');
   const ed = fn('renderEditor');
   const sections = ed.indexOf("h('div', { class: 'psection' }"), picker = ed.indexOf('tyrePicker()');
-  assert.ok(sections > 0 && picker > sections, 'after the setup\'s sections');
+  const head = ed.indexOf("class: 'edhead'");
+  assert.ok(head > 0 && picker > head && sections > picker, 'after the head, before the setup\'s sections');
   assert.equal(src.match(/id: 'compound'/g).length, 1, 'one picker on the page');
 });
 
