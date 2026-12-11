@@ -119,7 +119,9 @@ checked against the running game; what differs on the other cars is listed under
   listed with a link to that car's page). A loaded drive plays, forward or backwards, in the 3D view in
   slow motion (1% to 100%, 10% at first): each wheel's travel, the front wheels' steering, the
   body's pitch and roll, the ground each wheel ran on (coloured where a wheel was in the air or on
-  its bump stop) with a line along the middle between the two tracks, and the ground beside the
+  its bump stop) with a line along the middle between the two tracks, lines across the road that
+  bend with the slope the game recorded under each wheel (so a crowned or a dished road shows between
+  the wheels), and the ground beside the
   tracks, 0.75 m to each side, continued with the slope the game recorded under each wheel and
   drawn fainter, an arrow for the direction of travel with the slide angle at its tip, a second
   arrow for the g on the car, with its size at the tip (backwards when braking, forwards when
@@ -149,7 +151,7 @@ checked against the running game; what differs on the other cars is listed under
   chart, the sideways chart and the suspension chart the mouse shows the value under it: the lateral and longitudinal
   g, the slide angle and the speed, or the wheel and its travel from rest. **Road**, first in the row of options in the
   bottom right (on at first, the choice kept), shows or hides the ground drawn under and beside the car: unticked, there
-  are no tracks, cross lines or lines beside them; the timeline's marks and the numbers stay. **Arrows**, next to it (off
+  are no tracks, lines across the road (bent with the slope under each wheel) or lines beside them; the timeline's marks and the numbers stay. **Arrows**, next to it (off
   at first, the choice kept), shows or hides the two arrows on the ground, the direction of travel and the g, with their
   labels. The recording holds how far each spring is
   compressed, not the setup, so the drive is drawn with the setup and tyres selected on the page,

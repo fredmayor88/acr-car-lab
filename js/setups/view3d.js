@@ -667,6 +667,11 @@ export function layout(scene) {
  *                ...] (optional, one per cross line): each cross line continued from its two ends to these,
  *                drawn as the cross lines are. With outer, also the middle line: the polyline through the
  *                midpoints of the cross lines, drawn as they are. Without outer and crossOuter, nothing more.
+ *                crossShape: [[nine points], ...] (optional, drive round 125, one per cross line, what ground()
+ *                gives with `beside`): the ground across the car from the cross line's left end to its right
+ *                end, bent with the slope under each tyre; each cross line is then drawn through its points
+ *                (eight segments) instead of straight, and the middle line goes through each one's middle
+ *                (fifth) point. The pieces out to crossOuter still start at the cross line's own ends.
  *   scene.brake  0 to 1, the brake pedal: with a pose, two bars at the body's rear end: at the car's floor
  *                (car.floor, from the body mesh) z at its rear end and x from 0.45 to 0.85 of its half width
  *                each side of the centre line, without a floor on the rear face of the rearmost collision
@@ -898,14 +903,21 @@ export function buildScene(scene) {
         segs.push(k ? { a: pts[i - 1], b: pts[i], kind: k === 1 ? 'air' : 'bump', width: 2 } : { a: pts[i - 1], b: pts[i], kind: 'ground', width: 1.4 });
       }
     });
-    for (const [a, b] of scene.ground.cross) segs.push({ a, b, kind: 'grid', width: 0.6 });
+    // the cross lines: drive round 125, through their points bent with the ground's slope under each tyre where
+    // crossShape gives them, else one straight segment each
+    const { outer, crossOuter, cross, crossShape } = scene.ground;
+    if (crossShape) {
+      for (const pts of crossShape) for (let i = 1; i < pts.length; i++) segs.push({ a: pts[i - 1], b: pts[i], kind: 'grid', width: 0.6 });
+    } else {
+      for (const [a, b] of cross) segs.push({ a, b, kind: 'grid', width: 0.6 });
+    }
     // the ground beside the tracks: a continuation, fainter than the tracks, and the cross lines carried out to it
-    const { outer, crossOuter, cross } = scene.ground;
     if (outer) {
       for (const pts of outer) for (let i = 1; i < pts.length; i++) segs.push({ a: pts[i - 1], b: pts[i], kind: 'groundside', width: GROUNDSIDE_WIDTH });
-      // the middle of the strip: through the midpoints of the cross lines
-      const mid = ([a, b]) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
-      for (let i = 1; i < cross.length; i++) segs.push({ a: mid(cross[i - 1]), b: mid(cross[i]), kind: 'grid', width: 0.6 });
+      // the middle of the strip: through each cross line's middle point (crossShape's fifth of nine), else its midpoint
+      const mid = crossShape ? i => crossShape[i][(crossShape[i].length - 1) >> 1]
+        : i => { const [a, b] = cross[i]; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2]; };
+      for (let i = 1; i < cross.length; i++) segs.push({ a: mid(i - 1), b: mid(i), kind: 'grid', width: 0.6 });
     }
     if (crossOuter) {
       crossOuter.forEach((ends, i) => ends.forEach((b, side) => segs.push({ a: cross[i][side], b, kind: 'grid', width: 0.6 })));

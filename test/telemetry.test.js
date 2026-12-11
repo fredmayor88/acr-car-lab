@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { columns, slice, join, staticNames, drives, driveLine, noDriveText, marks, ground, gearText, playStep, playKey, travel, wheelStates, mapLine, mapAround, zoomSpan, followSpan, panSpan, gAt, ggPoints, ggSpan, ggScale, ggClamp, slideAt, slidePoints, slideScale, slideRing, isSlid, sidewaysScore, driveLengthM, distanceText, slides, slideBlock, mapSlides, keyForReplay, typingIn, mapKinds, mapZoom, mapReach, mapPick, mapPan, dragSpan, wheelTurns, speedStep, MAP_MIN_RADIUS_M,
-  ggPieceStarts, travelTimes, travelDotUnit, travelDots, pileOffsets, FIELDS, RECORD_BYTES, PACKET_BYTES } from '../js/setups/telemetry.js';
+  ggPieceStarts, travelTimes, travelDotUnit, travelDots, pileOffsets, FIELDS, RECORD_BYTES, PACKET_BYTES, crossCurve } from '../js/setups/telemetry.js';
 import { levelFrame } from '../js/setups/replay.js';
 
 const still = () => readFileSync(new URL('./fixtures/replay-still.bin', import.meta.url));
@@ -659,7 +660,8 @@ test('drive round 94: without the normals, or with beside 0, the result is what 
     const before = ground(air, i, { states: s }), after = ground(air, i, { states: s, beside: BESIDE });
     assert.deepEqual({ lines: after.lines, cross: after.cross, kinds: after.kinds }, before);
   }
-  assert.deepEqual(ground(slice(air, 0, 0), 0, { beside: BESIDE }), { lines: [[], []], cross: [], kinds: null, outer: [[], []], crossOuter: [] });
+  // drive round 125: with crossShape too, one per cross line (none here)
+  assert.deepEqual(ground(slice(air, 0, 0), 0, { beside: BESIDE }), { lines: [[], []], cross: [], kinds: null, outer: [[], []], crossOuter: [], crossShape: [] });
 });
 
 test('drive round 94: outer point for point with lines and crossOuter entry for entry with cross: one record, first and last records, backwards', () => {
@@ -684,6 +686,207 @@ test('drive round 94: outer point for point with lines and crossOuter entry for 
   // backwards, on the banked plane: still on it
   const plane = bank(10), c = drivenOn({ ...plane, back: true }), g = ground(c, 200, { beside: BESIDE });
   for (const [p] of besidePairs(g)) { const w = toWorld(c, 200, p); assert.ok(Math.abs(w[1] - plane.height(w[0], w[2])) < 0.001, 'backwards on the plane'); }
+});
+
+// ------------------------------------------------------------------ the ground across the car (drive round 125)
+
+/** The middle point's height by the rule: the mean of the two ends plus (xLeft − xRight) / 8 × (mRight − mLeft). */
+const middleRule = (a, b, mL, mR) => (a[1] + b[1]) / 2 + (a[0] - b[0]) / 8 * (mR - mL);
+/** The chord's dy/dx of a cross line [left, right] (x to the left). */
+const chordOf = ([a, b]) => (a[1] - b[1]) / (a[0] - b[0]);
+
+test('drive round 125: crossCurve, the cubic across the car: the ends exact, on the chord with the chord\'s slope, a crown lifts the middle and a dish lowers it', () => {
+  const a = [0.71, -0.03, 1.2], b = [-0.69, 0.05, 1.27];
+  const chord = (a[1] - b[1]) / (a[0] - b[0]);
+  for (const [mL, mR] of [[0.1, -0.2], [chord, chord], [-0.3, 0.3], [0, 0]]) {
+    assert.deepEqual(crossCurve(a, b, mL, mR, 0), a, `t 0, slopes ${mL} ${mR}`);
+    assert.deepEqual(crossCurve(a, b, mL, mR, 1), b, `t 1, slopes ${mL} ${mR}`);
+  }
+  // slopes equal to the chord: every point on the straight line, x and z evenly
+  for (let k = 0; k <= 8; k++) {
+    const t = k / 8, p = crossCurve(a, b, chord, chord, t);
+    for (let m = 0; m < 3; m++) near(p[m], a[m] + t * (b[m] - a[m]), 1e-12, `on the chord, t ${t}, coordinate ${m}`);
+  }
+  // x and z go evenly whatever the slopes
+  for (let k = 0; k <= 8; k++) {
+    const t = k / 8, p = crossCurve(a, b, -0.4, 0.25, t);
+    near(p[0], a[0] + t * (b[0] - a[0]), 1e-12, `x at t ${t}`);
+    near(p[2], a[2] + t * (b[2] - a[2]), 1e-12, `z at t ${t}`);
+  }
+  // a crown on a level line 1.4 m wide: the ground falls away outwards both sides by 0.1 (dy/dx -0.1 at the left end,
+  // +0.1 at the right): the middle 1.4 / 8 × 0.2 = 35 mm up; a dish the other way 35 mm down
+  const l = [0.7, 0, 0], r = [-0.7, 0, 0];
+  near(crossCurve(l, r, -0.1, 0.1, 0.5)[1], 0.035, 1e-12, 'a crown');
+  near(crossCurve(l, r, 0.1, -0.1, 0.5)[1], -0.035, 1e-12, 'a dish');
+  // and on a tilted, uneven cross line, the middle by the rule
+  for (const [mL, mR] of [[-0.12, 0.2], [0.3, -0.05], [0.05, 0.05]]) near(crossCurve(a, b, mL, mR, 0.5)[1], middleRule(a, b, mL, mR), 1e-12, `the rule, ${mL} ${mR}`);
+});
+
+/**
+ * Checks every crossShape entry of ground g (record i of columns c) against the cubic, with the end slopes
+ * slopes(cross line) -> [dy/dx left, dy/dx right], within tol: nine points, the ends the cross line's own, x and z even,
+ * the middle by the rule. Asserts cross lines ahead of the car, between the axles and behind it.
+ */
+const checkShape = (c, i, g, slopes, tol, what) => {
+  assert.equal(g.crossShape.length, g.cross.length, `${what}: one per cross line`);
+  assert.ok(g.cross.length > 10, `${what}: ${g.cross.length} cross lines`);
+  const front = contactIn(c, i, i, 0)[2], rear = contactIn(c, i, i, 2)[2];
+  const seen = { ahead: 0, between: 0, behind: 0 };
+  g.crossShape.forEach((shape, k) => {
+    const [a, b] = g.cross[k], [mL, mR] = slopes(g.cross[k]);
+    assert.equal(shape.length, 9, `${what}, cross line ${k}: nine points`);
+    assert.deepEqual(shape[0], a, `${what}, cross line ${k}: the left end the cross line's own`);
+    assert.deepEqual(shape[8], b, `${what}, cross line ${k}: the right end the cross line's own`);
+    shape.forEach((p, j) => {
+      const t = j / 8, q = crossCurve(a, b, mL, mR, t);
+      near(p[0], a[0] + t * (b[0] - a[0]), 1e-12, `${what}, cross line ${k}, point ${j}: x`);
+      near(p[2], a[2] + t * (b[2] - a[2]), 1e-12, `${what}, cross line ${k}, point ${j}: z`);
+      near(p[1], q[1], tol, `${what}, cross line ${k}, point ${j}: y`);
+    });
+    near(shape[4][1], middleRule(a, b, mL, mR), tol, `${what}, cross line ${k}: the middle by the rule`);
+    const z = (a[2] + b[2]) / 2;
+    seen[z > front + 1e-6 ? 'ahead' : z < rear - 1e-6 ? 'behind' : 'between']++;
+  });
+  for (const [where, count] of Object.entries(seen)) assert.ok(count > 0, `${what}: ${count} cross lines ${where}`);
+};
+
+test('drive round 125: a flat tilted road, both normals square to it: every cross line\'s nine points on the straight line', () => {
+  // heading 0 and a slope of 1/8, so the recorded heights and normals are exact: y = -x / 8, normal [1/8, 1, 0]
+  const c = drivenOn({ h: 0, height: x => -0.125 * x, normal: () => [0.125, 1, 0] });
+  for (const i of [100, 200, 300]) {
+    const g = ground(c, i, { beside: BESIDE });
+    checkShape(c, i, g, x => [chordOf(x), chordOf(x)], 1e-9, `record ${i}`);
+    g.crossShape.forEach((shape, k) => {
+      const [a, b] = g.cross[k];
+      near(chordOf(g.cross[k]), -0.125, 1e-9, 'the chord is the road\'s slope');
+      shape.forEach((p, j) => { for (let m = 0; m < 3; m++) near(p[m], a[m] + j / 8 * (b[m] - a[m]), 1e-9, `record ${i}, cross line ${k}, point ${j}: straight`); });
+    });
+  }
+  // also on the plane banked 10 degrees at heading 20 degrees (normals rounded to the recording's floats)
+  const c2 = drivenOn(bank(10)), g2 = ground(c2, 200, { beside: BESIDE });
+  checkShape(c2, 200, g2, () => [-Math.tan(10 * RAD), -Math.tan(10 * RAD)], 1e-6, 'banked 10°');
+});
+
+test('drive round 125: a crowned road, the left normals leaning left and the right ones right: the middle above the chord by the rule', () => {
+  const s = Math.sin(5 * RAD), co = Math.cos(5 * RAD), L = leftOf(H20), m = Math.tan(5 * RAD);
+  const c = drivenOn({ normal: (r, w) => { const side = w % 2 ? -1 : 1; return [side * s * L[0], co, side * s * L[2]]; } });
+  for (const i of [100, 200, 300]) {
+    const g = ground(c, i, { beside: BESIDE });
+    // the ground falls away outwards both sides: dy/dx -tan 5° at the left end, +tan 5° at the right
+    checkShape(c, i, g, () => [-m, m], 1e-6, `crown, record ${i}`);
+    g.crossShape.forEach((shape, k) => {
+      const [a, b] = g.cross[k];
+      near(shape[4][1] - (a[1] + b[1]) / 2, (a[0] - b[0]) / 8 * 2 * m, 1e-6, 'up by width / 8 × 2 tan 5°');
+      assert.ok(shape[4][1] > (a[1] + b[1]) / 2 + 0.02, 'a crown lifts the middle');
+    });
+  }
+  // a dish the other way round: the middle below
+  const dish = drivenOn({ normal: (r, w) => { const side = w % 2 ? 1 : -1; return [side * s * L[0], co, side * s * L[2]]; } });
+  const g = ground(dish, 200, { beside: BESIDE });
+  checkShape(dish, 200, g, () => [m, -m], 1e-6, 'dish');
+  for (const [k, shape] of g.crossShape.entries()) assert.ok(shape[4][1] < (g.cross[k][0][1] + g.cross[k][1][1]) / 2 - 0.02, 'a dish lowers it');
+});
+
+test('drive round 125: a slope beyond the limit is held at ±0.15 from the chord', () => {
+  const L = leftOf(H20);
+  // a level road crowned 20 degrees (tan 20° = 0.36, within the outer ground's 0.6): each end held at 0.15 from the level chord
+  const s = Math.sin(20 * RAD), co = Math.cos(20 * RAD);
+  const crown = drivenOn({ normal: (r, w) => { const side = w % 2 ? -1 : 1; return [side * s * L[0], co, side * s * L[2]]; } });
+  const g = ground(crown, 200, { beside: BESIDE });
+  checkShape(crown, 200, g, () => [-0.15, 0.15], 1e-6, 'crowned 20°');
+  for (const [k, shape] of g.crossShape.entries()) near(shape[4][1] - (g.cross[k][0][1] + g.cross[k][1][1]) / 2, 1.4 / 8 * 0.3, 1e-3, 'width / 8 × 0.3');
+  // the plane banked 10 degrees, the left normals saying 0.5 down outwards, the right ones square to the plane: the
+  // left end held at the chord's slope less 0.15 (not at -0.15), the right end the chord's own
+  const t = Math.tan(10 * RAD), plane = bank(10);
+  const tilted = drivenOn({ height: plane.height, normal: (r, w) => (w % 2 ? plane.normal() : [0.5 * L[0], 1, 0.5 * L[2]]) });
+  const g2 = ground(tilted, 200, { beside: BESIDE });
+  checkShape(tilted, 200, g2, x => [chordOf(x) - 0.15, chordOf(x)], 1e-6, 'banked, the left end past the limit');
+  for (const x of g2.cross) near(chordOf(x), -t, 1e-6, 'the chord, the plane\'s slope');
+});
+
+test('drive round 125: a wheel with no usable normal: that end takes the chord\'s slope; none at either end: the straight cross line', () => {
+  const s = Math.sin(5 * RAD), co = Math.cos(5 * RAD), L = leftOf(H20), m = Math.tan(5 * RAD);
+  // crowned, the right wheels' normals unusable: the left end -tan 5°, the right end the chord's (level: 0)
+  const c = drivenOn({ normal: (r, w) => (w % 2 ? [0, 0, 0] : [s * L[0], co, s * L[2]]) });
+  const g = ground(c, 200, { beside: BESIDE });
+  checkShape(c, 200, g, x => [-m, chordOf(x)], 1e-6, 'right unusable');
+  // banked 40 degrees (steeper than the outer ground's 0.6), no usable normal at all: straight, though the outer
+  // ground's fallback is held at 0.6
+  const plane = bank(40), steep = drivenOn({ height: plane.height, normal: () => [0, 0, 0] });
+  const g2 = ground(steep, 200, { beside: BESIDE });
+  checkShape(steep, 200, g2, x => [chordOf(x), chordOf(x)], 1e-9, 'no normal');
+  g2.crossShape.forEach((shape, k) => {
+    const [a, b] = g2.cross[k];
+    shape.forEach((p, j) => { for (let q = 0; q < 3; q++) near(p[q], a[q] + j / 8 * (b[q] - a[q]), 1e-9, `cross line ${k}, point ${j}: straight`); });
+  });
+  // the two ends closer than 0.1 m sideways: the straight line too
+  const narrow = drivenOn({ normal: (r, w) => { const side = w % 2 ? -1 : 1; return [side * s * L[0], co, side * s * L[2]]; } });
+  const P = narrow.tyreContactPoint, left = leftOf(H20);
+  for (let r = 0; r < narrow.n; r++) for (let w = 0; w < 4; w++) for (const q of [0, 2]) P[r * 12 + w * 3 + q] -= left[q] * (w % 2 ? -1 : 1) * 0.66;
+  const g3 = ground(narrow, 200, { beside: BESIDE });
+  assert.ok(g3.cross.length > 10);
+  g3.crossShape.forEach((shape, k) => {
+    const [a, b] = g3.cross[k];
+    assert.ok(Math.abs(a[0] - b[0]) < 0.1, `cross line ${k}: ${a[0] - b[0]} m wide`);
+    assert.deepEqual(shape[0], a);
+    assert.deepEqual(shape[8], b);
+    shape.forEach((p, j) => { for (let q = 0; q < 3; q++) near(p[q], a[q] + j / 8 * (b[q] - a[q]), 1e-9, `narrow, cross line ${k}, point ${j}`); });
+  });
+});
+
+test('drive round 125: crossShape entry for entry with cross, nine finite points each: the air fixture, one record, backwards', () => {
+  const runs = [
+    ['the air fixture', air, [0, 1, 400, air.n - 2, air.n - 1]],
+    ['one record', slice(air, 10, 11), [0]],
+    ['backwards', drivenOn({ back: true }), [0, 200, 399]],
+  ];
+  for (const [name, c, records] of runs) {
+    for (const i of records) {
+      const g = ground(c, i, { beside: BESIDE });
+      assert.equal(g.crossShape.length, g.cross.length, `${name}, record ${i}`);
+      g.crossShape.forEach((shape, k) => {
+        assert.equal(shape.length, 9);
+        assert.deepEqual(shape[0], g.cross[k][0]);
+        assert.deepEqual(shape[8], g.cross[k][1]);
+        for (const p of shape) assert.ok(p.every(Number.isFinite), `${name}, record ${i}: finite`);
+        // within the limit: the middle at most width / 8 × 0.3 from the chord
+        const [a, b] = g.cross[k];
+        assert.ok(Math.abs(shape[4][1] - (a[1] + b[1]) / 2) <= Math.abs(a[0] - b[0]) / 8 * 0.3 + 1e-9, `${name}, record ${i}, cross line ${k}: the middle within the limit`);
+      });
+    }
+  }
+  // backwards on a crown: the same shape, the rear wheels leading
+  const s = Math.sin(5 * RAD), co = Math.cos(5 * RAD), L = leftOf(H20), m = Math.tan(5 * RAD);
+  const back = drivenOn({ back: true, normal: (r, w) => { const side = w % 2 ? -1 : 1; return [side * s * L[0], co, side * s * L[2]]; } });
+  const g = ground(back, 200, { beside: BESIDE });
+  for (const [k, shape] of g.crossShape.entries()) near(shape[4][1], middleRule(...g.cross[k], -m, m), 1e-6, `backwards, cross line ${k}`);
+});
+
+test('drive round 125: without beside, or without the normals, no crossShape and the result exactly what it was before this round', () => {
+  // sha-256 (first 16 hex digits) of the JSON of ground() at commit 93cfd0b, on the recorded fixtures with their states:
+  // without beside, and with beside 0.75 (here less crossShape)
+  const pinned = [
+    ['replay-air.bin', 0, '8e2c2471965a7893', '39e676f02c546102'],
+    ['replay-air.bin', 400, '149662957c03e5f2', '7a6e9c1656840593'],
+    ['replay-air.bin', 799, 'ce919a099340422f', '760f6f9150a0671d'],
+    ['replay-bump.bin', 0, '0855fecd718b9e7a', '6e263d9d8f8aabbf'],
+    ['replay-bump.bin', 299, '8365e446d589a3ee', 'b4d55eb63c52a125'],
+  ];
+  const digest = v => createHash('sha256').update(JSON.stringify(v)).digest('hex').slice(0, 16);
+  for (const [name, i, plain, beside] of pinned) {
+    const c = name === 'replay-air.bin' ? air : bump, s = wheelStates(c, marks(c, new Float32Array(c.n * 4), null));
+    const without = ground(c, i, { states: s });
+    assert.ok(!('crossShape' in without), `${name}, record ${i}: no crossShape`);
+    assert.equal(digest(without), plain, `${name}, record ${i}: without beside, as before`);
+    const withIt = ground(c, i, { states: s, beside: BESIDE });
+    assert.equal(withIt.crossShape.length, withIt.cross.length);
+    const { crossShape, ...rest } = withIt;
+    assert.equal(digest(rest), beside, `${name}, record ${i}: with beside, the rest as before`);
+  }
+  const c = drivenOn(bank(10)), old = { ...c };
+  delete old.tyreContactNormal;
+  assert.ok(!('crossShape' in ground(old, 200, { beside: BESIDE })), 'without the normals column');
+  assert.ok(!('crossShape' in ground(c, 200, { beside: 0 })), 'beside 0');
 });
 
 test('gearText: the game counts 0 reverse, 1 neutral, 2 first gear', () => {

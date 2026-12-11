@@ -1018,6 +1018,47 @@ test('drive round 94: the view strokes the outer lines in the ground\'s colour a
   }
 });
 
+test('drive round 125: with crossShape each cross line is eight grid segments through its nine points and the middle line goes through the fifth points; without, as before', () => {
+  const g = besideGround();
+  // each cross line bent: a crown, its middle up 3 cm, the other points on a parabola between, the ends the cross line's own
+  g.crossShape = g.cross.map(([a, b]) => Array.from({ length: 9 }, (_, j) => {
+    const t = j / 8;
+    return j === 0 ? a : j === 8 ? b : [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]) + 0.12 * t * (1 - t), a[2] + t * (b[2] - a[2])];
+  }));
+  const copy = JSON.parse(JSON.stringify(g));
+  const plain = buildScene({ ...scene, pose: IDENTITY, ground: { lines: g.lines, cross: g.cross, kinds: null } });
+  const segs = buildScene({ ...scene, pose: IDENTITY, ground: g });
+  const grid = segs.filter(s => s.kind === 'grid');
+  assert.deepEqual(grid, [
+    // each cross line through its nine points, in place of its one straight segment
+    ...g.crossShape.flatMap(pts => pts.slice(1).map((b, i) => ({ a: pts[i], b, kind: 'grid', width: 0.6 }))),
+    // the middle line through the fifth points
+    ...g.crossShape.slice(1).map((pts, i) => ({ a: g.crossShape[i][4], b: pts[4], kind: 'grid', width: 0.6 })),
+    // the pieces out to the outer strip from the cross line's own ends
+    ...g.cross.flatMap((c, i) => [0, 1].map(side => ({ a: c[side], b: g.crossOuter[i][side], kind: 'grid', width: 0.6 }))),
+  ]);
+  assert.equal(grid.length, 5 * 8 + 4 + 2 * 5, 'eight segments per cross line, the middle line, two pieces per cross line');
+  // the tracks, the outer strips and everything else exactly as without crossShape
+  const { crossShape, ...without } = g;
+  const before = buildScene({ ...scene, pose: IDENTITY, ground: without });
+  assert.deepEqual(segs.filter(s => s.kind !== 'grid'), before.filter(s => s.kind !== 'grid'));
+  assert.deepEqual(segs.filter(s => s.kind !== 'grid' && s.kind !== 'groundside'), plain.filter(s => s.kind !== 'grid'));
+  // without crossShape (undefined or null): one straight segment per cross line and the midpoints, as before
+  const mid = ([a, b]) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
+  for (const w of [without, { ...without, crossShape: null }]) {
+    assert.deepEqual(buildScene({ ...scene, pose: IDENTITY, ground: w }).filter(s => s.kind === 'grid'), [
+      ...g.cross.map(([a, b]) => ({ a, b, kind: 'grid', width: 0.6 })),
+      ...g.cross.slice(1).map((c, i) => ({ a: mid(g.cross[i]), b: mid(c), kind: 'grid', width: 0.6 })),
+      ...g.cross.flatMap((c, i) => [0, 1].map(side => ({ a: c[side], b: g.crossOuter[i][side], kind: 'grid', width: 0.6 }))),
+    ]);
+  }
+  assert.deepEqual(g, copy, 'the given ground is not changed');
+  // the doc comment says what scene.ground takes
+  const src = readFileSync(new URL('../js/setups/view3d.js', import.meta.url), 'utf8');
+  const doc = src.slice(src.indexOf('The scene as line segments'), src.indexOf('export function buildScene'));
+  assert.match(doc, /crossShape: \[\[nine points\]/);
+});
+
 test('drive round 97: Angles ×10 is gone: toe and camber are drawn at their real size, and buildScene takes the scene only', () => {
   const angles = (toeOut, camber) => ({ 1: { toeOut, camber }, [-1]: { toeOut, camber } });
   const at = a => ({ ...scene, pose: IDENTITY, axles: { ...scene.axles, front: { ...scene.axles.front, angles: a } } });

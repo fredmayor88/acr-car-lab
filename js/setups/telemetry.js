@@ -318,6 +318,13 @@ const POINT_M = 0.05; // a ground line has one point per this much path (m)
 // most this many records each way (a standing car's path does not grow); its slope is kept within ± this
 const BESIDE_SMOOTH_M = 0.25, BESIDE_SMOOTH_RECORDS = 16, BESIDE_SLOPE = 0.6;
 const BESIDE_ACROSS_M = 0.1; // the fallback across the car needs its two points at least this far apart sideways (m)
+// the ground across the car (drive round 125): each cross line drawn through this many points, on crossCurve with the
+// slope under each tyre at its ends. Each end's dy/dx is held within the chord's (the straight line between the two
+// ends) ± CROSS_BEND: on a recorded drive 90% of the moments bend the middle by under 11 mm and 99% by under 51 mm, but
+// a single bad normal gives 0.4 m; with the limit the middle is at most (width / 8) × 0.3 from the chord, about 55 mm on
+// a 1.5 m track
+const CROSS_POINTS = 9, CROSS_BEND = 0.15;
+const lerp3 = (a, b, t) => [(1 - t) * a[0] + t * b[0], (1 - t) * a[1] + t * b[1], (1 - t) * a[2] + t * b[2]];
 const PATHS = new WeakMap(); // cols -> { wheel: [4 running path lengths], front, rear: each pair's mean }
 
 /** Path distance: the running horizontal length of each wheel's contact points, per record. */
@@ -347,7 +354,7 @@ function lastAtMost(A, v, lo, hi) {
 }
 /**
  * The ground lines at record i, in the level frame of that record.
- *  -> { lines: [left, right], cross: [segments [a, b]] }
+ *  -> { lines: [left, right], cross: [segments [a, b]], kinds } (with `beside`: also outer, crossOuter, crossShape)
  * One line per side of the car (left: wheels 0 and 2, right: 1 and 3), a polyline of [x, y, z]
  * from its far end behind to its far end ahead, under both wheels of its side:
  *  - behind the car, the trailing wheel's own track, from `behind` metres of its path before now
@@ -385,15 +392,24 @@ function lastAtMost(A, v, lo, hi) {
  *    same record or records, blended alike), so the strip continues flat across. The slope is kept within
  *    ±0.6 (about 31 degrees);
  *  - `crossOuter`: per entry of `cross`, its two outer ends [left, right], worked out the same way from the
- *    cross line's own two points (the fallback: one end against the other).
- * Without the column, or with `beside` 0 (the default): no `outer` and no `crossOuter` in the result, which
- * is then exactly what it was before the option.
+ *    cross line's own two points (the fallback: one end against the other);
+ *  - `crossShape` (drive round 125): per entry of `cross`, the ground across the car between its two ends, a
+ *    polyline of CROSS_POINTS (9) points from the left end to the right end (both ends the cross line's own points),
+ *    on crossCurve: x and z evenly, y the cubic through the two ends' heights with the slope sideways at each end
+ *    that `crossOuter` uses there (same wheels, records and blend), as dy/dx with x to the left (at the left end the
+ *    slope outwards, at the right end minus it), each held within the chord's dy/dx ± CROSS_BEND (0.15). An end
+ *    without a usable normal takes the chord's slope (so with none at either end the points lie on the straight
+ *    cross line), and so do both when the two ends are closer than 0.1 m sideways. The middle point is at the mean
+ *    of the two ends' heights plus (xLeft − xRight) / 8 × (dy/dx right − dy/dx left): a crown lifts it, a dish
+ *    lowers it.
+ * Without the column, or with `beside` 0 (the default): no `outer`, no `crossOuter` and no `crossShape` in the
+ * result, which is then exactly what it was before the option.
  */
 export function ground(cols, i, { behind = 4, ahead = 4, crossEvery = 0.5, states = null, beside = 0 } = {}) {
   const n = cols.n, N = beside > 0 ? cols.tyreContactNormal : null;
   if (!n) {
     const none = { lines: [[], []], cross: [], kinds: states ? [new Uint8Array(0), new Uint8Array(0)] : null };
-    return N ? { ...none, outer: [[], []], crossOuter: [] } : none;
+    return N ? { ...none, outer: [[], []], crossOuter: [], crossShape: [] } : none;
   }
   i = Math.max(0, Math.min(n - 1, i));
   const f = levelFrame(cols, i), P = cols.tyreContactPoint;
@@ -515,8 +531,19 @@ export function ground(cols, i, { behind = 4, ahead = 4, crossEvery = 0.5, state
     return { lead, trail, sign, L, far, end, blendAt, line, kind, outer };
   });
 
+  // the ground across the car between a cross line's ends [left, right], from the slopes outwards its two ends' normals
+  // give (null: none usable): CROSS_POINTS points on crossCurve, each end's dy/dx held within the chord's ± CROSS_BEND
+  const bend = ([a, b], own) => {
+    const dx = a[0] - b[0];
+    if (Math.abs(dx) < BESIDE_ACROSS_M) return Array.from({ length: CROSS_POINTS }, (_, j) => (j === 0 ? a : j === CROSS_POINTS - 1 ? b : lerp3(a, b, j / (CROSS_POINTS - 1))));
+    const chord = (a[1] - b[1]) / dx;
+    const held = m => (m === null ? chord : Math.max(chord - CROSS_BEND, Math.min(chord + CROSS_BEND, m)));
+    const mA = held(own[0]), mB = held(own[1] === null ? null : -own[1]);
+    return Array.from({ length: CROSS_POINTS }, (_, j) => (j === 0 ? a : j === CROSS_POINTS - 1 ? b : crossCurve(a, b, mA, mB, j / (CROSS_POINTS - 1))));
+  };
+
   // cross lines only where both lines are
-  const cross = [], crossOuter = N ? [] : null;
+  const cross = [], crossOuter = N ? [] : null, crossShape = N ? [] : null;
   if (crossEvery > 0) {
     const leadMean = back ? rear : front, trailMean = back ? front : rear;
     const Lm = (sides[0].L + sides[1].L) / 2;
@@ -539,18 +566,34 @@ export function ground(cols, i, { behind = 4, ahead = 4, crossEvery = 0.5, state
       }
       cross.push([at[0][0], at[1][0]]);
       if (crossOuter) {
+        // each end's slope outwards from its normals (null: none usable), shared by crossOuter and crossShape
+        const own = sides.map((s, side) => { const [, xa, wa, xb, wb, u] = at[side]; return normalSlope(s.sign, xa, wa, xb, wb, u); });
         crossOuter.push(sides.map((s, side) => {
-          const [p, xa, wa, xb, wb, u] = at[side];
-          let slope = normalSlope(s.sign, xa, wa, xb, wb, u);
-          if (slope === null) slope = acrossSlope(s.sign, p, at[1 - side][0]);
-          return outerPoint(s.sign, p, slope);
+          const p = at[side][0];
+          return outerPoint(s.sign, p, own[side] ?? acrossSlope(s.sign, p, at[1 - side][0]));
         }));
+        crossShape.push(bend(cross.at(-1), own));
       }
     }
   }
   const out = { lines: sides.map(s => s.line), cross, kinds: states ? sides.map(s => Uint8Array.from(s.kind)) : null };
-  if (N) { out.outer = sides.map(s => s.outer); out.crossOuter = crossOuter; }
+  if (N) { out.outer = sides.map(s => s.outer); out.crossOuter = crossOuter; out.crossShape = crossShape; }
   return out;
+}
+
+/**
+ * The ground across the car between a cross line's two ends: a cubic Hermite curve. a (left) and b (right) are
+ * [x, y, z] in the level frame (x to the left), mA and mB the ground's dy/dx at each (x to the left: at the left end
+ * its slope outwards, at the right end minus its slope outwards), t from 0 at a to 1 at b -> [x, y, z]. x and z go
+ * evenly from a to b; y passes through both ends' heights with those slopes. t 0 gives a and t 1 gives b exactly; with
+ * both slopes the chord's the curve is the straight line. The middle (t 0.5) is at the mean of the two heights plus
+ * (xa − xb) / 8 × (mB − mA): a crown (the ground falling away outwards both sides, mA < 0 < mB) lifts it, a dish lowers
+ * it. Pure: ends and slopes in, a point out.
+ */
+export function crossCurve(a, b, mA, mB, t) {
+  const t2 = t * t, t3 = t2 * t, dx = b[0] - a[0];
+  const h00 = 2 * t3 - 3 * t2 + 1, h01 = 3 * t2 - 2 * t3, h10 = t3 - 2 * t2 + t, h11 = t3 - t2;
+  return [(1 - t) * a[0] + t * b[0], h00 * a[1] + h01 * b[1] + dx * (h10 * mA + h11 * mB), (1 - t) * a[2] + t * b[2]];
 }
 
 /** Per record and wheel, what the timeline's marks say: -> [4 Uint8Array(n)], 0 nothing, 1 in the air,
