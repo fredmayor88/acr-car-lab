@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import * as i18n from '../js/i18n.js';
 import { rangeTip, check, decimals, isNumeric, format, options, step, parse } from '../js/setups/model.js';
 import { CompanionError, refusalText } from '../js/setups/companion.js';
-import { bodyFloor, rideRefOf } from '../js/setups/derived.js';
+import { floorProfile, rideRefOfProfile } from '../js/setups/derived.js';
 import { charUnits } from '../js/svg.js';
 
 const src = readFileSync(new URL('../js/setups/page.js', import.meta.url), 'utf8');
@@ -444,52 +444,32 @@ test('hintFor: every hint, the ride height with and without the bump stop, toe e
   assert.equal(hintRun({}, { suffix: 'Toe', axle: 'Both' }), '');
 });
 
-test('drive round 113: floorPoints, where the body stops in press and lift, is the drawn floor\'s plane at the two axles (floorStops), not the rectangle\'s ends', async () => {
-  const { floorStops } = await import('../js/setups/derived.js');
-  const floor = { y0: -0.4, slope: 0.01, zRear: -2, zFront: 1.5, halfWidth: 0.8 };
-  // the mesh's underside, far lower than the floor here, and a box lower still: neither is used
-  const underside = { zRear: -2, zFront: 1.5, halfWidth: 0.8, step: 0.1, profile: [[-1, -0.9, -0.9], [1, -0.9, -0.9]] };
-  const S = { data: { body: { underside, boxes: [{ centre: [0, -1, 0], half: [1, 0.1, 2] }] } }, game: { floor, baseY: { front: -0.1, rear: -0.06 } } };
-  const L = { zf: 1.2, zr: -1.3, bodyY: z => 0.3 + 0.01 * z };
-  const pts = run(['S', 'floorStops'], [S, floorStops], `${body('floorPoints')}\nreturn floorPoints;`)(L);
-  const baseY = z => -0.06 + (-0.1 + 0.06) * (z + 1.3) / 2.5;
-  const stops = floorStops(floor, L.zr, L.zf);
-  assert.equal(pts.length, 4);
-  assert.deepEqual(pts.map(p => p.z), [L.zr, L.zr, L.zf, L.zf]);
-  pts.forEach((p, i) => {
-    const { x, y, z } = stops[i];
-    assert.deepEqual(Object.keys(p).sort(), ['h0', 'x', 'z']);
-    assert.deepEqual([p.x, p.z], [x, z]);
-    assert.ok(Math.abs(p.h0 - (L.bodyY(z) - baseY(z) + y)) < 1e-12, `${i}: ${p.h0}`);
-  });
-});
-
-test('drive round 121: with a profile (S.game.floorProfile) floorPoints is its hull at both sides, over the whole body; useGame puts the profile only on the cars of PROFILE_FLOOR', async () => {
-  const { floorHull, floorStops } = await import('../js/setups/derived.js');
+test('drive round 121 (round 124: every car): floorPoints is the profile\'s hull (S.game.floorProfile) at both sides, over the whole body; useGame gives every car its profile through floorProfileFor', async () => {
+  const { floorHull } = await import('../js/setups/derived.js');
   const floor = { y0: -0.4, slope: 0.01, zRear: -2, zFront: 1.5, halfWidth: 0.8 };
   // a nose and a tail far behind and ahead of the axles; a bump at 0 off the hull
   const floorProfileOf = [{ z: -2, y: -0.2 }, { z: -1, y: -0.38 }, { z: 0, y: -0.3 }, { z: 1, y: -0.4 }, { z: 1.5, y: -0.25 }];
   const S = { game: { floor, floorProfile: floorProfileOf, baseY: { front: -0.1, rear: -0.06 } } };
   const L = { zf: 1.2, zr: -1.3, bodyY: z => 0.3 + 0.01 * z };
-  const pts = run(['S', 'floorStops', 'floorHull'], [S, floorStops, floorHull], `${body('floorPoints')}\nreturn floorPoints;`)(L);
+  const pts = run(['S', 'floorHull'], [S, floorHull], `${body('floorPoints')}\nreturn floorPoints;`)(L);
   const baseY = z => -0.06 + (-0.1 + 0.06) * (z + 1.3) / 2.5;
   const want = [-2, -1, 1, 1.5].flatMap(z => [-0.8, 0.8].map(x => ({ x, z, y: floorProfileOf.find(q => q.z === z).y })));
   assert.deepEqual(pts.map(p => [p.x, p.z]), want.map(p => [p.x, p.z]));
   pts.forEach((p, i) => assert.ok(Math.abs(p.h0 - (L.bodyY(p.z) - baseY(p.z) + want[i].y)) < 1e-12, `${i}: ${p.h0}`));
-  // the set, and useGame's use of it: the profile on those cars, null on the others
-  assert.deepEqual([...new Function(`${constant('PROFILE_FLOOR')}\nreturn PROFILE_FLOOR;`)()], ['peugeot-306-ii-maxi-1997']);
-  const useGame = body('useGame');
-  // round 122 fix 1: through floorProfileFor, which also leaves a car whose data gives no profile point on the plane
-  assert.match(useGame, /\n {2}game\.floorProfile = floorProfileFor\(slug, body\);\n/);
-  assert.match(body('floorProfileFor'), /\n {2}const profile = PROFILE_FLOOR\.has\(slug\) \? floorProfile\(body\) : \[\];\n {2}return profile\.length \? profile : null;\n/);
+  // drive round 124: no set of cars, no plane's four stops any more; useGame's profile from floorProfileFor alone
+  assert.ok(!src.includes('PROFILE_FLOOR') && !src.includes('floorStops'));
+  assert.match(body('useGame'), /\n {2}game\.floorProfile = floorProfileFor\(body, game\);\n/);
+  // round 122 fix 1: a body whose data gives no profile point does not stop the page there; round 124: it takes the plane
+  // between the axles as its profile (the test of it: setupsAllCars.test.js)
+  assert.match(body('floorProfileFor'), /\n {2}const profile = floorProfile\(body\);\n {2}if \(profile\.length\) return profile;\n/);
 });
 
-test('drive round 122: useGame measures ride height through rideRefFor alone, once the profile is set: the profile at the axles when there is one, the plane otherwise', () => {
+test('drive round 122 (round 124: every car): useGame measures ride height once, on the profile at the axles (rideRefOfProfile), once the profile is set', () => {
   const useGame = body('useGame');
-  const profileAt = useGame.indexOf('\n  game.floorProfile = '), refAt = useGame.indexOf('\n  game.rideRef = rideRefFor(game);\n');
-  assert.ok(profileAt > 0 && refAt > profileAt, 'rideRef set by rideRefFor after floorProfile');
+  const profileAt = useGame.indexOf('\n  game.floorProfile = '), refAt = useGame.indexOf('\n  game.rideRef = rideRefOfProfile(game.floorProfile, game);\n');
+  assert.ok(profileAt > 0 && refAt > profileAt, 'rideRef set from the profile after floorProfile');
   assert.equal(useGame.match(/game\.rideRef = /g).length, 1);
-  assert.match(body('rideRefFor'), /\n {2}return game\.floorProfile \? rideRefOfProfile\(game\.floorProfile, game\) : rideRefOf\(game\.floor, game\);\n/);
+  assert.ok(!src.includes('rideRefFor') && !src.includes('rideRefOf('));
 });
 
 test('drive round 121: simFrame hands the view the floor\'s contact: each axle\'s grounded sides next to its heights, and the deepest point\'s depth', () => {
@@ -1358,7 +1338,7 @@ function panelEl(tag, attrs = {}, ...kids) {
 function stratosS(values = {}, replay = null) {
   const json = p => JSON.parse(readFileSync(new URL(`../${p}`, import.meta.url), 'utf8'));
   const data = json('setups-data/lancia-stratos.json'), game = json('setups-data/lancia-stratos.game.json').car;
-  game.rideRef = rideRefOf(bodyFloor(data.body, game), game);
+  game.rideRef = rideRefOfProfile(floorProfile(data.body), game); // drive round 124: on the real profile, as useGame measures it
   return { game, values: { ...data.setups[0].values, ...values }, replay };
 }
 
@@ -2718,7 +2698,7 @@ test('drive round 107: the panel\'s help gets the pedals\' line right after the 
 function carS(slug, values = {}) {
   const json = p => JSON.parse(readFileSync(new URL(`../${p}`, import.meta.url), 'utf8'));
   const data = json(`setups-data/${slug}.json`), game = json(`setups-data/${slug}.game.json`).car;
-  game.rideRef = rideRefOf(bodyFloor(data.body, game), game);
+  game.rideRef = rideRefOfProfile(floorProfile(data.body), game); // drive round 124: on the real profile, as useGame measures it
   return { game, values: { ...data.setups[0].values, ...values }, replay: null };
 }
 

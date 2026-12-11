@@ -174,9 +174,9 @@ export const HAND_FORCE_DOWN = 7;
 /**
  * Each floor point's stiffness and damping for a floor of n points: FLOOR_K and FLOOR_C shared out as over
  * FLOOR_POINTS points, so a floor sampled more finely is no stiffer. With FLOOR_POINTS or fewer, FLOOR_K and FLOOR_C
- * themselves: so the page's floor (page.js floorPoints: since drive round 113 four points, the drawn floor's plane at
- * the two axles, at both sides) gets FLOOR_K and FLOOR_C at each point; a car with its real profile (drive round 121)
- * has more, and they share them. -> { k, c }
+ * themselves (drive round 113 to 123: the four points of the floor's plane at the two axles). The page's floor (page.js
+ * floorPoints: drive round 121, round 124 on every car, its real profile's hull at both sides) has more, and they share
+ * them. -> { k, c }
  */
 export function floorRates(n) {
   const share = FLOOR_POINTS / Math.max(FLOOR_POINTS, n);
@@ -223,9 +223,8 @@ export class BodySim {
     this.push = null; // { x, z, target } : the grabbed point is pulled towards `target` (body up +)
     this.weight = this.mass * G;
     this.dampers = true; // false: the suspension dampers left out (the tyres keep their own damping)
-    // the floor: points fixed to the body (on the page the drawn floor's plane at the two axles, at
-    // both sides, or on a car with its real profile that profile's hull over the whole body: page.js
-    // floorPoints), { x, z, h0 } with h0 their height over the ground with the body
+    // the floor: points fixed to the body (on the page its real profile's hull over the whole body, at
+    // both sides: page.js floorPoints), { x, z, h0 } with h0 their height over the ground with the body
     // at the static solution, taken where the body rests on its suspension alone (tableRest, below:
     // floorHeight); they push back once they reach it, each with floorRates' share of the
     // whole floor's stiffness and damping

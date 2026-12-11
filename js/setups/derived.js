@@ -12,14 +12,16 @@
 //   the adjuster ring - its length now, and it pushes with K x + ProgressiveK x^2 / 2 (only the
 //   Mini has a ProgressiveK). So the free length is the design length + RodLength, and the ring
 //   is a spring seat: it moves neither the damper nor the stops.
-// - Ride height is the height of the car's floor above the ground at each axle, on every car. The
-//   floor (bodyFloor) is a plane fixed to the body, tilted by the body's pitch (`floorSlope`), that
-//   touches the lowest point of the game's body mesh (setups-data `body.underside`, its centre
-//   strip) between the axles. The game puts the hubs at y = BaseY in the body's frame, so the floor
-//   at an axle sits (its height there - BaseY) from the wheel centre: `rideRef`. The game's own
-//   ride-height pickup points (`body.pickup`) are not used: ten cars have them, at heights that do
-//   not compare between cars. Drive round 122: on a car whose floor is its real profile (page.js
-//   PROFILE_FLOOR), ride height is that profile's height at each axle instead (rideRefOfProfile).
+// - Ride height is the height of the car's floor above the ground at each axle, on every car: how
+//   far the body can drop there before its floor touches the ground. The floor is the body's real
+//   underside along the car (floorProfile), from the game's body mesh (setups-data
+//   `body.underside`, its centre strip), flat across the width. The game puts the hubs at y = BaseY
+//   in the body's frame, so the floor at an axle sits (its height there - BaseY) from the wheel
+//   centre: `rideRef` (rideRefOfProfile). The game's own ride-height pickup points (`body.pickup`)
+//   are not used: ten cars have them, at heights that do not compare between cars. The floor's
+//   plane (bodyFloor: tilted by the body's pitch, `floorSlope`, through the mesh's lowest point
+//   between the axles) gives the rake its level, the floor its extent, and a body without a profile
+//   point its floor.
 // - Bump stops are the game's (acr.exe 0x144ee2673 sets them up, 0x144ee67f0 works them; ACR 0.7).
 //   Each suspension names a rubber stop (DA_Bumpstop_NN: length, base area, taper, two rubber
 //   constants) for bump and for droop, and how it is mounted:
@@ -152,7 +154,7 @@ export class Axle {
     this.hub = car.hub[which];
     this.baseY = car.baseY[which];
     // the floor at this axle relative to the wheel centre at the design position (m, up +), from
-    // bodyFloor (rideRefOf) or the real profile (rideRefOfProfile); null on a hand-made car without one
+    // the real profile (rideRefOfProfile); null on a hand-made car without one
     this.rideRef = car.rideRef?.[which] ?? null;
     this.track = car.track[which];
     this.spring = {
@@ -413,13 +415,16 @@ export function axleZ(car) {
 }
 
 /**
- * Drive round 111: the car's floor, one plane fixed to the body, from the game's body mesh (setups-data `body`):
+ * Drive round 111: the car's floor's plane, fixed to the body, from the game's body mesh (setups-data `body`):
  * tilted by the body's pitch, `slope` = body.floorSlope (height gained per metre forward, 0 when absent), and
  * touching the lowest point of the mesh's centre strip between the axles: y0 = the least (yCentre - slope z) over
  * the rows [z, yAll, yCentre] of body.underside.profile with a yCentre and z from the rear axle to the front axle
  * (axleZ). Its height in the body's frame at z is y0 + slope z; it spans the body, z from underside.zRear to
  * underside.zFront, x within ± underside.halfWidth. -> { y0, slope, zRear, zFront, halfWidth }. Throws when no row
  * qualifies (every centre value between the axles null, or the axles outside the profile): there is no floor to draw.
+ * Drive round 124: no longer drawn nor what ride height measures (the real profile is, on every car); it stays for the
+ * rake's level (slope), the floor's extent (the brake lights, the rails' half width), the figures' floor (y0) and, on a
+ * body without a profile point, the floor itself (page.js floorProfileFor).
  */
 export function bodyFloor(body, car) {
   const u = body.underside, slope = body.floorSlope || 0, z = axleZ(car);
@@ -433,29 +438,6 @@ export function bodyFloor(body, car) {
 
 /** The floor's (bodyFloor) height in the body's frame at z (m forward). */
 export const floorAt = (floor, z) => floor.y0 + floor.slope * z;
-
-/**
- * Where ride height is measured from, at each axle: the floor's height there over the wheel centre at the design
- * position (the hubs sit at y = BaseY in the body's frame). -> { front, rear } (m, up +), the car's `rideRef`
- */
-export function rideRefOf(floor, car) {
-  const z = axleZ(car);
-  return { front: floorAt(floor, z.front) - car.baseY.front, rear: floorAt(floor, z.rear) - car.baseY.rear };
-}
-
-/**
- * The four corners of the floor's rectangle (bodyFloor), body frame, m: rear left, rear right, front left, front right.
- * The 3D view draws the floor through them. Since drive round 113 they are not what stops the body (floorStops is):
- * the floor's flat level out to the nose and the tail is not the real body, which is higher there. -> [{ x, y, z } × 4]
- */
-export function floorCorners(floor) {
-  return [floor.zRear, floor.zFront].flatMap(z => [-floor.halfWidth, floor.halfWidth].map(x => ({ x, y: floorAt(floor, z), z })));
-}
-
-/** Where the floor stops the body in press and lift: its plane (bodyFloor) at the two axles, at both sides, body frame, m: rear left, rear right, front left, front right. */
-export function floorStops(floor, zRearAxle, zFrontAxle) {
-  return [zRearAxle, zFrontAxle].flatMap(z => [-floor.halfWidth, floor.halfWidth].map(x => ({ x, y: floor.y0 + floor.slope * z, z })));
-}
 
 /**
  * Drive round 121: the body's real underside along the car, from the mesh's centre strip (body.underside.profile), body
@@ -509,8 +491,9 @@ export function floorProfileAt(profile, z) {
 }
 
 /**
- * Drive round 122: rideRefOf for a car whose floor is its real profile: the profile's height at each axle (how low the body
- * itself reaches there) over the wheel centre at the design position. -> { front, rear } (m, up +), the car's `rideRef`
+ * Drive round 122 (round 124: every car): where ride height is measured from, at each axle: the profile's height there (how
+ * low the body itself reaches, so how far it can drop before its floor touches the ground) over the wheel centre at the
+ * design position (the hubs sit at y = BaseY in the body's frame). -> { front, rear } (m, up +), the car's `rideRef`
  */
 export function rideRefOfProfile(profile, car) {
   const z = axleZ(car);

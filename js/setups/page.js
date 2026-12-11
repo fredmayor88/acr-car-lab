@@ -13,7 +13,7 @@ import '../theme.js';
 import '../sitefooter.js';
 import { markSeen as markNewsSeen } from '../news.js';
 import { onThemeChange } from '../theme.js';
-import { Axle, WEIGHT_WINDOW_S, bodyFloor, floorHull, floorProfile, floorStops, frontShare, frontShareAround, heldWidths, leftShare, leftShareAround, rideRefOf, rideRefOfProfile, springWidth, stepZones, stiffnessAt,
+import { Axle, WEIGHT_WINDOW_S, axleZ, bodyFloor, floorAt, floorHull, floorProfile, frontShare, frontShareAround, heldWidths, leftShare, leftShareAround, rideRefOfProfile, springWidth, stepZones, stiffnessAt,
   stiffnessProfile, stopWidth, travelAtShare, travelBar, travelEnds } from './derived.js';
 import { charUnits } from '../svg.js';
 import { ORBIT_KEYS, View3D, layout as viewLayout } from './view3d.js';
@@ -250,42 +250,33 @@ function pickFiles(accept, multiple) {
 // HTTP instead of through the file picker, which automation cannot operate, and never writes it.
 const DEV = location.hostname === 'localhost' && new URLSearchParams(location.search).has('dev');
 
-// Drive round 121: the cars whose floor follows the real body along the car (floorProfile): drawn through its profile,
-// stopped in press and lift on its hull over the whole body. The other cars follow once the owner has seen this one;
-// until then they keep the plane's rectangle and its four stops at the axles.
-const PROFILE_FLOOR = new Set(['peugeot-306-ii-maxi-1997']);
-
 /**
- * Drive round 122 fix 1: the real profile a car gets (game.floorProfile), decided here alone: on a car of PROFILE_FLOOR its
- * profile (floorProfile); null on the others, and on one whose data gives no profile point, which then keeps the plane (its
- * ride heights, its rectangle, its four stops) rather than stop the page.
+ * Drive round 121 (round 124: every car): the car's floor along the car (game.floorProfile), decided here alone: the body's
+ * real underside (floorProfile), drawn through, stopped on in press and lift (its hull, floorPoints) and measured on for
+ * ride height. Round 122 fix 1: a body whose data gives no profile point (no shipped car) does not stop the page here; it
+ * takes the floor's plane (game.floor) between the axles, as two points at the axles: drawn there, stopped on there, its
+ * ride heights the plane's.
  */
-function floorProfileFor(slug, body) {
-  const profile = PROFILE_FLOOR.has(slug) ? floorProfile(body) : [];
-  return profile.length ? profile : null;
-}
-
-/**
- * Drive round 122: where ride height is measured from (game.rideRef), decided here alone: on a car with its real profile
- * (PROFILE_FLOOR) the profile at each axle, how low the body itself reaches there (rideRefOfProfile); on the others the
- * plane there (rideRefOf). Everything that shows a ride height reads rideRef and follows.
- */
-function rideRefFor(game) {
-  return game.floorProfile ? rideRefOfProfile(game.floorProfile, game) : rideRefOf(game.floor, game);
+function floorProfileFor(body, game) {
+  const profile = floorProfile(body);
+  if (profile.length) return profile;
+  const z = axleZ(game);
+  return [z.rear, z.front].map(at => ({ z: at, y: floorAt(game.floor, at) }));
 }
 
 function useGame(game) {
   S.game = game;
   const body = S.data.body;
-  // The floor (bodyFloor), on every car: a plane fixed to the body (tilted on the cars whose body
-  // the game draws at a pitch) touching the lowest point of the game's body mesh near the centre
-  // line between the axles. Ride height is measured at it, from the wheel centre (the hubs sit at
-  // BaseY in the body's frame). The collision boxes are not drawn; the replay's brake lights take their height from them.
+  // The floor's plane (bodyFloor): fixed to the body (tilted on the cars whose body the game draws
+  // at a pitch), touching the lowest point of the game's body mesh near the centre line between the
+  // axles. It gives the rake its level, the floor its extent and the figures their floor. The collision boxes are not
+  // drawn; the replay's brake lights take their height from them.
   game.floor = bodyFloor(body, game);
   game.floorSlope = game.floor.slope;
-  // the real profile along the car on the cars of PROFILE_FLOOR (drawn and stopped on; round 122: ride height measured on it)
-  game.floorProfile = floorProfileFor(slug, body);
-  game.rideRef = rideRefFor(game);
+  // drive round 124: on every car the floor is the body's real profile along the car: drawn, stopped on in press and
+  // lift, and ride height measured on it at each axle, from the wheel centre (the hubs sit at BaseY in the body's frame)
+  game.floorProfile = floorProfileFor(body, game);
+  game.rideRef = rideRefOfProfile(game.floorProfile, game);
   game.boxes = body.boxes;
   game.crew = { driverEye: body.driverEye, coDriverEye: body.coDriverEye, fuelTank: body.fuelTank, engine: body.engine, gearbox: body.gearbox,
     floorY: game.floor.y0 };
@@ -1121,21 +1112,17 @@ function setupFor(w) {
 }
 
 /**
- * The floor for the simulation: the drawn floor's plane at the two axles, at both sides (floorStops), so
- * the body stops when the floor reaches the ground between the axles, where the ride heights measure it.
- * The drawn rectangle's parts ahead of the front axle and behind the rear one are not stops: the floor's
- * flat level out there is not the real body, whose nose and tail are higher (drive round 113: lifted far
- * enough by one end, the car would otherwise pivot on the drawn floor's other end). Drive round 121: a car
- * with its real profile (S.game.floorProfile) stops on that profile's hull (floorHull, the only points that
- * can touch flat ground) at both sides, nose and tail included, as the real body is higher there. Each point
- * with its height over the ground at the static solution (the body frame's origin sits -BaseY above the
- * wheel centres, which the layout puts at their loaded height).
+ * The floor for the simulation, the points the body stops on in press and lift. Drive round 121 (round 124: every car):
+ * the floor's profile (S.game.floorProfile) at its hull's points (floorHull, the only points that can touch flat ground,
+ * at any pitch), at both sides (± the floor's half width), nose and tail included: the real body is drawn there, so a car
+ * lifted far enough by one end puts its other end on the ground as the real one would. Each point with its height over the
+ * ground at the static solution (the body frame's origin sits -BaseY above the wheel centres, which the layout puts at
+ * their loaded height).
  */
 function floorPoints(L) {
   const baseY = z => S.game.baseY.rear + (S.game.baseY.front - S.game.baseY.rear) * (z - L.zr) / (L.zf - L.zr);
   const hw = S.game.floor.halfWidth;
-  const stops = S.game.floorProfile ? floorHull(S.game.floorProfile).flatMap(({ y, z }) => [-hw, hw].map(x => ({ x, y, z })))
-    : floorStops(S.game.floor, L.zr, L.zf);
+  const stops = floorHull(S.game.floorProfile).flatMap(({ y, z }) => [-hw, hw].map(x => ({ x, y, z })));
   return stops.map(({ x, y, z }) => ({ x, z, h0: L.bodyY(z) - baseY(z) + y }));
 }
 
@@ -5055,9 +5042,9 @@ function measureRows() {
   const M = S.measures;
   const both = (label, fn, note, help) => h('tr', {},
     h('th', {}, label, help && tip(...help), note && h('span', { class: 'mnote' }, note)), h('td', {}, fn('front')), h('td', {}, fn('rear')));
-  // rake: the floor's (bodyFloor) height at the rear axle less at the front, the rear ride height
-  // less the front's. Drive round 122: on a car of PROFILE_FLOOR ride height is the real profile at
-  // each axle, so there rake (still the plane's tilt, 0 when level) is no longer that difference
+  // rake: the body's tilt between the axles, 0 = level: the floor's plane (bodyFloor) at the rear axle
+  // less at the front. Drive round 124: ride height is the real profile at each axle on every car, so
+  // rake is no longer the rear ride height less the front's
   const bodyAt = w => M[w].loadedRadius - M[w].m.travel - S.game.baseY[w];
   const rake = bodyAt('rear') - bodyAt('front') - S.game.floorSlope * S.game.wheelbase;
   const pitchDeg = Math.atan2(rake, S.game.wheelbase) * 180 / Math.PI;

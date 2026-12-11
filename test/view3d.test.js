@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { Axle, bodyFloor, floorProfile, rideRefOf } from '../js/setups/derived.js';
+import { Axle, bodyFloor, floorProfile, rideRefOfProfile } from '../js/setups/derived.js';
 import { Corner, rotation } from '../js/setups/kinematics.js';
 import * as view3d from '../js/setups/view3d.js';
 import { View3D, buildScene, crewSegs, layout, rideLabels, travelLabel, accelLabel,
@@ -18,8 +18,10 @@ function stratosScene() {
   const game = json('setups-data/lancia-stratos.game.json').car;
   const body = data.body;
   game.floor = bodyFloor(body, game);
-  game.rideRef = rideRefOf(game.floor, game);
   game.floorSlope = game.floor.slope;
+  // drive round 124: its real profile, drawn and measured on, as on every car
+  game.floorProfile = floorProfile(body);
+  game.rideRef = rideRefOfProfile(game.floorProfile, game);
   game.boxes = body.boxes;
   game.crew = { driverEye: body.driverEye, coDriverEye: body.coDriverEye, fuelTank: body.fuelTank, engine: body.engine, gearbox: body.gearbox,
     floorY: game.floor.y0 };
@@ -106,12 +108,17 @@ const BEFORE = {
 
 test('without the new fields the segments are exactly as before', () => {
   const segs = buildScene(scene);
-  assert.equal(segs.length, BEFORE.count);
-  for (const [i, kind, width, a, b] of BEFORE.samples) {
-    assert.equal(segs[i].kind, kind, `segment ${i}`);
-    assert.equal(segs[i].width, width, `segment ${i}`);
-    near(segs[i].a, a, 1e-9, `segment ${i} a`);
-    near(segs[i].b, b, 1e-9, `segment ${i} b`);
+  // drive round 124: the floor's rectangle (its four edges, indices 1402 to 1405, just before the grid) is now the
+  // Stratos's real profile, drawn in the same place in the list; every other segment as before
+  const floor = floorOf(scene).length, at = i => (i < 1402 ? i : i - 4 + floor);
+  assert.equal(segs.length, BEFORE.count - 4 + floor);
+  assert.deepEqual(segs.slice(1402, 1402 + floor), floorOf(scene));
+  for (const [s, kind, width, a, b] of BEFORE.samples) {
+    const i = at(s);
+    assert.equal(segs[i].kind, kind, `segment ${s}`);
+    assert.equal(segs[i].width, width, `segment ${s}`);
+    near(segs[i].a, a, 1e-9, `segment ${s} a`);
+    near(segs[i].b, b, 1e-9, `segment ${s} b`);
   }
   for (const [list, want] of [[crewSegs(scene), BEFORE.crew]]) {
     assert.equal(list.length, want.count);
@@ -1114,22 +1121,20 @@ const viewPoint = (sc, x, y, z) => {
   return [x, L.bodyY(z) - (baseY.rear + (baseY.front - baseY.rear) * (z - L.zr) / (L.zf - L.zr)) + y, z];
 };
 
-test('drive round 111: the Stratos\' floor is one rectangle over the whole body at the plane bodyFloor gives, and its labels are its ride heights', () => {
-  const { floor } = scene.car, u = json('setups-data/lancia-stratos.json').body.underside;
+test('drive round 111 (round 124): the Stratos\' floor is its real profile, two rails and the cross lines, and its labels are its ride heights there', () => {
+  const { floor, floorProfile: profile } = scene.car, u = json('setups-data/lancia-stratos.json').body.underside;
   assert.deepEqual([floor.zRear, floor.zFront, floor.halfWidth, floor.slope], [u.zRear, u.zFront, u.halfWidth, 0]);
-  // the lowest centre value of the mesh between the axles
+  // the plane still touches the lowest centre value of the mesh between the axles (the figures stand on it)
   const zf = layout(scene).zf, zr = layout(scene).zr;
   assert.equal(floor.y0, Math.min(...u.profile.filter(r => r[2] !== null && r[0] >= zr && r[0] <= zf).map(r => r[2])));
-  const y = z => floor.y0 + floor.slope * z, hw = u.halfWidth;
-  const c = [viewPoint(scene, hw, y(u.zFront), u.zFront), viewPoint(scene, -hw, y(u.zFront), u.zFront),
-    viewPoint(scene, -hw, y(u.zRear), u.zRear), viewPoint(scene, hw, y(u.zRear), u.zRear)];
-  const segs = floorOf(scene);
+  const segs = floorOf(scene), n = profile.length;
   assert.ok(segs.every(s => s.kind === 'chassis' && s.width === 0.8));
-  samePoints(segs, c.map((a, i) => ({ a, b: c[(i + 1) % 4] })), 1e-12, 'floor');
-  // the labels: the floor's height above the ground at each axle, both sides, 68 mm front and 67 mm rear
+  assert.equal(segs.length, 2 * (n - 1) + Math.floor((n - 2) / 5) + 2);
+  // the labels: the profile's height above the ground at each axle, both sides, 74 mm front and 82 mm rear (68 and 67 mm
+  // on the plane before round 124)
   const labels = rideLabels(scene);
   assert.deepEqual(labels.map(l => [l.axle, l.side, l.text]),
-    [['front', 1, '68 mm'], ['front', -1, '68 mm'], ['rear', 1, '67 mm'], ['rear', -1, '67 mm']]);
+    [['front', 1, '74 mm'], ['front', -1, '74 mm'], ['rear', 1, '82 mm'], ['rear', -1, '82 mm']]);
   for (const l of labels) {
     const h = scene.axles[l.axle].m.rideHeight;
     assert.ok(Math.abs(l.at[1] - h / 2) < 1e-12, 'half way up the marker');
@@ -1139,28 +1144,15 @@ test('drive round 111: the Stratos\' floor is one rectangle over the whole body 
     assert.ok(Math.abs(mark[0].b[1] - h) < 1e-12);
   }
   // with a pose: no markers, no labels drawn (the View draws none), but the floor, placed with the car
-  assert.equal(floorOf({ ...scene, pose: IDENTITY }).length, 4);
-});
-
-test('drive round 111: a body drawn at a pitch tilts the floor rectangle by slope × (zFront − zRear)', () => {
-  const data = json('setups-data/lancia-stratos.json'), slope = 0.03;
-  const car = { ...scene.car, floor: bodyFloor({ ...data.body, floorSlope: slope }, scene.car), floorSlope: slope };
-  const tilted = { ...scene, car };
-  const { zRear, zFront, halfWidth } = car.floor;
-  const at = (sc, z) => floorOf(sc).flatMap(s => [s.a, s.b]).filter(p => Math.abs(p[2] - z) < 1e-12 && Math.abs(p[0] - halfWidth) < 1e-12)[0][1];
-  // against the level floor: the front corners rise by slope × (zFront − zRear) more than the rear ones
-  const rise = (at(tilted, zFront) - at(tilted, zRear)) - (at(scene, zFront) - at(scene, zRear));
-  assert.ok(Math.abs(rise - slope * (zFront - zRear)) < 1e-12, rise);
-  // and the plane still touches the mesh's lowest point between the axles
-  const L = layout(scene), u = data.body.underside;
-  assert.ok(Math.abs(car.floor.y0 - Math.min(...u.profile.filter(r => r[2] !== null && r[0] >= L.zr && r[0] <= L.zf).map(r => r[2] - slope * r[0]))) < 1e-15);
+  assert.equal(floorOf({ ...scene, pose: IDENTITY }).length, segs.length);
 });
 
 test('drive round 111: a scene whose car has no floor draws none and does not throw', () => {
-  const bare = { ...scene, car: { ...scene.car, floor: undefined } };
+  const bare = { ...scene, car: { ...scene.car, floor: undefined } }, n = floorOf(scene).length;
   const segs = buildScene(bare);
-  assert.equal(segs.length, buildScene(scene).length - 4);
-  assert.equal(buildScene({ ...bare, pose: IDENTITY }).length, buildScene({ ...scene, pose: IDENTITY }).length - 4);
+  assert.ok(n > 4);
+  assert.equal(segs.length, buildScene(scene).length - n);
+  assert.equal(buildScene({ ...bare, pose: IDENTITY }).length, buildScene({ ...scene, pose: IDENTITY }).length - n);
   // no rideRef either: no markers and no labels
   const none = { ...scene, car: { ...scene.car, floor: undefined, rideRef: undefined } };
   assert.equal(buildScene(none).filter(s => s.kind === 'mark').length, 0);
@@ -1237,9 +1229,11 @@ test('drive round 121: a car with a profile (car.floorProfile) draws two rails t
   // a replay pose places it with the car
   const pose = { R: rotation([0.12, 0.4, 0.08]), t: [0.5, 0.1, -2] };
   samePoints(floorOf({ ...sc, pose }), [...rails, ...cross].map(({ a, b: e }) => ({ a: apply(pose, a), b: apply(pose, e) })), 1e-12, 'posed');
-  // a car without a floor draws none; one without a profile draws the rectangle; the marker stays the plane's
+  // a car without a floor draws none; round 124: nor one without a profile (the page gives every car one, the rectangle is
+  // gone); the marker is the car's rideRef, whatever is drawn
   assert.equal(floorOf({ ...sc, car: { ...car, floor: null } }).length, 0);
-  assert.equal(floorOf({ ...sc, car: { ...car, floorProfile: null } }).length, 4);
+  assert.equal(floorOf({ ...sc, car: { ...car, floorProfile: null } }).length, 0);
+  assert.equal(floorOf({ ...sc, car: { ...car, floorProfile: undefined } }).length, 0);
   assert.deepEqual(buildScene(sc).filter(s => s.kind === 'mark'), buildScene(scene).filter(s => s.kind === 'mark'));
   // two points: the two rails' one segment each and the two ends' cross lines
   assert.equal(floorOf({ ...sc, car: { ...car, floorProfile: profile.slice(0, 2) } }).length, 4);
@@ -1340,22 +1334,15 @@ test('drive round 122 fix 1: on the profile floor the red stretch replaces the r
   assert.equal(both.filter(s => s.a[0] === hw && s.b[0] === -hw && s.kind === 'chassis').length, floorOf(sc).filter(s => s.a[0] === hw && s.b[0] === -hw).length - 1);
 });
 
-test('drive round 122: a rectangle floor with a touching stop point draws that side\'s long edge red within 0.1 m each way; both sides at one axle add a red line across; nothing touching or nothing handed over: no red line', () => {
-  const sc = scene, { floor } = sc.car, hw = floor.halfWidth, L = layout(sc);
-  const P = (x, z) => viewPoint(sc, x, floor.y0 + floor.slope * z, z);
+test('drive round 122 (round 124: the rectangle floor gone): nothing touching, nothing handed over or no floor: no red line, the scene as without', () => {
+  const sc = scene, hw = sc.car.floor.halfWidth, L = layout(sc);
   const touchOf = s => buildScene(s).filter(q => q.kind === 'touch');
-  const rear = touchOf({ ...sc, touching: [{ x: -hw, z: L.zr, side: -1 }] });
-  samePoints(rear, [{ a: P(-hw, L.zr - 0.1), b: P(-hw, L.zr + 0.1) }], 1e-9, 'the rear right');
-  assert.equal(rear[0].width, 2.4);
-  const both = touchOf({ ...sc, touching: [{ x: -hw, z: L.zf, side: -1 }, { x: hw, z: L.zf, side: 1 }] });
-  samePoints(both, [{ a: P(-hw, L.zf - 0.1), b: P(-hw, L.zf + 0.1) }, { a: P(hw, L.zf - 0.1), b: P(hw, L.zf + 0.1) }, { a: P(hw, L.zf), b: P(-hw, L.zf) }], 1e-9, 'the front, both sides');
-  // cut at the rectangle's ends
-  samePoints(touchOf({ ...sc, touching: [{ x: hw, z: floor.zFront - 0.05, side: 1 }] }), [{ a: P(hw, floor.zFront - 0.15), b: P(hw, floor.zFront) }], 1e-9, 'near the nose');
-  // nothing touching, nothing handed over, no floor: none
   assert.deepEqual(touchOf({ ...sc, touching: [] }), []);
   assert.deepEqual(touchOf(sc), []);
   assert.deepEqual(touchOf({ ...sc, car: { ...sc.car, floor: null }, touching: [{ x: hw, z: L.zr, side: 1 }] }), []);
   assert.deepEqual(buildScene({ ...sc, touching: [] }), buildScene(sc));
+  // and a touching point does draw red on the Stratos (its real profile), round 122 fix 1's rails
+  assert.ok(touchOf({ ...sc, touching: [{ x: hw, z: L.zr, side: 1 }] }).length > 0);
 });
 
 test('drive round 122: the touch lines are drawn in the alert colour (the grounded labels\' red), opaque, 2.4 wide; no other line changes colour', () => {
@@ -1372,15 +1359,22 @@ test('drive round 122: the touch lines are drawn in the alert colour (the ground
       calls.length = 0; view.draw();
       return calls.filter(c => c.fn === 'stroke').map(c => [c.strokeStyle, c.globalAlpha, c.lineWidth]);
     };
-    const plain = strokes(undefined), red = strokes([{ x: hw, z: L.zr, side: 1 }, { x: -hw, z: L.zr, side: -1 }]);
+    const touching = [{ x: hw, z: L.zr, side: 1 }, { x: -hw, z: L.zr, side: -1 }];
+    const plain = strokes(undefined), red = strokes(touching);
     const touch = red.filter(([c, , w]) => c === 'colour--brake' && w === 2.4);
-    assert.equal(touch.length, 3, 'two stretches and the line across');
+    // drive round 124: on the Stratos's real profile (the rectangle is gone) each stretch is the rail's pieces between its
+    // rows, and the line across: as many red strokes as the scene has touch segments
+    const segs = buildScene({ ...scene, touching }).filter(q => q.kind === 'touch');
+    assert.ok(segs.length >= 3 && segs.filter(q => q.a[0] === hw && q.b[0] === -hw).length === 1, 'two stretches and the line across');
+    assert.equal(touch.length, segs.length);
     assert.ok(touch.every(([, a]) => a === 1), 'opaque');
     assert.equal(plain.filter(([c, , w]) => c === 'colour--brake' && w === 2.4).length, 0);
-    // every other stroke as without them (the order may differ: the lines are drawn far to near)
-    const key = l => l.map(s => s.join(' ')).sort();
-    const rest = [...red]; for (const t of touch) rest.splice(rest.findIndex(s => s.join(' ') === t.join(' ')), 1);
-    assert.deepEqual(key(rest), key(plain));
+    // no other line changes colour: every other stroke is drawn as one of the strokes without them (on the profile floor the
+    // red takes the place of the grey pieces under it, round 122 fix 1, so there are fewer of those)
+    const kinds = new Set(plain.map(q => q.join(' ')));
+    const rest = [...red]; for (const t of touch) rest.splice(rest.findIndex(q => q.join(' ') === t.join(' ')), 1);
+    assert.ok(rest.every(q => kinds.has(q.join(' '))), 'no other colour');
+    assert.ok(rest.length < plain.length);
   } finally {
     if (hadStyle) globalThis.getComputedStyle = style; else delete globalThis.getComputedStyle;
   }

@@ -67,10 +67,10 @@ checked against the running game; what differs on the other cars is listed under
   sizes are not in the game files; the gearbox only where the body's skeleton has its point, 18 of
   the 20 cars on game 0.7) are drawn schematically; each of the three parts carries a small
   pictogram at its centre, flat on the screen (a drop, an engine symbol, a cog); **Heavy parts** (off at first, the choice kept)
-  shows or hides the three parts, boxes and pictograms, the driver and co-driver staying. The floor, one rectangle under the
-  whole body, is the plane described under **Ride height** below; in press and lift the body stops
-  when the floor reaches the ground at either axle (its ends ahead of the front axle and behind the
-  rear one are only drawn). **Dampers off** leaves the suspension dampers out (the tyres keep
+  shows or hides the three parts, boxes and pictograms, the driver and co-driver staying. The floor,
+  the body's real underside along the car, is described under **Ride height** below; in press and
+  lift the body stops where the floor reaches the ground, nose and tail included, and the part on
+  the ground is drawn red. **Dampers off** leaves the suspension dampers out (the tyres keep
   their own damping), to see the springs alone. **Float** (off at first) pins the 3D view to
   the top of the window (and to the visible part when zoomed) while the editor scrolls under it, at
   the same size unless it would not fit. The bar under the view drags it taller or shorter: down to
@@ -82,8 +82,9 @@ checked against the running game; what differs on the other cars is listed under
   at the setup's own value. Drag left or right on the number to scrub the whole range (Shift for
   fine), or click or drag on the bar; a plain click selects the number for typing.
 - **Measurements:** (**Pin** beside the heading, on at first, keeps them in a column next to the setup values,
-  below the floating 3D view when it floats) weight on each axle, ride height, rake (the floor's height at the rear axle minus at the front, so the body's own pitch:
-  exactly the rear ride height minus the front's), motion ratio,
+  below the floating 3D view when it floats) weight on each axle, ride height, rake (the body's tilt between the axles,
+  0 = level, measured on the floor's plane described under **Ride height**: not the rear ride height minus the front's,
+  because the floor is not flat), motion ratio,
   wheel rate, ride frequency, camber and toe at ride height, tyre and disc sizes. A **?** beside
   bump stop, droop stop, wheel rate, motion ratio and ride frequency explains them on hover.
 - **Editor:** every setup value, by − / + (Shift: ten steps), arrow keys, or typing. Values are
@@ -213,19 +214,26 @@ How the numbers are made:
   reach where the rest lies further, as on the i20 and the Fabia with the ring at its max, whose
   droop stops sit deeper; each search starts the geometry from the design position, so it does not
   depend on what was worked out before). Ride height is the
-  height of the car's floor above the ground at each axle, on all 20 cars. The floor comes from
-  the underside of the game's body mesh (`body.underside` in `setups-data/`, below): a plane fixed
-  to the body, tilted by the body's own pitch where the game draws the body at one
-  (`body.floorSlope`), that touches the lowest point of the mesh's centre strip between the axles
-  (`bodyFloor` in `js/setups/derived.js`). The 3D view draws it as one rectangle over the whole
-  body, with the ride-height markers from the ground up to it. In press and lift the body stops
-  when the floor reaches the ground at either axle, on both sides (`floorStops` in
-  `js/setups/derived.js`, `floorPoints` in `js/setups/page.js`), so where the body stops and the
-  ride heights are one plane. The parts of the drawn floor ahead of the front axle and behind the
-  rear one are only drawn, not stops, because the real nose and tail are not at the floor's level
-  (higher on most cars; on the Fabia the front bumper is 30 mm lower). So in a far lift of one end
-  the drawn floor's other end can go under the ground. A replay does not use the floor. The
-  collision boxes (`body.boxes`, from the car's Blueprint) are in the data but not drawn; the replay's brake lights take their height from the rearmost one. The game's own ride-height pickup points (`body.pickup`,
+  height of the car's floor above the ground at each axle, on all 20 cars: how far the body can
+  drop there before its floor touches the ground. The floor is the body's real underside along the
+  car, from the underside of the game's body mesh (`body.underside` in `setups-data/`, below): a
+  point every 0.1 m on the mesh's centre strip, each the lowest of its row and the rows next to it
+  (a few rows see through a gap in the floor to the roof; this leaves them out), flat across the
+  width (`floorProfile` in `js/setups/derived.js`). The 3D view draws it as a rail along each side
+  and lines across, with the ride-height markers from the ground up to it at each axle. In press
+  and lift the body stops where the floor reaches the ground, on both sides and over its whole
+  length, nose and tail included (`floorHull` in `js/setups/derived.js`, `floorPoints` in
+  `js/setups/page.js`): a car lifted far enough by one end puts its other end on the ground, as
+  the real car would (on the Fabia the front bumper is 30 mm lower than the floor between the
+  axles). The part on the ground is drawn red. Pressed down, the body rests on the lowest points of
+  the floor near an axle, not always at it, so a ride height on the ground reads 0 mm or more: how
+  much higher the floor at the axle itself is. The rake is measured on a plane fixed to the
+  body instead, tilted by the body's own pitch where the game draws the body at one
+  (`body.floorSlope`), through the lowest point of the mesh's centre strip between the axles
+  (`bodyFloor` in `js/setups/derived.js`), so a level body reads 0. A replay draws the floor with
+  the car, and its brake lights sit at the floor's rear end. The collision boxes (`body.boxes`,
+  from the car's Blueprint) are in the data but not drawn; the replay's brake lights take their
+  height from the rearmost one. The game's own ride-height pickup points (`body.pickup`,
   from the car's Blueprint) are in the data but the page does not use them: ten cars have them,
   and they sit at heights that do not compare between cars. The wheel centre sits at the tyre's
   radius less its squash under the corner's weight (the tyre's vertical stiffness from the game at
