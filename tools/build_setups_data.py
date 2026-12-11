@@ -16,6 +16,12 @@ engine and the gearbox are, from the car's skeletons (see part_sockets), and the
 body, from its meshes (see underside_of and tools/body_mesh.py). Beside it, `engine`: the
 engine's type, size and induction from the game's car table, and its place (see engine_of).
 
+The underside's board (the room between the wheels, body_mesh.board_half_width) takes the track and
+the tyre widths from the game's own files here (the car's physics asset, DT_WheelsSets, DT_Wheels,
+DT_Tires and the tyre compound assets; see tyre_asset_width), the same values
+tools/build_setups_game.mjs writes into setups-data/<slug>.game.json afterwards. This build reads
+no file that one writes.
+
 Values use the game's own setting ids and raw values, the ones the save file holds:
 `Suspensions.FrontLeft.AdjusterRing` = 0.05, `Brakes.FrontLeft.Disc` = an id from DT_Discs.
 The page edits one value per axle and writes it to both corners.
@@ -49,7 +55,7 @@ CAR_ASSET = {slug: 'DA_' + names[2] for slug, names in GC.CARS.items()}
 # spelled differently from the physics asset on one car
 CAR_BLUEPRINTS = {slug: 'BC_' + names[2] for slug, names in GC.CARS.items()}
 CAR_BLUEPRINTS['hyundai-i20-rally2-2021'] = 'BC_HyundaiI20NRally2'
-DB_TABLES = ['DT_WheelsSets', 'DT_Wheels', 'DT_Discs', 'DT_Calipers', 'DT_CalipersLists', 'DT_Pads',
+DB_TABLES = ['DT_WheelsSets', 'DT_Wheels', 'DT_Tires', 'DT_Discs', 'DT_Calipers', 'DT_CalipersLists', 'DT_Pads',
              'DT_PadsLists', 'DT_TireCompounds', 'DT_MasterCylinders', 'DT_MasterCylindersLists',
              'DT_MasterCylindersSets', 'DT_MasterCylindersSetsLists']
 # The save's value wrapper per DB table: `(Discs:<row>)`.
@@ -302,11 +308,44 @@ def skeletal_component(pkg, export):
     return got if o == a + len(blob) - 8 else None
 
 
-def underside_of(slug, bc, avatar, folder, meshes):
+def tyre_asset_width(file, path):
+    """A tyre compound asset's stored Width (m), or None where it stores none (the class default
+    then: body_mesh.TYRE_WIDTH_DEFAULT). The asset's one property is Data (TyreCompoundData), whose
+    first is Data (TyreData), whose first is Width: only that path is decoded, with the engine's
+    schemas (udecode); the rest of the asset (the tyre model, whose CombinedData struct the scanner
+    misnames: gen_schemas.py SYNTHETIC) is not read."""
+    from udecode import BY_NAME, Dec
+    d = open(file, 'rb').read()
+    pkg = Package(d)
+    name = path.rsplit('/', 1)[-1]
+    assert [e[2] for e in pkg.exports] == [name], f'{path}: exports {[e[2] for e in pkg.exports]}'
+    a, _ = pkg.export_bytes(0)
+    for _ in ('TyreCompoundAsset', 'TyreCompoundData'):
+        present, o = read_header(d, a)
+        if not present or present[0] != (0, False):
+            return None         # nothing stored down to TyreData: every value the class default
+        a = o
+    return Dec(d, pkg.names).struct(BY_NAME['TyreData'], o)[0].get('Width')
+
+
+def board_of(slug, car, wheels, db, tyres):
+    """The half width of the underside's board (body_mesh.board_half_width): the car's track
+    (`car`: car_data's) and the tyre widths of every compound of its wheels set (`wheels`: the
+    DT_WheelsSets row's Wheels; `tyres`: {tyre asset path: its stored Width}; body_mesh.tyre_widths)."""
+    s = car['Suspensions']
+    assert all(0.9 < s.get(k, 0) < 2.2 for k in ('TrackFront', 'TrackRear')), \
+        f'{slug}: track {s.get("TrackFront")} / {s.get("TrackRear")}'
+    widths = BM.tyre_widths(wheels, db['DT_Wheels'], db['DT_Tires'], tyres)
+    assert all(0.08 < w < 0.4 for ws in widths.values() for w in ws), f'{slug}: tyre widths {widths}'
+    return BM.board_half_width({'front': s['TrackFront'], 'rear': s['TrackRear']}, widths)
+
+
+def underside_of(slug, bc, avatar, folder, meshes, board):
     """The underside of the car's body (body_mesh.underside), from the game's own meshes.
 
     `bc`: the car's Blueprint; `avatar`: its parent Blueprint (BC_CarAvatar); `folder`: its vehicle
-    folder (ending in /); `meshes`: {game path: file} of its body meshes (is_body_mesh_path).
+    folder (ending in /); `meshes`: {game path: file} of its body meshes (is_body_mesh_path); `board`:
+    the half width of the board across the car (board_of).
 
     Placement, from the Blueprints' construction scripts: DeformableCollider (SK_ColliderSkin) hangs
     from the car's root; Deformable/SK_Body and every panel hang from that skin's bones, each from
@@ -368,7 +407,7 @@ def underside_of(slug, bc, avatar, folder, meshes):
             (name, indices[name], skeletal_component(bc, name) if BM.is_skeletal_template(indices[name]) else None)
             for name in held])
     BM.check_known_seen(slug, seen)
-    u = BM.underside(body, panels, BM.body_frame(*graphic_frame(bc)))
+    u = BM.underside(body, panels, BM.body_frame(*graphic_frame(bc)), board)
     BM.check_underside(u, slug)
     return u
 
@@ -486,7 +525,7 @@ def car_data(path):
     return car
 
 
-def build(slug, paths, tables, db, skeletons, car_row, folder, meshes, avatar):
+def build(slug, paths, tables, db, skeletons, car_row, folder, meshes, avatar, tyres):
     sockets = part_sockets(slug, skeletons)
     bc = Package(open(paths[CAR_BLUEPRINTS[slug]], 'rb').read())
     body = body_from_blueprint(bc, {part: s[0] for part, s in sockets.items()})
@@ -503,15 +542,16 @@ def build(slug, paths, tables, db, skeletons, car_row, folder, meshes, avatar):
         del body['gearbox']
         print(f'{slug}: no gearbox: {PART_SOCKETS["gearbox"]} is in {sockets["gearbox"][1]}, '
               f'not in the body\'s skeleton {sockets["engine"][1]}')
-    # the underside of the body, from the game's own body mesh
-    body['underside'] = underside_of(slug, bc, avatar, folder, meshes)
     pkg = Package(open(paths[ECC.CAR_MAP[slug]], 'rb').read())
     car = car_data(paths[CAR_ASSET[slug]])
+    keys = D.car_keys_from(pkg)
+    wheels = db['DT_WheelsSets'][keys['wheels']]['Wheels']
+    # the underside of the body, from the game's own body mesh, with the board between the wheels
+    body['underside'] = underside_of(slug, bc, avatar, folder, meshes, board_of(slug, car, wheels, db, tyres))
     engine = engine_of(slug, car_row, body, car)
     brakes = {**BRAKES_DEFAULTS, **car['BrakesData']}
 
     decoded = D.decode_car(pkg, tables)
-    keys = D.car_keys_from(pkg)
     ranges = ECC.collapse(pkg.overrides(pkg.main_export()), pkg)
     presets = D.surfaces_and_presets(decoded)
     composed = {(s, p): D.compose(decoded, s, p) for s, p in presets}
@@ -525,7 +565,6 @@ def build(slug, paths, tables, db, skeletons, car_row, folder, meshes, avatar):
         for k, v in values.items():
             other = k.replace('Left.', 'Right.')
             assert other == k or values.get(other, v) == v, f'{slug} {surface}: {k} {v} != {values[other]}'
-    wheels = db['DT_WheelsSets'][keys['wheels']]['Wheels']
     wheel_rows = {c['Row']: w for c, w in wheels}
 
     def matching(values, group, axle, suffix):
@@ -725,7 +764,8 @@ def main():
         paths = ECC.extract(args.paks, wanted, tmp)
         tables = {n: dt_rows(Package(open(paths[n], 'rb').read())) for n in names if n in paths}
         db = {}
-        for n, s in (('DT_WheelsSets', 'DBWheelsSet'), ('DT_Wheels', 'DBWheel'), ('DT_Discs', 'DBDisc'),
+        for n, s in (('DT_WheelsSets', 'DBWheelsSet'), ('DT_Wheels', 'DBWheel'), ('DT_Tires', 'DBTire'),
+                     ('DT_Discs', 'DBDisc'),
                      ('DT_Calipers', 'DBCaliper'), ('DT_CalipersLists', 'DBReferencesList'),
                      ('DT_Pads', 'DBPad'), ('DT_PadsLists', 'DBReferencesList'),
                      ('DT_MasterCylinders', 'DBMasterCylinder'),
@@ -734,6 +774,13 @@ def main():
                      ('DT_MasterCylindersSetsLists', 'DBReferencesList')):
             db[n], used = DT.rows(paths[n], s)
             assert used[0] == used[1], f'{n}: decoded {used[0]} of {used[1]} bytes'
+        # every tyre compound asset a tyre names (its PhysicsData), for its width (board_of)
+        tyre_dir = os.path.join(tmp, 'tyres')
+        os.makedirs(tyre_dir)
+        tyre_paths = {a: a.split('.')[0] for t in db['DT_Tires'].values() for _, a in t.get('PhysicsData') or []}
+        wanted_tyres = set(tyre_paths.values())
+        tyre_files = extract_paths(args.paks, lambda p: p in wanted_tyres, tyre_dir)
+        tyres = {a: tyre_asset_width(tyre_files[p], p) for a, p in tyre_paths.items()}
         # the game's car table: each car's engine type, displacement and induction (engine_of)
         cars, used = DT.rows(paths['DT_Cars'], 'DBCar')
         assert used[0] == used[1], f'DT_Cars: decoded {used[0]} of {used[1]} bytes'
@@ -764,7 +811,7 @@ def main():
         for slug in slugs:
             build(slug, paths, tables, db, {p: f for p, f in skel.items() if p.startswith(folders[slug])},
                   cars[SAVE_IDS[slug]], folders[slug],
-                  {p: f for p, f in meshes.items() if p.startswith(folders[slug])}, avatar)
+                  {p: f for p, f in meshes.items() if p.startswith(folders[slug])}, avatar, tyres)
 
 
 if __name__ == '__main__':

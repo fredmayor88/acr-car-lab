@@ -931,14 +931,24 @@ const underside = slug => {
 test('drive round 110: every car has body.underside: its extents and a profile every 0.1 m, rising, without a gap, from its rear to its front', () => {
   for (const slug of cars) {
     const { u } = underside(slug);
-    assert.deepEqual(Object.keys(u ?? {}).sort(), ['halfWidth', 'profile', 'step', 'zFront', 'zRear'], slug);
+    assert.deepEqual(Object.keys(u ?? {}).sort(),
+      ['boardHalfWidth', 'halfWidth', 'lanes', 'profile', 'step', 'zFront', 'zRear'], slug);
     assert.equal(u.step, 0.1, slug);
     assert.ok(u.zRear < 0 && u.zFront > 0, `${slug}: ${u.zRear} .. ${u.zFront}`);
     assert.ok(u.halfWidth > 0.65 && u.halfWidth < 1, `${slug}: half width ${u.halfWidth}`);
+    // drive rounds 126 and 127: the board between the wheels and its five lanes
+    assert.equal(u.lanes, 5, slug);
+    assert.ok(u.boardHalfWidth >= 0.3 && u.boardHalfWidth <= u.halfWidth, `${slug}: board ${u.boardHalfWidth}`);
+    const num = y => y === null || Number.isFinite(y);
     for (const r of u.profile) {
-      assert.ok(r.length === 3 && Number.isFinite(r[0]) && Number.isFinite(r[1]) && (r[2] === null || Number.isFinite(r[2])),
+      assert.ok(r.length === 5 && Number.isFinite(r[0]) && Number.isFinite(r[1]) && num(r[2]) && num(r[3]),
         `${slug}: ${JSON.stringify(r)}`);
       assert.ok(r[2] === null || r[2] >= r[1], `${slug}: the strip below the full width at ${r[0]}`);
+      assert.ok(r[3] === null || r[3] >= r[1], `${slug}: the board below the full width at ${r[0]}`);
+      assert.ok(r[3] === null || r[2] === null || r[3] <= r[2], `${slug}: the board above the strip at ${r[0]}`);
+      assert.ok(Array.isArray(r[4]) && r[4].length === 5 && r[4].every(num), `${slug}: the lanes at ${r[0]}`);
+      const lanes = r[4].filter(y => y !== null);
+      assert.equal(lanes.length ? Math.min(...lanes) : null, r[3], `${slug}: the least lane is the board at ${r[0]}`);
     }
     u.profile.slice(1).forEach((r, i) => assert.ok(Math.abs(r[0] - u.profile[i][0] - 0.1) < 1e-9, `${slug}: ${u.profile[i][0]} -> ${r[0]}`));
     assert.ok(u.profile[0][0] - 0.05 <= u.zRear && u.profile.at(-1)[0] + 0.05 >= u.zFront, `${slug}: the profile spans the body`);

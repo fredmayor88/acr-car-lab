@@ -355,8 +355,17 @@ Both data files are built on a machine with the game installed, in this order:
    body as the game's own body mesh has it (`Deformable/SK_Body` and its panels, read and placed
    by `tools/body_mesh.py`): the lowest point every 0.1 m along the car, over the full width and
    on the centre strip, and the body's length and width; the page draws the floor and measures ride
-   height from it (**Ride height** above). Needs an acr-setup-engineer checkout next to this one
-   (only imported, never changed).
+   height from it (**Ride height** above). Each row also has the lowest point under a board held
+   across the car, as wide as the room between the left and the right wheels
+   (`boardHalfWidth`: at the narrower axle, half the track less half the widest tyre the car can
+   fit there, so up to the tyres' inner faces): what would hit something under the car first,
+   without the mud flaps and other parts that hang outside the wheels. The board is cut into five
+   lanes of equal width (`lanes`: 5; lane 0 on the car's right, lane 4 on its left), and each row
+   also has the lowest point in each lane (`null` where a lane has none), so it is known where across
+   the car the low part is; the lowest of the five is the board's. The track and the tyre
+   widths are read from the game's files by this same step (the values the next step writes into
+   the `.game.json`); the page does not use the board or the lanes yet. Needs an acr-setup-engineer checkout
+   next to this one (only imported, never changed).
 2. `node tools/build_setups_game.mjs`: `setups-data/<slug>.game.json` (the car itself), with the
    same reader the tests check against the Python decode. `test/setupsGame.test.js` fails when
    the install no longer matches the shipped file.

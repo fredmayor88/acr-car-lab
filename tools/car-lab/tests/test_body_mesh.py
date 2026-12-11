@@ -86,42 +86,152 @@ class Underside(unittest.TestCase):
         body = [cm(0.299, -0.35, 0.05), cm(0.3, -0.40, 0.06), cm(-0.3, -0.41, 0.07), cm(0.5, -0.45, 0.08),
                 cm(0.0, -0.30, -0.15), cm(0.1, -0.20, -0.05), cm(0.6, -0.25, 0.12)]
         panel = [cm(0.95, -0.10, 0.18), cm(0.0, -0.33, -0.19)]
-        u = BM.underside(body, [panel], self.at)
+        u = BM.underside(body, [panel], self.at, 0.5)
         self.assertEqual(u['step'], 0.1)
         self.assertEqual((u['zRear'], u['zFront']), (-0.19, 0.18))     # body and panels
         self.assertEqual(u['halfWidth'], 0.6)                          # the body alone
+        self.assertEqual(u['boardHalfWidth'], 0.5)
+        self.assertEqual(u['lanes'], 5)
+        # lanes 0.2 m wide: edges -0.5, -0.3, -0.1, 0.1, 0.3, 0.5
         self.assertEqual(u['profile'], [
-            [-0.15, -0.33, -0.33],
-            [-0.05, -0.2, -0.2],
-            [0.05, -0.45, -0.35],        # |x| = 0.3 is outside the strip, 0.299 inside
-            [0.15, -0.25, None],         # nothing on the strip
+            [-0.15, -0.33, -0.33, -0.33, [None, None, -0.33, None, None]],
+            [-0.05, -0.2, -0.2, -0.2, [None, None, None, -0.2, None]],   # x = 0.1: lane 3's lower edge
+            # |x| = 0.3 is outside the strip, 0.299 inside; |x| = 0.5 outside the board
+            [0.05, -0.45, -0.35, -0.41, [None, -0.41, None, -0.35, -0.4]],
+            [0.15, -0.25, None, None, [None] * 5],     # nothing on the strip, nothing on the board
         ])
 
+    def test_the_board(self):
+        # one station each: a body vertex inside the board, a panel vertex inside it, one outside,
+        # one exactly at its edge (|x| < width), and a station with nothing inside it
+        body = [cm(0.69, -0.30, 0.05), cm(0.71, -0.40, 0.05),
+                cm(-0.7, -0.45, 0.15), cm(0.2, -0.25, 0.15),
+                cm(0.9, -0.35, 0.25), cm(-0.95, -0.10, 0.25)]
+        panel = [cm(-0.6, -0.42, 0.06), cm(0.8, -0.50, 0.07)]
+        u = BM.underside(body, [panel], self.at, 0.7)
+        self.assertEqual([r[3] for r in u['profile']], [-0.42, -0.25, None])
+        self.assertEqual([r[4] for r in u['profile']], [[-0.42, None, None, None, -0.3],
+                                                         [None, None, None, -0.25, None], [None] * 5])
+        self.assertEqual([r[1] for r in u['profile']], [-0.5, -0.45, -0.35])   # the full width is unchanged
+        self.assertEqual(u['boardHalfWidth'], 0.7)
+
+    def test_the_lanes(self):
+        # board 0.5: lanes 0.2 m wide, edges -0.5, -0.3, -0.1, 0.1, 0.3, 0.5. A vertex exactly on a lane's
+        # lower edge is in that lane; x = -b and x = +b are in none; an empty lane is None; the least of
+        # the lanes is the board's value. Lane 0 is on the car's right (x < 0), lane 4 on its left.
+        body = [cm(-0.5, -0.60, 0.05), cm(0.5, -0.61, 0.05),        # on the board's edges: in no lane
+                cm(-0.3, -0.31, 0.05), cm(-0.30001, -0.32, 0.05),   # lane 1's lower edge; just under it: lane 0
+                cm(-0.1, -0.33, 0.05), cm(0.1, -0.34, 0.05),         # lane 2's and lane 3's lower edges
+                cm(0.3, -0.35, 0.05), cm(0.49999, -0.36, 0.05),      # lane 4's lower edge; the last point inside
+                cm(0.2, -0.20, 0.15), cm(0.25, -0.21, 0.15)]         # one lane only, the others empty
+        u = BM.underside(body, [], self.at, 0.5)
+        self.assertEqual(u['lanes'], 5)
+        self.assertEqual(u['profile'][0][3:], [-0.36, [-0.32, -0.31, -0.33, -0.34, -0.36]])
+        self.assertEqual(u['profile'][1][3:], [-0.21, [None, None, None, -0.21, None]])
+        self.assertEqual(u['profile'][0][1], -0.61)
+
+    def test_the_lane_edges(self):
+        # -b + k 2b / 5, exact to the decimals x has (the board has 4 decimals, so every edge has at most 5)
+        self.assertEqual(BM.lane_edges(0.6895), [-0.6895, -0.4137, -0.1379, 0.1379, 0.4137, 0.6895])
+        self.assertEqual(BM.lane_edges(0.603), [-0.603, -0.3618, -0.1206, 0.1206, 0.3618, 0.603])
+        for b in (0.53, 0.549, 0.5925, 0.6245, 0.7125, 0.7395):
+            e = BM.lane_edges(b)
+            self.assertEqual([BM.lane_of(x, e) for x in e], [None, 1, 2, 3, 4, None], b)
+
+    def test_the_board_half_width(self):
+        # the narrower room between the wheels: track / 2 less the widest tyre / 2, per axle
+        self.assertEqual(BM.board_half_width({'front': 1.6, 'rear': 1.5},
+                                             {'front': [0.2, 0.25], 'rear': [0.3, 0.22]}), 0.6)
+        self.assertEqual(BM.board_half_width({'front': 1.4229999780654907, 'rear': 1.4470000267028809},
+                                             {'front': [0.2370000034570694, 0.1459999978542328],
+                                              'rear': [0.3149999976158142, 0.19499999284744263]}), 0.5660)
+        with self.assertRaisesRegex(AssertionError, 'no tyre'):
+            BM.board_half_width({'front': 1.6, 'rear': 1.5}, {'front': [0.2], 'rear': []})
+
+    def test_the_tyre_widths_of_a_car(self):
+        # the compound's own physics where the tyre lists it, else its first; the class default where
+        # the asset stores no width; the size code where it stores 0
+        ref = lambda row: {'Row': row}
+        wheel_rows = {'WF': {'Tire': ref('T1')}, 'WR': {'Tire': ref('T2')}, 'WS': {'Tire': ref('T3')}}
+        tire_rows = {'T1': {'DimensionCode': '235/45R15', 'PhysicsData': [(ref('TarmacSoft'), '/a/S'), (ref('TarmacHard'), '/a/H')]},
+                     'T2': {'DimensionCode': '315/35R15', 'PhysicsData': [(ref('TarmacSoft'), '/a/R')]},
+                     'T3': {'DimensionCode': '145/80R15', 'PhysicsData': [(ref('FullSnow'), '/a/Z')]}}
+        widths = {'/a/S': 0.237, '/a/H': 0.24, '/a/R': None, '/a/Z': 0.0}
+        wheels = [(ref('TarmacSoft'), {'Front': ref('WF'), 'Rear': ref('WR')}),
+                  (ref('TarmacHard'), {'Front': ref('WF'), 'Rear': ref('WR')}),
+                  (ref('GravelSoft'), {'Front': ref('WS'), 'Rear': ref('WS')})]
+        self.assertEqual(BM.tyre_widths(wheels, wheel_rows, tire_rows, widths),
+                         {'front': [0.237, 0.24, 0.145], 'rear': [0.15, 0.15, 0.145]})
+
     def test_a_point_on_a_boundary_is_in_the_station_above(self):
-        u = BM.underside([cm(0, -0.3, 0.1), cm(0, -0.2, 0.05)], [], self.at)
+        u = BM.underside([cm(0, -0.3, 0.1), cm(0, -0.2, 0.05)], [], self.at, 0.6)
         self.assertEqual([r[0] for r in u['profile']], [0.05, 0.15])
 
     def test_the_pitch_and_the_offset(self):
         # (10, 100, 20) cm, pitched 1 degree, offset (1, 2, -3) cm: forward 100 cos 1 + 20 sin 1 =
         # 100.3338, up -100 sin 1 + 20 cos 1 = 18.2517; in the body x (10 + 1) / 100 = 0.11,
         # y (18.2517 - 3) / 100 = 0.1525, z (100.3338 + 2) / 100 = 1.0233
-        u = BM.underside([(10.0, 100.0, 20.0)], [], BM.body_frame((1.0, 2.0, -3.0), 1.0))
+        u = BM.underside([(10.0, 100.0, 20.0)], [], BM.body_frame((1.0, 2.0, -3.0), 1.0), 0.6)
         self.assertEqual((u['zRear'], u['zFront'], u['halfWidth']), (1.0233, 1.0233, 0.11))
-        self.assertEqual(u['profile'], [[1.05, 0.1525, 0.1525]])
+        self.assertEqual(u['profile'], [[1.05, 0.1525, 0.1525, 0.1525, [None, None, 0.1525, None, None]]])
 
     def test_an_empty_station_inside_the_body_is_refused(self):
         with self.assertRaisesRegex(AssertionError, 'no vertex between z 0.10 and 0.20'):
-            BM.underside([cm(0, -0.3, 0.05), cm(0, -0.3, 0.25)], [], self.at)
+            BM.underside([cm(0, -0.3, 0.05), cm(0, -0.3, 0.25)], [], self.at, 0.6)
 
     def test_the_sanity_checks(self):
-        rows = [[round(-1.95 + 0.1 * k, 4), -0.35, -0.35] for k in range(40)]
-        good = {'zRear': -1.95, 'zFront': 1.95, 'halfWidth': 0.9, 'step': 0.1, 'profile': rows}
+        rows = [[round(-1.95 + 0.1 * k, 4), -0.36, -0.35, -0.355, [None, -0.3, -0.355, -0.35, None]]
+                for k in range(40)]
+        good = {'zRear': -1.95, 'zFront': 1.95, 'halfWidth': 0.9, 'boardHalfWidth': 0.6, 'lanes': 5, 'step': 0.1,
+                'profile': rows}
         BM.check_underside(good, 'car')
         with self.assertRaisesRegex(AssertionError, '^car: the body is 2.000 m long'):
             BM.check_underside(dict(good, zRear=-1.0, zFront=1.0), 'car')
         with self.assertRaisesRegex(AssertionError, '^car: the lowest centre-strip y'):
-            BM.check_underside(dict(good, profile=[[r[0], r[1], -0.6] for r in rows]), 'car')
+            BM.check_underside(dict(good, profile=[[r[0], -0.6, -0.6, -0.6, [-0.6] * 5] for r in rows]), 'car')
 
+    def test_the_sanity_checks_of_the_board(self):
+        rows = [[round(-1.95 + 0.1 * k, 4), -0.36, -0.35, -0.355, [-0.355, None, -0.35, None, None]]
+                for k in range(40)]
+        good = {'zRear': -1.95, 'zFront': 1.95, 'halfWidth': 0.9, 'boardHalfWidth': 0.6, 'lanes': 5, 'step': 0.1,
+                'profile': rows}
+
+        def row(at, value):
+            lanes = [None] * 5 if value is None else [value, None, None, None, None]
+            return [r[:3] + [value, lanes] if k == at else r for k, r in enumerate(rows)]
+        # equal to either neighbour is fine; a row with no centre strip may have a board or not
+        BM.check_underside(dict(good, profile=row(3, -0.36)), 'car')
+        BM.check_underside(dict(good, profile=row(3, -0.35)), 'car')
+        BM.check_underside(dict(good, profile=[[r[0], r[1], None, None, [None] * 5] if k == 3 else r
+                                               for k, r in enumerate(rows)]), 'car')
+        BM.check_underside(dict(good, boardHalfWidth=0.3), 'car')
+        BM.check_underside(dict(good, boardHalfWidth=0.9), 'car')
+        with self.assertRaisesRegex(AssertionError, r'^car: at z -1.65 the board\'s y -0.37 is under the full width\'s -0.36'):
+            BM.check_underside(dict(good, profile=row(3, -0.37)), 'car')
+        with self.assertRaisesRegex(AssertionError, r'^car: at z -1.65 the board\'s y -0.34 is over the centre strip\'s -0.35'):
+            BM.check_underside(dict(good, profile=row(3, -0.34)), 'car')
+        with self.assertRaisesRegex(AssertionError, r'^car: at z -1.65 the board\'s y None'):
+            BM.check_underside(dict(good, profile=row(3, None)), 'car')
+        with self.assertRaisesRegex(AssertionError, '^car: the row at z -1.65 has 4 values'):
+            BM.check_underside(dict(good, profile=[r[:4] if k == 3 else r for k, r in enumerate(rows)]), 'car')
+        with self.assertRaisesRegex(AssertionError, '^car: 4 lanes'):
+            BM.check_underside(dict(good, lanes=4), 'car')
+        with self.assertRaisesRegex(AssertionError, r'^car: at z -1.65 the lanes \[-0.355, -0.35\] where 5'):
+            BM.check_underside(dict(good, profile=[r[:4] + [[-0.355, -0.35]] if k == 3 else r
+                                                   for k, r in enumerate(rows)]), 'car')
+        with self.assertRaisesRegex(AssertionError, r"^car: at z -1.65 the least of the lanes is -0.35, the board's y -0.355"):
+            BM.check_underside(dict(good, profile=[r[:4] + [[None, None, -0.35, None, -0.3]] if k == 3 else r
+                                                   for k, r in enumerate(rows)]), 'car')
+        with self.assertRaisesRegex(AssertionError, r"^car: at z -1.65 the least of the lanes is None, the board's y -0.355"):
+            BM.check_underside(dict(good, profile=[r[:4] + [[None] * 5] if k == 3 else r
+                                                   for k, r in enumerate(rows)]), 'car')
+        with self.assertRaisesRegex(AssertionError, r"^car: at z -1.65 the least of the lanes is -0.4, the board's y None"):
+            BM.check_underside(dict(good, profile=[[r[0], r[1], None, None, [None, -0.4, None, None, None]] if k == 3
+                                                   else r for k, r in enumerate(rows)]), 'car')
+        with self.assertRaisesRegex(AssertionError, '^car: the board is 0.29 m wide each side'):
+            BM.check_underside(dict(good, boardHalfWidth=0.29), 'car')
+        with self.assertRaisesRegex(AssertionError, '^car: the board is 0.91 m wide each side'):
+            BM.check_underside(dict(good, boardHalfWidth=0.91), 'car')
 
 
 FOLDER = '/Game/Vehicles/Group4/LanciaStratos/'

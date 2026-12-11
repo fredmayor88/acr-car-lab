@@ -27,6 +27,7 @@ is checked, so a mesh read wrongly stops the build with the mesh's name:
   counts the same vertices.
 """
 import array
+import bisect
 import math
 import re
 import struct
@@ -37,9 +38,11 @@ BOUNDS_TOLERANCE_CM = 0.05
 QUAT_TOLERANCE = 1e-3
 MAX_BONES = 2000
 MAX_VERTICES = 5_000_000
-# the underside's stations along the car (m) and the half width of its centre strip (m)
+# the underside's stations along the car (m), the half width of its centre strip (m), and the
+# number of lanes the board across the car is cut into
 STEP = 0.1
 STRIP = 0.3
+LANES = 5
 
 
 def _fail(label, message):
@@ -244,15 +247,81 @@ def station(z, step=STEP):
     return math.floor(round(z / step, 9))
 
 
-def underside(body_cm, panels_cm, at, step=STEP, strip=STRIP):
+# The tyre's width where its compound asset stores none (the class default: acr.exe, the tyre's
+# constructor 0x144f90a00, ACR 0.7; js/game/gameData.js TYRE_DEFAULTS has the same).
+TYRE_WIDTH_DEFAULT = 0.15
+
+
+def tyre_widths(wheels, wheel_rows, tire_rows, asset_width):
+    """Every tyre width a car can run, per axle (m), the way js/game/gameData.js loadCar takes them for
+    setups-data/<slug>.game.json. `wheels`: the car's DT_WheelsSets row's Wheels, [(compound reference,
+    {'Front': DT_Wheels reference, 'Rear': ...})]; `wheel_rows`: DT_Wheels; `tire_rows`: DT_Tires;
+    `asset_width`: {a tyre compound asset's path: its stored Width, or None where it stores none}.
+    A tyre's physics is the asset its PhysicsData gives for the compound, else its first; its width that
+    asset's, TYRE_WIDTH_DEFAULT where none is stored, and the size code's (195/60R14: 0.195) where that
+    is 0. -> {'front': [...], 'rear': [...]}, one per compound."""
+    out = {'front': [], 'rear': []}
+    for compound, axles in wheels:
+        for axle in ('Front', 'Rear'):
+            tire = tire_rows[wheel_rows[axles[axle]['Row']]['Tire']['Row']]
+            physics = tire.get('PhysicsData') or []
+            if not physics:
+                raise AssertionError(f'the tyre of {compound["Row"]} {axle} has no PhysicsData')
+            asset = next((a for c, a in physics if c['Row'] == compound['Row']), physics[0][1])
+            width = asset_width[asset]
+            width = TYRE_WIDTH_DEFAULT if width is None else width
+            if not width:
+                m = re.search(r'(\d+)/(\d+)\s*R\s*(\d+)', tire.get('DimensionCode') or '')
+                width = int(m.group(1)) / 1000 if m else width
+            out[axle.lower()].append(width)
+    return out
+
+
+def board_half_width(track, widths):
+    """The half width of the board across the car (m, 4 decimals): the room between the left and the
+    right wheels at the narrower axle, to the tyres' inner faces, no margin. `track`: {'front', 'rear'}:
+    the distance between the wheel centres (m); `widths`: {'front', 'rear'}: the tyre widths of that
+    axle over the car's compounds (m); the widest counts. -> min over the axles of track / 2 - widest / 2."""
+    room = []
+    for axle in ('front', 'rear'):
+        if not widths[axle]:
+            raise AssertionError(f'no tyre width for the {axle} axle')
+        room.append(track[axle] / 2 - max(widths[axle]) / 2)
+    return round(min(room), 4)
+
+
+def lane_edges(board, lanes=LANES):
+    """The edges of the lanes across the board (m, x to the left): -b + k 2b / lanes for k = 0 .. lanes,
+    rounded to 6 decimals. The board has 4 decimals, so with 5 lanes every edge has at most 5 and the
+    rounding gives it exactly; a vertex's x has 5 (body_frame), so a vertex on an edge compares equal."""
+    return [round(-board + k * 2 * board / lanes, 6) for k in range(lanes + 1)]
+
+
+def lane_of(x, edges):
+    """The lane (0 = the car's right, x < 0) of a vertex at x: the k with edges[k] <= x < edges[k + 1];
+    None outside the board, -b < x < b (x = -b and x = +b are in none)."""
+    if not edges[0] < x < edges[-1]:
+        return None
+    return bisect.bisect_right(edges, x) - 1
+
+
+def underside(body_cm, panels_cm, at, board, step=STEP, strip=STRIP, lanes=LANES):
     """The underside of a body from its placed vertices. `body_cm`: the body mesh (SK_Body), `panels_cm`:
-    a list of the panels' vertex lists, all in the Blueprint's frame (cm); `at`: body_frame's.
+    a list of the panels' vertex lists, all in the Blueprint's frame (cm); `at`: body_frame's; `board`:
+    the half width of the board across the car (board_half_width, m).
 
     -> {'zRear', 'zFront': the rear-most and front-most vertex of body and panels; 'halfWidth': the
-    largest |x| of the body alone; 'step'; 'profile': [[z at the station's centre, the lowest y over
-    the full width, the lowest y on the centre strip |x| < strip, or None]] for every station from the
-    rear-most to the front-most, in rising z}, metres in the physics body's frame, 4 decimals."""
-    low, low_strip = {}, {}
+    largest |x| of the body alone; 'boardHalfWidth': `board`; 'step'; 'profile': [[z at the station's
+    centre, the lowest y over the full width, the lowest y on the centre strip |x| < strip or None, the
+    lowest y under the board |x| < board or None, [the lowest y in each lane, or None]]] for every
+    station from the rear-most to the front-most, in rising z; 'lanes': the number of lanes}, metres
+    in the physics body's frame, 4 decimals. The board is what a plank as wide as the room between the
+    wheels, held across the car, touches first: it leaves out what hangs outside the wheels (mud flaps,
+    sills). The lanes cut the board into `lanes` equal strips (lane_edges, lane_of), from the car's
+    right (lane 0) to its left, so the lowest point is known where it is across the car; the least of
+    a row's lanes is its board value."""
+    edges = lane_edges(board, lanes)
+    low, low_strip, low_board, low_lane = {}, {}, {}, {}
     z_lo = z_hi = None
     half = 0.0
     for which, points in [(0, body_cm)] + [(1, p) for p in panels_cm]:
@@ -273,6 +342,11 @@ def underside(body_cm, panels_cm, at, step=STEP, strip=STRIP):
                 low[k] = y
             if abs(x) < strip and (k not in low_strip or y < low_strip[k]):
                 low_strip[k] = y
+            if abs(x) < board and (k not in low_board or y < low_board[k]):
+                low_board[k] = y
+            lane = lane_of(x, edges)
+            if lane is not None and ((k, lane) not in low_lane or y < low_lane[k, lane]):
+                low_lane[k, lane] = y
     if z_lo is None:
         raise AssertionError('no vertices')
     profile = []
@@ -280,21 +354,47 @@ def underside(body_cm, panels_cm, at, step=STEP, strip=STRIP):
         if k not in low:
             raise AssertionError(f'no vertex between z {k * step:.2f} and {(k + 1) * step:.2f} m')
         profile.append([round((k + 0.5) * step, 4), round(low[k], 4),
-                        round(low_strip[k], 4) if k in low_strip else None])
+                        round(low_strip[k], 4) if k in low_strip else None,
+                        round(low_board[k], 4) if k in low_board else None,
+                        [round(low_lane[k, j], 4) if (k, j) in low_lane else None for j in range(lanes)]])
     return {'zRear': round(z_lo, 4), 'zFront': round(z_hi, 4), 'halfWidth': round(half, 4),
-            'step': step, 'profile': profile}
+            'boardHalfWidth': board, 'lanes': lanes, 'step': step, 'profile': profile}
 
 
-def check_underside(u, label, step=STEP):
+def check_underside(u, label, step=STEP, strip=STRIP, lanes=LANES):
     """The sanity checks a car's underside must pass, naming the car: length 3.0 to 4.7 m, half width
-    0.65 to 1.0 m, the lowest centre-strip y between z -1 and +1 m in -0.50 .. -0.30 m, the profile's
-    stations in rising z, `step` apart, none missing."""
+    0.65 to 1.0 m, the board's half width between the centre strip's and the body's, the lowest
+    centre-strip y between z -1 and +1 m in -0.50 .. -0.30 m, the profile's stations in rising z,
+    `step` apart, none missing, five values each; on every row with a centre-strip y the board's y is
+    there, not under the full width's and not over the centre strip's (the board holds the strip and
+    lies within the full width); `lanes` lanes, and the least of a row's lane values is its board y
+    exactly (a row with a board y has a lane value, a row without one five None)."""
     length = u['zFront'] - u['zRear']
     if not 3.0 <= length <= 4.7:
         _fail(label, f'the body is {length:.3f} m long (zRear {u["zRear"]}, zFront {u["zFront"]})')
     if not 0.65 <= u['halfWidth'] <= 1.0:
         _fail(label, f'the body is {u["halfWidth"]} m wide each side')
+    if not strip <= u['boardHalfWidth'] <= u['halfWidth']:
+        _fail(label, f'the board is {u["boardHalfWidth"]} m wide each side (the centre strip {strip}, '
+                     f'the body {u["halfWidth"]})')
+    if u['lanes'] != lanes:
+        _fail(label, f'{u["lanes"]} lanes where {lanes}')
     rows = u['profile']
+    for r in rows:
+        if len(r) != 5:
+            _fail(label, f'the row at z {r[0]} has {len(r)} values')
+        z, y_all, y_centre, y_board, y_lanes = r
+        if len(y_lanes) != lanes:
+            _fail(label, f'at z {z} the lanes {y_lanes} where {lanes}')
+        least = min((y for y in y_lanes if y is not None), default=None)
+        if least != y_board:
+            _fail(label, f'at z {z} the least of the lanes is {least}, the board\'s y {y_board}')
+        if y_centre is not None and y_board is None:
+            _fail(label, f'at z {z} the board\'s y None where the centre strip has {y_centre}')
+        if y_board is not None and y_board < y_all:
+            _fail(label, f'at z {z} the board\'s y {y_board} is under the full width\'s {y_all}')
+        if y_board is not None and y_centre is not None and y_board > y_centre:
+            _fail(label, f'at z {z} the board\'s y {y_board} is over the centre strip\'s {y_centre}')
     for a, b in zip(rows, rows[1:]):
         if abs(b[0] - a[0] - step) > 1e-6:
             _fail(label, f'the profile goes from z {a[0]} to z {b[0]}')
