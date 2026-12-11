@@ -1211,21 +1211,38 @@ function pressedFloor(slug, where, surface = 'Tarmac', atMax = false) {
 
 const PRESSES = ['rear', 'front', 'middle'];
 
+/** The steering rod's length change a setup's toe gives on this axle, as Axle.measure works it out. */
+const rodOf = (axle, g) => (axle.hasToe ? axle.rodSign * (axle.values(g).toe || 0) : 0);
+
+/**
+ * Drive round 116: whether `travel` is a rest of this axle on setup `g` (given(): ring, k, toe): the spring and stops hold
+ * the load there (|wheel force − load| at most 0.1 % of the load), or it is a real end of travel (the links reach no
+ * further, so forces() throws just past it). -> true / false
+ */
+function restHolds(axle, travel, g, load = axle.load + axle.springExtra) {
+  const v = axle.values(g), rod = rodOf(axle, g);
+  const off = axle.forces(travel, rod, v.ring, v.k).wheel - load;
+  if (Math.abs(off) <= 1e-3 * Math.abs(load)) return true;
+  for (const d of [-1e-4, 1e-4]) {
+    try { axle.forces(travel + d, rod, v.ring, v.k); } catch { return true; }
+  }
+  return false;
+}
+
 /**
  * Drive round 114: the setups the press test runs, per car: the Tarmac and Gravel defaults, and each with every ring and
- * spring at its max. A setup whose rest the model does not find is left out and listed (`skipped`): with the ring at its
- * max on two cars (the i20's front on Tarmac, the Fabia's front and rear on both surfaces) the spring holds more than the
- * corner's load even 150 mm into droop, where Axle.staticTravel's search ends, so it returns the other end of its range
- * (150 mm of bump) and the page draws the car 60 to 70 mm into the ground at rest. That is the model's behaviour today,
- * not the hand's: the round leaves it as it is.
+ * spring at its max. A setup whose rest the model does not find is left out and listed (`skipped`): one where the
+ * spring and stops at the rest travel do not hold the corner's load (restHolds). Round 114 left out three (the i20's
+ * front on Tarmac, the Fabia's front and rear on both surfaces, ring at its max: Axle.staticTravel searched only
+ * ±150 mm and their rest is deeper in droop); since drive round 116 the search finds them, and none is left out.
  */
 function pressSetups() {
   const run = [], skipped = [];
   for (const slug of cars) {
     for (const surface of ['Tarmac', 'Gravel']) {
       for (const atMax of [false, true]) {
-        const { axles } = sceneAtRest(slug, surface, atMax), name = `${slug} ${surface} ${atMax ? 'rings and springs at max' : 'default'}`;
-        const lost = ['front', 'rear'].filter(w => Math.abs(axles[w].m.travel) > 0.1499);
+        const { axles, values } = sceneAtRest(slug, surface, atMax), name = `${slug} ${surface} ${atMax ? 'rings and springs at max' : 'default'}`;
+        const lost = ['front', 'rear'].filter(w => !restHolds(axles[w].axle, axles[w].m.travel, given(values, w)));
         if (lost.length) skipped.push(`${name}: no rest found at the ${lost.join(' and ')} axle`);
         else run.push({ slug, surface, atMax, name });
       }
@@ -1236,13 +1253,9 @@ function pressSetups() {
 
 test('drive round 112 and 114: on every car, both surfaces, the default setups and every ring and spring at its max, pressed with the hand at its lowest at the rear axle, the front axle or between them, the floor reaches the ground at the pressed axle(s) (no higher than +1 mm) and stays there: no lower than −10 mm at either axle, and (round 112 fix 1) no label below 0 mm', () => {
   const { run, skipped } = pressSetups();
-  // only the three setups above are left out, and only those (if one of them comes back, say so here)
-  assert.deepEqual(skipped, [
-    'hyundai-i20-rally2-2021 Tarmac rings and springs at max: no rest found at the front axle',
-    'skoda-fabia-rs-rally2-2022 Tarmac rings and springs at max: no rest found at the front and rear axle',
-    'skoda-fabia-rs-rally2-2022 Gravel rings and springs at max: no rest found at the front and rear axle',
-  ]);
-  assert.equal(run.length, 20 * 4 - 3);
+  // drive round 116: none left out (round 114 left out three, whose rest the search did not reach)
+  assert.deepEqual(skipped, []);
+  assert.equal(run.length, 20 * 4);
   const high = [], under = [], negative = [], weak = [];
   for (const { slug, surface, atMax, name } of run) {
     for (const where of PRESSES) {
@@ -1329,4 +1342,122 @@ test('drive round 113: every car lifted 0.5 m at the rear axle or at the front a
     }
   }
   assert.deepEqual(wrong, []);
+});
+
+// ------------------------------------------------------------------ drive round 116: the rest on a deep droop
+
+/** Axle.staticTravel as it stood before drive round 116: one bisection between −0.15 and +0.15 m. */
+function staticTravelBefore116(axle, ring, k, rod, load = axle.load + axle.springExtra) {
+  const f = t => {
+    try { return axle.forces(t, rod, ring, k).wheel - load; } catch { return t > 0 ? 1e12 : -1e12; }
+  };
+  let lo = -0.15, hi = 0.15, flo = f(lo);
+  for (let i = 0; i < 44; i++) {
+    const mid = (lo + hi) / 2, fm = f(mid);
+    if ((fm < 0) === (flo < 0)) { lo = mid; flo = fm; } else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
+
+/**
+ * Every axle of every car on both surfaces: the default setup, and the default with its AdjusterRing at its min and max
+ * and its SpringStiffness at its min and max (the four pairs), on the range the page gives each on that surface (as
+ * page.js paramsFor merges it). -> [{ name, axle, g, fresh }], `fresh()` a new Axle of the same car and side: the
+ * kinematics solver starts from its last solution, so a travel worked out on an axle that solved other travels before
+ * can differ in its last bits (1e-14 m) from one worked out on a new one, and the comparison below uses new ones.
+ */
+function restSweep() {
+  const out = [];
+  for (const slug of cars) {
+    const data = json(`setups-data/${slug}.json`), game = json(`setups-data/${slug}.game.json`).car;
+    game.rideRef = rideRefOf(bodyFloor(data.body, game), game);
+    for (const surface of ['Tarmac', 'Gravel']) {
+      const params = data.params.map(q => (q.bySurface?.[surface] ? { ...q, ...q.bySurface[surface] } : q));
+      const v = data.setups.find(x => x.surface === surface).values;
+      for (const w of ['front', 'rear']) {
+        const axle = new Axle(game, w), A = cap(w), fresh = () => new Axle(game, w);
+        const ring = params.find(q => q.id === `Suspensions.${A}.AdjusterRing`), k = params.find(q => q.id === `Suspensions.${A}.SpringStiffness`);
+        out.push({ name: `${slug} ${surface} ${w} default`, axle, g: given(v, w), fresh });
+        for (const [rn, rv] of ring ? [['min', ring.min], ['max', ring.max]] : [['car', undefined]]) {
+          for (const [kn, kv] of k ? [['min', k.min], ['max', k.max]] : [['car', undefined]]) {
+            out.push({ name: `${slug} ${surface} ${w} ring ${rn} spring ${kn}`, axle, g: { ...given(v, w), ring: rv, k: kv }, fresh });
+          }
+        }
+      }
+    }
+  }
+  return out;
+}
+
+test('drive round 116: on the three setups whose rest lies deeper in droop than 150 mm, the rest balances the load and the car stands above the ground', () => {
+  const want = [
+    ['hyundai-i20-rally2-2021', 'Tarmac', ['front']],
+    ['skoda-fabia-rs-rally2-2022', 'Tarmac', ['front', 'rear']],
+    ['skoda-fabia-rs-rally2-2022', 'Gravel', ['front', 'rear']],
+  ];
+  const wrong = [];
+  for (const [slug, surface, deep] of want) {
+    const { axles, values } = sceneAtRest(slug, surface, true);
+    for (const w of deep) {
+      const { axle, m } = axles[w], g = given(values, w), v = axle.values(g);
+      const load = axle.load + axle.springExtra, off = axle.forces(m.travel, rodOf(axle, g), v.ring, v.k).wheel - load;
+      const at = `${slug} ${surface} rings and springs at max, ${w}`;
+      // deeper than the old search reached, so the old one could not have found it
+      if (!(m.travel < -0.15)) wrong.push(`${at}: travel ${(m.travel * 1000).toFixed(1)} mm, not below −150 mm`);
+      if (!(Math.abs(off) <= 1e-3 * load)) wrong.push(`${at}: the spring and stops hold ${(off / load * 100).toFixed(2)} % more than the load`);
+      // the ride height a car this high on its springs has: well above the ground (round 114 found −60 to −67 mm)
+      if (!(m.rideHeight > 0.15 && m.rideHeight < 0.35)) wrong.push(`${at}: ride height ${(m.rideHeight * 1000).toFixed(1)} mm`);
+    }
+  }
+  assert.deepEqual(wrong, []);
+});
+
+test('drive round 116: every car, both surfaces, every axle with its ring and spring at their min and max and on the default: the rest found holds the load or is a real end of travel', () => {
+  const sweep = restSweep();
+  // 20 cars x 2 surfaces x 2 axles, each its default and the four ring and spring ends (one pair where a car has no
+  // ring setting or no spring setting on an axle)
+  assert.equal(sweep.length, 372);
+  const wrong = [];
+  for (const { name, axle, g } of sweep) {
+    const v = axle.values(g), t = axle.staticTravel(v.ring, v.k, rodOf(axle, g));
+    if (!restHolds(axle, t, g)) {
+      const off = axle.forces(t, rodOf(axle, g), v.ring, v.k).wheel - (axle.load + axle.springExtra);
+      wrong.push(`${name}: travel ${(t * 1000).toFixed(1)} mm, ${off.toFixed(0)} N off the load`);
+    }
+  }
+  assert.deepEqual(wrong, []);
+});
+
+test('drive round 116: wherever the old ±150 mm search found the rest (every default among them), the new one gives exactly the same travel', () => {
+  let same = 0;
+  const changed = [], defaults = [];
+  for (const { name, axle, g, fresh } of restSweep()) {
+    const v = axle.values(g), rod = rodOf(axle, g);
+    const before = staticTravelBefore116(fresh(), v.ring, v.k, rod);
+    if (!restHolds(axle, before, g)) continue;
+    if (name.endsWith(' default')) defaults.push(name);
+    const now = fresh().staticTravel(v.ring, v.k, rod);
+    if (now === before) same++;
+    else changed.push(`${name}: ${before} m before, ${now} m now`);
+  }
+  assert.deepEqual(changed, []);
+  assert.equal(defaults.length, 20 * 2 * 2, 'every default had its rest found before');
+  assert.ok(same > 300, `${same} cases the same`);
+});
+
+test('drive round 116: the rest found does not depend on what the axle solved before (the Alpine\'s front, ring and spring at max, found its rest only every other time)', () => {
+  // on one axle, one case after another as the page asks: each the same, to the last bit, as on a new axle
+  const differ = [];
+  for (const { name, axle, g, fresh } of restSweep()) {
+    const v = axle.values(g), rod = rodOf(axle, g);
+    const shared = axle.staticTravel(v.ring, v.k, rod), again = axle.staticTravel(v.ring, v.k, rod);
+    const alone = fresh().staticTravel(v.ring, v.k, rod);
+    if (shared !== alone || again !== alone) differ.push(`${name}: ${shared}, then ${again}, on a new axle ${alone}`);
+  }
+  assert.deepEqual(differ, []);
+  // the case that showed it: before, the second of two calls in a row gave 150 mm of bump
+  const { axles, values } = sceneAtRest('alpine-a110-1-8-1973', 'Gravel', true), { axle } = axles.front;
+  const g = given(values, 'front'), v = axle.values(g);
+  const runs = [0, 1, 2].map(() => axle.staticTravel(v.ring, v.k, rodOf(axle, g)));
+  assert.ok(runs.every(t => t === runs[0] && restHolds(axle, t, g)), JSON.stringify(runs));
 });

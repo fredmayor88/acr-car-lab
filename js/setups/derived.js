@@ -189,6 +189,11 @@ export class Axle {
     // springs do not match its weight (`car.running.springExtraN`, tools/build_setups_game.mjs). The
     // suspension's other parts take it back, so it moves where the car rests, not what it weighs.
     this.springExtra = car.running?.springExtraN?.[which] ?? 0;
+    // Drive round 116: where staticTravel's search starts the geometry solver, every time: the solution a new axle
+    // holds now (the design position). The solver starts from its last solution, and from a travel far from the one
+    // asked it can land on a pose the links cannot take (from 36 mm of droop, the Alpine's front at 150 mm of droop,
+    // which it cannot reach), so the search would depend on what was solved before it.
+    this.searchStart = this.corner.x.slice();
   }
 
   lineLength(state, line) {
@@ -291,6 +296,17 @@ export class Axle {
    * Wheel travel (bump +) where spring and stops hold `load` (N, at the wheel; unless given, what
    * they hold at rest: the corner's sprung load and the measured springExtra), for this ring and
    * spring rate.
+   *
+   * First a bisection between −0.15 and +0.15 m, where every default setup rests. Drive round 116:
+   * when it saw no sign change (every force it tried on the same side of the load as at −0.15 m, so
+   * it ran to +0.15 m), the rest is outside that window: deeper in droop when the spring and stops
+   * hold more than the load even at −0.15 m (the ring at its max on the i20's front and the Fabia,
+   * whose droop stops sit below −0.148 and −0.174 m), higher in bump when they hold less even at
+   * +0.15 m. Then it walks on from that end in 2 mm steps until the force crosses the load, and
+   * bisects that step; if the links' reach ends first (forces throws), the last travel they reach
+   * is the rest: the end where the force is nearest the load. A rest inside the window is found by
+   * the same bisection as before, started as on a new axle (searchStart), so it is the same to the
+   * last bit as before on a new axle, and no longer depends on what the axle solved before.
    */
   staticTravel(ring, k, rod, load = this.load + this.springExtra) {
     // past the end of what the links can reach, the wheel is held: a bump that far carries
@@ -298,12 +314,42 @@ export class Axle {
     const f = t => {
       try { return this.forces(t, rod, ring, k).wheel - load; } catch { return t > 0 ? 1e12 : -1e12; }
     };
+    this.corner.x = this.searchStart.slice(); // the same start every time (searchStart)
     let lo = -0.15, hi = 0.15, flo = f(lo);
+    const below = flo > 0; // at −0.15 m the spring and stops already hold more than the load
     for (let i = 0; i < 44; i++) {
       const mid = (lo + hi) / 2, fm = f(mid);
       if ((fm < 0) === (flo < 0)) { lo = mid; flo = fm; } else hi = mid;
     }
-    return (lo + hi) / 2;
+    if (hi !== 0.15) return (lo + hi) / 2;
+    return this.restBeyond(below ? -0.15 : 0.15, below ? -1 : 1, rod, ring, k, load);
+  }
+
+  /**
+   * staticTravel outside its window: from travel `from` (m), walk `dir` (−1 droop, +1 bump) in 2 mm
+   * steps until the force at the wheel crosses `load`, then bisect that step (44 halvings, as the
+   * window's own search). If the links reach no further first (forces throws), the last travel they
+   * reach. The walk stops at 1 m of travel either way, far past any car's links.
+   */
+  restBeyond(from, dir, rod, ring, k, load) {
+    const f = t => this.forces(t, rod, ring, k).wheel - load;
+    let a = from, fa;
+    try { fa = f(a); } catch { return a; }
+    for (let i = 1; i <= 500 - Math.round(Math.abs(from) / 0.002); i++) {
+      const b = from + dir * i * 0.002;
+      let fb;
+      try { fb = f(b); } catch { return a; }
+      if ((fb < 0) !== (fa < 0)) {
+        let lo = a, hi = b, flo = fa;
+        for (let n = 0; n < 44; n++) {
+          const mid = (lo + hi) / 2, fm = f(mid);
+          if ((fm < 0) === (flo < 0)) { lo = mid; flo = fm; } else hi = mid;
+        }
+        return (lo + hi) / 2;
+      }
+      a = b; fa = fb;
+    }
+    return a;
   }
 
   /** The values a setup gives this axle, with the car's own where the car has no such setting. */

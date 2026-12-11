@@ -207,7 +207,11 @@ How the numbers are made:
   (`sprungLoads` in `js/setups/derived.js`).
 - **Ride height** follows the game's code (`research/game-files/FINDINGS.md`): the spring's free
   length is its design length, the adjuster ring is the spring seat (it moves neither the damper
-  nor the stops), and the car rests where springs and stops hold its weight. Ride height is the
+  nor the stops), and the car rests where springs and stops hold its weight (`Axle.staticTravel`:
+  a search within 150 mm of the design position either way, then on in 2 mm steps up to the links'
+  reach where the rest lies further, as on the i20 and the Fabia with the ring at its max, whose
+  droop stops sit deeper; each search starts the geometry from the design position, so it does not
+  depend on what was worked out before). Ride height is the
   height of the car's floor above the ground at each axle, on all 20 cars. The floor comes from
   the underside of the game's body mesh (`body.underside` in `setups-data/`, below): a plane fixed
   to the body, tilted by the body's own pitch where the game draws the body at one
