@@ -2118,10 +2118,15 @@ function setFloat(on) {
 let viewHeight = null;
 // drive round 119: a phone, a window at most this wide (px): the site's phone breakpoint, @media (max-width:720px) in app.css
 const PHONE_MAX_WIDTH = 720;
-// The view's height with nothing dragged: 0.62 of the window's width, at most 540 px. On a phone 1.1 of it (at most 540 px
-// too): there the panel of values at the top and the two rows of checkboxes at the bottom take about 200 px of the view, and
-// the whole car needs the room between them. Read at each sizing, so it follows the width when a phone is turned.
-const defaultViewHeight = () => Math.min(innerWidth * (innerWidth <= PHONE_MAX_WIDTH ? 1.1 : 0.62), 540);
+// round 119 fix 1: the least default height on a phone, the height at which the whole car is clear of the panel of values
+// at the top and the checkbox rows at the bottom: those take a fixed height (about 146 and 70 px) and the car is drawn
+// about as large at every phone width, so the view must not get lower with a narrower phone
+const PHONE_DEFAULT_FLOOR = 430; // px
+// The view's height with nothing dragged: 0.62 of the window's width, at most 540 px. On a phone 1.1 of it, at least
+// PHONE_DEFAULT_FLOOR (at most 540 px too): there the panel of values at the top and the two rows of checkboxes at the
+// bottom take about 200 px of the view, and the whole car needs the room between them. Read at each sizing, so it follows
+// the width when a phone is turned.
+const defaultViewHeight = () => Math.min(innerWidth <= PHONE_MAX_WIDTH ? Math.max(innerWidth * 1.1, PHONE_DEFAULT_FLOOR) : innerWidth * 0.62, 540);
 const VIEW_MIN_HEIGHT = 300; // the least height the view can be dragged to (px)
 const VIEW_MIN_HEIGHT_REPLAY = 380; // the same while a drive is loaded: the charts at the left and the boxes at the right need it
 
