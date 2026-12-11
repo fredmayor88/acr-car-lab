@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { Axle, bodyFloor, rideRefOf } from '../js/setups/derived.js';
+import { Axle, bodyFloor, floorProfile, rideRefOf } from '../js/setups/derived.js';
 import { Corner, rotation } from '../js/setups/kinematics.js';
 import * as view3d from '../js/setups/view3d.js';
 import { View3D, buildScene, crewSegs, layout, rideLabels, travelLabel, accelLabel,
@@ -1280,11 +1280,64 @@ test('drive round 122: a profile floor with a touching point (scene.touching) dr
   const b = { y: -0.02, p: 0.01, r: -0.005 };
   const lift = p => [p[0], p[1] + b.y + b.p * p[2] + b.r * p[0], p[2]];
   samePoints(touchOf({ ...sc, body: b, touching: [{ x: -hw, z: 1.4, side: -1 }] }), wide.map(s => ({ a: lift(s.a), b: lift(s.b) })), 1e-12, 'moved');
-  // drawn right after the floor's own lines, and every other line as without any touch
-  const segs = buildScene({ ...sc, touching: [{ x: hw, z: 1.4, side: 1 }] }), first = segs.findIndex(s => s.kind === 'touch');
-  assert.ok(first > 0 && segs.slice(first, first + 2).every(s => s.kind === 'touch'), 'together');
-  assert.deepEqual(segs[first - 1], floorOf(sc).at(-1), 'after the floor\'s last line');
-  assert.deepEqual(segs.filter(s => s.kind !== 'touch'), buildScene(sc));
+  // round 122 fix 1: no longer drawn after the floor's lines on top of them, but in their place (the test below); every
+  // line that is not the floor's as without any touch
+  const t = { ...sc, touching: [{ x: hw, z: 1.4, side: 1 }] }, key = s => JSON.stringify([s.kind, s.width, s.a, s.b]);
+  const others = x => { const f = floorOf(x).map(key); return buildScene(x).map(key).filter(k => { const i = f.indexOf(k); if (i < 0) return true; f.splice(i, 1); return false; }); };
+  assert.deepEqual(others(t), others(sc));
+});
+
+/**
+ * Drive round 122 fix 1: the profile floor's pieces along the rail at x (rear to front): each { z0, z1, kind, a, b }, the
+ * rail's grey segments and the red ones on it (both ends at x; not the cross lines, which go from one side to the other).
+ */
+const railPieces = (segs, x) => segs.filter(s => s.a[0] === x && s.b[0] === x && (s.kind === 'chassis' || s.kind === 'touch'))
+  .map(s => ({ z0: Math.min(s.a[2], s.b[2]), z1: Math.max(s.a[2], s.b[2]), kind: s.kind, a: s.a[2] < s.b[2] ? s.a : s.b, b: s.a[2] < s.b[2] ? s.b : s.a }))
+  .sort((p, q) => p.z0 - q.z0);
+
+/** Whether the pieces cover the rail from z0 to z1 once: each starts exactly where the one before ends (the same point). */
+function coversOnce(pieces, z0, z1, what) {
+  assert.equal(pieces[0].z0, z0, `${what}: from the rail's first point`);
+  assert.equal(pieces.at(-1).z1, z1, `${what}: to its last`);
+  pieces.forEach((p, i) => {
+    assert.ok(p.z1 > p.z0, `${what} ${i}: not empty`);
+    if (i) assert.deepEqual(p.a, pieces[i - 1].b, `${what} ${i}: starts where the one before ends`);
+  });
+}
+
+test('drive round 122 fix 1: on the profile floor the red stretch replaces the rail\'s grey line over it: no grey piece inside a red one, together they cover the rail once; its ends on the rail\'s rows exactly; two stretches that overlap drawn once; a red line across replaces a grey one there', () => {
+  // the 306's real profile, rows 0.1 m apart: z ± 0.1 from -1.45 drifts a floating step off the rows -1.55 and -1.35
+  const profile = floorProfile(json('setups-data/peugeot-306-ii-maxi-1997.json').body);
+  const car = { ...scene.car, floorProfile: profile }, hw = car.floor.halfWidth, sc = { ...scene, car };
+  const [z0, z1] = [profile[0].z, profile.at(-1).z], row = z => profile.find(q => Math.abs(q.z - z) < 1e-6);
+  assert.notEqual(-1.45 + 0.1, row(-1.35).z, 'the drift the test is about');
+  const pieces = touching => railPieces(buildScene({ ...sc, touching }), hw);
+  // one point at z = -1.45 on the left: red from the row -1.55 to the row -1.35, grey before and after, once
+  const one = pieces([{ x: hw, z: -1.45, side: 1 }]);
+  coversOnce(one, z0, z1, 'one');
+  const red = one.filter(p => p.kind === 'touch');
+  assert.deepEqual([red[0].z0, red.at(-1).z1], [row(-1.55).z, row(-1.35).z]);
+  assert.equal(red[0].a[2], row(-1.55).z);
+  assert.ok(red.every(p => p.z0 >= row(-1.55).z && p.z1 <= row(-1.35).z) && red.length === 2);
+  assert.ok(one.filter(p => p.kind === 'chassis').every(p => p.z1 <= row(-1.55).z || p.z0 >= row(-1.35).z), 'no grey inside the red');
+  // its ends sit on the rail's rows: the same points the grey pieces next to them end at (their own y)
+  const P = q => viewPoint(sc, hw, q.y, q.z);
+  near(red[0].a, P(row(-1.55)), 0, 'the rear end'); near(red.at(-1).b, P(row(-1.35)), 0, 'the front end');
+  // the other rail all grey, as without any touch
+  assert.deepEqual(railPieces(buildScene({ ...sc, touching: [{ x: hw, z: -1.45, side: 1 }] }), -hw), railPieces(buildScene(sc), -hw));
+  coversOnce(railPieces(buildScene(sc), hw), z0, z1, 'no touch');
+  // two points 0.1 m apart on one side: one red stretch from -1.55 to -1.25, each place drawn once
+  const two = pieces([{ x: hw, z: -1.45, side: 1 }, { x: hw, z: -1.35, side: 1 }]);
+  coversOnce(two, z0, z1, 'two');
+  const red2 = two.filter(p => p.kind === 'touch');
+  assert.deepEqual([red2[0].z0, red2.at(-1).z1, red2.length], [row(-1.55).z, row(-1.25).z, 3]);
+  // both sides at a station with a grey cross line (index 5): the red line across in its place, not over it
+  const at = profile[5], cross = s => s.a[0] === hw && s.b[0] === -hw && s.a[2] === at.z && s.b[2] === at.z;
+  const both = floorOf({ ...sc, touching: [{ x: hw, z: at.z, side: 1 }, { x: -hw, z: at.z, side: -1 }] });
+  assert.deepEqual(both.filter(cross).map(s => s.kind), ['touch']);
+  assert.deepEqual(floorOf(sc).filter(cross).map(s => s.kind), ['chassis']);
+  // the cross lines elsewhere as before
+  assert.equal(both.filter(s => s.a[0] === hw && s.b[0] === -hw && s.kind === 'chassis').length, floorOf(sc).filter(s => s.a[0] === hw && s.b[0] === -hw).length - 1);
 });
 
 test('drive round 122: a rectangle floor with a touching stop point draws that side\'s long edge red within 0.1 m each way; both sides at one axle add a red line across; nothing touching or nothing handed over: no red line', () => {
@@ -1443,13 +1496,16 @@ test('drive round 120: the press force label is on a pill drawn last, after the 
 
 // ------------------------------------------------------------------ drive round 121: the hand's force arrow to a real scale
 
-test('drive round 121: the hand\'s force arrow is 1 cm per kN over the hand\'s whole range, both ways, no cut: its tip against its dot at 1, 10 and 80 kN down and 30 kN up', () => {
+test('drive round 121 (round 122 fix 1): the hand\'s force arrow is 2 cm per kN pressing and 4 cm per kN lifting, over the hand\'s whole range, no cut: its tip against its dot at 1, 10 and 80 kN down and 5, 12 and 30 kN up', () => {
   globalThis.window ??= {};
   globalThis.ResizeObserver ??= class { observe() {} };
   const hadStyle = 'getComputedStyle' in globalThis, style = globalThis.getComputedStyle;
   globalThis.getComputedStyle = () => ({ getPropertyValue: name => `colour${name}` });
   try {
-    assert.equal(view3d.FORCE_ARROW_M_PER_KN, 0.01);
+    // round 122 fix 1: a scale each way (round 121: 0.01 m per kN both ways), and the old one gone
+    assert.deepEqual([view3d.FORCE_ARROW_PRESS_M_PER_KN, view3d.FORCE_ARROW_LIFT_M_PER_KN], [0.02, 0.04]);
+    assert.equal(view3d.FORCE_ARROW_M_PER_KN, undefined);
+    const scaleOf = F => (F < 0 ? 0.02 : 0.04);
     const { ctx, calls } = recordingContext();
     const view = new View3D({ getContext: () => ctx, addEventListener() {}, clientWidth: 800, clientHeight: 500 });
     view.set(scene);
@@ -1464,21 +1520,24 @@ test('drive round 121: the hand\'s force arrow is 1 cm per kN over the hand\'s w
     };
     const at = view.liftPoint(0, 0);
     const len = {};
-    for (const F of [-1000, -10000, -80000, 30000]) {
-      const { dot, tip } = arrow(F), want = view.project([at[0], at[1] + F / 1000 * 0.01, at[2]], 800, 500), from = view.project(at, 800, 500);
+    for (const F of [-1000, -10000, -80000, 5000, 12000, 30000]) {
+      const { dot, tip } = arrow(F), want = view.project([at[0], at[1] + F / 1000 * scaleOf(F), at[2]], 800, 500), from = view.project(at, 800, 500);
       assert.ok(Math.hypot(dot[0] - from[0], dot[1] - from[1]) < 1e-9, `${F} N: from the dot`);
       assert.ok(Math.hypot(tip[0] - want[0], tip[1] - want[1]) < 1e-9, `${F} N: tip at ${tip}, not ${want}`);
       len[F] = Math.hypot(tip[0] - dot[0], tip[1] - dot[1]);
     }
     // 80 kN is far past the old cut (0.7 m at 2.3 kN): longer than 10 kN by far
     assert.ok(len[-80000] > 5 * len[-10000], JSON.stringify(len));
-    // doubling the force doubles the length (seen straight from the side, so the screen keeps the scale)
+    assert.ok(len[30000] > 2 * len[12000], JSON.stringify(len));
+    // doubling the force doubles the length, each way (seen straight from the side, so the screen keeps the scale); a
+    // lift twice as long per kN as a press of the same force
     view.cam.yaw = Math.PI / 2; view.cam.pitch = 0;
-    for (const F of [-3000, -20000, 12000]) {
-      const one = arrow(F), two = arrow(2 * F);
-      const l1 = Math.hypot(one.tip[0] - one.dot[0], one.tip[1] - one.dot[1]), l2 = Math.hypot(two.tip[0] - two.dot[0], two.tip[1] - two.dot[1]);
+    const lenOf = F => { const a = arrow(F); return Math.hypot(a.tip[0] - a.dot[0], a.tip[1] - a.dot[1]); };
+    for (const F of [-3000, -20000, 3000, 12000]) {
+      const l1 = lenOf(F), l2 = lenOf(2 * F);
       assert.ok(Math.abs(l2 / l1 - 2) < 1e-9, `${F} N: ${l1} then ${l2}`);
     }
+    assert.ok(Math.abs(lenOf(6000) / lenOf(-6000) - 2) < 1e-9, 'up 4 cm per kN, down 2');
     // under 5 N: no arrow
     view.handForce = 4; calls.length = 0; view.draw();
     assert.ok(!calls.some(c => c.fn === 'stroke' && c.lineWidth === 2.5));

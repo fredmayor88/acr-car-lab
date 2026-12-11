@@ -501,7 +501,9 @@ export function floorProfileAt(profile, z) {
   if (z <= profile[0].z) return profile[0].y;
   for (let i = 1; i < profile.length; i++) {
     const a = profile[i - 1], b = profile[i];
-    if (z <= b.z) return a.y + (b.y - a.y) * (z - a.z) / (b.z - a.z);
+    // on a point, its own y: the line through it can differ in the last digit, and the view joins pieces there
+    if (z === b.z) return b.y;
+    if (z < b.z) return a.y + (b.y - a.y) * (z - a.z) / (b.z - a.z);
   }
   return profile.at(-1).y;
 }

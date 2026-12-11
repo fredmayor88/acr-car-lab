@@ -479,7 +479,9 @@ test('drive round 121: with a profile (S.game.floorProfile) floorPoints is its h
   // the set, and useGame's use of it: the profile on those cars, null on the others
   assert.deepEqual([...new Function(`${constant('PROFILE_FLOOR')}\nreturn PROFILE_FLOOR;`)()], ['peugeot-306-ii-maxi-1997']);
   const useGame = body('useGame');
-  assert.match(useGame, /\n {2}game\.floorProfile = PROFILE_FLOOR\.has\(slug\) \? floorProfile\(body\) : null;\n/);
+  // round 122 fix 1: through floorProfileFor, which also leaves a car whose data gives no profile point on the plane
+  assert.match(useGame, /\n {2}game\.floorProfile = floorProfileFor\(slug, body\);\n/);
+  assert.match(body('floorProfileFor'), /\n {2}const profile = PROFILE_FLOOR\.has\(slug\) \? floorProfile\(body\) : \[\];\n {2}return profile\.length \? profile : null;\n/);
 });
 
 test('drive round 122: useGame measures ride height through rideRefFor alone, once the profile is set: the profile at the axles when there is one, the plane otherwise', () => {

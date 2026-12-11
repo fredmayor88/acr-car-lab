@@ -443,8 +443,9 @@ export class View3D {
     const F = this.handForce;
     if (Math.abs(F) < 5) return;
     // the hand's force as an arrow, the way it pushes the body, its length in proportion to the force over the hand's
-    // whole range (drive round 121: before, 0.3 m per kN cut at 0.7 m, it stopped growing at 2.3 kN)
-    const lenM = F / 1000 * FORCE_ARROW_M_PER_KN;
+    // whole range (drive round 121: before, 0.3 m per kN cut at 0.7 m, it stopped growing at 2.3 kN); round 122 fix 1: a
+    // scale each way, a lift's longer per kN
+    const lenM = F / 1000 * (F > 0 ? FORCE_ARROW_LIFT_M_PER_KN : FORCE_ARROW_PRESS_M_PER_KN);
     const tip = this.project([at[0], at[1] + lenM, at[2]], W, H);
     if (!tip) return;
     ctx.strokeStyle = colours.mark; ctx.lineWidth = 2.5;
@@ -694,7 +695,8 @@ export function layout(scene) {
  *                touches it (round 121 fix 1, page.js floorContact); missing: 0 (rideLabels).
  *   scene.touching [{ x, z, side }] (drive round 122): the floor points on the ground (page.js floorContact), body frame,
  *                side the sign of x: the floor's side line on that side drawn red (kind `touch`) within 0.1 m along the
- *                car each way, and a red line across where both sides of one z touch. Empty or missing: none.
+ *                car each way, and a red line across where both sides of one z touch. Empty or missing: none. On
+ *                the profile floor (round 122 fix 1) the red takes the place of the grey line there.
  */
 export function buildScene(scene) {
   const { car, axles, pose } = scene;
@@ -864,10 +866,15 @@ export function buildScene(scene) {
     // across the width: a rail at each side (± halfWidth) through its points, and a cross line at its first point, its
     // last and every fifth between. Press and lift stops the body on its hull (page.js floorPoints)
     const P = bodyPoint(scene, false), pts = car.floorProfile, hw = floor.halfWidth;
-    for (const x of [hw, -hw]) segs.push(...polyline(pts.map(q => P(x, q.y, q.z)), 'chassis', 0.8));
+    // drive round 122 fix 1: where it is on the ground (scene.touching, the page's floor contact) a rail is red within
+    // TOUCH_SPAN along the car of each touching point, and a cross line red where both sides of one point touch: in place
+    // of the grey line there, not over it (the view draws far to near, so a line on top is not reliably on top)
+    const across = new Set((scene.touching ?? []).filter(q => q.side === 1 && scene.touching.some(o => o.side === -1 && o.z === q.z)).map(q => q.z));
+    for (const [x, side] of [[hw, 1], [-hw, -1]]) segs.push(...railSegs(pts, touchSpans(pts, scene.touching, side), z => P(x, floorProfileAt(pts, z), z)));
     pts.forEach((q, i) => {
-      if (i % 5 === 0 || i === pts.length - 1) segs.push({ a: P(hw, q.y, q.z), b: P(-hw, q.y, q.z), kind: 'chassis', width: 0.8 });
+      if ((i % 5 === 0 || i === pts.length - 1) && !across.has(q.z)) segs.push({ a: P(hw, q.y, q.z), b: P(-hw, q.y, q.z), kind: 'chassis', width: 0.8 });
     });
+    for (const z of across) segs.push({ a: P(hw, floorProfileAt(pts, z), z), b: P(-hw, floorProfileAt(pts, z), z), kind: 'touch', width: 2.4 });
   } else if (floor) {
     const P = bodyPoint(scene, false); // placed by the pose below, with the rest of the car
     // its four corners (floorCorners), front right first, round the edge. Press and lift stops the body on the same
@@ -877,18 +884,15 @@ export function buildScene(scene) {
     const c = [fr, fl, rl, rr];
     for (let i = 0; i < 4; i++) segs.push({ a: c[i], b: c[(i + 1) % 4], kind: 'chassis', width: 0.8 });
   }
-  // drive round 122: where the floor is on the ground (scene.touching, the page's floor contact), its side line red within
-  // TOUCH_SPAN along the car of each touching point, after the floor's own lines so it lies on them; a line across when
-  // both sides of one station touch. Placed by the pose below as the floor is
-  if (floor && scene.touching?.length) {
-    const P = bodyPoint(scene, false), hw = floor.halfWidth, prof = car.floorProfile;
-    const yAt = z => (prof ? floorProfileAt(prof, z) : floorAt(floor, z));
-    const [z0, z1] = prof ? [prof[0].z, prof.at(-1).z] : [floor.zRear, floor.zFront];
+  // drive round 122: on the rectangle floor, where it is on the ground (scene.touching, the page's floor contact), its long
+  // edge red within TOUCH_SPAN along the car of each touching point, after the floor's own lines; a line across when both
+  // sides of one station touch. Placed by the pose below as the floor is. (Round 122 fix 1: left as it is, the rectangle
+  // cars move to the profile floor next; the profile floor draws its red in place of its grey lines, above)
+  if (floor && !car.floorProfile && scene.touching?.length) {
+    const P = bodyPoint(scene, false), hw = floor.halfWidth, yAt = z => floorAt(floor, z);
     for (const q of scene.touching) {
-      const lo = Math.max(z0, q.z - TOUCH_SPAN), hi = Math.min(z1, q.z + TOUCH_SPAN), x = q.side * hw;
-      // on a profile the rail's own points between the two ends (one within a hair of an end is that end); the rectangle's edge is straight
-      const inner = prof ? prof.filter(p => p.z > lo + 1e-9 && p.z < hi - 1e-9).map(p => p.z) : [];
-      segs.push(...polyline([lo, ...inner, hi].map(z => P(x, yAt(z), z)), 'touch', 2.4));
+      const lo = Math.max(floor.zRear, q.z - TOUCH_SPAN), hi = Math.min(floor.zFront, q.z + TOUCH_SPAN), x = q.side * hw;
+      segs.push({ a: P(x, yAt(lo), lo), b: P(x, yAt(hi), hi), kind: 'touch', width: 2.4 });
     }
     for (const q of scene.touching) {
       if (q.side === 1 && scene.touching.some(o => o.side === -1 && o.z === q.z)) segs.push({ a: P(hw, yAt(q.z), q.z), b: P(-hw, yAt(q.z), q.z), kind: 'touch', width: 2.4 });
@@ -972,6 +976,40 @@ export function buildScene(scene) {
 const GROUNDSIDE_WIDTH = 0.8;
 const KIND_ALPHA = { groundside: 0.5 }; // segment kinds drawn fainter (opacity); every other kind is opaque
 const TOUCH_SPAN = 0.1; // drive round 122: how far along the car each way from a touching floor point its red stretch goes (m)
+
+/**
+ * Drive round 122 fix 1: the red stretches of one rail of a profile floor (pts, rear to front): for each touching point on
+ * that side (touching, [{ z, side }]), TOUCH_SPAN each way along the car, cut at the rail's ends; an end within 1e-9 m of a
+ * rail point is that point (z ± 0.1 drifts a floating step from the rows); stretches that overlap or meet merged, so no
+ * place is drawn twice. -> [{ lo, hi }], rear to front
+ */
+function touchSpans(pts, touching, side) {
+  const z0 = pts[0].z, z1 = pts.at(-1).z;
+  const snap = z => pts.find(p => Math.abs(p.z - z) <= 1e-9)?.z ?? z;
+  const spans = (touching ?? []).filter(q => q.side === side)
+    .map(q => ({ lo: snap(Math.max(z0, q.z - TOUCH_SPAN)), hi: snap(Math.min(z1, q.z + TOUCH_SPAN)) })).sort((a, b) => a.lo - b.lo);
+  const out = [];
+  for (const s of spans) {
+    if (out.length && s.lo <= out.at(-1).hi) out.at(-1).hi = Math.max(out.at(-1).hi, s.hi);
+    else out.push({ ...s });
+  }
+  return out;
+}
+
+/**
+ * Drive round 122 fix 1: one rail of a profile floor from its first point to its last, through its points and the ends of
+ * its red stretches (spans, touchSpans): each piece inside a stretch red (`touch`, 2.4 wide), every other grey (`chassis`,
+ * 0.8), each place once. at(z) -> the rail's point there, as drawn; without a stretch the rail as before.
+ */
+function railSegs(pts, spans, at) {
+  const zs = [...new Set([...pts.map(p => p.z), ...spans.flatMap(s => [s.lo, s.hi])])].sort((a, b) => a - b);
+  const points = zs.map(at), out = [];
+  for (let i = 1; i < zs.length; i++) {
+    const red = spans.some(s => zs[i - 1] >= s.lo && zs[i] <= s.hi);
+    out.push({ a: points[i - 1], b: points[i], kind: red ? 'touch' : 'chassis', width: red ? 2.4 : 0.8 });
+  }
+  return out;
+}
 const BRAKE_MIN = 0.02; // the brake pedal (0 to 1) from which the brake lights show
 const ACCEL_M_PER_G = 1.5, ACCEL_MIN_G = 0.05, ACCEL_HEAD = 0.2; // m per g, g, m
 const TRAVEL_ARROW = 1.5, TRAVEL_HEAD = 0.25, TRAVEL_HEAD_ANGLE = 25 * Math.PI / 180; // m, m, rad
@@ -1145,15 +1183,18 @@ export function pillPlace(dot, w, W, H) {
 
 const RH_OUT = 0.1; // the ride-height marker's distance outboard of the tyre
 
-/** The hand's force arrow: 1 cm of arrow per kN, the same on every car, up and down (the hand's force is limited: 7 × the
- *  weight down is about 1 m on the heaviest car, 3 × up about 0.45 m). */
-export const FORCE_ARROW_M_PER_KN = 0.01;
+/** The hand's force arrow, the same on every car (round 121: 1 cm per kN both ways). Round 122 fix 1: a press (force down)
+ *  2 cm per kN, so the arrow grows faster than the hand moves: up to 7 × the weight, about 80 kN, 1.6 m on the heaviest car. */
+export const FORCE_ARROW_PRESS_M_PER_KN = 0.02;
+/** A lift (force up) 4 cm per kN: lifting a car takes no more than about its weight (5 to 13 kN), which at the press's
+ *  scale was an arrow of a few centimetres, hardly seen; this makes it 20 to 50 cm. */
+export const FORCE_ARROW_LIFT_M_PER_KN = 0.04;
 
 /**
  * Ride-height labels: per axle, one on each side, beside the marker outboard of the tyre: the floor's height
- * above the ground there (car.rideRef from the wheel centre), in whole mm. Drive round 121: it reads negative once the
- * plane is under the ground (a car whose real profile is higher than the plane can be pressed that far), with the
- * minus sign page.js signed writes, never -0 mm. The ground's give does not show: the floor pressed onto the ground
+ * above the ground there (car.rideRef from the wheel centre), in whole mm. Drive round 121: it reads negative once that
+ * floor is under the ground, with the minus sign page.js signed writes, never -0 mm (round 122: a car with its real
+ * profile measures that profile at the axle, which the body stops on, so it reads near 0 mm there, not far below). The ground's give does not show: the floor pressed onto the ground
  * sinks a few millimetres into it, and each label is raised by its own give (axles[w].give[side], 0 when not given:
  * since round 121 fix 1 the depth of the floor points counted for it, page.js floorContact), so a car pressed flat onto
  * its lowest point reads 0 mm. `at` keeps the real height. `grounded` is the

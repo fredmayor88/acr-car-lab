@@ -22,10 +22,17 @@ function pageRideRef(game) {
   const fn = src.slice(at, src.indexOf('\n}\n', at) + 2);
   return new Function('rideRefOf', 'rideRefOfProfile', `${fn}\nreturn rideRefFor;`)(rideRefOf, rideRefOfProfile)(game);
 }
+/** Drive round 122 fix 1: page.js's own floorProfileFor, run from its source: the profile a car gets, or null for the plane. */
+function pageFloorProfile(slug, body) {
+  const src = readFileSync('js/setups/page.js', 'utf8'), at = src.indexOf('\nfunction floorProfileFor(');
+  assert.ok(at > 0, 'page.js has floorProfileFor');
+  const fn = src.slice(at, src.indexOf('\n}\n', at) + 2);
+  return new Function('PROFILE_FLOOR', 'floorProfile', `${fn}\nreturn floorProfileFor;`)(profileFloorCars(), floorProfile)(slug, body);
+}
 const load = slug => {
   const data = json(`setups-data/${slug}.json`), game = json(`setups-data/${slug}.game.json`).car;
   // drive round 122: as useGame measures it (rideRefFor): the real profile's on the cars of PROFILE_FLOOR, the plane's on the others
-  game.rideRef = pageRideRef({ ...game, floor: bodyFloor(data.body, game), floorProfile: profileFloorCars().has(slug) ? floorProfile(data.body) : null });
+  game.rideRef = pageRideRef({ ...game, floor: bodyFloor(data.body, game), floorProfile: pageFloorProfile(slug, data.body) });
   return { data, game, axles: { front: new Axle(game, 'front'), rear: new Axle(game, 'rear') } };
 };
 const cap = w => w[0].toUpperCase() + w.slice(1);
@@ -1131,6 +1138,17 @@ test('drive round 122: floorProfileAt, the profile\'s height at z: on a point it
   assert.equal(floorProfileAt([{ z: 0.4, y: -0.31 }], 2), -0.31);
 });
 
+test('drive round 122 fix 1: floorProfileAt on every point of every car\'s real profile gives that point\'s own y exactly', () => {
+  const wrong = [];
+  for (const slug of cars) {
+    for (const q of floorProfile(json(`setups-data/${slug}.json`).body)) {
+      const y = floorProfileAt(floorProfile(json(`setups-data/${slug}.json`).body), q.z);
+      if (y !== q.y) wrong.push(`${slug} z ${q.z}: ${y}, not ${q.y}`);
+    }
+  }
+  assert.deepEqual(wrong, []);
+});
+
 test('drive round 122: rideRefOfProfile, the profile\'s height at each axle over the wheel centre at the design position; on the 306 -246.9 mm at the front (the plane\'s) and -173.9 mm at the rear (77 mm over the plane\'s)', () => {
   // a hand-made car: axles at z = 1.2 (front) and -1.3 (rear)
   const car = { wheelbase: 2.5, frontWeight: 0.52, baseY: { front: -0.05, rear: -0.04 } };
@@ -1173,7 +1191,7 @@ function sceneAtRest(slug, surface = 'Tarmac', atMax = false, ringsAtMin = false
   game.floor = bodyFloor(data.body, game);
   game.floorSlope = game.floor.slope;
   // drive round 121: the real profile on the cars page.js names in PROFILE_FLOOR, null on the others
-  game.floorProfile = profileFloorCars().has(slug) ? floorProfile(data.body) : null;
+  game.floorProfile = pageFloorProfile(slug, data.body); // round 122 fix 1: as useGame decides it
   // drive round 122: ride height measured as useGame measures it (rideRefFor), the profile known by then
   game.rideRef = pageRideRef(game);
   game.boxes = data.body.boxes;
@@ -1311,6 +1329,25 @@ test('drive round 122: page.js measures ride height from the real profile at eac
   const profile = [{ z: -2, y: -0.2 }, { z: -1, y: -0.3 }, { z: 1, y: -0.35 }, { z: 1.4, y: -0.25 }];
   assert.deepEqual(pageRideRef({ ...car, floorProfile: null }), rideRefOf(car.floor, car));
   assert.deepEqual(pageRideRef({ ...car, floorProfile: profile }), rideRefOfProfile(profile, car));
+});
+
+test('drive round 122 fix 1: a car of PROFILE_FLOOR whose data gives no profile point falls back to the plane: no profile (floorProfileFor), the plane\'s ride heights, the rectangle drawn, the four stops', () => {
+  const data = json(`setups-data/${P306}.json`), game = json(`setups-data/${P306}.game.json`).car;
+  // every centre value of the profile gone: floorProfile gives no point
+  const bare = { ...data.body, underside: { ...data.body.underside, profile: data.body.underside.profile.map(([z, y]) => [z, y, null]) } };
+  assert.deepEqual(floorProfile(bare), []);
+  assert.equal(pageFloorProfile(P306, bare), null);
+  // the 306's own data gives its profile; a car not in PROFILE_FLOOR none
+  assert.deepEqual(pageFloorProfile(P306, data.body), floorProfile(data.body));
+  assert.equal(pageFloorProfile('lancia-stratos', json('setups-data/lancia-stratos.json').body), null);
+  // the plane decides the rest: its ride heights, its rectangle, its four stops at the axles
+  const floor = bodyFloor(data.body, game), car = { ...game, floor, floorProfile: pageFloorProfile(P306, bare) };
+  assert.deepEqual(pageRideRef(car), rideRefOf(floor, game));
+  const scene = sceneAtRest(P306), sc = { ...scene, car: { ...scene.car, floorProfile: car.floorProfile, rideRef: pageRideRef(car) } };
+  const segs = floorSegs(sc);
+  assert.equal(segs.length, 4, 'the rectangle');
+  const L = layout(sc);
+  assert.deepEqual(pageFloorPoints({ game: sc.car, data }, L).map(p => [p.x, p.z]), floorStops(floor, L.zr, L.zf).map(p => [p.x, p.z]));
 });
 
 /** page.js measureRows' own rake (the Measurements table), run from its source on a scene at rest. */
@@ -1516,8 +1553,9 @@ test('drive round 112 and 114: on every car, both surfaces, the default setups a
   assert.equal(run.length, 20 * 4);
   const high = [], under = [], negative = [], weak = [], redNotZero = [], profiled = profileFloorCars();
   for (const { slug, surface, atMax, name } of run) {
-    // drive round 121: a car of PROFILE_FLOOR stops on its real profile, which is higher than the plane away from its
-    // lowest point, so its plane goes under the ground and its labels read negative (its own tests below)
+    // drive round 121: a car of PROFILE_FLOOR stops on its real profile's hull, nose and tail included. Round 122: its ride
+    // height is that profile at each axle, so a label on the ground reads near 0 mm, but not exactly: held on two hull
+    // points either side of an axle the profile at the axle is a few millimetres above them (its own tests below)
     if (profiled.has(slug)) continue;
     for (const where of PRESSES) {
       const h = pressedFloor(slug, where, surface, atMax), place = { middle: 'middle', cg: 'centre of gravity' }[where] ?? `${where} axle`;

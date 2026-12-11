@@ -256,6 +256,16 @@ const DEV = location.hostname === 'localhost' && new URLSearchParams(location.se
 const PROFILE_FLOOR = new Set(['peugeot-306-ii-maxi-1997']);
 
 /**
+ * Drive round 122 fix 1: the real profile a car gets (game.floorProfile), decided here alone: on a car of PROFILE_FLOOR its
+ * profile (floorProfile); null on the others, and on one whose data gives no profile point, which then keeps the plane (its
+ * ride heights, its rectangle, its four stops) rather than stop the page.
+ */
+function floorProfileFor(slug, body) {
+  const profile = PROFILE_FLOOR.has(slug) ? floorProfile(body) : [];
+  return profile.length ? profile : null;
+}
+
+/**
  * Drive round 122: where ride height is measured from (game.rideRef), decided here alone: on a car with its real profile
  * (PROFILE_FLOOR) the profile at each axle, how low the body itself reaches there (rideRefOfProfile); on the others the
  * plane there (rideRefOf). Everything that shows a ride height reads rideRef and follows.
@@ -274,7 +284,7 @@ function useGame(game) {
   game.floor = bodyFloor(body, game);
   game.floorSlope = game.floor.slope;
   // the real profile along the car on the cars of PROFILE_FLOOR (drawn and stopped on; round 122: ride height measured on it)
-  game.floorProfile = PROFILE_FLOOR.has(slug) ? floorProfile(body) : null;
+  game.floorProfile = floorProfileFor(slug, body);
   game.rideRef = rideRefFor(game);
   game.boxes = body.boxes;
   game.crew = { driverEye: body.driverEye, coDriverEye: body.coDriverEye, fuelTank: body.fuelTank, engine: body.engine, gearbox: body.gearbox,
