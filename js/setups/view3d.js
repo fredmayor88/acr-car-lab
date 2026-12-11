@@ -216,7 +216,7 @@ export class View3D {
     const col = name => css.getPropertyValue(name).trim();
     const colours = { grid: col('--line'), chassis: col('--muted'), link: col('--data'), stop: col('--fg-strong'), arb: col('--fg-strong'),
       tyre: col('--fg'), box: col('--warn'), crew: col('--muted-text'), disc: col('--warn'), spring: col('--accent'), text: col('--muted-text'), pill: col('--bg'),
-      mark: col('--accent-text'), ground: col('--fg'), travel: col('--accent'), accel: col('--gforce'), brake: col('--brake'),
+      mark: col('--accent-text'), ground: col('--fg'), travel: col('--accent'), accel: col('--gforce'), brake: col('--brake'), alert: col('--brake'),
       air: col('--accent'), bump: col('--warn'), backdrop: backdropColour(col('--surface'), col('--bg')) };
     colours.spoke = colours.chassis; // the spokes are drawn like the rim circle
     colours.groundside = colours.ground; // the ground beside the tracks, fainter (KIND_ALPHA)
@@ -280,15 +280,7 @@ export class View3D {
       if (p && (!near.has(lab.axle) || p[2] < near.get(lab.axle).p[2])) near.set(lab.axle, { lab, p });
     }
     for (const { lab, p } of near.values()) {
-      const w = ctx.measureText(lab.text).width + 10;
-      ctx.fillStyle = colours.pill;
-      ctx.strokeStyle = colours.mark;
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.roundRect(p[0] + 5, p[1] - 10, w, 19, 4);
-      ctx.fill(); ctx.stroke();
-      ctx.fillStyle = colours.mark;
-      ctx.fillText(lab.text, p[0] + 10, p[1] + 4);
+      drawPill(ctx, colours, p[0] + 5, p[1] - 10, lab.text, lab.grounded ? colours.alert : colours.mark);
     }
     // the slide angle, beyond the arrow's tip, in the arrow's colour (on a halo of the ground's colour so lines do not cross it)
     const slide = travelLabel(this.scene);
@@ -466,9 +458,12 @@ export class View3D {
     ctx.lineTo(tip[0] - 10 * Math.cos(ang - 0.4), tip[1] - 10 * Math.sin(ang - 0.4));
     ctx.lineTo(tip[0] - 10 * Math.cos(ang + 0.4), tip[1] - 10 * Math.sin(ang + 0.4));
     ctx.closePath(); ctx.fillStyle = colours.mark; ctx.fill();
+    // the hand's force in words, on a solid pill beside the dot, drawn last so no line runs through it
     ctx.font = WORD_FONT;
     const N = Math.round(Math.abs(F)), kg = Math.round(Math.abs(F) / 9.81);
-    ctx.fillText(F < 0 ? tr('press {0} N ({1} kg)', N, kg) : tr('lift {0} N ({1} kg)', N, kg), p[0] + 12, p[1] - 10);
+    const words = F < 0 ? tr('press {0} N ({1} kg)', N, kg) : tr('lift {0} N ({1} kg)', N, kg);
+    const at2 = pillPlace(p, ctx.measureText(words).width + 10, W, H);
+    drawPill(ctx, colours, at2.x, at2.y, words, colours.mark);
   }
 }
 
@@ -1107,13 +1102,33 @@ function helix(a, b, r, turns) {
     { a: pts[pts.length - 1], b, kind: 'spring', width: 1.2 }];
 }
 
+/** A label on a solid pill: the view's background as fill, a 1 px border and the text in `colour`; (x, y) is the pill's top left corner, the text's width must be measured with the font already set. */
+function drawPill(ctx, colours, x, y, text, colour) {
+  const w = ctx.measureText(text).width + 10;
+  ctx.fillStyle = colours.pill;
+  ctx.strokeStyle = colour;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, 19, 4);
+  ctx.fill(); ctx.stroke();
+  ctx.fillStyle = colour;
+  ctx.fillText(text, x + 5, y + 14);
+}
+
+/** Where the force label's pill (w wide, 19 high) goes for the dot at `dot`: the text 12 px right of the dot with its
+ *  baseline 10 px above it, the whole pill kept 4 px inside the W x H canvas. -> { x, y, tx, ty } (pill corner, text start) */
+export function pillPlace(dot, w, W, H) {
+  const x = Math.max(4, Math.min(dot[0] + 7, W - 4 - w)), y = Math.max(4, Math.min(dot[1] - 24, H - 4 - 19));
+  return { x, y, tx: x + 5, ty: y + 14 };
+}
+
 const RH_OUT = 0.1; // the ride-height marker's distance outboard of the tyre
 
 /**
  * Ride-height labels: per axle, one on each side, beside the marker outboard of the tyre: the floor's height
  * above the ground there (car.rideRef from the wheel centre), in whole mm. A ride height is a clearance: the text
  * never reads below 0 mm (the floor pressed onto the ground sinks a few millimetres into it, the contact's give);
- * `at` keeps the real height. None for a car without rideRef. -> [{ axle, side, at, text }]
+ * `at` keeps the real height. `grounded` is true exactly when the text reads 0 mm. None for a car without rideRef. -> [{ axle, side, at, text, grounded }]
  */
 export function rideLabels(scene) {
   const L = layout(scene);
@@ -1126,7 +1141,7 @@ export function rideLabels(scene) {
     for (const side of [1, -1]) {
       const y = (ax.heights?.[side] ?? L.bodyY(z0)) + scene.car.rideRef[which];
       out.push({ axle: which, side, at: [side * (half + ax.tyre.width / 2 + RH_OUT), y / 2, z0],
-        text: `${Math.max(0, Math.round(y * 1000))} mm` });
+        text: `${Math.max(0, Math.round(y * 1000))} mm`, grounded: Math.round(y * 1000) <= 0 });
     }
   }
   return out;

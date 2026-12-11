@@ -1181,3 +1181,85 @@ test('drive round 117: the two arrows and their labels only with scene.arrows (t
   const doc = src.slice(src.indexOf('The scene as line segments'), src.indexOf('export function buildScene'));
   assert.match(doc, /scene\.arrows/);
 });
+
+// ------------------------------------------------------------------ drive round 120: the force label's pill, a grounded ride height in red
+
+test('drive round 120: rideLabels marks grounded exactly when the text reads 0 mm', () => {
+  const rest = rideLabels(scene);
+  assert.ok(rest.length === 4 && rest.every(l => l.grounded === false), 'false at rest on a default setup');
+  const at = h => rideLabels({ ...scene, axles: { ...scene.axles, front: { ...scene.axles.front, heights: { 1: h - scene.car.rideRef.front, [-1]: h - scene.car.rideRef.front } } } })
+    .filter(l => l.axle === 'front');
+  for (const [h, text, grounded] of [[0, '0 mm', true], [-0.003, '0 mm', true], [0.0004, '0 mm', true], [0.0006, '1 mm', false]]) {
+    const labs = at(h);
+    assert.deepEqual(labs.map(l => [l.text, l.grounded]), [[text, grounded], [text, grounded]], `${h}`);
+  }
+});
+
+test('drive round 120: pillPlace keeps the whole pill 4 px inside the canvas and the text follows it', () => {
+  const { pillPlace } = view3d;
+  // free room: the text 12 px right of the dot, its baseline 10 px above it, the pill 5 px wider on the left and 14 px above the baseline
+  assert.deepEqual(pillPlace([200, 150], 100, 800, 500), { x: 207, y: 126, tx: 212, ty: 140 });
+  // near the right edge: the pill ends 4 px inside
+  assert.deepEqual(pillPlace([780, 150], 100, 800, 500), { x: 696, y: 126, tx: 701, ty: 140 });
+  // near the top edge
+  assert.deepEqual(pillPlace([200, 20], 100, 800, 500), { x: 207, y: 4, tx: 212, ty: 18 });
+  // near the left edge
+  assert.deepEqual(pillPlace([-30, 150], 100, 800, 500), { x: 4, y: 126, tx: 9, ty: 140 });
+  // near the bottom edge (the pill is 19 px high)
+  assert.deepEqual(pillPlace([200, 520], 100, 800, 500), { x: 207, y: 477, tx: 212, ty: 491 });
+});
+
+test('drive round 120: a grounded ride-height label is drawn in the alert colour, the others in the mark colour', () => {
+  globalThis.window ??= {};
+  globalThis.ResizeObserver ??= class { observe() {} };
+  const hadStyle = 'getComputedStyle' in globalThis, style = globalThis.getComputedStyle;
+  globalThis.getComputedStyle = () => ({ getPropertyValue: name => `colour${name}` });
+  try {
+    const { ctx, calls } = recordingContext();
+    const view = new View3D({ getContext: () => ctx, addEventListener() {}, clientWidth: 800, clientHeight: 500 });
+    const at = { front: -0.003, rear: 0.0124 };
+    const heights = w => ({ 1: at[w] - scene.car.rideRef[w], [-1]: at[w] - scene.car.rideRef[w] });
+    view.set({ ...scene, axles: Object.fromEntries(['front', 'rear'].map(w => [w, { ...scene.axles[w], heights: heights(w) }])) });
+    calls.length = 0; view.draw();
+    // each pill: a roundRect, then its stroke; the text right after
+    const texts = calls.filter(c => c.fn === 'fillText' && / mm$/.test(c.args[0]));
+    assert.deepEqual(texts.map(c => [c.args[0], c.fillStyle]), [['0 mm', 'colour--brake'], ['12 mm', 'colour--accent-text']]);
+    for (const t of texts) {
+      const rect = calls.slice(0, calls.indexOf(t)).filter(c => c.fn === 'roundRect').pop();
+      const stroke = calls.slice(calls.indexOf(rect), calls.indexOf(t)).find(c => c.fn === 'stroke');
+      assert.equal(stroke.strokeStyle, t.fillStyle, `${t.args[0]} border and text alike`);
+      assert.equal(calls.slice(calls.indexOf(rect), calls.indexOf(t)).find(c => c.fn === 'fill').fillStyle, 'colour--bg', 'the fill stays the pill colour');
+    }
+  } finally {
+    if (hadStyle) globalThis.getComputedStyle = style; else delete globalThis.getComputedStyle;
+  }
+});
+
+test('drive round 120: the press force label is on a pill drawn last, after the ride-height labels', () => {
+  globalThis.window ??= {};
+  globalThis.ResizeObserver ??= class { observe() {} };
+  const hadStyle = 'getComputedStyle' in globalThis, style = globalThis.getComputedStyle;
+  globalThis.getComputedStyle = () => ({ getPropertyValue: name => `colour${name}` });
+  try {
+    const { ctx, calls } = recordingContext();
+    const view = new View3D({ getContext: () => ctx, addEventListener() {}, clientWidth: 800, clientHeight: 500 });
+    view.set(scene);
+    view.mode = 'push'; view.grab = { x: 0, z: 0 }; view.handForce = -800;
+    calls.length = 0; view.draw();
+    const words = calls.findIndex(c => c.fn === 'fillText' && /^press 800 N/.test(c.args[0]));
+    assert.ok(words > 0, 'the words are drawn');
+    assert.equal(words, calls.length - 1, 'the last call of the frame');
+    assert.equal(calls[words].fillStyle, 'colour--accent-text');
+    const rect = calls.map((c, i) => (c.fn === 'roundRect' ? i : -1)).filter(i => i >= 0).pop();
+    assert.ok(rect < words && calls.slice(rect, words).some(c => c.fn === 'fill'), 'the pill is filled before its text');
+    const lastRide = calls.map((c, i) => (c.fn === 'fillText' && / mm$/.test(c.args[0]) ? i : -1)).filter(i => i >= 0).pop();
+    assert.ok(lastRide < rect, 'after the last ride-height label');
+    assert.equal(calls.slice(rect, words).find(c => c.fn === 'fill').fillStyle, 'colour--bg');
+    assert.equal(calls.slice(rect, words).find(c => c.fn === 'stroke').strokeStyle, 'colour--accent-text');
+    // a force under 5 N: no label
+    calls.length = 0; view.handForce = 3; view.draw();
+    assert.ok(!calls.some(c => c.fn === 'fillText' && /press|lift/.test(c.args[0])));
+  } finally {
+    if (hadStyle) globalThis.getComputedStyle = style; else delete globalThis.getComputedStyle;
+  }
+});
