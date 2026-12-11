@@ -3413,10 +3413,8 @@ test('drive round 84 (round 102): the anti-roll bars\' line under the details: o
 
 // ------------------------------------------------------------------ round 84c: each help text in the help of the thing it explains
 
-const VIEW_HELP_FLOOR = 'The rectangle under the car is its floor.'
-  + ' When you press the car down, the body stops when the floor reaches the ground between the two axles.'
-  + ' The floor in front of the front axle and behind the rear axle does not stop it: the real nose and tail may be a little different.'
-  + ' In a replay the car moves as it did in the game: the floor is only drawn, and it stops nothing.';
+const VIEW_HELP_FLOOR = "The shape of the floor under the car is approximated from the game's data."
+  + ' The physics simulation takes it into account.';
 const VIEW_HELP_REST = [
   'Drag to turn the view, right-drag to move it, scroll to zoom, double-click to reset. Keys: W A S D turn the view, Q zooms out, E zooms in.',
   'The car weighs what it does in the game, with 46 litres of fuel and the driver and co-driver aboard (drawn where they sit), so it rests as low as it does there: heavier and lower than the car\'s own data says.',
@@ -4917,10 +4915,8 @@ test('drive round 107 (round 102): the 3D view\'s help has no pedals paragraph o
 
 test('drive round 113: the 3D view\'s help says how the floor works, the same paragraph in both modes, just before the anti-roll bar\'s line', () => {
   const four = [
-    'The rectangle under the car is its floor.',
-    'When you press the car down, the body stops when the floor reaches the ground between the two axles.',
-    'The floor in front of the front axle and behind the rear axle does not stop it: the real nose and tail may be a little different.',
-    'In a replay the car moves as it did in the game: the floor is only drawn, and it stops nothing.',
+    "The shape of the floor under the car is approximated from the game's data.",
+    'The physics simulation takes it into account.',
   ];
   const arb = 'The bold white U across each axle is its anti-roll bar.';
   const p = viewHelpPage();
@@ -4928,10 +4924,10 @@ test('drive round 113: the 3D view\'s help says how the floor works, the same pa
     p.S.replay = replay;
     p.showHelp(true);
     const lines = p.lines(), mode = replay ? 'with a drive' : 'without one';
-    assert.equal(lines.filter(l => l === four.join(' ')).length, 1, `${mode}: the paragraph, once, its four sentences in order`);
+    assert.equal(lines.filter(l => l === four.join(' ')).length, 1, `${mode}: the paragraph, once, its sentences in order`);
     assert.equal(lines.at(-2), four.join(' '), `${mode}: just before the anti-roll bar's line`);
     assert.equal(lines.at(-1), arb, `${mode}: the anti-roll bar's line still last`);
   }
   // each sentence its own key, written out in the source
-  for (const s of four) assert.ok(body('showHelp').includes(`tr('${s}')`), s);
+  for (const s of four) assert.ok(body('showHelp').includes(`tr('${s}')`) || body('showHelp').includes(`tr(${JSON.stringify(s)})`), s);
 });

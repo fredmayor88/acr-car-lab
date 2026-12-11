@@ -290,10 +290,10 @@ test('TIPS and APPROX: every paragraph, the bold lead-ins and what follows them'
       '<b>… mm of wheel travel free:</b> how far the wheel can still drop from ride height before it reaches the droop stop.',
       '<b>Topped out, pulls down … N:</b> the spring pushes up harder than the car weighs, so the suspension sits fully extended and the stop holds the body down with that force. That wheel cannot drop any further into a dip.',
     ],
-    rideHeight: ['The height of the car\'s floor above the ground, at each axle. The floor is the lowest point of the body between the axles near the centre line, taken from the game\'s own model of the car. Mud flaps and suspension arms can hang lower. The tyres\' squash under the car\'s weight is included.'],
+    rideHeight: ['How far the body can drop at each axle before its floor touches the ground. The floor\'s shape comes from the game\'s own model of the car, in the middle 60 cm of the car\'s width. Mud flaps and suspension arms can hang lower. The tyres\' squash under the car\'s weight is included.'],
     wheelRate: ['How stiff the suspension is at the wheel. Think about it as an effective spring rate after taking into account the levers.'],
     motionRatio: ['How far the spring moves for each millimetre of wheel movement. 0.58 means 5.8 mm of spring for 10 mm of wheel. Wheel rate = spring rate × motion ratio².'],
-    rake: ['How much the body is tilted nose-down or nose-up: the height of the car\'s floor at the rear axle minus its height at the front axle.'],
+    rake: ['How much the body is tilted nose-down or nose-up, measured between the two axles. 0 mm: the body is level. A positive number: the rear is higher than the front.'],
     camber: ['The camber the wheel really has where the car rests with this setup. The Camber setting is exact only at the height the car was designed to sit at. Higher or lower than that, the suspension arms tilt the wheel a little, so this number can differ from the setting.'],
     toe: ['The toe each wheel really has where the car rests with this setup. The degrees shown next to the Toe setting are for the height the car was designed to sit at. Higher or lower than that, the suspension turns the wheel in or out a little, so the two numbers can differ slightly.'],
     frequency: ['How many times per second the car would bounce on that axle\'s springs, without the dampers. Higher means a firmer, busier ride; lower means softer, with more body movement.'],
@@ -338,7 +338,7 @@ test('measureRows: every row, with a stop touched and topped out, the ride heigh
   assert.deepEqual(cells, [
     ['<th>Weight on the axle<span.mnote>1100 kg in all with fuel and crew</span></th>', '<td>600 kg (55 %)</td>', '<td>500 kg (45 %)</td>'],
     ['<th>Ride height<tip></tip></th>', '<td>123 mm</td>', '<td>123 mm</td>'],
-    ['<th>Rake<tip></tip><span.mnote>floor height, rear minus front</span></th>', '<td>+12 mm<span.dim> (rear higher, 0.28°)</span></td>'],
+    ['<th>Rake<tip></tip><span.mnote>body tilt between the axles, 0 = level</span></th>', '<td>+12 mm<span.dim> (rear higher, 0.28°)</span></td>'],
     ['<th>Bump stop<tip></tip></th>', '<td><span.bad>touching: carries 30% of the weight <span.dim>1234 N, 2.0 mm into the rubber</span></span></td>',
       '<td>30 mm (100%) of wheel travel free</td>'],
     ['<th>Droop stop<tip></tip><span.mnote>a strap</span></th>', '<td>40 mm (100%) of wheel travel free</td>',
@@ -365,7 +365,7 @@ test('measureRows: every row, with a stop touched and topped out, the ride heigh
   // the first two tips (Weight on the axle has none): the Ride height row's, then the Rake row's
   assert.deepEqual(tips[0], tipsRun().TIPS.rideHeight);
   assert.deepEqual(tips[1], tipsRun().TIPS.rake);
-  assert.deepEqual(rows[2], ['<th>Rake<tip></tip><span.mnote>floor height, rear minus front</span></th>',
+  assert.deepEqual(rows[2], ['<th>Rake<tip></tip><span.mnote>body tilt between the axles, 0 = level</span></th>',
     '<td>−20 mm<span.dim> (front higher, 0.46°)</span></td>']);
   assert.deepEqual(rows.slice(3, 5).map(r => r.slice(1)), [['<td>—</td>', '<td>—</td>'], ['<td>—</td>', '<td>—</td>']]);
   assert.deepEqual(rows[9].slice(1), ['<td>0.00°</td>', '<td>0.00°</td>']);

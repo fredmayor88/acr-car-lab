@@ -2293,10 +2293,8 @@ function showHelp(on) {
         tr('The number at its tip is the slide angle: the angle between where the car points and where it moves.'))),
     ] : []),
     // the floor, the same in both modes (drive round 113)
-    h('p', {}, sentences(tr('The rectangle under the car is its floor.'),
-      tr('When you press the car down, the body stops when the floor reaches the ground between the two axles.'),
-      tr('The floor in front of the front axle and behind the rear axle does not stop it: the real nose and tail may be a little different.'),
-      tr('In a replay the car moves as it did in the game: the floor is only drawn, and it stops nothing.'))),
+    h('p', {}, sentences(tr("The shape of the floor under the car is approximated from the game's data."),
+      tr('The physics simulation takes it into account.'))),
     h('p', {}, tr('The bold white U across each axle is its anti-roll bar.')));
   fitHelps(); // shown, or other lines: held inside the view
 }
@@ -4981,14 +4979,15 @@ const TIPS = {
       tr('the spring pushes up harder than the car weighs, so the suspension sits fully extended and the stop holds the body down with that force.'),
       tr('That wheel cannot drop any further into a dip.')),
   ],
-  rideHeight: [sentences(tr("The height of the car's floor above the ground, at each axle."),
-    tr("The floor is the lowest point of the body between the axles near the centre line, taken from the game's own model of the car."),
+  rideHeight: [sentences(tr('How far the body can drop at each axle before its floor touches the ground.'),
+    tr("The floor's shape comes from the game's own model of the car, in the middle 60 cm of the car's width."),
     tr('Mud flaps and suspension arms can hang lower.'), tr("The tyres' squash under the car's weight is included."))],
   wheelRate: [sentences(tr('How stiff the suspension is at the wheel.'),
     tr('Think about it as an effective spring rate after taking into account the levers.'))],
   motionRatio: [sentences(tr('How far the spring moves for each millimetre of wheel movement.'),
     tr('0.58 means 5.8 mm of spring for 10 mm of wheel.'), tr('Wheel rate = spring rate × motion ratio².'))],
-  rake: [tr("How much the body is tilted nose-down or nose-up: the height of the car's floor at the rear axle minus its height at the front axle.")],
+  rake: [sentences(tr('How much the body is tilted nose-down or nose-up, measured between the two axles.'),
+    tr('0 mm: the body is level.'), tr('A positive number: the rear is higher than the front.'))],
   camber: [sentences(tr('The camber the wheel really has where the car rests with this setup.'),
     tr('The Camber setting is exact only at the height the car was designed to sit at.'),
     tr('Higher or lower than that, the suspension arms tilt the wheel a little, so this number can differ from the setting.'))],
@@ -5103,7 +5102,7 @@ function measureRows() {
       return `${Math.round(axle)} kg (${Math.round(100 * axle / every)} %)`;
     }, tr('{0} kg in all with fuel and crew', all)),
     both(tr('Ride height'), w => mm(M[w].m.rideHeight), null, TIPS.rideHeight),
-    h('tr', {}, h('th', {}, tr('Rake'), tip(...TIPS.rake), h('span', { class: 'mnote' }, tr('floor height, rear minus front'))), h('td', { colspan: 2 },
+    h('tr', {}, h('th', {}, tr('Rake'), tip(...TIPS.rake), h('span', { class: 'mnote' }, tr('body tilt between the axles, 0 = level'))), h('td', { colspan: 2 },
       `${signed(rake * 1000)} mm`, h('span', { class: 'dim' }, afterValue(!Math.round(rake * 1000) ? tr('(level)')
         : rake > 0 ? tr('(rear higher, {0}°)', pitch) : tr('(front higher, {0}°)', pitch))))),
     both(tr('Bump stop'), stopCell, stopNote('bump'), TIPS.bump),
