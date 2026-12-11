@@ -7,7 +7,7 @@
 
 import { tr } from '../i18n.js';
 import { Corner, add, len, rotation, scale, sub } from './kinematics.js';
-import { floorCorners } from './derived.js';
+import { floorAt, floorCorners, floorProfileAt } from './derived.js';
 
 const TAU = Math.PI * 2;
 // the press and lift words drawn over the view (with their numbers): monospace, with the fonts app.css gives Japanese
@@ -220,6 +220,7 @@ export class View3D {
       air: col('--accent'), bump: col('--warn'), backdrop: backdropColour(col('--surface'), col('--bg')) };
     colours.spoke = colours.chassis; // the spokes are drawn like the rim circle
     colours.groundside = colours.ground; // the ground beside the tracks, fainter (KIND_ALPHA)
+    colours.touch = colours.alert; // drive round 122: the floor where it is on the ground, red as a grounded label
     if (!this.scene) return;
     const segs = buildScene(this.scene);
     const lines = [];
@@ -715,6 +716,9 @@ export function layout(scene) {
  *                missing: not (rideLabels).
  *   scene.axles[w].give { 1: m, [-1]: m }: per side, how far that label is raised: the ground's give where the floor
  *                touches it (round 121 fix 1, page.js floorContact); missing: 0 (rideLabels).
+ *   scene.touching [{ x, z, side }] (drive round 122): the floor points on the ground (page.js floorContact), body frame,
+ *                side the sign of x: the floor's side line on that side drawn red (kind `touch`) within 0.1 m along the
+ *                car each way, and a red line across where both sides of one z touch. Empty or missing: none.
  */
 export function buildScene(scene) {
   const { car, axles, pose } = scene;
@@ -897,6 +901,23 @@ export function buildScene(scene) {
     const c = [fr, fl, rl, rr];
     for (let i = 0; i < 4; i++) segs.push({ a: c[i], b: c[(i + 1) % 4], kind: 'chassis', width: 0.8 });
   }
+  // drive round 122: where the floor is on the ground (scene.touching, the page's floor contact), its side line red within
+  // TOUCH_SPAN along the car of each touching point, after the floor's own lines so it lies on them; a line across when
+  // both sides of one station touch. Placed by the pose below as the floor is
+  if (floor && scene.touching?.length) {
+    const P = bodyPoint(scene, false), hw = floor.halfWidth, prof = car.floorProfile;
+    const yAt = z => (prof ? floorProfileAt(prof, z) : floorAt(floor, z));
+    const [z0, z1] = prof ? [prof[0].z, prof.at(-1).z] : [floor.zRear, floor.zFront];
+    for (const q of scene.touching) {
+      const lo = Math.max(z0, q.z - TOUCH_SPAN), hi = Math.min(z1, q.z + TOUCH_SPAN), x = q.side * hw;
+      // on a profile the rail's own points between the two ends (one within a hair of an end is that end); the rectangle's edge is straight
+      const inner = prof ? prof.filter(p => p.z > lo + 1e-9 && p.z < hi - 1e-9).map(p => p.z) : [];
+      segs.push(...polyline([lo, ...inner, hi].map(z => P(x, yAt(z), z)), 'touch', 2.4));
+    }
+    for (const q of scene.touching) {
+      if (q.side === 1 && scene.touching.some(o => o.side === -1 && o.z === q.z)) segs.push({ a: P(hw, yAt(q.z), q.z), b: P(-hw, yAt(q.z), q.z), kind: 'touch', width: 2.4 });
+    }
+  }
   if (pose) {
     // the whole car placed by the pose. Segments share end points (a polyline's, a wheel centre),
     // so each end gets a new point rather than being moved where it is.
@@ -969,6 +990,7 @@ export function buildScene(scene) {
 // the ground beside the tracks (scene.ground.outer): about half a track's strength, a track being 1.4 wide and opaque
 const GROUNDSIDE_WIDTH = 0.8;
 const KIND_ALPHA = { groundside: 0.5 }; // segment kinds drawn fainter (opacity); every other kind is opaque
+const TOUCH_SPAN = 0.1; // drive round 122: how far along the car each way from a touching floor point its red stretch goes (m)
 const BRAKE_MIN = 0.02; // the brake pedal (0 to 1) from which the brake lights show
 const ACCEL_M_PER_G = 1.5, ACCEL_MIN_G = 0.05, ACCEL_HEAD = 0.2; // m per g, g, m
 const TRAVEL_ARROW = 1.5, TRAVEL_HEAD = 0.25, TRAVEL_HEAD_ANGLE = 25 * Math.PI / 180; // m, m, rad

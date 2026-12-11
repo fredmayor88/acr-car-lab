@@ -1215,6 +1215,94 @@ test('drive round 121: a car with a profile (car.floorProfile) draws two rails t
   assert.equal(floorOf({ ...sc, car: { ...car, floorProfile: profile.slice(0, 2) } }).length, 4);
 });
 
+// ------------------------------------------------------------------ drive round 122: the part of the floor on the ground in red
+
+/** The profile's height at z, on the straight line between its points (what the test expects the red stretch to follow). */
+const profileY = (profile, z) => {
+  const i = profile.findIndex(q => q.z >= z), a = profile[Math.max(0, i - 1)], b = profile[Math.max(1, i)];
+  return a.y + (b.y - a.y) * (z - a.z) / (b.z - a.z);
+};
+
+test('drive round 122: a profile floor with a touching point (scene.touching) draws that side\'s rail red within 0.1 m each way along its own points, cut at the rail\'s end; both sides of one station touching add a red line across', () => {
+  // points 0.05 m apart between -1 and 1, then two 0.4 m apart: the stretch follows the rail's own points
+  const profile = [...Array.from({ length: 41 }, (_, i) => ({ z: -1 + i * 0.05, y: -0.3 + 0.004 * (i % 4) })), { z: 1.4, y: -0.28 }, { z: 1.8, y: -0.25 }];
+  const car = { ...scene.car, floorProfile: profile }, hw = car.floor.halfWidth;
+  const sc = { ...scene, car };
+  const P = (x, z) => viewPoint(sc, x, profileY(profile, z), z);
+  const touchOf = s => buildScene(s).filter(q => q.kind === 'touch');
+  // one point on the left at z = 0 (index 20): the left rail from -0.1 to 0.1 through its points -0.05, 0, 0.05
+  const one = touchOf({ ...sc, touching: [{ x: hw, z: profile[20].z, side: 1 }] });
+  const zs = [-0.1, -0.05, 0, 0.05, 0.1].map(d => profile[20].z + d);
+  samePoints(one, zs.slice(1).map((z, i) => ({ a: P(hw, zs[i]), b: P(hw, z) })), 1e-9, 'left, at z 0');
+  assert.ok(one.every(s => s.width === 2.4), 'width 2.4');
+  // on the right, between two points 0.4 m apart (z = 1.4): the rail's line from 1.3 to 1.5, through the point at 1.4
+  const wide = touchOf({ ...sc, touching: [{ x: -hw, z: 1.4, side: -1 }] });
+  samePoints(wide, [{ a: P(-hw, 1.3), b: P(-hw, 1.4) }, { a: P(-hw, 1.4), b: P(-hw, 1.5) }], 1e-9, 'right, at z 1.4');
+  // at the rail's end (the nose, z = 1.8): cut there; at its other end (z = -1) likewise
+  samePoints(touchOf({ ...sc, touching: [{ x: hw, z: 1.8, side: 1 }] }), [{ a: P(hw, 1.7), b: P(hw, 1.8) }], 1e-9, 'the nose');
+  const tail = touchOf({ ...sc, touching: [{ x: hw, z: -1, side: 1 }] });
+  samePoints(tail, [{ a: P(hw, -1), b: P(hw, -0.95) }, { a: P(hw, -0.95), b: P(hw, -0.9) }], 1e-9, 'the tail');
+  // both sides of one station: the two stretches and one line across between them
+  const both = touchOf({ ...sc, touching: [{ x: hw, z: 1.4, side: 1 }, { x: -hw, z: 1.4, side: -1 }] });
+  samePoints(both, [{ a: P(hw, 1.3), b: P(hw, 1.4) }, { a: P(hw, 1.4), b: P(hw, 1.5) }, { a: P(-hw, 1.3), b: P(-hw, 1.4) }, { a: P(-hw, 1.4), b: P(-hw, 1.5) },
+    { a: P(hw, 1.4), b: P(-hw, 1.4) }], 1e-9, 'both sides');
+  // placed with the body exactly as the floor is
+  const b = { y: -0.02, p: 0.01, r: -0.005 };
+  const lift = p => [p[0], p[1] + b.y + b.p * p[2] + b.r * p[0], p[2]];
+  samePoints(touchOf({ ...sc, body: b, touching: [{ x: -hw, z: 1.4, side: -1 }] }), wide.map(s => ({ a: lift(s.a), b: lift(s.b) })), 1e-12, 'moved');
+  // drawn right after the floor's own lines, and every other line as without any touch
+  const segs = buildScene({ ...sc, touching: [{ x: hw, z: 1.4, side: 1 }] }), first = segs.findIndex(s => s.kind === 'touch');
+  assert.ok(first > 0 && segs.slice(first, first + 2).every(s => s.kind === 'touch'), 'together');
+  assert.deepEqual(segs[first - 1], floorOf(sc).at(-1), 'after the floor\'s last line');
+  assert.deepEqual(segs.filter(s => s.kind !== 'touch'), buildScene(sc));
+});
+
+test('drive round 122: a rectangle floor with a touching stop point draws that side\'s long edge red within 0.1 m each way; both sides at one axle add a red line across; nothing touching or nothing handed over: no red line', () => {
+  const sc = scene, { floor } = sc.car, hw = floor.halfWidth, L = layout(sc);
+  const P = (x, z) => viewPoint(sc, x, floor.y0 + floor.slope * z, z);
+  const touchOf = s => buildScene(s).filter(q => q.kind === 'touch');
+  const rear = touchOf({ ...sc, touching: [{ x: -hw, z: L.zr, side: -1 }] });
+  samePoints(rear, [{ a: P(-hw, L.zr - 0.1), b: P(-hw, L.zr + 0.1) }], 1e-9, 'the rear right');
+  assert.equal(rear[0].width, 2.4);
+  const both = touchOf({ ...sc, touching: [{ x: -hw, z: L.zf, side: -1 }, { x: hw, z: L.zf, side: 1 }] });
+  samePoints(both, [{ a: P(-hw, L.zf - 0.1), b: P(-hw, L.zf + 0.1) }, { a: P(hw, L.zf - 0.1), b: P(hw, L.zf + 0.1) }, { a: P(hw, L.zf), b: P(-hw, L.zf) }], 1e-9, 'the front, both sides');
+  // cut at the rectangle's ends
+  samePoints(touchOf({ ...sc, touching: [{ x: hw, z: floor.zFront - 0.05, side: 1 }] }), [{ a: P(hw, floor.zFront - 0.15), b: P(hw, floor.zFront) }], 1e-9, 'near the nose');
+  // nothing touching, nothing handed over, no floor: none
+  assert.deepEqual(touchOf({ ...sc, touching: [] }), []);
+  assert.deepEqual(touchOf(sc), []);
+  assert.deepEqual(touchOf({ ...sc, car: { ...sc.car, floor: null }, touching: [{ x: hw, z: L.zr, side: 1 }] }), []);
+  assert.deepEqual(buildScene({ ...sc, touching: [] }), buildScene(sc));
+});
+
+test('drive round 122: the touch lines are drawn in the alert colour (the grounded labels\' red), opaque, 2.4 wide; no other line changes colour', () => {
+  globalThis.window ??= {};
+  globalThis.ResizeObserver ??= class { observe() {} };
+  const hadStyle = 'getComputedStyle' in globalThis, style = globalThis.getComputedStyle;
+  globalThis.getComputedStyle = () => ({ getPropertyValue: name => `colour${name}` });
+  try {
+    const { ctx, calls } = recordingContext();
+    const view = new View3D({ getContext: () => ctx, addEventListener() {}, clientWidth: 800, clientHeight: 500 });
+    const L = layout(scene), hw = scene.car.floor.halfWidth;
+    const strokes = touching => {
+      view.set({ ...scene, touching });
+      calls.length = 0; view.draw();
+      return calls.filter(c => c.fn === 'stroke').map(c => [c.strokeStyle, c.globalAlpha, c.lineWidth]);
+    };
+    const plain = strokes(undefined), red = strokes([{ x: hw, z: L.zr, side: 1 }, { x: -hw, z: L.zr, side: -1 }]);
+    const touch = red.filter(([c, , w]) => c === 'colour--brake' && w === 2.4);
+    assert.equal(touch.length, 3, 'two stretches and the line across');
+    assert.ok(touch.every(([, a]) => a === 1), 'opaque');
+    assert.equal(plain.filter(([c, , w]) => c === 'colour--brake' && w === 2.4).length, 0);
+    // every other stroke as without them (the order may differ: the lines are drawn far to near)
+    const key = l => l.map(s => s.join(' ')).sort();
+    const rest = [...red]; for (const t of touch) rest.splice(rest.findIndex(s => s.join(' ') === t.join(' ')), 1);
+    assert.deepEqual(key(rest), key(plain));
+  } finally {
+    if (hadStyle) globalThis.getComputedStyle = style; else delete globalThis.getComputedStyle;
+  }
+});
+
 test('drive round 117: the two arrows and their labels only with scene.arrows (the Arrows checkbox): off or missing, no travel arrow, no g arrow, neither label; on, all four', () => {
   const dir = [Math.sin(0.4), 0, Math.cos(0.4)];
   const pose = { R: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], t: [0.1, 0.2, 0.3] };

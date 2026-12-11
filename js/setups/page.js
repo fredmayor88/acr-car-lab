@@ -13,7 +13,7 @@ import '../theme.js';
 import '../sitefooter.js';
 import { markSeen as markNewsSeen } from '../news.js';
 import { onThemeChange } from '../theme.js';
-import { Axle, WEIGHT_WINDOW_S, bodyFloor, floorHull, floorProfile, floorStops, frontShare, frontShareAround, heldWidths, leftShare, leftShareAround, rideRefOf, springWidth, stepZones, stiffnessAt,
+import { Axle, WEIGHT_WINDOW_S, bodyFloor, floorHull, floorProfile, floorStops, frontShare, frontShareAround, heldWidths, leftShare, leftShareAround, rideRefOf, rideRefOfProfile, springWidth, stepZones, stiffnessAt,
   stiffnessProfile, stopWidth, travelAtShare, travelBar, travelEnds } from './derived.js';
 import { charUnits } from '../svg.js';
 import { ORBIT_KEYS, View3D, layout as viewLayout } from './view3d.js';
@@ -255,6 +255,15 @@ const DEV = location.hostname === 'localhost' && new URLSearchParams(location.se
 // until then they keep the plane's rectangle and its four stops at the axles.
 const PROFILE_FLOOR = new Set(['peugeot-306-ii-maxi-1997']);
 
+/**
+ * Drive round 122: where ride height is measured from (game.rideRef), decided here alone: on a car with its real profile
+ * (PROFILE_FLOOR) the profile at each axle, how low the body itself reaches there (rideRefOfProfile); on the others the
+ * plane there (rideRefOf). Everything that shows a ride height reads rideRef and follows.
+ */
+function rideRefFor(game) {
+  return game.floorProfile ? rideRefOfProfile(game.floorProfile, game) : rideRefOf(game.floor, game);
+}
+
 function useGame(game) {
   S.game = game;
   const body = S.data.body;
@@ -263,10 +272,10 @@ function useGame(game) {
   // line between the axles. Ride height is measured at it, from the wheel centre (the hubs sit at
   // BaseY in the body's frame). The collision boxes are only drawn.
   game.floor = bodyFloor(body, game);
-  game.rideRef = rideRefOf(game.floor, game);
   game.floorSlope = game.floor.slope;
-  // the real profile along the car on the cars of PROFILE_FLOOR (drawn and stopped on; the numbers stay the plane's)
+  // the real profile along the car on the cars of PROFILE_FLOOR (drawn and stopped on; round 122: ride height measured on it)
   game.floorProfile = PROFILE_FLOOR.has(slug) ? floorProfile(body) : null;
+  game.rideRef = rideRefFor(game);
   game.boxes = body.boxes;
   game.crew = { driverEye: body.driverEye, coDriverEye: body.coDriverEye, fuelTank: body.fuelTank, engine: body.engine, gearbox: body.gearbox,
     floorY: game.floor.y0 };
@@ -1127,15 +1136,19 @@ function floorPoints(L) {
  * nearer that axle than the other; `give` (fix 1), per axle and side, how far that label is raised to hide the
  * ground's give: the deepest of the points counted for it, or with none the deepest overall (a car pressed flat onto
  * its lowest point reads 0 mm at the other axle too, not less). One depth for all labels made an axle that touched
- * less deeply read the difference. -> { depth, grounded: { front: { 1, [-1] }, rear: { 1, [-1] } }, give: (the same shape) }
+ * less deeply read the difference. Drive round 122: `touching`, every point on the ground with its side, for the view to
+ * draw that part of the floor red. -> { depth, grounded: { front: { 1, [-1] }, rear: { 1, [-1] } }, give: (the same shape),
+ * touching: [{ x, z, side }] }
  */
 function floorContact(touch, z) {
   const grounded = { front: { 1: false, [-1]: false }, rear: { 1: false, [-1]: false } };
   const own = { front: { 1: 0, [-1]: 0 }, rear: { 1: 0, [-1]: 0 } };
+  const touching = [];
   let depth = 0;
   for (const q of touch) {
     if (!(q.depth > 0)) continue;
     depth = Math.max(depth, q.depth);
+    touching.push({ x: q.x, z: q.z, side: Math.sign(q.x) });
     const df = Math.abs(q.z - z.front), dr = Math.abs(q.z - z.rear);
     if (df === dr || q.x === 0) continue;
     const w = df < dr ? 'front' : 'rear', side = Math.sign(q.x);
@@ -1143,7 +1156,7 @@ function floorContact(touch, z) {
     own[w][side] = Math.max(own[w][side], q.depth);
   }
   const give = Object.fromEntries(['front', 'rear'].map(w => [w, { 1: grounded[w][1] ? own[w][1] : depth, [-1]: grounded[w][-1] ? own[w][-1] : depth }]));
-  return { depth, grounded, give };
+  return { depth, grounded, give, touching };
 }
 
 /**
@@ -1245,7 +1258,7 @@ function simFrame(ts) {
   }
   const s = SIM.sim.s;
   view.handForce = SIM.sim.grabForce();
-  view.set({ car: S.game, axles, body: { y: s.y, p: s.p, r: s.r } });
+  view.set({ car: S.game, axles, body: { y: s.y, p: s.p, r: s.r }, touching: contact.touching });
   drawReadout(snap, SIM.sim.arbForce);
 }
 
@@ -5036,7 +5049,8 @@ function measureRows() {
   const both = (label, fn, note, help) => h('tr', {},
     h('th', {}, label, help && tip(...help), note && h('span', { class: 'mnote' }, note)), h('td', {}, fn('front')), h('td', {}, fn('rear')));
   // rake: the floor's (bodyFloor) height at the rear axle less at the front, the rear ride height
-  // less the front's
+  // less the front's. Drive round 122: on a car of PROFILE_FLOOR ride height is the real profile at
+  // each axle, so there rake (still the plane's tilt, 0 when level) is no longer that difference
   const bodyAt = w => M[w].loadedRadius - M[w].m.travel - S.game.baseY[w];
   const rake = bodyAt('rear') - bodyAt('front') - S.game.floorSlope * S.game.wheelbase;
   const pitchDeg = Math.atan2(rake, S.game.wheelbase) * 180 / Math.PI;
@@ -5374,7 +5388,7 @@ function renderView() {
   empty.hidden = true;
   const contact = restContact(viewLayout({ car: S.game, axles: S.measures }));
   view.set({ car: S.game, axles: Object.fromEntries(['front', 'rear'].map(w => [w,
-    { axle: S.axles[w], m: S.measures[w].m, tyre: S.measures[w].tyre, disc: S.measures[w].disc, loadedRadius: S.measures[w].loadedRadius, grounded: contact.grounded[w], give: contact.give[w] }])) });
+    { axle: S.axles[w], m: S.measures[w].m, tyre: S.measures[w].tyre, disc: S.measures[w].disc, loadedRadius: S.measures[w].loadedRadius, grounded: contact.grounded[w], give: contact.give[w] }])), touching: contact.touching });
 }
 
 boot().catch(e => {

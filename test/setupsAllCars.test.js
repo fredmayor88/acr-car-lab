@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { Axle, CREW_KG, STIFFNESS_STEP, WEIGHT_WINDOW_S, frontShare, frontShareAround, heldWidths, leftShare, leftShareAround, rubberForce, sprungLoads, springForce,
   BAR_LAYERS, springWidth, stepZones, stiffnessAt, stiffnessProfile, stopWidth, travelBar, travelEnds, unsprungKg,
-  axleZ, bodyFloor, floorAt, floorCorners, floorHull, floorProfile, floorStops, rideRefOf } from '../js/setups/derived.js';
+  axleZ, bodyFloor, floorAt, floorCorners, floorHull, floorProfile, floorProfileAt, floorStops, rideRefOf, rideRefOfProfile } from '../js/setups/derived.js';
 import { AxleSim, BodySim, FLOOR_C, FLOOR_K, FLOOR_POINTS, HAND_FORCE_DOWN, HAND_REACH_DOWN, floorRates } from '../js/setups/dynamics.js';
 import { buildScene, layout, rideLabels } from '../js/setups/view3d.js';
 import { check } from '../js/setups/model.js';
@@ -15,9 +15,17 @@ import { check } from '../js/setups/model.js';
 const json = p => JSON.parse(readFileSync(p, 'utf8'));
 const cars = json('data/index.json').cars.map(c => c.slug);
 const P306 = 'peugeot-306-ii-maxi-1997'; // drive round 121: the car whose floor is its real profile (page.js PROFILE_FLOOR)
+/** Drive round 122: page.js's own rideRefFor, run from its source: where the page measures ride height from on `game`. */
+function pageRideRef(game) {
+  const src = readFileSync('js/setups/page.js', 'utf8'), at = src.indexOf('\nfunction rideRefFor(');
+  assert.ok(at > 0, 'page.js has rideRefFor');
+  const fn = src.slice(at, src.indexOf('\n}\n', at) + 2);
+  return new Function('rideRefOf', 'rideRefOfProfile', `${fn}\nreturn rideRefFor;`)(rideRefOf, rideRefOfProfile)(game);
+}
 const load = slug => {
   const data = json(`setups-data/${slug}.json`), game = json(`setups-data/${slug}.game.json`).car;
-  game.rideRef = rideRefOf(bodyFloor(data.body, game), game);
+  // drive round 122: as useGame measures it (rideRefFor): the real profile's on the cars of PROFILE_FLOOR, the plane's on the others
+  game.rideRef = pageRideRef({ ...game, floor: bodyFloor(data.body, game), floorProfile: profileFloorCars().has(slug) ? floorProfile(data.body) : null });
   return { data, game, axles: { front: new Axle(game, 'front'), rear: new Axle(game, 'rear') } };
 };
 const cap = w => w[0].toUpperCase() + w.slice(1);
@@ -1104,6 +1112,49 @@ test('drive round 121: floorHull, the lower convex hull of the profile, rear to 
   }
 });
 
+// ------------------------------------------------------------------ drive round 122: on the 306, ride height is its real floor at each axle
+
+test('drive round 122: floorProfileAt, the profile\'s height at z: on a point its own, between two on the straight line through them, before the first or after the last that point\'s', () => {
+  const profile = [{ z: -1, y: -0.3 }, { z: 0, y: -0.4 }, { z: 1, y: -0.2 }];
+  const near = (a, b) => Math.abs(a - b) < 1e-12;
+  // on a point
+  for (const p of profile) assert.equal(floorProfileAt(profile, p.z), p.y, `${p.z}`);
+  // between two points
+  assert.ok(near(floorProfileAt(profile, -0.25), -0.375), `${floorProfileAt(profile, -0.25)}`);
+  assert.ok(near(floorProfileAt(profile, 0.5), -0.3), `${floorProfileAt(profile, 0.5)}`);
+  assert.ok(near(floorProfileAt(profile, 0.9), -0.22), `${floorProfileAt(profile, 0.9)}`);
+  // before the first point, after the last
+  assert.equal(floorProfileAt(profile, -3), -0.3);
+  assert.equal(floorProfileAt(profile, 2.5), -0.2);
+  // one point: its height everywhere
+  assert.equal(floorProfileAt([{ z: 0.4, y: -0.31 }], -2), -0.31);
+  assert.equal(floorProfileAt([{ z: 0.4, y: -0.31 }], 2), -0.31);
+});
+
+test('drive round 122: rideRefOfProfile, the profile\'s height at each axle over the wheel centre at the design position; on the 306 -246.9 mm at the front (the plane\'s) and -173.9 mm at the rear (77 mm over the plane\'s)', () => {
+  // a hand-made car: axles at z = 1.2 (front) and -1.3 (rear)
+  const car = { wheelbase: 2.5, frontWeight: 0.52, baseY: { front: -0.05, rear: -0.04 } };
+  const profile = [{ z: -2, y: -0.2 }, { z: -1, y: -0.3 }, { z: 1, y: -0.35 }, { z: 1.4, y: -0.25 }];
+  const ref = rideRefOfProfile(profile, car);
+  assert.deepEqual(Object.keys(ref).sort(), ['front', 'rear']);
+  assert.ok(Math.abs(ref.front - (-0.3 + 0.05)) < 1e-12, `${ref.front}`);
+  assert.ok(Math.abs(ref.rear - (-0.27 + 0.04)) < 1e-12, `${ref.rear}`);
+  // the 306: its profile at each axle, from the two rows around it, less BaseY there
+  const data = json(`setups-data/${P306}.json`), game = json(`setups-data/${P306}.game.json`).car;
+  const p = floorProfile(data.body), z = axleZ(game), got = rideRefOfProfile(p, game);
+  for (const w of ['front', 'rear']) {
+    const i = p.findIndex(q => q.z > z[w]), a = p[i - 1], b = p[i];
+    const want = a.y + (b.y - a.y) * (z[w] - a.z) / (b.z - a.z) - game.baseY[w];
+    assert.ok(Math.abs(got[w] - want) < 1e-12, `${w}: ${got[w]}, not ${want}`);
+  }
+  assert.ok(Math.abs(got.front * 1000 - -246.9) < 0.1, `front ${(got.front * 1000).toFixed(2)} mm`);
+  assert.ok(Math.abs(got.rear * 1000 - -173.9) < 0.1, `rear ${(got.rear * 1000).toFixed(2)} mm`);
+  // the front sits on the plane's lowest point, the rear well above the plane
+  const plane = rideRefOf(bodyFloor(data.body, game), game);
+  assert.ok(Math.abs(got.front - plane.front) < 1e-12);
+  assert.ok(Math.abs((got.rear - plane.rear) * 1000 - 77.0) < 0.1, `rear ${((got.rear - plane.rear) * 1000).toFixed(2)} mm over the plane`);
+});
+
 /** page.js's PROFILE_FLOOR (drive round 121), read from its source: the cars whose floor is the real profile. */
 function profileFloorCars() {
   const m = readFileSync('js/setups/page.js', 'utf8').match(/\nconst PROFILE_FLOOR = (new Set\(\[[^\]]*\]\));\n/);
@@ -1120,10 +1171,11 @@ function profileFloorCars() {
 function sceneAtRest(slug, surface = 'Tarmac', atMax = false, ringsAtMin = false) {
   const data = json(`setups-data/${slug}.json`), game = json(`setups-data/${slug}.game.json`).car;
   game.floor = bodyFloor(data.body, game);
-  game.rideRef = rideRefOf(game.floor, game);
   game.floorSlope = game.floor.slope;
   // drive round 121: the real profile on the cars page.js names in PROFILE_FLOOR, null on the others
   game.floorProfile = profileFloorCars().has(slug) ? floorProfile(data.body) : null;
+  // drive round 122: ride height measured as useGame measures it (rideRefFor), the profile known by then
+  game.rideRef = pageRideRef(game);
   game.boxes = data.body.boxes;
   const v = { ...data.setups.find(s => s.surface === surface).values };
   if (atMax) {
@@ -1183,7 +1235,14 @@ test('drive round 111: every car at rest on its Tarmac default: four ride-height
     // rake is exactly the rear ride height less the front's
     const bodyAt = w => scene.axles[w].loadedRadius - scene.axles[w].m.travel - car.baseY[w];
     const rake = bodyAt('rear') - bodyAt('front') - car.floorSlope * car.wheelbase;
-    assert.ok(Math.abs(rake - (scene.axles.rear.m.rideHeight - scene.axles.front.m.rideHeight)) < 1e-12, slug);
+    if (!car.floorProfile) assert.ok(Math.abs(rake - (scene.axles.rear.m.rideHeight - scene.axles.front.m.rideHeight)) < 1e-12, slug);
+    else {
+      // drive round 122: on a car of PROFILE_FLOOR ride height is its real floor at each axle, while rake stays the plane's
+      // tilt: the plane's height at the rear axle less at the front, no longer the rear ride height less the front's
+      const plane = w => scene.axles[w].loadedRadius - scene.axles[w].m.travel + rideRefOf(car.floor, car)[w];
+      assert.ok(Math.abs(rake - (plane('rear') - plane('front'))) < 1e-12, slug);
+      assert.ok(Math.abs(rake - (scene.axles.rear.m.rideHeight - scene.axles.front.m.rideHeight)) > 0.05, slug);
+    }
     // the floor spans the body as the mesh does
     assert.deepEqual([car.floor.zRear, car.floor.zFront, car.floor.halfWidth], [u.zRear, u.zFront, u.halfWidth], slug);
     const segs = floorSegs(scene);
@@ -1236,6 +1295,54 @@ test('drive round 111: the ride heights of seven cars on their default setups, f
     const labels = rideLabels(sceneAtRest(slug));
     assert.deepEqual(['front', 'rear'].map(w => labels.filter(l => l.axle === w).map(l => l.text)),
       [[texts[0], texts[0]], [texts[1], texts[1]]], slug);
+  }
+});
+
+test('drive round 122: page.js measures ride height from the real profile at each axle on the cars of PROFILE_FLOOR (rideRefOfProfile), from the plane on every other car (rideRefOf); the tests\' cars as the page\'s', () => {
+  for (const slug of cars) {
+    const data = json(`setups-data/${slug}.json`), game = json(`setups-data/${slug}.game.json`).car;
+    const want = slug === P306 ? rideRefOfProfile(floorProfile(data.body), game) : rideRefOf(bodyFloor(data.body, game), game);
+    assert.deepEqual(sceneAtRest(slug).car.rideRef, want, slug);
+    assert.deepEqual(load(slug).game.rideRef, want, slug);
+    assert.deepEqual(load(slug).axles.rear.rideRef, want.rear, slug);
+  }
+  // the rule on hand-made cars: the profile when there is one, else the plane
+  const car = { wheelbase: 2.5, frontWeight: 0.52, baseY: { front: -0.05, rear: -0.04 }, floor: { y0: -0.4, slope: 0.01 } };
+  const profile = [{ z: -2, y: -0.2 }, { z: -1, y: -0.3 }, { z: 1, y: -0.35 }, { z: 1.4, y: -0.25 }];
+  assert.deepEqual(pageRideRef({ ...car, floorProfile: null }), rideRefOf(car.floor, car));
+  assert.deepEqual(pageRideRef({ ...car, floorProfile: profile }), rideRefOfProfile(profile, car));
+});
+
+/** page.js measureRows' own rake (the Measurements table), run from its source on a scene at rest. */
+function pageRake(scene) {
+  const m = readFileSync('js/setups/page.js', 'utf8').match(/\n {2}const bodyAt = w => [^\n]*;\n {2}const rake = [^\n]*;\n/);
+  assert.ok(m, 'page.js measureRows has its rake');
+  return new Function('M', 'S', `${m[0]}\nreturn rake;`)(scene.axles, { game: scene.car });
+}
+
+test('drive round 122: the 306 at rest on its defaults: ride height is its real floor at each axle, 62.2 / 140.2 mm on Tarmac and 99.0 / 185.3 mm on Gravel; the labels read them; rake is the plane\'s tilt as before', () => {
+  // mm, front / rear; the labels on both sides
+  const want = { Tarmac: [[62.2, 140.2], ['62 mm', '140 mm']], Gravel: [[99.0, 185.3], ['99 mm', '185 mm']] };
+  for (const [surface, [mm, texts]] of Object.entries(want)) {
+    const scene = sceneAtRest(P306, surface), { car, axles } = scene;
+    ['front', 'rear'].forEach((w, i) => assert.ok(Math.abs(axles[w].m.rideHeight * 1000 - mm[i]) <= 0.2,
+      `${surface} ${w}: ${(axles[w].m.rideHeight * 1000).toFixed(2)} mm, not ${mm[i]}`));
+    const labels = rideLabels(scene);
+    assert.deepEqual(labels.map(l => [l.axle, l.text, l.grounded]),
+      [['front', texts[0], false], ['front', texts[0], false], ['rear', texts[1], false], ['rear', texts[1], false]], surface);
+    // rake as it was before this round: the plane's (bodyFloor) height at the rear axle less at the front, each the wheel
+    // centre's height (loaded radius less travel) plus the plane over the wheel centre there (rideRefOf)
+    const data = json(`setups-data/${P306}.json`), plane = rideRefOf(bodyFloor(data.body, car), car);
+    const at = w => axles[w].loadedRadius - axles[w].m.travel + plane[w];
+    const rake = pageRake(scene);
+    assert.ok(Math.abs(rake - (at('rear') - at('front'))) < 1e-12, `${surface}: rake ${(rake * 1000).toFixed(3)} mm`);
+    // and not the ride heights' difference any more: the profile is 77 mm over the plane at the rear axle
+    assert.ok(Math.abs((axles.rear.m.rideHeight - axles.front.m.rideHeight - rake) * 1000 - 77.0) < 0.1, surface);
+  }
+  // the 19 other cars: the page's rake is the rear ride height less the front's, as before
+  for (const slug of cars.filter(s => s !== P306)) {
+    const { axles } = sceneAtRest(slug), rake = pageRake(sceneAtRest(slug));
+    assert.ok(Math.abs(rake - (axles.rear.m.rideHeight - axles.front.m.rideHeight)) < 1e-12, slug);
   }
 });
 
@@ -1589,7 +1696,7 @@ function restLabels(scene) {
 test('drive round 121: at rest the labels take the floor\'s contact from its points at their static heights: a car well clear reads its ride heights, nothing red', () => {
   const scene = sceneAtRest('lancia-stratos'), { contact, labels } = restLabels(scene);
   const zero = { front: { 1: 0, [-1]: 0 }, rear: { 1: 0, [-1]: 0 } };
-  assert.deepEqual(contact, { depth: 0, grounded: { front: { 1: false, [-1]: false }, rear: { 1: false, [-1]: false } }, give: zero });
+  assert.deepEqual(contact, { depth: 0, grounded: { front: { 1: false, [-1]: false }, rear: { 1: false, [-1]: false } }, give: zero, touching: [] });
   assert.deepEqual(labels.map(l => [l.text, l.grounded]), [['68 mm', false], ['68 mm', false], ['67 mm', false], ['67 mm', false]]);
   assert.deepEqual(labels, rideLabels(scene), 'as with no contact handed over');
 });
@@ -1597,8 +1704,10 @@ test('drive round 121: at rest the labels take the floor\'s contact from its poi
 test('drive round 121: at rest a floor under the ground reads as in round 120: the Lancia 037 on Gravel with its rings at the smallest reads 0 mm in red at the front, the 306 there 2 mm red at the front and its rear raised by the same depth', () => {
   // the 037 stops on the plane at the axles, so its front reads exactly 0 mm. The 306's deepest point is its profile's at
   // z = 1.05, 0.11 m ahead of its front axle, with the body at rest pitched nose down: raised by that point's depth, the
-  // plane at the front axle reads 2 mm (as the simulation's does, pressed at the front)
-  for (const [slug, front] of [['lancia-037-evoluzione-2-1984', '0 mm'], [P306, '2 mm']]) {
+  // plane at the front axle reads 2 mm (as the simulation's does, pressed at the front). Round 122: the 306's ride height
+  // is its real floor at each axle, the plane's at the front and 77 mm over it at the rear, so its rear reads 121 mm
+  // (round 121: 44 mm)
+  for (const [slug, front, rear] of [['lancia-037-evoluzione-2-1984', '0 mm', '9 mm'], [P306, '2 mm', '121 mm']]) {
     const scene = sceneAtRest(slug, 'Gravel', false, true), { contact, labels } = restLabels(scene);
     const h = w => scene.axles[w].m.rideHeight;
     assert.ok(h('front') < 0 && contact.depth > 0, `${slug}: the plane ${(h('front') * 1000).toFixed(1)} mm at the front, depth ${contact.depth}`);
@@ -1606,6 +1715,7 @@ test('drive round 121: at rest a floor under the ground reads as in round 120: t
     for (const l of labels.filter(q => q.axle === 'rear')) {
       // not counted for any point: raised by the deepest overall
       assert.deepEqual([l.text, l.grounded], [`${Math.round((h('rear') + contact.depth) * 1000)} mm`, false], `${slug} rear ${l.side}`);
+      assert.equal(l.text, rear, `${slug} rear ${l.side}`);
     }
   }
 });
@@ -1613,18 +1723,21 @@ test('drive round 121: at rest a floor under the ground reads as in round 120: t
 test('drive round 121: floorContact: the deepest floor point\'s depth, per axle and side whether a point touches that is on that side and nearer that axle, and (fix 1) each label\'s give: the deepest of those, else the deepest overall', () => {
   const z = { front: 1.2, rear: -1.3 };
   const none = { front: { 1: false, [-1]: false }, rear: { 1: false, [-1]: false } }, zero = { front: { 1: 0, [-1]: 0 }, rear: { 1: 0, [-1]: 0 } };
-  assert.deepEqual(pageFloorContact([], z), { depth: 0, grounded: none, give: zero });
-  assert.deepEqual(pageFloorContact([{ x: 0.8, z: 1, depth: 0 }, { x: -0.8, z: -1, depth: 0 }], z), { depth: 0, grounded: none, give: zero });
+  // round 122: touching, the points on the ground with their side, for the view to draw red
+  assert.deepEqual(pageFloorContact([], z), { depth: 0, grounded: none, give: zero, touching: [] });
+  assert.deepEqual(pageFloorContact([{ x: 0.8, z: 1, depth: 0 }, { x: -0.8, z: -1, depth: 0 }], z), { depth: 0, grounded: none, give: zero, touching: [] });
   // left (x > 0) near the rear, 2 mm and 1 mm deep; right just ahead of the middle (-0.05), 5 mm deep
   assert.deepEqual(pageFloorContact([{ x: 0.8, z: -1.5, depth: 0.001 }, { x: 0.8, z: -1.2, depth: 0.002 }, { x: -0.8, z: -0.04, depth: 0.005 }, { x: 0.8, z: 1, depth: 0 }], z),
     { depth: 0.005, grounded: { front: { 1: false, [-1]: true }, rear: { 1: true, [-1]: false } },
-      give: { front: { 1: 0.005, [-1]: 0.005 }, rear: { 1: 0.002, [-1]: 0.005 } } });
+      give: { front: { 1: 0.005, [-1]: 0.005 }, rear: { 1: 0.002, [-1]: 0.005 } },
+      touching: [{ x: 0.8, z: -1.5, side: 1 }, { x: 0.8, z: -1.2, side: 1 }, { x: -0.8, z: -0.04, side: -1 }] });
 });
 
 /**
  * The 306 pressed on its centre line at the rear axle or at the centre of gravity with the hand going to its lowest, in
- * steps of 0.5 ms. `first`, when a floor point first touches the ground: the plane's height over the ground at the rear
- * and front axle (the lower side, as pressedFloor) and the labels the view draws; then, after 2 s held: the labels, and
+ * steps of 0.5 ms. `first`, when a floor point first touches the ground: the floor's height over the ground at the rear
+ * and front axle (the lower side, as pressedFloor; round 122: the real floor there, as its ride height is measured) and
+ * the labels the view draws; then, after 2 s held: the labels, and
  * the hand's force over the weight.
  */
 function press306(where) {
@@ -1639,22 +1752,24 @@ function press306(where) {
     if (sim.floorTouch().some(q => q.depth > 0)) first = { rear: plane(L.zr, 'rear'), front: plane(L.zf, 'front'), t, labels: pageLabels(scene, L, sim) };
   }
   for (let i = 0; i < 40; i++) sim.advance(0.05);
-  return { first, labels: pageLabels(scene, L, sim), hand: sim.grabForce() / (sim.grabMax / 3), touch: sim.floorTouch() };
+  return { first, labels: pageLabels(scene, L, sim), hand: sim.grabForce() / (sim.grabMax / 3), touch: sim.floorTouch(), scene, L };
 }
 
-test('drive round 121: the 306 pressed down at the rear axle touches the ground only once the plane there is about 78 mm under it; then the rear labels read negative and red, the front ones not red', () => {
+test('drive round 121 (round 122): the 306 pressed down at the rear axle touches the ground with its real floor at the rear axle a few millimetres up; then the rear labels read near 0 mm and red, the front ones not red', () => {
   const { first, labels, hand } = press306('rear');
   assert.ok(first, 'it touches');
-  // the point that touches is the profile's at z = -1.75, 79 mm above the plane and 0.11 m behind the rear axle: the
-  // body pitched about 0.057 rad nose up by then puts it 6 mm lower than the plane's line at the axle, so the plane
-  // there is 73 mm under the ground when it touches (and 75 mm once held, the ground's give); 8 mm covers both
-  assert.ok(Math.abs(first.rear * 1000 + 78) <= 8, `the plane at the rear axle ${(first.rear * 1000).toFixed(1)} mm when it first touches`);
+  // the point that touches is the profile's at z = -1.75, 0.11 m behind the rear axle and 0.7 mm above the profile at the
+  // axle: the body pitched about 0.057 rad nose up by then puts it 6 mm lower than the axle's, so the real floor at the
+  // axle is about 5 mm up when it touches (round 121, on the plane: 73 mm under the ground)
+  assert.ok(first.rear > 0.002 && first.rear < 0.008, `the floor at the rear axle ${(first.rear * 1000).toFixed(1)} mm when it first touches`);
   assert.ok(first.front > 0.05, `the front still ${(first.front * 1000).toFixed(1)} mm up`);
   assert.ok(Math.abs(hand + HAND_FORCE_DOWN) < 1e-6 * HAND_FORCE_DOWN, `the hand at its full force: ${hand}`);
   const rear = labels.filter(l => l.axle === 'rear'), front = labels.filter(l => l.axle === 'front');
   for (const l of rear) {
-    const [, n] = l.text.match(/^−(\d+) mm$/) ?? [];
-    assert.ok(n !== undefined && Math.abs(Number(n) - 78) <= 8, `rear ${l.side}: ${l.text}`);
+    // held, the body sits on two points behind and ahead of the axle (z = -1.75 and -1.45): the profile at the axle is
+    // above the line through them, so the label reads a few millimetres, not exactly 0 (round 121: −72 mm)
+    const [, n] = l.text.match(/^(\d+) mm$/) ?? [];
+    assert.ok(n !== undefined && Number(n) >= 2 && Number(n) <= 6, `rear ${l.side}: ${l.text}`);
     assert.equal(l.grounded, true, `rear ${l.side}`);
   }
   for (const l of front) {
@@ -1663,15 +1778,33 @@ test('drive round 121: the 306 pressed down at the rear axle touches the ground 
   }
 });
 
+test('drive round 122: the 306 pressed down at the rear axle: its floor points on the ground reach the scene (floorContact touching, as simFrame hands it over) and are drawn red, both sides of both stations', () => {
+  const { touch, scene, L } = press306('rear');
+  const { touching } = pageFloorContact(touch, { front: L.zf, rear: L.zr });
+  assert.deepEqual(touching, touch.filter(q => q.depth > 0).map(q => ({ x: q.x, z: q.z, side: Math.sign(q.x) })));
+  // held: the two hull points either side of the rear axle, at both sides
+  assert.deepEqual([...new Set(touching.map(q => q.z))].sort((a, b) => a - b), [-1.75, -1.45]);
+  assert.deepEqual(touching.map(q => q.side).sort(), [-1, -1, 1, 1]);
+  // drawn: four red stretches along the rails (two segments each, the profile's rows 0.1 m apart) and two lines across
+  const red = buildScene({ ...scene, touching }).filter(s => s.kind === 'touch');
+  assert.equal(red.length, 4 * 2 + 2);
+  assert.ok(red.every(s => s.width === 2.4));
+  // nothing on the ground at rest on its Tarmac default: none
+  const rest = pageFloorContact(pageSim(P306).sim.floorTouch(), { front: L.zf, rear: L.zr });
+  assert.deepEqual(rest.touching, []);
+});
+
 test('drive round 121: the 306 pressed down at its centre of gravity lands on its lowest point: the front labels read 0 mm and red', () => {
   const { first } = press306('cg');
   assert.ok(first, 'it touches');
   // it lands on its lowest point, near the front axle: the plane there on the ground, the rear not touching
   for (const l of first.labels.filter(q => q.axle === 'front')) assert.deepEqual([l.text, l.grounded], ['0 mm', true], `front ${l.side}`);
   // round 121 fix 1: the rear has no point of its own on the ground: raised by the deepest overall, never negative by the give alone
+  // round 122: it reads the real floor at the rear axle, 77 mm over the plane there: about 83 mm (round 121: 6 mm)
   for (const l of first.labels.filter(q => q.axle === 'rear')) {
     assert.equal(l.grounded, false, `rear ${l.side}`);
-    assert.match(l.text, /^\d+ mm$/, `rear ${l.side}`);
+    const [, n] = l.text.match(/^(\d+) mm$/) ?? [];
+    assert.ok(n !== undefined && Math.abs(Number(n) - 83) <= 2, `rear ${l.side}: ${l.text}`);
   }
 });
 

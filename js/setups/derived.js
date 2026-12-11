@@ -18,7 +18,8 @@
 //   strip) between the axles. The game puts the hubs at y = BaseY in the body's frame, so the floor
 //   at an axle sits (its height there - BaseY) from the wheel centre: `rideRef`. The game's own
 //   ride-height pickup points (`body.pickup`) are not used: ten cars have them, at heights that do
-//   not compare between cars.
+//   not compare between cars. Drive round 122: on a car whose floor is its real profile (page.js
+//   PROFILE_FLOOR), ride height is that profile's height at each axle instead (rideRefOfProfile).
 // - Bump stops are the game's (acr.exe 0x144ee2673 sets them up, 0x144ee67f0 works them; ACR 0.7).
 //   Each suspension names a rubber stop (DA_Bumpstop_NN: length, base area, taper, two rubber
 //   constants) for bump and for droop, and how it is mounted:
@@ -151,7 +152,7 @@ export class Axle {
     this.hub = car.hub[which];
     this.baseY = car.baseY[which];
     // the floor at this axle relative to the wheel centre at the design position (m, up +), from
-    // bodyFloor (rideRefOf); null on a hand-made car without one
+    // bodyFloor (rideRefOf) or the real profile (rideRefOfProfile); null on a hand-made car without one
     this.rideRef = car.rideRef?.[which] ?? null;
     this.track = car.track[which];
     this.spring = {
@@ -490,6 +491,28 @@ export function floorHull(profile) {
     hull.push(p);
   }
   return hull;
+}
+
+/**
+ * Drive round 122: a profile's (floorProfile, rear to front) height in the body's frame at z (m forward): on the straight
+ * line between the two points around z; before the first point or after the last, that point's height.
+ */
+export function floorProfileAt(profile, z) {
+  if (z <= profile[0].z) return profile[0].y;
+  for (let i = 1; i < profile.length; i++) {
+    const a = profile[i - 1], b = profile[i];
+    if (z <= b.z) return a.y + (b.y - a.y) * (z - a.z) / (b.z - a.z);
+  }
+  return profile.at(-1).y;
+}
+
+/**
+ * Drive round 122: rideRefOf for a car whose floor is its real profile: the profile's height at each axle (how low the body
+ * itself reaches there) over the wheel centre at the design position. -> { front, rear } (m, up +), the car's `rideRef`
+ */
+export function rideRefOfProfile(profile, car) {
+  const z = axleZ(car);
+  return { front: floorProfileAt(profile, z.front) - car.baseY.front, rear: floorProfileAt(profile, z.rear) - car.baseY.rear };
 }
 
 /**

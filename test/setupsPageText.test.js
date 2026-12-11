@@ -482,6 +482,14 @@ test('drive round 121: with a profile (S.game.floorProfile) floorPoints is its h
   assert.match(useGame, /\n {2}game\.floorProfile = PROFILE_FLOOR\.has\(slug\) \? floorProfile\(body\) : null;\n/);
 });
 
+test('drive round 122: useGame measures ride height through rideRefFor alone, once the profile is set: the profile at the axles when there is one, the plane otherwise', () => {
+  const useGame = body('useGame');
+  const profileAt = useGame.indexOf('\n  game.floorProfile = '), refAt = useGame.indexOf('\n  game.rideRef = rideRefFor(game);\n');
+  assert.ok(profileAt > 0 && refAt > profileAt, 'rideRef set by rideRefFor after floorProfile');
+  assert.equal(useGame.match(/game\.rideRef = /g).length, 1);
+  assert.match(body('rideRefFor'), /\n {2}return game\.floorProfile \? rideRefOfProfile\(game\.floorProfile, game\) : rideRefOf\(game\.floor, game\);\n/);
+});
+
 test('drive round 121: simFrame hands the view the floor\'s contact: each axle\'s grounded sides next to its heights, and the deepest point\'s depth', () => {
   const frame = body('simFrame');
   assert.match(frame, /\n {2}const contact = floorContact\(SIM\.sim\.floorTouch\(\), SIM\.axleZ\);\n/);
@@ -489,7 +497,8 @@ test('drive round 121: simFrame hands the view the floor\'s contact: each axle\'
   // wheel from where it rests on its suspension alone, as the floor's points are measured
   assert.match(frame, /\n {6}heights\[c\.side\] = M\.loadedRadius - M\.m\.travel \+ c\.rise;\n/);
   assert.match(frame, /axles\[w\] = \{ [^\n]*heights, grounded: contact\.grounded\[w\], give: contact\.give\[w\], [^\n]*\};\n/);
-  assert.match(frame, /\n {2}view\.set\(\{ car: S\.game, axles, body: \{ y: s\.y, p: s\.p, r: s\.r \} \}\);\n/);
+  // round 122: and the touching points (the test below)
+  assert.match(frame, /\n {2}view\.set\(\{ car: S\.game, axles, body: \{ y: s\.y, p: s\.p, r: s\.r \}, touching: contact\.touching \}\);\n/);
   assert.match(body('buildSim'), /\n {2}SIM\.axleZ = \{ front: L\.zf, rear: L\.zr \};[^\n]*\n/);
 });
 
@@ -498,7 +507,15 @@ test('drive round 121: renderView, at rest before the simulation runs, hands the
   assert.match(rest, /floorContact\(floorPoints\(L\)\.map\(q => \(\{ x: q\.x, z: q\.z, depth: Math\.max\(0, -q\.h0\) \}\)\), \{ front: L\.zf, rear: L\.zr \}\)/);
   const view = body('renderView');
   assert.match(view, /\n {2}const contact = restContact\(viewLayout\(\{ car: S\.game, axles: S\.measures \}\)\);\n/);
-  assert.match(view, /loadedRadius: S\.measures\[w\]\.loadedRadius, grounded: contact\.grounded\[w\], give: contact\.give\[w\] \}\]\)\) \}\);\n/);
+  // round 122: and the touching points
+  assert.match(view, /loadedRadius: S\.measures\[w\]\.loadedRadius, grounded: contact\.grounded\[w\], give: contact\.give\[w\] \}\]\)\), touching: contact\.touching \}\);\n/);
+});
+
+test('drive round 122: the scene gets the floor points on the ground (floorContact touching) in press and lift and at rest, never in a replay', () => {
+  for (const fn of ['simFrame', 'renderView']) assert.equal(body(fn).match(/touching: contact\.touching/g)?.length, 1, fn);
+  assert.match(body('floorContact'), /\n {2}return \{ depth, grounded, give, touching \};\n/);
+  // the replay's frame hands none
+  assert.ok(!body('drawMoment').includes('touching'), 'drawMoment');
 });
 
 /** control's element for a setting. */
