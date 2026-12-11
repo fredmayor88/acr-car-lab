@@ -20,7 +20,7 @@ import { ORBIT_KEYS, View3D, layout as viewLayout } from './view3d.js';
 import { AxleSim, BodySim, HAND_REACH_DOWN } from './dynamics.js';
 import { Corner } from './kinematics.js';
 import { changed, check, decimals, format, isNumeric, options, parse, problems, rangeTip, settle, step } from './model.js';
-import { addSetup, listSetups, parseSave, serializeSave, valuesFromSave } from './savefile.js';
+import { addSetup, listSetups, parseSave, serializeSave, setupSurface, valuesFromSave } from './savefile.js';
 import { connectFailure, createCompanion, permissionState, refusalText, saveChanged, saveThrough,
   connectsOnLoad, watchPermission } from './companion.js';
 import * as store from './store.js';
@@ -332,7 +332,9 @@ function compute() {
 
 function useSave(bytes, file) {
   S.save = parseSave(bytes);
-  S.mine = listSetups(S.save).filter(s => s.car === S.data.saveId).sort((a, b) => b.time - a.time);
+  // a setup whose save names no surface is for its stage's (setupSurface); the save itself keeps its own list
+  S.mine = listSetups(S.save).filter(s => s.car === S.data.saveId).map(s => ({ ...s, surface: setupSurface(s, S.stages) }))
+    .sort((a, b) => b.time - a.time);
   S.saveFile = file;
   S.saveStatus = 'ready';
 }

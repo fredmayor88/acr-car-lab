@@ -3478,3 +3478,56 @@ test('drive round 92: what is stored, shared and saved stays the data\'s English
   run(['S', 'encodeShare'], [S, x => { shared.push(x); return ''; }], `${body('shareHash')}\nreturn shareHash;`)();
   assert.deepEqual([shared[0].name, shared[0].surface], ['Tarmac · Balanced', 'Tarmac']);
 }));
+
+// ------------------------------------------------------------------ drive round 130: a saved setup without a surface
+
+test('drive round 130: a saved setup that names no surface opens on its stage\'s surface (tyres, ranges, default values), one that names one is as before, the list line shows it, the save is not touched', async () => {
+  const { dateToTicks, listSetups, parseSave, serializeSave, setupSurface } = await import('../js/setups/savefile.js');
+  const data = JSON.parse(readFileSync(new URL('../setups-data/lancia-stratos.json', import.meta.url), 'utf8'));
+  const mark = 'CarSetupsSaveGameData';
+  const head = new Uint8Array(4 + mark.length + 1);
+  new DataView(head.buffer).setInt32(0, mark.length + 1, true);
+  head.set(new TextEncoder().encode(mark), 4);
+  const mk = (name, track, surfaces, i) => ({ flags: 2, marker: 255, one: 1, name, author: 'a', ticks: dateToTicks(new Date(Date.UTC(2026, 11, 1 + i))),
+    version: '0.7.0.1', car: data.saveId, track, surfaces, weathers: [], extra: [], params: [['Wheels.FrontLeft.Toe', '0.000300']] });
+  const bytes = serializeSave({ head, version: 3, cars: [{ id: data.saveId, setups: [
+    mk('gravel none', 'Hafren', [], 0), mk('tarmac named', 'Hafren', ['Tarmac'], 1), mk('two none', 'Ice', [], 2), mk('unknown', 'Gone', [], 3)] }] });
+  const stages = [{ id: 'Hafren', name: 'Hafren', location: 'W', surfaces: ['Gravel'] }, { id: 'Ice', name: 'Ice', location: 'L', surfaces: ['Gravel', 'Snow'] }];
+  const S = { data, stages, mine: [], links: [] };
+  S.bytes = bytes;
+  run(['S', 'parseSave', 'listSetups', 'setupSurface'], [S, parseSave, listSetups, setupSurface], `${body('useSave')}\nuseSave(S.bytes, {});`);
+  const compoundFor = run(['S'], [S], `${constant('compoundFor')}return compoundFor;`);
+  const asked = [];
+  const setupOf = run(['S', 'driveEntries', 'driveSetupAsOwn', 'settle', 'paramsFor', 'valuesFromSave'],
+    [S, () => [], () => null, (p, v) => v, surface => { asked.push(surface); return []; }, () => ({})], `${body('setupOf')}\nreturn setupOf;`);
+  const open = name => setupOf({ kind: 'save', key: S.mine.find(x => x.name === name).time.getTime() + name });
+  const gravel = data.setups.find(d => d.surface === 'Gravel');
+  assert.equal(open('gravel none').surface, 'Gravel');
+  assert.equal(compoundFor(open('gravel none').surface), 'GravelSoft');
+  assert.equal(asked.at(-1), 'Gravel', 'the ranges are the gravel ones');
+  // the gravel default's values lie under the save's own: the setup is the gravel default but for what the save holds
+  const gravelDefault = Object.keys(gravel.values).find(k => k !== 'Wheels.Front.Toe');
+  assert.equal(open('gravel none').values[gravelDefault], gravel.values[gravelDefault]);
+  assert.equal(open('tarmac named').surface, 'Tarmac');
+  assert.equal(compoundFor(open('tarmac named').surface), 'TarmacSoft');
+  assert.equal(open('two none').surface, 'Gravel');
+  assert.equal(open('unknown').surface, null);
+  assert.equal(asked.at(-1), null);
+  assert.equal(open('unknown').track, 'Gone');
+  // the list line shows the stage's surface for the setup that names none
+  const line = listRun([], { data, mine: S.mine, stages }, { stage: id => id }).out[1];
+  const subs = Object.fromEntries(find(line, n => n.tag === 'button').map(b => find(b, n => n.tag === 'span').map(text)).map(([t, sub]) => [t, sub]));
+  assert.match(subs['gravel none'], /^Hafren · Gravel · /);
+  assert.match(subs['tarmac named'], /^Hafren · Tarmac · /);
+  assert.match(subs['two none'], /^Ice · Gravel · /);
+  assert.match(subs.unknown, /^Gone · \d/);
+  // the save is not touched: what was read writes back to the same bytes, with the empty lists still empty
+  assert.deepEqual(serializeSave(S.save ?? parseSave(bytes)), bytes);
+  assert.deepEqual(parseSave(bytes).cars[0].setups.map(s => s.surfaces.length), [0, 1, 0, 0]);
+});
+
+test('drive round 130: the page reads a saved setup\'s surface in one place (useSave), and writes a setup into the save only with the surface the dialog chose', () => {
+  assert.match(body('useSave'), /surface: setupSurface\(s, S\.stages\)/);
+  assert.match(body('withSetup'), /surface: surface \|\| null/);
+  assert.match(body('pick'), /compoundFor\(own\.surface\)|S\.compound = /);
+});

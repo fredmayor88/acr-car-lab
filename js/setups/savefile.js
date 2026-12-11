@@ -142,6 +142,15 @@ export function listSetups(save) {
   })));
 }
 
+/**
+ * The surface a saved setup is for: the one its save names; else the first surface of its stage in the game's data
+ * (`stages`: [{ id, surfaces }]); else none. The game often writes a setup with no surface at all. Read only: the save
+ * keeps its own (empty) list.
+ */
+export function setupSurface({ surface, track }, stages) {
+  return surface ?? (stages ?? []).find(st => st.id === track)?.surfaces?.[0] ?? null;
+}
+
 const EPOCH_TICKS = 621355968000000000n; // 0001-01-01 to 1970-01-01, in 100 ns ticks
 export const ticksToDate = t => new Date(Number((t - EPOCH_TICKS) / 10000n));
 export const dateToTicks = d => BigInt(d.getTime()) * 10000n + EPOCH_TICKS;

@@ -104,6 +104,9 @@ checked against the running game; what differs on the other cars is listed under
   which the game also accepts. It adds the setup to `CarSetupsDataSaveSlot.sav` as a new entry;
   nothing already in the file changes. The page then shows the setup just saved (its values are
   no longer unsaved changes).
+- **A saved setup's surface:** the one the save names. The game often saves a setup with no surface; the page then
+  takes the first surface of the setup's stage in the game's data, for its tyres, ranges, default values and the list.
+  The save file itself is never changed by this.
 - **Share setup:** a button beside **Save setup…**, whenever a setup is shown; it needs no companion app and works
   while a drive is loaded. It copies a link that holds the setup on screen: its name, surface, tyres and every value,
   unsaved changes included. All of it is after the `#`, so none of it is sent to the server. Opening the link shows that

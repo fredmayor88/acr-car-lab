@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { addSetup, dateToTicks, fromSave, listSetups, parseSave, serializeSave, ticksToDate,
+import { addSetup, dateToTicks, fromSave, listSetups, parseSave, serializeSave, setupSurface, ticksToDate,
   toSave, valuesFromSave } from '../js/setups/savefile.js';
 import { problems } from '../js/setups/model.js';
 
@@ -68,4 +68,41 @@ test('values convert to the game\'s strings and back', () => {
 test('FDateTime ticks round-trip', () => {
   const d = new Date('2026-11-24T21:22:00Z');
   assert.equal(ticksToDate(dateToTicks(d)).getTime(), d.getTime());
+});
+
+// ---- drive round 130: a saved setup that names no surface takes its stage's surface (read only)
+
+/** A hand-made save: one car, setups [{ name, track, surfaces }] with one value each. */
+function handSave(setups) {
+  const mark = 'CarSetupsSaveGameData';
+  const head = new Uint8Array(4 + mark.length + 1);
+  new DataView(head.buffer).setInt32(0, mark.length + 1, true);
+  head.set(new TextEncoder().encode(mark), 4);
+  return serializeSave({ head, version: 3, cars: [{ id: 'LanciaStratosHF', setups: setups.map((s, i) => ({
+    flags: 2, marker: 255, one: 1, name: s.name, author: 'a', ticks: dateToTicks(new Date(Date.UTC(2026, 11, 1 + i))),
+    version: '0.7.0.1', car: 'LanciaStratosHF', track: s.track, surfaces: s.surfaces, weathers: [], extra: [],
+    params: [['Wheels.Front.Toe', '0.000000']] })) }] });
+}
+
+test('setupSurface: the save\'s own surface, else the first of its stage\'s, else none', () => {
+  const stages = [{ id: 'Hafren', surfaces: ['Gravel'] }, { id: 'Ice', surfaces: ['Gravel', 'Snow'] }, { id: 'Bare', surfaces: [] }];
+  assert.equal(setupSurface({ surface: null, track: 'Hafren' }, stages), 'Gravel');
+  assert.equal(setupSurface({ surface: 'Tarmac', track: 'Hafren' }, stages), 'Tarmac');
+  assert.equal(setupSurface({ surface: null, track: 'Ice' }, stages), 'Gravel');
+  assert.equal(setupSurface({ surface: null, track: 'Nowhere' }, stages), null);
+  assert.equal(setupSurface({ surface: null, track: 'Bare' }, stages), null);
+  assert.equal(setupSurface({ surface: null, track: 'Hafren' }, undefined), null);
+  // from a hand-made save, as the page reads it
+  const list = listSetups(parseSave(handSave([{ name: 'a', track: 'Hafren', surfaces: [] }, { name: 'b', track: 'Hafren', surfaces: ['Tarmac'] }])));
+  assert.deepEqual(list.map(s => setupSurface(s, stages)), ['Gravel', 'Tarmac']);
+});
+
+test('a save with setups without a surface reads and writes back byte for byte', () => {
+  const bytes = handSave([{ name: 'a', track: 'Hafren', surfaces: [] }, { name: 'b', track: 'Ice', surfaces: ['Snow'] }]);
+  const save = parseSave(bytes);
+  assert.deepEqual(serializeSave(save), bytes);
+  // reading the surface the page's way changes nothing in what is written
+  listSetups(save).forEach(s => setupSurface(s, [{ id: 'Hafren', surfaces: ['Gravel'] }]));
+  assert.deepEqual(serializeSave(save), bytes);
+  assert.deepEqual(save.cars[0].setups[0].surfaces, []);
 });
