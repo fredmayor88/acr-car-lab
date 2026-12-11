@@ -27,7 +27,7 @@ import * as store from './store.js';
 import { RECORD_BYTES, columns, driveLine, drives, noDriveText, otherCarLine, dragSpan, followSpan, gAt, gearText, ggClamp, ggPoints, ggScale, ggSpan, ground, join, mapAround, mapPick, marks, keyForReplay, typingIn, clickUndo, fastDoubleClick, mapPan, mapReach, mapZoom, panSpan, playKey,
   playStep, driveLengthM, distanceText, sidewaysScore, slideAt, slidePoints, slideBlock, slideRing, slideScale, slides, speedStep, travel, wheelStates, wheelTurns, zoomSpan,
   ggPieceStarts, ggPlace, pileOffsets, slidePlace, travelDotUnit, travelDots, travelTimes, weightPoints, wheelSlip } from './telemetry.js';
-import { DRIVE_FILE_EXT, DriveFileError, decodeDrive, driveFileName, encodeDrive, readDriveSetup } from './drivefile.js';
+import { DRIVE_FILE_EXT, DriveFileError, appVersionText, decodeDrive, driveFileName, encodeDrive, readDriveSetup } from './drivefile.js';
 import { acceptedValues, driveSetupChoice, driveSetupOwn } from './drivesetup.js';
 import { decodeShare, encodeShare } from './sharelink.js';
 import { WHEELS, buildReplay, bumpStopTravel, checkSetup, levelFrame, wheelForces, wheelState } from './replay.js';
@@ -2636,7 +2636,7 @@ function useReplay({ cols, drive, setup = null }, { choose = false } = {}) {
 function keepReplay() {
   const R = S.replay;
   store.put('replay', { version: REPLAY_KEPT_VERSION, carModel: S.game.replay.carModel, track: R.drive.track, started: R.drive.started.getTime(), cols: R.cols,
-    setup: R.setup })
+    setup: R.setup, app: R.drive.app })
     .catch(e => console.warn('The drive could not be kept in the browser:', e));
 }
 
@@ -2654,7 +2654,7 @@ async function restoreReplay() {
   if (kept?.carModel !== S.game.replay.carModel) return;
   try {
     // its setup comes back too (a drive kept before setups were saved has none); the setup on screen stays
-    useReplay({ cols: kept.cols, drive: { track: kept.track, started: new Date(kept.started) }, setup: readDriveSetup(kept.setup) });
+    useReplay({ cols: kept.cols, drive: { track: kept.track, started: new Date(kept.started), app: appVersionText(kept.app) }, setup: readDriveSetup(kept.setup) });
   } catch (e) {
     console.warn('The kept drive could not be shown:', e);
     S.replay = null;
@@ -2804,7 +2804,7 @@ async function loadDrive(d) {
       openReplayList();
       return;
     }
-    useReplay({ cols, drive: { track: d.track, started: d.started } });
+    useReplay({ cols, drive: { track: d.track, started: d.started, app: companion.version() } });
     keepReplay();
     trackEvent('setups-replay-load');
   } catch (e) {
@@ -2849,7 +2849,7 @@ async function openDriveFile() {
       renderReplayBar();
       return;
     }
-    useReplay({ cols: drive.cols, drive: { track: drive.track, started: drive.started }, setup: drive.setup }, { choose: true });
+    useReplay({ cols: drive.cols, drive: { track: drive.track, started: drive.started, app: drive.app }, setup: drive.setup }, { choose: true });
     keepReplay();
     trackEvent('setups-replay-open-file');
   } catch (e) {
@@ -2876,7 +2876,7 @@ async function saveDrive() {
   if (!R) return;
   const setup = R.check?.state === 'off' ? null
     : { name: S.current.name, surface: S.current.surface ?? '', values: { ...S.current.values }, compound: S.compound };
-  const drive = { cols: R.cols, carModel: S.game.replay.carModel, track: R.drive.track, started: R.drive.started, setup, setupName: setup?.name };
+  const drive = { cols: R.cols, carModel: S.game.replay.carModel, track: R.drive.track, started: R.drive.started, setup, setupName: setup?.name, app: R.drive.app };
   DF.saveError = '';
   showSaveError();
   try {

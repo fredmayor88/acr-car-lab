@@ -1988,7 +1988,7 @@ test('drive round 38: a drive is saved to a file and opened again, all in the pa
   assert.match(open, /e\.code === 'newer'/);
   assert.ok(!/companion\./.test(open), 'the app is asked nothing');
   assert.deepEqual([...open.matchAll(/trackEvent\(('[^']*')\)/g)].map(m => m[1]), ["'setups-replay-open-file'"], 'the one event of round 58, no other');
-  assert.match(src, /import \{ DRIVE_FILE_EXT, DriveFileError, decodeDrive, driveFileName, encodeDrive, readDriveSetup \} from '\.\/drivefile\.js';/);
+  assert.match(src, /import \{ DRIVE_FILE_EXT, DriveFileError, appVersionText, decodeDrive, driveFileName, encodeDrive, readDriveSetup \} from '\.\/drivefile\.js';/);
   // saving: the dialog before the bytes, the name from the module, the download otherwise, an abort shows nothing
   const save = shown(body('saveDrive'));
   const dialog = save.indexOf('window.showSaveFilePicker({ suggestedName: driveFileName(drive),');
@@ -2000,7 +2000,7 @@ test('drive round 38: a drive is saved to a file and opened again, all in the pa
   assert.match(save, /if \(e\?\.name === 'AbortError'\) return;/);
   assert.ok(save.indexOf("e?.name === 'AbortError'") < save.indexOf("DF.saveError = 'The drive could not be saved"), 'an abort sets no line');
   assert.match(save, /console\.warn\(/);
-  assert.match(save, /const drive = \{ cols: R\.cols, carModel: S\.game\.replay\.carModel, track: R\.drive\.track, started: R\.drive\.started, setup, setupName: setup\?\.name \};/);
+  assert.match(save, /const drive = \{ cols: R\.cols, carModel: S\.game\.replay\.carModel, track: R\.drive\.track, started: R\.drive\.started, setup, setupName: setup\?\.name, app: R\.drive\.app \};/);
   assert.ok(!/companion\./.test(save), 'the app is asked nothing');
   // no file handle or anything of the save is kept in the page's state or storage
   assert.ok(!/(?:S|RL|RP)\.[a-zA-Z]*(?:handle|file|save)[a-zA-Z]* =/i.test(save + open), 'nothing stored in S, RL or RP');
@@ -3021,7 +3021,7 @@ test('drive round 131: opening a file whose setup was saved with an empty surfac
 
 test('drive round 61: opening a file puts its setup on screen through pick (asked first), before the run is built; nothing else does', () => {
   const open = body('openDriveFile');
-  assert.match(open, /useReplay\(\{ cols: drive\.cols, drive: \{ track: drive\.track, started: drive\.started \}, setup: drive\.setup \}, \{ choose: true \}\);/);
+  assert.match(open, /useReplay\(\{ cols: drive\.cols, drive: \{ track: drive\.track, started: drive\.started, app: drive\.app \}, setup: drive\.setup \}, \{ choose: true \}\);/);
   const use = body('useReplay');
   assert.match(use, /function useReplay\(\{ cols, drive, setup = null \}, \{ choose = false \} = \{\}\)/);
   assert.match(use, /S\.replay = \{ cols, drive, setup, replay: null,/);
@@ -3036,9 +3036,9 @@ test('drive round 61: opening a file puts its setup on screen through pick (aske
   const asked = pick.indexOf("confirm(sentences(tr('Your changes to this setup are not saved.'), tr('Switch anyway?')))");
   assert.ok(pick.indexOf('if (!own) return false;') < asked && asked < pick.indexOf('S.current = {'));
   // the app's drives have no setup; the kept drive brings its own back and selects nothing
-  assert.match(body('loadDrive'), /useReplay\(\{ cols, drive: \{ track: d\.track, started: d\.started \} \}\);/);
-  assert.match(body('restoreReplay'), /useReplay\(\{ cols: kept\.cols, drive: \{ track: kept\.track, started: new Date\(kept\.started\) \}, setup: readDriveSetup\(kept\.setup\) \}\);/);
-  assert.match(body('keepReplay'), /cols: R\.cols,\s*setup: R\.setup \}\)/);
+  assert.match(body('loadDrive'), /useReplay\(\{ cols, drive: \{ track: d\.track, started: d\.started, app: companion\.version\(\) \} \}\);/);
+  assert.match(body('restoreReplay'), /useReplay\(\{ cols: kept\.cols, drive: \{ track: kept\.track, started: new Date\(kept\.started\), app: appVersionText\(kept\.app\) \}, setup: readDriveSetup\(kept\.setup\) \}\);/);
+  assert.match(body('keepReplay'), /cols: R\.cols,\s*setup: R\.setup, app: R\.drive\.app \}\)/);
   assert.match(src, /const REPLAY_KEPT_VERSION = 1;/, 'an old kept drive reads as one without a setup');
   // no new counted event
   assert.deepEqual([...open.matchAll(/trackEvent\(('[^']*')\)/g)].map(m => m[1]), ["'setups-replay-open-file'"]);
@@ -5231,4 +5231,55 @@ test('drive round 136: viewClick does what Space without Shift does: plays or pa
   assert.deepEqual(run({ playing: true, dir: 1 }), [1]);
   assert.deepEqual(run({ playing: false, dir: -1 }), [-1]);
   assert.deepEqual(run({ playing: false, dir: 1 }), [1]);
+});
+
+// ------------------------------------------------------------------ round 137: the drive carries the companion app's version
+
+test('drive round 137: the version travels with the drive: read from the app after its records, from the file, kept and restored, written by Save', async () => {
+  const load = body('loadDrive');
+  assert.ok(load.indexOf('companion.version()') > load.indexOf('telemetryRecords('), 'asked after the records were loaded');
+  assert.match(body('openDriveFile'), /app: drive\.app/);
+  assert.doesNotMatch(body('openDriveFile'), /companion\.version/, 'a file\'s drive never takes the connected app\'s version');
+  assert.match(body('restoreReplay'), /app: appVersionText\(kept\.app\)/);
+  assert.match(body('keepReplay'), /app: R\.drive\.app/);
+  assert.match(body('saveDrive'), /setup, setupName: setup\?\.name, app: R\.drive\.app \}/);
+  assert.match(src, /import \{[^}]*appVersionText[^}]*\} from '\.\/drivefile\.js';/);
+  // Save, run on stand-ins with the real file module
+  const { decodeDrive, driveFileName, encodeDrive, DRIVE_FILE_EXT } = await import('../js/setups/drivefile.js');
+  const { columns } = await import('../js/setups/telemetry.js');
+  const cols = columns(readFileSync(new URL('./fixtures/replay-drive.bin', import.meta.url)));
+  const saved = async app => {
+    let bytes;
+    const S = { replay: { cols, check: null, drive: { track: 'Greece Loutraki - Aghii Theodori', started: new Date(2026, 11, 7, 23, 35), app } },
+      game: { replay: { carModel: 'Lancia Stratos HF' } },
+      current: { kind: 'save', key: 'k', name: 'Mine', surface: 'Gravel', values: { a: 1 }, base: { a: 1 } }, compound: 'GravelHard' };
+    const window = { showSaveFilePicker: async () => ({ createWritable: async () => ({ write: async b => { bytes = b; }, close: async () => {} }) }) };
+    const saveDrive = pageFunction('S', 'DF', 'showSaveError', 'driveFileName', 'encodeDrive', 'DRIVE_FILE_EXT', 'window', 'h', 'console',
+      `${body('saveDrive')}\nreturn saveDrive;`)(S, { saveError: '' }, () => {}, driveFileName, encodeDrive, DRIVE_FILE_EXT, window, () => ({}), console);
+    await saveDrive();
+    return decodeDrive(bytes).app;
+  };
+  assert.equal(await saved('0.2.1'), '0.2.1', 'a drive from the app, or from a file that had it');
+  assert.equal(await saved(null), null, 'a file without one is saved without');
+  assert.equal(await saved(undefined), null, 'a drive kept before this round');
+});
+
+test('drive round 137: a kept drive carries the version through keepReplay and restoreReplay; one kept before has none', async () => {
+  const { appVersionText } = await import('../js/setups/drivefile.js');
+  let put;
+  const S = { game: { replay: { carModel: 'c' } }, replay: { cols: { n: 1 }, setup: null, drive: { track: 't', started: new Date(5), app: '0.2.1' } } };
+  pageFunction('S', 'store', 'REPLAY_KEPT_VERSION', 'console', `${body('keepReplay')}\nkeepReplay();`)(S, { put: async (k, v) => { put = v; } }, 1, console);
+  assert.equal(put.app, '0.2.1');
+  const restored = async kept => {
+    let got;
+    const run = pageFunction('S', 'store', 'REPLAY_KEPT_VERSION', 'readDriveSetup', 'appVersionText', 'useReplay', 'replayRun', 'console', 'renderAll',
+      `${body('restoreReplay')}\nreturn restoreReplay;`);
+    await run(S, { get: async () => kept, remove: async () => {} }, 1, () => null, appVersionText, a => { got = a.drive; }, 0, console, () => {})();
+    return got;
+  };
+  assert.equal((await restored({ ...put, version: 1 })).app, '0.2.1');
+  const old = { ...put, version: 1 };
+  delete old.app;
+  assert.equal((await restored(old)).app, null);
+  assert.equal((await restored({ ...put, version: 1, app: 9 })).app, null);
 });

@@ -3,7 +3,7 @@
 //
 // Layout: the text ACRDRIVE (bytes 0 to 7); H, an unsigned 32-bit little-endian number (bytes 8 to 11): the
 // header's length; H bytes of UTF-8 JSON { version, carModel, track, started (ms since 1970 UTC), n, step,
-// columns: [{ name, type: f64 | f32 | i32, per }], setup? }; then every column's values, little endian, in the
+// columns: [{ name, type: f64 | f32 | i32, per }], setup?, app? }; then every column's values, little endian, in the
 // order of `columns`, n x per values each. Nothing after the last column. Not compressed.
 //
 // `setup` (optional, and only in files saved with a setup): the setup selected on the page when the drive was saved,
@@ -12,6 +12,10 @@
 // a setup from the save file hold the empty text as `surface` (and the tyres the page picked without one): the page then
 // finds the surface (drivesetup.js `driveSetupSurface`: the same-named setup in its list, else the stage in `track`,
 // else the first default setup's) and uses that surface's own tyres.
+//
+// `app` (optional, and only in files saved with it): the version of the companion app that recorded the drive, as the
+// text the app reports (such as 0.2.1), 1 to 40 characters. A page that does not know it opens the file all the same;
+// an `app` that is not well formed is read as none.
 
 import { FIELDS } from './telemetry.js';
 
@@ -40,12 +44,22 @@ const bad = why => new DriveFileError('not-a-drive', why);
 const columnList = () => [{ name: 'clock', type: 'f64', per: 1 }, { name: 't', type: 'f64', per: 1 },
   ...Object.entries(FIELDS).map(([name, { type, n }]) => ({ name, type, per: n }))];
 
-/** { cols, carModel, track, started: Date, setup?: { name, surface, values, compound } | null } -> Uint8Array.
- *  Without a setup the header is as it was before setups were saved. */
-export function encodeDrive({ cols, carModel, track, started, setup }) {
+/** The companion app's version as a drive file holds it: `v` trimmed when it is a text of 1 to 40 characters once
+ *  trimmed, else null. */
+export function appVersionText(v) {
+  if (typeof v !== 'string') return null;
+  const t = v.trim();
+  return t.length >= 1 && t.length <= 40 ? t : null;
+}
+
+/** { cols, carModel, track, started: Date, setup?: { name, surface, values, compound } | null, app?: text } -> Uint8Array.
+ *  Without a setup, and without an app version, the header is as it was before either was saved. */
+export function encodeDrive({ cols, carModel, track, started, setup, app }) {
   const list = columnList();
   const head = { version: DRIVE_FILE_VERSION, carModel, track, started: started.getTime(), n: cols.n, step: cols.step, columns: list };
   if (setup) head.setup = { name: setup.name, surface: setup.surface, values: setup.values, compound: setup.compound };
+  const appText = appVersionText(app);
+  if (appText !== null) head.app = appText;
   const header = new TextEncoder().encode(JSON.stringify(head));
   let size = 12 + header.length;
   for (const { type, per } of list) size += cols.n * per * TYPES[type].BYTES_PER_ELEMENT;
@@ -93,8 +107,8 @@ export function readDriveSetup(v) {
   return { name: name.slice(0, NAME_MAX), surface, values: Object.fromEntries(entries), compound };
 }
 
-/** bytes: ArrayBuffer | Uint8Array -> { cols, carModel, track, started: Date, setup: { name, surface, values, compound } | null };
- *  throws DriveFileError. A header whose setup is not well formed still gives the drive, with setup null. */
+/** bytes: ArrayBuffer | Uint8Array -> { cols, carModel, track, started: Date, setup: { name, surface, values, compound } | null, app: text | null };
+ *  throws DriveFileError. A header whose setup or app version is not well formed still gives the drive, with that one null. */
 export function decodeDrive(bytes) {
   const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   if (u8.length < 12) throw bad('too short');
@@ -148,7 +162,7 @@ export function decodeDrive(bytes) {
   for (let k = 0; k < t.length; k++) if (!Number.isFinite(t[k]) || (k > 0 && t[k] < t[k - 1])) throw bad('the time');
   if (t[t.length - 1] - t[0] > MAX_SPAN_S) throw bad('the time is too long');
   return { cols, carModel: head.carModel.slice(0, NAME_MAX), track: head.track.slice(0, NAME_MAX), started: new Date(head.started),
-    setup: readDriveSetup(head.setup) };
+    setup: readDriveSetup(head.setup), app: appVersionText(head.app) };
 }
 
 /** a name made safe for a file name: the characters Windows does not allow become '-', spaces and dots at both ends go;

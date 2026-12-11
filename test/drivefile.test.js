@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { columns, FIELDS } from '../js/setups/telemetry.js';
-import { DRIVE_FILE_VERSION, DRIVE_FILE_EXT, DriveFileError, encodeDrive, decodeDrive, driveFileName, readDriveSetup } from '../js/setups/drivefile.js';
+import { DRIVE_FILE_VERSION, DRIVE_FILE_EXT, DriveFileError, encodeDrive, decodeDrive, driveFileName, readDriveSetup, appVersionText } from '../js/setups/drivefile.js';
 
 const cols = () => columns(readFileSync(new URL('./fixtures/replay-drive.bin', import.meta.url)));
 const started = new Date(Date.UTC(2026, 11, 7, 17, 5, 9, 123));
@@ -390,4 +390,37 @@ test('round 61 fix 1: the setup\'s part of the file\'s name is at most 60 charac
   assert.equal(driveFileName({ track: 'T', started: at, setupName: ` ..${'c'.repeat(58)} .d${'e'.repeat(30)}` }), `T - ${'c'.repeat(58)} 2026-01-02 03-04.acrdrive`);
   // the car and the track are not cut
   assert.equal(driveFileName({ track: 't'.repeat(90), started: at }), `${'t'.repeat(90)} 2026-01-02 03-04.acrdrive`);
+});
+
+test('drive round 137: appVersionText keeps a text of 1 to 40 characters, trimmed, and nothing else', () => {
+  assert.equal(appVersionText('0.2.1'), '0.2.1');
+  assert.equal(appVersionText(' 0.2.1 '), '0.2.1');
+  assert.equal(appVersionText('dev'), 'dev');
+  assert.equal(appVersionText('x'.repeat(40)), 'x'.repeat(40));
+  assert.equal(appVersionText(` ${'x'.repeat(40)} `), 'x'.repeat(40));
+  for (const v of ['', '   ', 'x'.repeat(41), 1, null, undefined, {}]) assert.equal(appVersionText(v), null, String(v));
+});
+
+test('drive round 137: a drive without an app version is written as before, byte for byte; with one, the header holds it and it comes back', () => {
+  const c = cols(), plain = encodeDrive(item(c));
+  assert.equal(Object.hasOwn(JSON.parse(headOf(plain).text), 'app'), false);
+  for (const none of [null, undefined, '', '   ', 7, 'x'.repeat(41)]) assert.deepEqual(encodeDrive({ ...item(c), app: none }), plain, String(none));
+  assert.equal(decodeDrive(plain).app, null);
+  const bytes = encodeDrive({ ...item(c), app: ' 0.2.1 ' });
+  assert.ok(headOf(bytes).text.includes('"app":"0.2.1"'));
+  assert.equal(JSON.parse(headOf(bytes).text).version, 1);
+  const back = decodeDrive(bytes);
+  assert.equal(back.app, '0.2.1');
+  assert.equal(back.cols.n, c.n);
+  assert.deepEqual(back.cols.t, c.t);
+});
+
+test('drive round 137: an app version that is not well formed reads as none, and the file opens', () => {
+  for (const app of [7, 'x'.repeat(41), '', {}, null]) {
+    const back = decodeDrive(header(goodHeader({ app }), goodBody()));
+    assert.equal(back.app, null, JSON.stringify(app));
+    assert.equal(back.cols.n, 1);
+  }
+  assert.equal(decodeDrive(header(goodHeader(), goodBody())).app, null);
+  assert.equal(decodeDrive(header(goodHeader({ app: '0.2.1' }), goodBody())).app, '0.2.1');
 });

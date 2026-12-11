@@ -1,6 +1,6 @@
 // Client for the companion app: a small Windows program that lets the page read and write the
 // game's save file, and read the driving it recorded, over plain HTTP on 127.0.0.1. Self-contained on purpose: `fetch` is given,
-// nothing is imported from the page, so it runs in Node tests with a fake app. The messages a
+// nothing is imported from the page (only the pure appVersionText of the drive file's module), so it runs in Node tests with a fake app. The messages a
 // visitor can read go through tr, from js/i18n.js: those of the errors the page shows as they are, and
 // refusalText's; the others are only told apart by their code and never shown.
 //
@@ -8,6 +8,7 @@
 // the app's CORS answer was written for.
 
 import { sentences, tr } from '../i18n.js';
+import { appVersionText } from './drivefile.js';
 
 export const PORTS = [48620, 48621, 48622];
 export const PROTOCOL = 1;
@@ -126,6 +127,7 @@ function appStatus(res) {
 /** fetch: the browser's; timeoutMs: per request to one port while looking for the app. */
 export function createCompanion({ fetch, timeoutMs = 1000 }) {
   let port = null;
+  let appVersion = null; // the version in the latest status answer
 
   const kept = () => {
     if (port === null) throw new CompanionError('unreachable', 'Not connected to the companion app');
@@ -161,6 +163,7 @@ export function createCompanion({ fetch, timeoutMs = 1000 }) {
         throw new CompanionError('too-old', 'The companion app is too old for this page');
       }
       port = candidate;
+      appVersion = appVersionText(status.version);
       return status;
     }
     throw new CompanionError('unreachable', 'The companion app was not found');
@@ -169,7 +172,10 @@ export function createCompanion({ fetch, timeoutMs = 1000 }) {
   async function status() {
     const res = await request('/v1/status', {}, timeoutMs);
     const body = appStatus(res);
-    if (body) return body;
+    if (body) {
+      appVersion = appVersionText(body.version);
+      return body;
+    }
     throw appFailure(res, tr('The companion app could not report its status'))
       ?? new CompanionError('unreachable', 'Not the companion app');
   }
@@ -235,7 +241,7 @@ export function createCompanion({ fetch, timeoutMs = 1000 }) {
       ?? new CompanionError('failed', `Unexpected answer ${res.status}`);
   }
 
-  return { find, status, readSave, writeSave, telemetryIndex, telemetryRecords, get port() { return port; } };
+  return { find, status, readSave, writeSave, telemetryIndex, telemetryRecords, version: () => appVersion, get port() { return port; } };
 }
 
 /**

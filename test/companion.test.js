@@ -432,3 +432,33 @@ test('connectsOnLoad: a granted or unknown permission, and a prompt only where t
   assert.equal(connectsOnLoad('denied', 'example.com'), false);
   assert.equal(connectsOnLoad(undefined, 'localhost'), false);
 });
+
+test('drive round 137: version() is null before a status, the text after find, and follows the latest status', async () => {
+  const app = fakeApp({ status: goodStatus({ version: ' 0.2.1 ' }) });
+  const c = createCompanion({ fetch: app.fetch, timeoutMs: 50 });
+  assert.equal(c.version(), null);
+  await c.find();
+  assert.equal(c.version(), '0.2.1');
+  const other = fakeApp({ status: goodStatus({ version: '0.3.0' }) });
+  const c2 = createCompanion({ fetch: other.fetch, timeoutMs: 50 });
+  await c2.find();
+  assert.equal(c2.version(), '0.3.0');
+});
+
+test('drive round 137: a later status() answer replaces the version; one without a version makes it null', async () => {
+  let status = goodStatus({ version: '0.2.1' });
+  const fetch = async url => new Response(JSON.stringify(status), { status: 200, headers: { 'content-type': 'application/json' } });
+  const c = createCompanion({ fetch, timeoutMs: 50 });
+  await c.find();
+  assert.equal(c.version(), '0.2.1');
+  status = goodStatus({ version: '0.2.2' });
+  await c.status();
+  assert.equal(c.version(), '0.2.2');
+  const { version, ...none } = goodStatus();
+  status = none;
+  await c.status();
+  assert.equal(c.version(), null);
+  status = goodStatus({ version: 5 });
+  await c.status();
+  assert.equal(c.version(), null);
+});
