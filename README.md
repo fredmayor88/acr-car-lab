@@ -179,6 +179,9 @@ checked against the running game; what differs on the other cars is listed under
   setup that was driven, the file holds no setup. Opening a file that holds a setup selects the setup in the list that
   is the same (name, surface and values), with the file's tyres; if there is none, the file's setup is one more entry,
   first in the list, marked "From the drive file", which can be edited and saved into the game like your own setups.
+  A file saved with an empty surface for its setup (older files) is not dropped: its surface is the one of the first
+  setup in the list with the same name, else the first surface of the stage named in the drive, else the one of the
+  car's first default setup, and its tyres are that surface's own.
   The code:
   `js/setups/telemetry.js` (the records, the drives, the marks, the ground), `js/setups/drivefile.js` (the drive file),
   `js/setups/drivesetup.js` (the drive file's setup on the page),

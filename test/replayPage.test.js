@@ -2977,9 +2977,44 @@ test('drive round 61: the entries: the loaded drive\'s (unless the list has it) 
   assert.deepEqual(entries(null, { kind: 'drive', key: 'b', entry: B }), [B], 'closed, still on screen');
   assert.deepEqual(entries(null, null), []);
   // the loaded drive's: from S.replay.setup, against the page's list (defaults, then own setups)
-  assert.match(src, /const loadedDriveChoice = \(\) => \(S\.replay\?\.setup \? driveSetupChoice\(S\.replay\.setup, driveCar\(\), listForDrive\(\)\) : null\);/);
+  assert.match(src, /const loadedDriveChoice = \(\) => \(S\.replay\?\.setup \? driveSetupChoice\(S\.replay\.setup, driveCar\(\), listForDrive\(\), S\.replay\.drive\?\.track\) : null\);/);
   assert.match(body('listForDrive'), /\[\.\.\.S\.data\.setups\.map\(d => \(\{ kind: 'default', key: d\.name \}\)\), \.\.\.S\.mine\.map\(s => \(\{ kind: 'save', key: s\.time\.getTime\(\) \+ s\.name \}\)\)\]/);
-  assert.match(body('driveCar'), /surfaces: \[\.\.\.new Set\(\[\.\.\.S\.data\.setups\.map\(d => d\.surface\), \.\.\.allSurfaces\(\)\]\)\]/);
+  assert.match(body('driveCar'), /surfaces: \[\.\.\.new Set\(\[\.\.\.S\.data\.setups\.map\(d => d\.surface\), \.\.\.allSurfaces\(\)\]\)\], stages: S\.stages,/);
+});
+
+test('drive round 131: opening a file whose setup was saved with an empty surface puts it on screen with the surface and tyres found', async () => {
+  const { driveSetupChoice } = await import('../js/setups/drivesetup.js');
+  const { settle } = await import('../js/setups/model.js');
+  const data = JSON.parse(readFileSync(new URL('../setups-data/lancia-stratos.json', import.meta.url), 'utf8'));
+  const paramsFor = surface => data.params.map(p => (p.bySurface?.[surface ?? ''] ? { ...p, ...p.bySurface[surface ?? ''] } : p));
+  const compoundFor = s => data.defaultCompound[s];
+  const gravel = data.setups.find(d => d.surface === 'Gravel');
+  const list = data.setups.map(d => ({ src: { kind: 'default', key: d.name }, name: d.name, surface: d.surface, values: { ...d.values } }));
+  const stages = [{ id: 'g1', name: 'Loutraki', location: 'Greece', surfaces: ['Gravel'] }];
+  const open = (setup, track) => {
+    const picked = [];
+    const S = { data, stages, replay: { setup, drive: { track } } };
+    const f = pageFunction('S', 'driveSetupChoice', 'listForDrive', 'allSurfaces', 'paramsFor', 'compoundFor', 'pick',
+      `${body('driveCar')}\n${src.match(/\nconst loadedDriveChoice = .*;\n/)[0]}\n${body('selectDriveSetup')}\nreturn { selectDriveSetup, loadedDriveChoice };`)(
+      S, driveSetupChoice, () => list, () => ['Snow'], paramsFor, compoundFor, (src, o) => picked.push({ src, o }));
+    f.selectDriveSetup();
+    return { picked, choice: f.loadedDriveChoice() };
+  };
+  // the same as the gravel default: that default, on the gravel tyres, not the file's
+  const same = open({ name: gravel.name, surface: '', values: { ...gravel.values }, compound: 'TarmacSoft' }, 'Greece Loutraki - Aghii Theodori');
+  assert.deepEqual(same.picked, [{ src: { kind: 'default', key: gravel.name }, o: { compound: 'GravelSoft' } }]);
+  // another setup of that stage (a name the list does not have): the file's own entry, on the stage's gravel
+  const values = { ...gravel.values, 'Suspensions.Front.SpringStiffness': 57500 };
+  const own = open({ name: 'Mine', surface: '', values, compound: 'TarmacSoft' }, 'Greece Loutraki - Aghii Theodori');
+  assert.equal(own.picked.length, 1);
+  assert.equal(own.picked[0].src.kind, 'drive');
+  assert.equal(own.picked[0].o.compound, 'GravelSoft');
+  assert.deepEqual([own.choice.entry.surface, own.choice.entry.compound], ['Gravel', 'GravelSoft']);
+  assert.deepEqual(own.choice.entry.values, settle(paramsFor('Gravel'), values));
+  // no stage found: the first default setup's surface
+  assert.equal(open({ name: 'Mine', surface: '', values, compound: 'GravelHard' }, 'Finland Nowhere').choice.entry.surface, data.setups[0].surface);
+  // a file that names its surface keeps its own tyres
+  assert.equal(open({ name: gravel.name, surface: 'Gravel', values: { ...gravel.values }, compound: 'GravelHard' }, 'x').picked[0].o.compound, 'GravelHard');
 });
 
 test('drive round 61: opening a file puts its setup on screen through pick (asked first), before the run is built; nothing else does', () => {

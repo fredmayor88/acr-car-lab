@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { driveSetupChoice, driveSetupKey, driveSetupOwn } from '../js/setups/drivesetup.js';
+import { driveSetupChoice, driveSetupKey, driveSetupOwn, driveSetupSurface } from '../js/setups/drivesetup.js';
 import { settle } from '../js/setups/model.js';
 
 const load = slug => JSON.parse(readFileSync(new URL(`../setups-data/${slug}.json`, import.meta.url), 'utf8'));
@@ -54,7 +54,7 @@ test('a difference in one value: the file\'s own setup, of kind drive, with base
 });
 
 test('a file\'s setup with a surface the car does not have: none', () => {
-  for (const surface of ['Moon', '', 'gravel']) assert.equal(driveSetupChoice(file({ surface }), car, list), null, surface);
+  for (const surface of ['Moon', 'gravel']) assert.equal(driveSetupChoice(file({ surface }), car, list), null, surface);
   assert.equal(driveSetupChoice(null, car, list), null);
   assert.equal(driveSetupOwn(file({ surface: 'Moon' }), car), null);
   // a surface of the stages with no default of its own: over the first default, as an own setup from the save file is
@@ -161,4 +161,62 @@ test('fix 1: every default setup of two cars, written to a drive file and read b
       assert.deepEqual(driveSetupChoice(back, c, listed).src, { kind: 'default', key: d.name }, `${slug} ${d.name}`);
     }
   }
+});
+
+// ------------------------------------------------------------------ round 131: a setup saved with an empty surface
+
+const stages = [{ id: 'g1', name: 'Loutraki', location: 'Greece', surfaces: ['Gravel'] }, { id: 'g2', name: 'Mellon', location: 'Greece', surfaces: ['Gravel', 'Snow'] },
+  { id: 'm1', name: 'Moon Base', location: 'Space', surfaces: ['Regolith'] }, { id: 't1', name: 'Tarmac Pass', location: 'Greece', surfaces: ['Tarmac'] }];
+const carS = { ...car, stages };
+const track = 'Greece Loutraki - Aghii Theodori';
+const empty = (over = {}) => file({ surface: '', compound: 'TarmacSoft', ...over });
+const gravelValues = settle(car.paramsFor('Gravel'), { ...gravel.values });
+
+test('round 131: an empty surface, a same-named list setup with a surface and the same values: that list setup, the gravel tyres', () => {
+  const c = driveSetupChoice(empty(), carS, list, 'Greece Elsewhere');
+  assert.deepEqual(c, { src: { kind: 'default', key: gravel.name }, compound: 'GravelSoft' });
+  assert.equal(driveSetupSurface(empty(), carS, list, track), 'Gravel');
+});
+
+test('round 131: an empty surface, a same-named list setup with other values: the file\'s own entry on that surface, gravel tyres', () => {
+  const values = { ...gravel.values, 'Suspensions.Front.SpringStiffness': 57500 };
+  const c = driveSetupChoice(empty({ values }), carS, list, track);
+  assert.equal(c.src.kind, 'drive');
+  assert.equal(c.compound, 'GravelSoft');
+  assert.deepEqual(c.entry, { key: c.entry.key, name: gravel.name, surface: 'Gravel', values: settle(car.paramsFor('Gravel'), values), compound: 'GravelSoft' });
+  assert.equal(c.entry.key, driveSetupKey(c.entry));
+  // the first same-named setup that has a surface decides, in the list's order
+  const twice = [{ src: { kind: 'save', key: 'a' }, name: 'Twin', surface: null, values: {} }, { src: { kind: 'save', key: 'b' }, name: 'Twin', surface: 'Tarmac', values: {} },
+    { src: { kind: 'save', key: 'c' }, name: 'Twin', surface: 'Gravel', values: {} }];
+  assert.equal(driveSetupSurface(empty({ name: 'Twin' }), carS, twice, track), 'Tarmac');
+});
+
+test('round 131: no same-named list setup: the one stage the track names, else the first default setup\'s surface', () => {
+  const other = empty({ name: 'Nobody', values: { ...gravel.values } });
+  assert.equal(driveSetupSurface(other, carS, list, track), 'Gravel');
+  assert.equal(driveSetupSurface(other, carS, list, 'greece MELLON - x'), 'Gravel', 'letters compared without regard to case');
+  assert.equal(driveSetupChoice(other, carS, list, track).entry.surface, 'Gravel');
+  assert.equal(driveSetupChoice(other, carS, list, track).compound, 'GravelSoft');
+  const first = tarmac.surface;
+  assert.equal(stratos.setups[0].surface, first);
+  assert.equal(driveSetupSurface(other, carS, list, 'Greece Loutraki Mellon'), first, 'two stages named');
+  assert.equal(driveSetupSurface(other, carS, list, 'Finland Somewhere'), first, 'none named');
+  assert.equal(driveSetupSurface(other, carS, list, 'Moon Base'), first, 'a stage whose surface the car has not');
+  assert.equal(driveSetupSurface(other, carS, list, undefined), first, 'no track');
+  assert.equal(driveSetupSurface(other, car, list, track), first, 'no stages');
+  const c = driveSetupChoice(other, carS, list, 'Finland Somewhere');
+  assert.equal(c.entry.surface, first);
+  assert.equal(c.compound, 'TarmacSoft');
+});
+
+test('round 131: a setup that names a surface is as before, its tyres included; a surface the car has not: none', () => {
+  const t = file({ name: tarmac.name, surface: 'Tarmac', values: { ...tarmac.values }, compound: 'GravelHard' });
+  assert.deepEqual(driveSetupChoice(t, carS, list, track), { src: { kind: 'default', key: tarmac.name }, compound: 'GravelHard' });
+  assert.equal(driveSetupSurface(t, carS, list, track), 'Tarmac');
+  assert.equal(driveSetupChoice(file({ surface: 'Moon' }), carS, list, track), null);
+  assert.equal(driveSetupChoice(null, carS, list, track), null);
+  // the file's own surface wins over the stage's, the list's and the tyres
+  assert.equal(driveSetupOwn(empty(), car), null, 'driveSetupOwn alone (a link) gives none for the empty text, as before');
+  assert.equal(driveSetupOwn(file({ surface: 'Snow', compound: 'GravelHard' }), car).compound, 'GravelHard');
+  assert.equal(gravelValues['Suspensions.Front.SpringStiffness'] !== undefined, true);
 });

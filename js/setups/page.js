@@ -887,10 +887,10 @@ const compoundFor = surface => S.data.defaultCompound[surface] ?? (surface === '
 // list, while that drive is loaded and for as long as it is the setup on screen. It is edited, checked and saved into
 // the game like an own setup.
 
-/** What drivesetup.js needs of the car: its settings, default setups, tyres and surfaces. */
+/** What drivesetup.js needs of the car: its settings, default setups, tyres, surfaces and the game's stages. */
 function driveCar() {
   return { params: S.data.params, setups: S.data.setups, compounds: S.data.compounds,
-    surfaces: [...new Set([...S.data.setups.map(d => d.surface), ...allSurfaces()])], paramsFor, compoundFor };
+    surfaces: [...new Set([...S.data.setups.map(d => d.surface), ...allSurfaces()])], stages: S.stages, paramsFor, compoundFor };
 }
 
 /** The page's list setups, in the list's order, as drivesetup.js compares them: { src, name, surface, values }. A
@@ -901,8 +901,9 @@ function listForDrive() {
     .map(src => ({ src, ...setupOf(src) }));
 }
 
-/** The loaded drive's setup, if it holds one: driveSetupChoice's answer (null: none, or its surface is not the car's). */
-const loadedDriveChoice = () => (S.replay?.setup ? driveSetupChoice(S.replay.setup, driveCar(), listForDrive()) : null);
+/** The loaded drive's setup, if it holds one: driveSetupChoice's answer (null: none, or its surface is not the car's). A
+ *  setup saved with an empty surface finds it from the list, the drive's stage and the car's first default setup. */
+const loadedDriveChoice = () => (S.replay?.setup ? driveSetupChoice(S.replay.setup, driveCar(), listForDrive(), S.replay.drive?.track) : null);
 
 /** The list's entries for a drive file's setup, first in the list: the loaded drive's (unless a list setup is the same)
  *  and the one on screen, once each. */

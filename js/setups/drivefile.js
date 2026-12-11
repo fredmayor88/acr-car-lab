@@ -8,7 +8,10 @@
 //
 // `setup` (optional, and only in files saved with a setup): the setup selected on the page when the drive was saved,
 // { name, surface, values: { <parameter id>: value }, compound: the tyres' id }. A page that does not know it opens the
-// file all the same; a `setup` that is not well formed is read as none.
+// file all the same; a `setup` that is not well formed is read as none. Files saved before the page knew the surface of
+// a setup from the save file hold the empty text as `surface` (and the tyres the page picked without one): the page then
+// finds the surface (drivesetup.js `driveSetupSurface`: the same-named setup in its list, else the stage in `track`,
+// else the first default setup's) and uses that surface's own tyres.
 
 import { FIELDS } from './telemetry.js';
 
