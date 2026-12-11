@@ -65,14 +65,15 @@ export function orbitKeys(cam, keys, dt) {
 function rotY(a) { const c = Math.cos(a), s = Math.sin(a); return p => [c * p[0] + s * p[2], p[1], -s * p[0] + c * p[2]]; }
 function rotZ(a) { const c = Math.cos(a), s = Math.sin(a); return p => [c * p[0] - s * p[1], s * p[0] + c * p[1], p[2]]; }
 
+/** A left press of the mouse that stays within this many CSS pixels of where it went down, and ends with a pointerup, is a click (View3D.onClick). */
+export const CLICK_SLOP_PX = 4;
+
 /**
  * The hand moves less than the mouse, so a force takes more travel. The mouse's travel is first divided by HAND_TRAVEL
  * (the hand needs 1.4 times the travel); then at the very start the hand moves HAND_FINE_START (a quarter) as far as
  * that, and over about HAND_FINE_SPAN metres the rate rises towards one to one. So at the very start the hand moves
  * 0.25 / 1.4 as far as the mouse, and far out 1 / 1.4 as far. The same both ways.
  */
-/** A left press of the mouse that stays within this many CSS pixels of where it went down, and ends with a pointerup, is a click (View3D.onClick). */
-export const CLICK_SLOP_PX = 4;
 export const HAND_FINE_START = 0.25;
 export const HAND_FINE_SPAN = 0.3; // m
 export const HAND_TRAVEL = 1.4;

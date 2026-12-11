@@ -2431,7 +2431,6 @@ function mapWheel(e) {
 
 const MAP_SNAP_PX = 12; // how near the pointer must be to the map's line, in pixels
 
-/** Is the pointer over the map's box, but not over its Colours label or its ? button? Only with a run loaded. */
 // every box drawn over the view that lets the pointer through (pointer-events: none) belongs here
 const VIEW_BOXES = '.readout, .replaydash, #replaymapbox, .warnbox';
 
@@ -2444,6 +2443,7 @@ function overViewBox(e) {
   });
 }
 
+/** Is the pointer over the map's box, but not over its Colours label or its ? button? Only with a run loaded. */
 function pointInMap(e) {
   const box = document.getElementById('replaymapbox');
   if (!S.replay || !box || box.hidden) return false;
