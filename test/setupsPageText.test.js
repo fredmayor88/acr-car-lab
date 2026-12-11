@@ -536,6 +536,50 @@ test('drive round 129 fix 1: the Floor checkbox decides, read in one place (floo
   assert.equal(view.match(/this\.showFloor/g).length, 2, 'set in the constructor, read in draw()');
 });
 
+test('drive round 129 fix round 1: the view at rest drawn while the simulation is not current (renderView: the Floor box unticked, another tyre) gives way to the simulation as soon as it is current again, also without a rebuild (changed back within 300 ms); a changed value changed back is rebuilt', () => {
+  const boxes = { floorbox: { checked: true }, weld: { checked: false }, viewempty: { hidden: false } };
+  const clock = { now: 1000 }, drawn = [];
+  const S = { current: { values: {} }, compound: 'tarmac', replay: null, game: {},
+    measures: { front: { m: {} }, rear: { m: {} } }, axles: { front: {}, rear: {} } };
+  const sim = { atRest: () => true, advance() {}, snapshot: () => [], floorTouch: () => [{}], grabForce: () => 0, s: { y: 0, p: 0, r: 0 } };
+  const SIM = { on: true, sim, built: null, pending: null, changedAt: 0, dirty: false, axleZ: {}, corners: {} };
+  const view = { set: scene => drawn.push(scene.touching[0]) };
+  const fns = ['floorInContact', 'SIM_KEYS', 'simKey', 'simCurrent'].map(constant).join('') + body('renderView') + body('simFrame');
+  const page = new Function('$', 'S', 'SIM', 'view', 'clock', `
+    const performance = { now: () => clock.now }, requestAnimationFrame = () => 1;
+    const tr = t => t, cap = t => t, drawReadout = () => {};
+    const viewLayout = () => ({ zf: 1, zr: -1 });
+    const contactOf = what => ({ grounded: { front: [], rear: [] }, give: { front: 0, rear: 0 }, touching: [what] });
+    const restContact = () => contactOf('rest');
+    const floorContact = (pts, axleZ) => contactOf(axleZ === SIM.axleZ ? 'sim' : pts.length ? 'rest' : 'none');
+    const buildSim = () => { SIM.built = simKey(); };
+    ${fns}
+    return { renderView, simFrame };`)(sel => boxes[sel.slice(1)], S, SIM, view, clock);
+  const frames = ms => { for (let t = 0; t < ms; t += 16) { clock.now += 16; page.simFrame(clock.now); } };
+  SIM.built = { values: S.current.values, weld: false, compound: 'tarmac', floor: true };
+  frames(100);
+  assert.deepEqual(drawn, [], 'at rest and drawn: nothing to draw');
+  // the Floor box unticked and ticked again within 300 ms (Floor's onchange: renderView, then view.draw)
+  boxes.floorbox.checked = false; page.renderView();
+  assert.deepEqual(drawn, ['none'], 'the view at rest without the floor\'s contact stands in');
+  frames(100);
+  boxes.floorbox.checked = true; page.renderView();
+  frames(100);
+  assert.deepEqual(drawn, ['none', 'sim'], 'ticked again: the simulation, still current, draws its own moment');
+  frames(500);
+  assert.equal(drawn.length, 2, 'then at rest again');
+  // another tyre and back (the select's renderAll calls renderView)
+  S.compound = 'gravel'; page.renderView(); frames(100);
+  S.compound = 'tarmac'; page.renderView(); frames(100);
+  assert.deepEqual(drawn.slice(2), ['rest', 'sim']);
+  // a value changed and changed back: a new values object each time, so not current until rebuilt
+  S.current.values = { a: 1 }; page.renderView(); frames(100);
+  S.current.values = {}; page.renderView(); frames(100);
+  assert.deepEqual(drawn.slice(4), ['rest', 'rest'], 'not current: the view at rest');
+  frames(400);
+  assert.deepEqual(drawn.slice(4), ['rest', 'rest', 'sim'], 'rebuilt, then drawn');
+});
+
 test('drive round 129 fix 1: the Crew checkbox is the drawing only: nothing of the simulation, the contact, the labels or the numbers reads it; view3d.js reads showCrew in draw() alone, through crewSegs\' people', () => {
   for (const fn of ['useGame', 'floorPoints', 'floorContact', 'restContact', 'buildSim', 'simFrame', 'renderView', 'drawMoment', 'startSim', 'centreOfMassZ', 'measureRows']) {
     assert.ok(!/showCrew|crewbox|CREW_KEY/.test(body(fn)), fn);

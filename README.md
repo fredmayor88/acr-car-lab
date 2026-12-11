@@ -241,9 +241,9 @@ How the numbers are made:
   ground, and a ride height turns red while a point of its side's lanes (the middle lane counts
   for both sides) near its axle is on the ground. Pressed down, the body rests on the lowest points
   of the floor near an axle, not always at it, so a ride height on the ground reads 0 mm or more:
-  how much higher the floor at the axle itself is; never under 0 mm, since the body also stops on
-  what it reads. Each lane takes its share of the ground's stiffness as one of two rails of its
-  points would. The rake is measured on a plane fixed to the
+  how much higher the floor at the axle itself is; never under 0 mm while the Floor checkbox is
+  ticked, since the body also stops on what it reads. The ground's stiffness is shared over twice
+  the points of the lane with the most (`floorShareCount` in `js/setups/dynamics.js`). The rake is measured on a plane fixed to the
   body instead, tilted by the body's own pitch where the game draws the body at one
   (`body.floorSlope`), through the lowest point of the mesh's middle strip between the axles
   (`bodyFloor` in `js/setups/derived.js`), so a level body reads 0. A replay draws the floor with

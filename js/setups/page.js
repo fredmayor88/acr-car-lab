@@ -5084,8 +5084,8 @@ function measureRows() {
     h('th', {}, label, help && tip(...help), note && h('span', { class: 'mnote' }, note)), h('td', {}, fn('front')), h('td', {}, fn('rear')));
   // rake: the body's tilt between the axles, 0 = level: the floor's plane (bodyFloor, through the middle
   // strip between the axles) at the rear axle less at the front. Since drive round 124 ride height is not
-  // measured on that plane (round 129: on the board's profile at each axle), so rake is not the rear ride
-  // height less the front's
+  // measured on that plane (round 129 fix 1: the least of the lanes' ride values at each axle, rideLanes),
+  // so rake is not the rear ride height less the front's
   const bodyAt = w => M[w].loadedRadius - M[w].m.travel - S.game.baseY[w];
   const rake = bodyAt('rear') - bodyAt('front') - S.game.floorSlope * S.game.wheelbase;
   const pitchDeg = Math.atan2(rake, S.game.wheelbase) * 180 / Math.PI;
@@ -5421,6 +5421,10 @@ function renderView() {
     return;
   }
   empty.hidden = true;
+  // drive round 129 fix round 1: this view at rest stands in for the simulation, so the simulation draws its own moment
+  // the first frame it is current again (simFrame), also when nothing is rebuilt: a change undone within the 300 ms it
+  // waits (the Floor box ticked again, the tyre chosen back) makes it current with this view still on screen
+  SIM.dirty = true;
   // drive round 129 fix 1: with the floor out of the contact (the Floor checkbox unticked) nothing touches: no red, give 0
   const L = viewLayout({ car: S.game, axles: S.measures });
   const contact = floorInContact() ? restContact(L) : floorContact([], { front: L.zf, rear: L.zr });
