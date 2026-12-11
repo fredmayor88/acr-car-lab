@@ -485,8 +485,11 @@ test('drive round 121: with a profile (S.game.floorProfile) floorPoints is its h
 test('drive round 121: simFrame hands the view the floor\'s contact: each axle\'s grounded sides next to its heights, and the deepest point\'s depth', () => {
   const frame = body('simFrame');
   assert.match(frame, /\n {2}const contact = floorContact\(SIM\.sim\.floorTouch\(\), SIM\.axleZ\);\n/);
-  assert.match(frame, /axles\[w\] = \{ [^\n]*heights, grounded: contact\.grounded\[w\], [^\n]*\};\n/);
-  assert.match(frame, /\n {2}view\.set\(\{ car: S\.game, axles, body: \{ y: s\.y, p: s\.p, r: s\.r \}, floorDepth: contact\.depth \}\);\n/);
+  // round 121 fix 1: each label's give next to its grounded, and the scene no depth of its own; the body's height at the
+  // wheel from where it rests on its suspension alone, as the floor's points are measured
+  assert.match(frame, /\n {6}heights\[c\.side\] = M\.loadedRadius - M\.m\.travel \+ c\.rise;\n/);
+  assert.match(frame, /axles\[w\] = \{ [^\n]*heights, grounded: contact\.grounded\[w\], give: contact\.give\[w\], [^\n]*\};\n/);
+  assert.match(frame, /\n {2}view\.set\(\{ car: S\.game, axles, body: \{ y: s\.y, p: s\.p, r: s\.r \} \}\);\n/);
   assert.match(body('buildSim'), /\n {2}SIM\.axleZ = \{ front: L\.zf, rear: L\.zr \};[^\n]*\n/);
 });
 
@@ -495,7 +498,7 @@ test('drive round 121: renderView, at rest before the simulation runs, hands the
   assert.match(rest, /floorContact\(floorPoints\(L\)\.map\(q => \(\{ x: q\.x, z: q\.z, depth: Math\.max\(0, -q\.h0\) \}\)\), \{ front: L\.zf, rear: L\.zr \}\)/);
   const view = body('renderView');
   assert.match(view, /\n {2}const contact = restContact\(viewLayout\(\{ car: S\.game, axles: S\.measures \}\)\);\n/);
-  assert.match(view, /loadedRadius: S\.measures\[w\]\.loadedRadius, grounded: contact\.grounded\[w\] \}\]\)\), floorDepth: contact\.depth \}\);\n/);
+  assert.match(view, /loadedRadius: S\.measures\[w\]\.loadedRadius, grounded: contact\.grounded\[w\], give: contact\.give\[w\] \}\]\)\) \}\);\n/);
 });
 
 /** control's element for a setting. */

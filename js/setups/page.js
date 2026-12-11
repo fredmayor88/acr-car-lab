@@ -1122,20 +1122,28 @@ function floorPoints(L) {
 
 /**
  * Drive round 121: what the ride-height labels take from the floor's contact with the ground (BodySim.floorTouch, `z`
- * the axles along the car): `depth`, the deepest point's depth under the ground (m, 0 when none touches), the ground's
- * give the labels raise away; `grounded`, per axle and side, whether a point that touches is on that side (the sign of
- * its x) and nearer that axle than the other. -> { depth, grounded: { front: { 1, [-1] }, rear: { 1, [-1] } } }
+ * the axles along the car): `depth`, the deepest point's depth under the ground (m, 0 when none touches); `grounded`,
+ * per axle and side, whether a point that touches is counted for that label: on that side (the sign of its x) and
+ * nearer that axle than the other; `give` (fix 1), per axle and side, how far that label is raised to hide the
+ * ground's give: the deepest of the points counted for it, or with none the deepest overall (a car pressed flat onto
+ * its lowest point reads 0 mm at the other axle too, not less). One depth for all labels made an axle that touched
+ * less deeply read the difference. -> { depth, grounded: { front: { 1, [-1] }, rear: { 1, [-1] } }, give: (the same shape) }
  */
 function floorContact(touch, z) {
   const grounded = { front: { 1: false, [-1]: false }, rear: { 1: false, [-1]: false } };
+  const own = { front: { 1: 0, [-1]: 0 }, rear: { 1: 0, [-1]: 0 } };
   let depth = 0;
   for (const q of touch) {
     if (!(q.depth > 0)) continue;
     depth = Math.max(depth, q.depth);
     const df = Math.abs(q.z - z.front), dr = Math.abs(q.z - z.rear);
-    if (df !== dr && q.x !== 0) grounded[df < dr ? 'front' : 'rear'][Math.sign(q.x)] = true;
+    if (df === dr || q.x === 0) continue;
+    const w = df < dr ? 'front' : 'rear', side = Math.sign(q.x);
+    grounded[w][side] = true;
+    own[w][side] = Math.max(own[w][side], q.depth);
   }
-  return { depth, grounded };
+  const give = Object.fromEntries(['front', 'rear'].map(w => [w, { 1: grounded[w][1] ? own[w][1] : depth, [-1]: grounded[w][-1] ? own[w][-1] : depth }]));
+  return { depth, grounded, give };
 }
 
 /**
@@ -1225,18 +1233,19 @@ function simFrame(ts) {
       const st = SIM.corners[w][c.side].solve(M.m.travel + c.fromRest, SIM.corners[w].rod, M.m.travel + other.fromRest);
       states[c.side] = st;
       // body over the ground at the wheel: the exact static height (as in the table), moved by
-      // what the simulation did since its own rest (its 1 mm tables rest a fraction away from it)
-      heights[c.side] = M.loadedRadius - M.m.travel + c.wheelFromRest - c.fromRest;
+      // what the simulation did since its own rest on its suspension alone (its 1 mm tables rest a fraction away
+      // from it; drive round 121 fix 1: from there, as the floor's points are, so a label on the ground reads 0 mm)
+      heights[c.side] = M.loadedRadius - M.m.travel + c.rise;
       angles[c.side] = {
         toeOut: -deg(st.toeIn - ax.design.toeIn),
         camber: (S.current.values[`Wheels.${cap(w)}.Camber`] ?? ax.hub.StaticCamber ?? 0) + deg(st.camber - ax.design.camber),
       };
     }
-    axles[w] = { axle: ax, m: M.m, tyre: M.tyre, disc: M.disc, loadedRadius: M.loadedRadius, states, heights, grounded: contact.grounded[w], angles };
+    axles[w] = { axle: ax, m: M.m, tyre: M.tyre, disc: M.disc, loadedRadius: M.loadedRadius, states, heights, grounded: contact.grounded[w], give: contact.give[w], angles };
   }
   const s = SIM.sim.s;
   view.handForce = SIM.sim.grabForce();
-  view.set({ car: S.game, axles, body: { y: s.y, p: s.p, r: s.r }, floorDepth: contact.depth });
+  view.set({ car: S.game, axles, body: { y: s.y, p: s.p, r: s.r } });
   drawReadout(snap, SIM.sim.arbForce);
 }
 
@@ -5365,7 +5374,7 @@ function renderView() {
   empty.hidden = true;
   const contact = restContact(viewLayout({ car: S.game, axles: S.measures }));
   view.set({ car: S.game, axles: Object.fromEntries(['front', 'rear'].map(w => [w,
-    { axle: S.axles[w], m: S.measures[w].m, tyre: S.measures[w].tyre, disc: S.measures[w].disc, loadedRadius: S.measures[w].loadedRadius, grounded: contact.grounded[w] }])), floorDepth: contact.depth });
+    { axle: S.axles[w], m: S.measures[w].m, tyre: S.measures[w].tyre, disc: S.measures[w].disc, loadedRadius: S.measures[w].loadedRadius, grounded: contact.grounded[w], give: contact.give[w] }])) });
 }
 
 boot().catch(e => {

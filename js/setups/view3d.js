@@ -707,6 +707,14 @@ export function layout(scene) {
  *                (travelLabel).
  *   scene.arrows true: the two arrows above (scene.travel and scene.accel) and their labels are drawn; false or
  *                missing: neither arrow nor label (drive round 117: the Arrows checkbox, off at first).
+ * And for the car's floor and its ride heights (drive round 121), at rest and in press and lift:
+ *   scene.car.floorProfile [{ z, y }] | null: the body's real underside along the car (derived.js floorProfile), drawn
+ *                in place of the floor's rectangle (car.floor) as two rails and cross lines; null or missing: the
+ *                rectangle. Only with car.floor.
+ *   scene.axles[w].grounded { 1: bool, [-1]: bool }: per side, whether that ride-height label is on the ground (red);
+ *                missing: not (rideLabels).
+ *   scene.axles[w].give { 1: m, [-1]: m }: per side, how far that label is raised: the ground's give where the floor
+ *                touches it (round 121 fix 1, page.js floorContact); missing: 0 (rideLabels).
  */
 export function buildScene(scene) {
   const { car, axles, pose } = scene;
@@ -1143,8 +1151,9 @@ export const FORCE_ARROW_M_PER_KN = 0.01;
  * above the ground there (car.rideRef from the wheel centre), in whole mm. Drive round 121: it reads negative once the
  * plane is under the ground (a car whose real profile is higher than the plane can be pressed that far), with the
  * minus sign page.js signed writes, never -0 mm. The ground's give does not show: the floor pressed onto the ground
- * sinks a few millimetres into it, and every label is raised by the deepest point's depth (scene.floorDepth, 0 when
- * not given), so a car pressed flat onto its lowest point reads 0 mm. `at` keeps the real height. `grounded` is the
+ * sinks a few millimetres into it, and each label is raised by its own give (axles[w].give[side], 0 when not given:
+ * since round 121 fix 1 the depth of the floor points counted for it, page.js floorContact), so a car pressed flat onto
+ * its lowest point reads 0 mm. `at` keeps the real height. `grounded` is the
  * scene's (axles[w].grounded[side], the page's floor contact), false when not given. None for a car without rideRef.
  * -> [{ axle, side, at, text, grounded }]
  */
@@ -1158,7 +1167,7 @@ export function rideLabels(scene) {
     const ax = scene.axles[which];
     for (const side of [1, -1]) {
       const y = (ax.heights?.[side] ?? L.bodyY(z0)) + scene.car.rideRef[which];
-      const mm = Math.round((y + (scene.floorDepth ?? 0)) * 1000);
+      const mm = Math.round((y + (ax.give?.[side] ?? 0)) * 1000);
       out.push({ axle: which, side, at: [side * (half + ax.tyre.width / 2 + RH_OUT), y / 2, z0],
         text: `${mm < 0 ? '−' : ''}${Math.abs(mm)} mm`, grounded: ax.grounded?.[side] === true });
     }

@@ -1158,13 +1158,14 @@ test('drive round 112 fix 1, since drive round 121: a ride-height label reads th
   }
 });
 
-test('drive round 121: the labels: the minus sign is page.js signed\'s; the ground\'s give (scene.floorDepth) is raised away from every label, the marker and `at` keep the real height', () => {
+test('drive round 121: the labels: the minus sign is page.js signed\'s; the ground\'s give (axles[w].give[side], since round 121 fix 1 per label) is raised away from its label, the marker and `at` keep the real height', () => {
   // the page's signed writes U+2212
   const src = readFileSync(new URL('../js/setups/page.js', import.meta.url), 'utf8');
   const signed = new Function(`${src.match(/\nconst signed = [\s\S]*?\n};\n/)[0]}\nreturn signed;`)();
   assert.equal(signed(-78), '−78');
-  const with_ = (at, floorDepth) => ({ ...scene, floorDepth, axles: Object.fromEntries(['front', 'rear'].map(w =>
-    [w, { ...scene.axles[w], heights: { 1: at[w] - scene.car.rideRef[w], [-1]: at[w] - scene.car.rideRef[w] } }])) });
+  // one give for every label here (the page works out one per label: floorContact)
+  const with_ = (at, d) => ({ ...scene, axles: Object.fromEntries(['front', 'rear'].map(w =>
+    [w, { ...scene.axles[w], heights: { 1: at[w] - scene.car.rideRef[w], [-1]: at[w] - scene.car.rideRef[w] }, ...(d === undefined ? {} : { give: { 1: d, [-1]: d } }) }])) });
   // pressed flat onto its lowest point, 2 mm into the ground there: "0 mm", not "−2 mm"; the other axle 2 mm higher too
   const flat = rideLabels(with_({ front: -0.002, rear: 0.03 }, 0.002));
   assert.deepEqual(flat.map(l => l.text), ['0 mm', '0 mm', '32 mm', '32 mm']);
@@ -1178,6 +1179,15 @@ test('drive round 121: the labels: the minus sign is page.js signed\'s; the grou
   assert.deepEqual(rideLabels(with_({ front: -0.0024, rear: 0.03 }, 0.002)).filter(l => l.axle === 'front').map(l => l.text), ['0 mm', '0 mm']);
   // no depth given: 0
   assert.deepEqual(rideLabels(with_({ front: -0.002, rear: 0.03 }, undefined)).map(l => l.text), ['−2 mm', '−2 mm', '30 mm', '30 mm']);
+});
+
+test('drive round 121 fix 1: each label is raised by its own give (axles[w].give[side]), not by one depth for all; none given: 0; the old scene.floorDepth is not read', () => {
+  const at = { front: -0.0012, rear: -0.0008 };
+  const sc = { ...scene, floorDepth: 0.5, axles: Object.fromEntries(['front', 'rear'].map(w => [w, { ...scene.axles[w],
+    heights: { 1: at[w] - scene.car.rideRef[w], [-1]: at[w] - scene.car.rideRef[w] },
+    give: w === 'front' ? { 1: 0.0012, [-1]: 0.0012 } : { 1: 0.0008 } }])) };
+  // front and rear left each raised by their own depth: 0 mm; the rear right has none: its real height
+  assert.deepEqual(rideLabels(sc).map(l => [l.axle, l.side, l.text]), [['front', 1, '0 mm'], ['front', -1, '0 mm'], ['rear', 1, '0 mm'], ['rear', -1, '−1 mm']]);
 });
 
 test('drive round 121: a car with a profile (car.floorProfile) draws two rails through its points at ± halfWidth and cross lines at its first, last and every fifth point, placed with the body', () => {
@@ -1265,10 +1275,10 @@ test('drive round 120: a grounded ride-height label is drawn in the alert colour
   try {
     const { ctx, calls } = recordingContext();
     const view = new View3D({ getContext: () => ctx, addEventListener() {}, clientWidth: 800, clientHeight: 500 });
-    // drive round 121: the front grounded by the scene, its 3 mm into the ground raised away (scene.floorDepth)
+    // drive round 121: the front grounded by the scene, its 3 mm into the ground raised away (round 121 fix 1: each label's give)
     const at = { front: -0.003, rear: 0.0094 }, grounded = { front: { 1: true, [-1]: true }, rear: { 1: false, [-1]: false } };
     const heights = w => ({ 1: at[w] - scene.car.rideRef[w], [-1]: at[w] - scene.car.rideRef[w] });
-    view.set({ ...scene, floorDepth: 0.003, axles: Object.fromEntries(['front', 'rear'].map(w => [w, { ...scene.axles[w], heights: heights(w), grounded: grounded[w] }])) });
+    view.set({ ...scene, axles: Object.fromEntries(['front', 'rear'].map(w => [w, { ...scene.axles[w], heights: heights(w), grounded: grounded[w], give: { 1: 0.003, [-1]: 0.003 } }])) });
     calls.length = 0; view.draw();
     // each pill: a roundRect, then its stroke; the text right after
     const texts = calls.filter(c => c.fn === 'fillText' && / mm$/.test(c.args[0]));

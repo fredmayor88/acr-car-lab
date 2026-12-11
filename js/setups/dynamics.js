@@ -226,18 +226,27 @@ export class BodySim {
     // the floor: points fixed to the body (on the page the drawn floor's plane at the two axles, at
     // both sides, or on a car with its real profile that profile's hull over the whole body: page.js
     // floorPoints), { x, z, h0 } with h0 their height over the ground with the body
-    // at this frame's origin; they push back once they reach it, each with floorRates' share of the
+    // at the static solution, taken where the body rests on its suspension alone (tableRest, below:
+    // floorHeight); they push back once they reach it, each with floorRates' share of the
     // whole floor's stiffness and damping
-    this.floor = opts.floor ?? [];
-    ({ k: this.floorK, c: this.floorC } = floorRates(this.floor.length));
+    const floor = opts.floor ?? [];
+    this.floor = []; // left out until the body has found its rest on its suspension alone (below)
+    ({ k: this.floorK, c: this.floorC } = floorRates(floor.length));
     this.floorForce = 0;
     this.grabK = (this.mass + this.corners.reduce((a, c) => a + c.m, 0)) * G / 0.08; // full weight at 8 cm
     this.grabC = 2 * Math.sqrt(this.grabK * this.mass / 3);
     this.grabMax = 3 * (this.mass + this.corners.reduce((a, c) => a + c.m, 0)) * G; // the hand's largest pull up
     this.grabMaxDown = HAND_FORCE_DOWN * (this.mass + this.corners.reduce((a, c) => a + c.m, 0)) * G; // and push down
     this.arbForce = { front: 0, rear: 0 };
-    // the tables are a millimetre apart: let the car find its own rest on them, and measure from there
+    // the tables are a millimetre apart (and beyond their ends a straight line on): let the car find its own rest on
+    // them, and measure from there. Drive round 121 fix 1: first on its suspension alone (`tableRest`, a fraction of a
+    // millimetre off the static solution where a travel lies outside the tables), which is where the floor's points and
+    // the page's ride heights (snapshot `rise`) are both measured from, so the two agree to the last bit; then, if the
+    // floor reaches the ground there, its rest on the floor too
     for (let i = 0; i < 15; i++) this.advance(0.2);
+    this.tableRest = { y: this.s.y, p: this.s.p, r: this.s.r };
+    this.floor = floor;
+    if (floor.some(q => this.floorHeight(q) < 0)) for (let i = 0; i < 15; i++) this.advance(0.2);
     for (const c of this.corners) { c.rest = this.travel(c); c.restU = c.u; }
     const s = this.s; s.vy = s.vp = s.vr = 0;
     this.restPose = { y: s.y, p: s.p, r: s.r };
@@ -245,6 +254,10 @@ export class BodySim {
   }
 
   bodyAt(x, z) { return this.s.y + this.s.p * z + this.s.r * x; }
+  /** How far the body at (x, z) is above where it rests on its suspension alone (tableRest; 0 while that is found). */
+  riseAt(x, z) { const t = this.tableRest ?? { y: 0, p: 0, r: 0 }; return this.bodyAt(x, z) - (t.y + t.p * z + t.r * x); }
+  /** A floor point's height over the ground (m): its static height h0, moved by the body's rise there. */
+  floorHeight(q) { return q.h0 + this.riseAt(q.x, q.z); }
   bodySpeedAt(x, z) { return this.s.vy + this.s.vp * z + this.s.vr * x; }
   travel(c) { return c.ax.staticTravel - (this.bodyAt(c.x, c.z) - c.u); }
   speed(c) { return -(this.bodySpeedAt(c.x, c.z) - c.v); }
@@ -289,7 +302,7 @@ export class BodySim {
     if (p) { const f = this.grabForce(); fy += f; mp += f * (p.z - this.z0); mr += f * p.x; }
     this.floorForce = 0;
     for (const q of this.floor) {
-      const h = q.h0 + this.bodyAt(q.x, q.z);
+      const h = this.floorHeight(q);
       if (h >= 0) continue;
       const f = Math.max(0, -this.floorK * h - this.floorC * this.bodySpeedAt(q.x, q.z));
       fy += f; mp += f * (q.z - this.z0); mr += f * q.x;
@@ -334,7 +347,7 @@ export class BodySim {
    * clear): a point with a depth touches the ground and pushes back (step). New objects each call. -> [{ x, z, depth }]
    */
   floorTouch() {
-    return this.floor.map(q => ({ x: q.x, z: q.z, depth: Math.max(0, -(q.h0 + this.bodyAt(q.x, q.z))) }));
+    return this.floor.map(q => ({ x: q.x, z: q.z, depth: Math.max(0, -this.floorHeight(q)) }));
   }
 
   atRest() {
@@ -347,7 +360,8 @@ export class BodySim {
 
   /**
    * Per corner: travel and its change from rest (compression +), the wheel's lift, the force the
-   * suspension holds, the tyre's load and squash, whether it is off the ground.
+   * suspension holds, the tyre's load and squash, whether it is off the ground; `rise` (drive round 121 fix 1), how
+   * far the body there is above where it rests on its suspension alone (riseAt), as the floor's points are measured.
    */
   snapshot() {
     const F = this.forces();
@@ -355,6 +369,6 @@ export class BodySim {
       fromRest: this.travel(c) - c.rest, force: F[i], wheel: c.u, wheelFromRest: c.u - c.restU,
       stops: c.ax.stopForces(this.travel(c)),
       tyre: this.tyreForce(c), squash: Math.max(0, c.squash0 - c.u),
-      airborne: !this.welded && c.u >= c.squash0 }));
+      airborne: !this.welded && c.u >= c.squash0, rise: this.riseAt(c.x, c.z) }));
   }
 }
