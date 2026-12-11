@@ -457,6 +457,42 @@ export function floorStops(floor, zRearAxle, zFrontAxle) {
 }
 
 /**
+ * Drive round 121: the body's real underside along the car, from the mesh's centre strip (body.underside.profile), body
+ * frame, m, rear to front: one point per row with a yCentre, its y the least yCentre of that row and the rows next to it
+ * in the list (a null ignored). A few rows of the data see through a gap in the floor to the roof, over 1 m above their
+ * neighbours (one row, sometimes two side by side): the least of three takes them out and keeps every low point. Flat
+ * across the width (± underside.halfWidth). -> [{ z, y }]
+ */
+export function floorProfile(body) {
+  const rows = body.underside.profile, out = [];
+  rows.forEach(([z, , yc], i) => {
+    if (yc === null) return;
+    const near = [rows[i - 1]?.[2], yc, rows[i + 1]?.[2]].filter(y => y !== null && y !== undefined);
+    out.push({ z, y: Math.min(...near) });
+  });
+  return out;
+}
+
+/**
+ * The points of a profile (floorProfile) on its lower convex hull, rear to front, the first and the last always on it: the
+ * only points that can touch flat ground, at any pitch, so the only ones press and lift needs. Points in a straight line
+ * with their neighbours are left out. -> [{ z, y }] (the profile's own objects)
+ */
+export function floorHull(profile) {
+  const hull = [];
+  for (const p of profile) {
+    // drop the last point while it is not below the line from the one before it to p
+    while (hull.length >= 2) {
+      const a = hull[hull.length - 2], b = hull[hull.length - 1];
+      if ((b.z - a.z) * (p.y - a.y) - (b.y - a.y) * (p.z - a.z) > 0) break;
+      hull.pop();
+    }
+    hull.push(p);
+  }
+  return hull;
+}
+
+/**
  * The ends of a wheel's travel bar and where its stops start to touch (m, bump +), from the axle's stopTravels():
  * the ends are droopEnd and bumpEnd; a stop that is missing starts 50 mm from `anchor`, an end that is missing is
  * 20 mm beyond its stop. -> { lo (the droop end), hi (the bump end), droop, bump }

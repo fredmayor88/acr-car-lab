@@ -1137,7 +1137,7 @@ test('drive round 111: a scene whose car has no floor draws none and does not th
   assert.deepEqual(rideLabels(none), []);
 });
 
-test('drive round 112 fix 1: a ride-height label never reads below 0 mm: the floor 3 mm under the ground reads "0 mm", 12.4 mm above reads "12 mm"', () => {
+test('drive round 112 fix 1, since drive round 121: a ride-height label reads the plane\'s height, negative under the ground with the page\'s minus sign: 3 mm under reads "−3 mm", 12.4 mm above reads "12 mm"', () => {
   // the body's height at each wheel (what the page hands over while the body is pressed) put so the floor sits 3 mm
   // under the ground at the front axle and 12.4 mm above it at the rear
   const at = { front: -0.003, rear: 0.0124 };
@@ -1145,17 +1145,64 @@ test('drive round 112 fix 1: a ride-height label never reads below 0 mm: the flo
   const pressed = { ...scene, axles: Object.fromEntries(['front', 'rear'].map(w => [w, { ...scene.axles[w], heights: heights(w) }])) };
   const labels = rideLabels(pressed);
   assert.deepEqual(labels.map(l => [l.axle, l.side, l.text]),
-    [['front', 1, '0 mm'], ['front', -1, '0 mm'], ['rear', 1, '12 mm'], ['rear', -1, '12 mm']]);
-  // only the text: the label stays half way up the real height, and the marker goes down to it
+    [['front', 1, '−3 mm'], ['front', -1, '−3 mm'], ['rear', 1, '12 mm'], ['rear', -1, '12 mm']]);
+  // the label stays half way up the real height, and the marker goes down to it
   for (const l of labels) assert.ok(Math.abs(l.at[1] - at[l.axle] / 2) < 1e-12, `${l.axle} ${l.side}: ${l.at[1]}`);
   const marks = buildScene(pressed).filter(s => s.kind === 'mark' && s.a[1] === 0 && s.a[2] === layout(scene).zf);
   assert.equal(marks.length, 2);
   for (const m of marks) assert.ok(Math.abs(m.b[1] - at.front) < 1e-12, `${m.b[1]}`);
-  // a hair under the ground, and exactly on it: "0 mm", never "-0 mm"
-  for (const h of [-0.0004, 0, -0]) {
+  // a hair under the ground, and exactly on it: "0 mm", never "-0 mm" nor "−0 mm"
+  for (const h of [-0.0004, -0.0005 + 1e-9, 0, -0]) {
     const flat = { ...scene, axles: { ...pressed.axles, front: { ...scene.axles.front, heights: { 1: h - scene.car.rideRef.front, [-1]: h - scene.car.rideRef.front } } } };
     assert.deepEqual(rideLabels(flat).filter(l => l.axle === 'front').map(l => l.text), ['0 mm', '0 mm'], `${h}`);
   }
+});
+
+test('drive round 121: the labels: the minus sign is page.js signed\'s; the ground\'s give (scene.floorDepth) is raised away from every label, the marker and `at` keep the real height', () => {
+  // the page's signed writes U+2212
+  const src = readFileSync(new URL('../js/setups/page.js', import.meta.url), 'utf8');
+  const signed = new Function(`${src.match(/\nconst signed = [\s\S]*?\n};\n/)[0]}\nreturn signed;`)();
+  assert.equal(signed(-78), '−78');
+  const with_ = (at, floorDepth) => ({ ...scene, floorDepth, axles: Object.fromEntries(['front', 'rear'].map(w =>
+    [w, { ...scene.axles[w], heights: { 1: at[w] - scene.car.rideRef[w], [-1]: at[w] - scene.car.rideRef[w] } }])) });
+  // pressed flat onto its lowest point, 2 mm into the ground there: "0 mm", not "−2 mm"; the other axle 2 mm higher too
+  const flat = rideLabels(with_({ front: -0.002, rear: 0.03 }, 0.002));
+  assert.deepEqual(flat.map(l => l.text), ['0 mm', '0 mm', '32 mm', '32 mm']);
+  for (const l of flat) assert.ok(Math.abs(l.at[1] - (l.axle === 'front' ? -0.002 : 0.03) / 2) < 1e-12, 'at: the real height');
+  const marks = buildScene(with_({ front: -0.002, rear: 0.03 }, 0.002)).filter(s => s.kind === 'mark' && s.a[1] === 0 && s.a[2] === layout(scene).zf);
+  for (const m of marks) assert.ok(Math.abs(m.b[1] + 0.002) < 1e-12, 'the marker: the real height');
+  // a 306 pressed down at the rear: the plane 85 mm under the ground there, the give 7 mm: "−78 mm"; the signs are the page's
+  const rear = rideLabels(with_({ front: 0.05, rear: -0.085 }, 0.007)).filter(l => l.axle === 'rear');
+  assert.deepEqual(rear.map(l => l.text), [`${signed(-78)} mm`, `${signed(-78)} mm`]);
+  // a depth that takes the height to a hair under 0: "0 mm", never "−0 mm"
+  assert.deepEqual(rideLabels(with_({ front: -0.0024, rear: 0.03 }, 0.002)).filter(l => l.axle === 'front').map(l => l.text), ['0 mm', '0 mm']);
+  // no depth given: 0
+  assert.deepEqual(rideLabels(with_({ front: -0.002, rear: 0.03 }, undefined)).map(l => l.text), ['−2 mm', '−2 mm', '30 mm', '30 mm']);
+});
+
+test('drive round 121: a car with a profile (car.floorProfile) draws two rails through its points at ± halfWidth and cross lines at its first, last and every fifth point, placed with the body', () => {
+  const profile = [-1.9, -1.4, -1, -0.6, -0.2, 0.2, 0.6, 1, 1.4, 1.8, 2.1, 2.3].map((z, i) => ({ z, y: -0.3 + 0.01 * (i % 3) }));
+  const car = { ...scene.car, floorProfile: profile }, hw = car.floor.halfWidth;
+  const sc = { ...scene, car };
+  const segs = floorOf(sc);
+  assert.ok(segs.every(s => s.kind === 'chassis' && s.width === 0.8));
+  const P = (x, q) => viewPoint(sc, x, q.y, q.z);
+  const rails = [hw, -hw].flatMap(x => profile.slice(1).map((q, i) => ({ a: P(x, profile[i]), b: P(x, q) })));
+  const cross = [0, 5, 10, 11].map(i => ({ a: P(hw, profile[i]), b: P(-hw, profile[i]) }));
+  samePoints(segs, [...rails, ...cross], 1e-12, 'profile');
+  // the body's own pose in press and lift moves it as the rest of the body
+  const b = { y: -0.02, p: 0.01, r: -0.005 };
+  const moved = floorOf({ ...sc, body: b });
+  samePoints(moved, [...rails, ...cross].map(({ a, b: e }) => ({ a: [a[0], a[1] + b.y + b.p * a[2] + b.r * a[0], a[2]], b: [e[0], e[1] + b.y + b.p * e[2] + b.r * e[0], e[2]] })), 1e-12, 'moved');
+  // a replay pose places it with the car
+  const pose = { R: rotation([0.12, 0.4, 0.08]), t: [0.5, 0.1, -2] };
+  samePoints(floorOf({ ...sc, pose }), [...rails, ...cross].map(({ a, b: e }) => ({ a: apply(pose, a), b: apply(pose, e) })), 1e-12, 'posed');
+  // a car without a floor draws none; one without a profile draws the rectangle; the marker stays the plane's
+  assert.equal(floorOf({ ...sc, car: { ...car, floor: null } }).length, 0);
+  assert.equal(floorOf({ ...sc, car: { ...car, floorProfile: null } }).length, 4);
+  assert.deepEqual(buildScene(sc).filter(s => s.kind === 'mark'), buildScene(scene).filter(s => s.kind === 'mark'));
+  // two points: the two rails' one segment each and the two ends' cross lines
+  assert.equal(floorOf({ ...sc, car: { ...car, floorProfile: profile.slice(0, 2) } }).length, 4);
 });
 
 test('drive round 117: the two arrows and their labels only with scene.arrows (the Arrows checkbox): off or missing, no travel arrow, no g arrow, neither label; on, all four', () => {
@@ -1184,14 +1231,15 @@ test('drive round 117: the two arrows and their labels only with scene.arrows (t
 
 // ------------------------------------------------------------------ drive round 120: the force label's pill, a grounded ride height in red
 
-test('drive round 120: rideLabels marks grounded exactly when the text reads 0 mm', () => {
+test('drive round 120, since drive round 121: rideLabels marks grounded from the scene only (axles[w].grounded[side], from the page\'s floor contact), never from the number', () => {
   const rest = rideLabels(scene);
   assert.ok(rest.length === 4 && rest.every(l => l.grounded === false), 'false at rest on a default setup');
-  const at = h => rideLabels({ ...scene, axles: { ...scene.axles, front: { ...scene.axles.front, heights: { 1: h - scene.car.rideRef.front, [-1]: h - scene.car.rideRef.front } } } })
-    .filter(l => l.axle === 'front');
-  for (const [h, text, grounded] of [[0, '0 mm', true], [-0.003, '0 mm', true], [0.0004, '0 mm', true], [0.0006, '1 mm', false]]) {
-    const labs = at(h);
-    assert.deepEqual(labs.map(l => [l.text, l.grounded]), [[text, grounded], [text, grounded]], `${h}`);
+  const at = (h, grounded) => rideLabels({ ...scene, axles: { ...scene.axles,
+    front: { ...scene.axles.front, grounded, heights: { 1: h - scene.car.rideRef.front, [-1]: h - scene.car.rideRef.front } } } }).filter(l => l.axle === 'front');
+  // reading 0 mm or under it is not grounded by itself, and a label grounded by the scene can read anything
+  for (const [h, grounded, text, want] of [[0, undefined, '0 mm', [false, false]], [-0.003, undefined, '−3 mm', [false, false]],
+    [-0.078, { 1: true, [-1]: false }, '−78 mm', [true, false]], [0.0124, { 1: false, [-1]: true }, '12 mm', [false, true]], [0, { 1: true, [-1]: true }, '0 mm', [true, true]]]) {
+    assert.deepEqual(at(h, grounded).map(l => [l.text, l.grounded]), [[text, want[0]], [text, want[1]]], `${h}`);
   }
 });
 
@@ -1217,9 +1265,10 @@ test('drive round 120: a grounded ride-height label is drawn in the alert colour
   try {
     const { ctx, calls } = recordingContext();
     const view = new View3D({ getContext: () => ctx, addEventListener() {}, clientWidth: 800, clientHeight: 500 });
-    const at = { front: -0.003, rear: 0.0124 };
+    // drive round 121: the front grounded by the scene, its 3 mm into the ground raised away (scene.floorDepth)
+    const at = { front: -0.003, rear: 0.0094 }, grounded = { front: { 1: true, [-1]: true }, rear: { 1: false, [-1]: false } };
     const heights = w => ({ 1: at[w] - scene.car.rideRef[w], [-1]: at[w] - scene.car.rideRef[w] });
-    view.set({ ...scene, axles: Object.fromEntries(['front', 'rear'].map(w => [w, { ...scene.axles[w], heights: heights(w) }])) });
+    view.set({ ...scene, floorDepth: 0.003, axles: Object.fromEntries(['front', 'rear'].map(w => [w, { ...scene.axles[w], heights: heights(w), grounded: grounded[w] }])) });
     calls.length = 0; view.draw();
     // each pill: a roundRect, then its stroke; the text right after
     const texts = calls.filter(c => c.fn === 'fillText' && / mm$/.test(c.args[0]));
@@ -1259,6 +1308,52 @@ test('drive round 120: the press force label is on a pill drawn last, after the 
     // a force under 5 N: no label
     calls.length = 0; view.handForce = 3; view.draw();
     assert.ok(!calls.some(c => c.fn === 'fillText' && /press|lift/.test(c.args[0])));
+  } finally {
+    if (hadStyle) globalThis.getComputedStyle = style; else delete globalThis.getComputedStyle;
+  }
+});
+
+// ------------------------------------------------------------------ drive round 121: the hand's force arrow to a real scale
+
+test('drive round 121: the hand\'s force arrow is 1 cm per kN over the hand\'s whole range, both ways, no cut: its tip against its dot at 1, 10 and 80 kN down and 30 kN up', () => {
+  globalThis.window ??= {};
+  globalThis.ResizeObserver ??= class { observe() {} };
+  const hadStyle = 'getComputedStyle' in globalThis, style = globalThis.getComputedStyle;
+  globalThis.getComputedStyle = () => ({ getPropertyValue: name => `colour${name}` });
+  try {
+    assert.equal(view3d.FORCE_ARROW_M_PER_KN, 0.01);
+    const { ctx, calls } = recordingContext();
+    const view = new View3D({ getContext: () => ctx, addEventListener() {}, clientWidth: 800, clientHeight: 500 });
+    view.set(scene);
+    view.mode = 'push'; view.grab = { x: 0, z: 0 };
+    // the arrow's shaft: the stroke 2.5 wide in the mark colour, from the dot to the tip
+    const arrow = F => {
+      view.handForce = F; calls.length = 0; view.draw();
+      const i = calls.findIndex((c, k) => c.fn === 'lineTo' && calls[k - 1]?.fn === 'moveTo' && calls[k + 1]?.fn === 'stroke'
+        && calls[k + 1].lineWidth === 2.5 && calls[k + 1].strokeStyle === 'colour--accent-text');
+      assert.ok(i > 0, `${F} N: the arrow`);
+      return { dot: calls[i - 1].args, tip: calls[i].args };
+    };
+    const at = view.liftPoint(0, 0);
+    const len = {};
+    for (const F of [-1000, -10000, -80000, 30000]) {
+      const { dot, tip } = arrow(F), want = view.project([at[0], at[1] + F / 1000 * 0.01, at[2]], 800, 500), from = view.project(at, 800, 500);
+      assert.ok(Math.hypot(dot[0] - from[0], dot[1] - from[1]) < 1e-9, `${F} N: from the dot`);
+      assert.ok(Math.hypot(tip[0] - want[0], tip[1] - want[1]) < 1e-9, `${F} N: tip at ${tip}, not ${want}`);
+      len[F] = Math.hypot(tip[0] - dot[0], tip[1] - dot[1]);
+    }
+    // 80 kN is far past the old cut (0.7 m at 2.3 kN): longer than 10 kN by far
+    assert.ok(len[-80000] > 5 * len[-10000], JSON.stringify(len));
+    // doubling the force doubles the length (seen straight from the side, so the screen keeps the scale)
+    view.cam.yaw = Math.PI / 2; view.cam.pitch = 0;
+    for (const F of [-3000, -20000, 12000]) {
+      const one = arrow(F), two = arrow(2 * F);
+      const l1 = Math.hypot(one.tip[0] - one.dot[0], one.tip[1] - one.dot[1]), l2 = Math.hypot(two.tip[0] - two.dot[0], two.tip[1] - two.dot[1]);
+      assert.ok(Math.abs(l2 / l1 - 2) < 1e-9, `${F} N: ${l1} then ${l2}`);
+    }
+    // under 5 N: no arrow
+    view.handForce = 4; calls.length = 0; view.draw();
+    assert.ok(!calls.some(c => c.fn === 'stroke' && c.lineWidth === 2.5));
   } finally {
     if (hadStyle) globalThis.getComputedStyle = style; else delete globalThis.getComputedStyle;
   }

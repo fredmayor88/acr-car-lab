@@ -13,7 +13,7 @@ import '../theme.js';
 import '../sitefooter.js';
 import { markSeen as markNewsSeen } from '../news.js';
 import { onThemeChange } from '../theme.js';
-import { Axle, WEIGHT_WINDOW_S, bodyFloor, floorStops, frontShare, frontShareAround, heldWidths, leftShare, leftShareAround, rideRefOf, springWidth, stepZones, stiffnessAt,
+import { Axle, WEIGHT_WINDOW_S, bodyFloor, floorHull, floorProfile, floorStops, frontShare, frontShareAround, heldWidths, leftShare, leftShareAround, rideRefOf, springWidth, stepZones, stiffnessAt,
   stiffnessProfile, stopWidth, travelAtShare, travelBar, travelEnds } from './derived.js';
 import { charUnits } from '../svg.js';
 import { ORBIT_KEYS, View3D, layout as viewLayout } from './view3d.js';
@@ -250,6 +250,11 @@ function pickFiles(accept, multiple) {
 // HTTP instead of through the file picker, which automation cannot operate, and never writes it.
 const DEV = location.hostname === 'localhost' && new URLSearchParams(location.search).has('dev');
 
+// Drive round 121: the cars whose floor follows the real body along the car (floorProfile): drawn through its profile,
+// stopped in press and lift on its hull over the whole body. The other cars follow once the owner has seen this one;
+// until then they keep the plane's rectangle and its four stops at the axles.
+const PROFILE_FLOOR = new Set(['peugeot-306-ii-maxi-1997']);
+
 function useGame(game) {
   S.game = game;
   const body = S.data.body;
@@ -260,6 +265,8 @@ function useGame(game) {
   game.floor = bodyFloor(body, game);
   game.rideRef = rideRefOf(game.floor, game);
   game.floorSlope = game.floor.slope;
+  // the real profile along the car on the cars of PROFILE_FLOOR (drawn and stopped on; the numbers stay the plane's)
+  game.floorProfile = PROFILE_FLOOR.has(slug) ? floorProfile(body) : null;
   game.boxes = body.boxes;
   game.crew = { driverEye: body.driverEye, coDriverEye: body.coDriverEye, fuelTank: body.fuelTank, engine: body.engine, gearbox: body.gearbox,
     floorY: game.floor.y0 };
@@ -1099,13 +1106,45 @@ function setupFor(w) {
  * the body stops when the floor reaches the ground between the axles, where the ride heights measure it.
  * The drawn rectangle's parts ahead of the front axle and behind the rear one are not stops: the floor's
  * flat level out there is not the real body, whose nose and tail are higher (drive round 113: lifted far
- * enough by one end, the car would otherwise pivot on the drawn floor's other end). Each point with its
- * height over the ground at the static solution (the body frame's origin sits -BaseY above the wheel
- * centres, which the layout puts at their loaded height).
+ * enough by one end, the car would otherwise pivot on the drawn floor's other end). Drive round 121: a car
+ * with its real profile (S.game.floorProfile) stops on that profile's hull (floorHull, the only points that
+ * can touch flat ground) at both sides, nose and tail included, as the real body is higher there. Each point
+ * with its height over the ground at the static solution (the body frame's origin sits -BaseY above the
+ * wheel centres, which the layout puts at their loaded height).
  */
 function floorPoints(L) {
   const baseY = z => S.game.baseY.rear + (S.game.baseY.front - S.game.baseY.rear) * (z - L.zr) / (L.zf - L.zr);
-  return floorStops(S.game.floor, L.zr, L.zf).map(({ x, y, z }) => ({ x, z, h0: L.bodyY(z) - baseY(z) + y }));
+  const hw = S.game.floor.halfWidth;
+  const stops = S.game.floorProfile ? floorHull(S.game.floorProfile).flatMap(({ y, z }) => [-hw, hw].map(x => ({ x, y, z })))
+    : floorStops(S.game.floor, L.zr, L.zf);
+  return stops.map(({ x, y, z }) => ({ x, z, h0: L.bodyY(z) - baseY(z) + y }));
+}
+
+/**
+ * Drive round 121: what the ride-height labels take from the floor's contact with the ground (BodySim.floorTouch, `z`
+ * the axles along the car): `depth`, the deepest point's depth under the ground (m, 0 when none touches), the ground's
+ * give the labels raise away; `grounded`, per axle and side, whether a point that touches is on that side (the sign of
+ * its x) and nearer that axle than the other. -> { depth, grounded: { front: { 1, [-1] }, rear: { 1, [-1] } } }
+ */
+function floorContact(touch, z) {
+  const grounded = { front: { 1: false, [-1]: false }, rear: { 1: false, [-1]: false } };
+  let depth = 0;
+  for (const q of touch) {
+    if (!(q.depth > 0)) continue;
+    depth = Math.max(depth, q.depth);
+    const df = Math.abs(q.z - z.front), dr = Math.abs(q.z - z.rear);
+    if (df !== dr && q.x !== 0) grounded[df < dr ? 'front' : 'rear'][Math.sign(q.x)] = true;
+  }
+  return { depth, grounded };
+}
+
+/**
+ * The same contact at rest, before the simulation runs (renderView): the floor points (floorPoints) at their static
+ * heights, a point with its h0 under the ground touching that far in. So a static ride height under the ground reads
+ * 0 mm in red as the simulation's would, and the labels follow one rule. -> as floorContact
+ */
+function restContact(L) {
+  return floorContact(floorPoints(L).map(q => ({ x: q.x, z: q.z, depth: Math.max(0, -q.h0) })), { front: L.zf, rear: L.zr });
 }
 
 /** Along the car, the whole car's centre of mass in the simulation: the body's at `z0` (where the sprung loads balance, BodySim), each axle's unsprung mass (hubs, a live axle's body) at that axle. */
@@ -1126,6 +1165,7 @@ function buildSim() {
   SIM.sim = new BodySim(S.game, axles, { zf: L.zf, zr: L.zr }, { welded: $('#weld').checked, tyres, floor: floorPoints(L) });
   SIM.sim.dampers = !$('#nodamp').checked;
   view.cgZ = centreOfMassZ(L, SIM.sim.z0);
+  SIM.axleZ = { front: L.zf, rear: L.zr }; // floorContact: which axle a floor point is nearer
   SIM.corners = Object.fromEntries(['front', 'rear'].map(w => [w,
     { 1: new Corner(S.axles[w].susp), [-1]: new Corner(S.axles[w].susp), rod: axles[w].rod }]));
   SIM.values = S.current.values;
@@ -1173,6 +1213,7 @@ function simFrame(ts) {
   SIM.dirty = false;
   SIM.sim.advance(dt);
   const snap = SIM.sim.snapshot();
+  const contact = floorContact(SIM.sim.floorTouch(), SIM.axleZ);
   const deg = r => r * 180 / Math.PI;
   const axles = {};
   for (const w of ['front', 'rear']) {
@@ -1191,11 +1232,11 @@ function simFrame(ts) {
         camber: (S.current.values[`Wheels.${cap(w)}.Camber`] ?? ax.hub.StaticCamber ?? 0) + deg(st.camber - ax.design.camber),
       };
     }
-    axles[w] = { axle: ax, m: M.m, tyre: M.tyre, disc: M.disc, loadedRadius: M.loadedRadius, states, heights, angles };
+    axles[w] = { axle: ax, m: M.m, tyre: M.tyre, disc: M.disc, loadedRadius: M.loadedRadius, states, heights, grounded: contact.grounded[w], angles };
   }
   const s = SIM.sim.s;
   view.handForce = SIM.sim.grabForce();
-  view.set({ car: S.game, axles, body: { y: s.y, p: s.p, r: s.r } });
+  view.set({ car: S.game, axles, body: { y: s.y, p: s.p, r: s.r }, floorDepth: contact.depth });
   drawReadout(snap, SIM.sim.arbForce);
 }
 
@@ -5322,8 +5363,9 @@ function renderView() {
     return;
   }
   empty.hidden = true;
+  const contact = restContact(viewLayout({ car: S.game, axles: S.measures }));
   view.set({ car: S.game, axles: Object.fromEntries(['front', 'rear'].map(w => [w,
-    { axle: S.axles[w], m: S.measures[w].m, tyre: S.measures[w].tyre, disc: S.measures[w].disc, loadedRadius: S.measures[w].loadedRadius }])) });
+    { axle: S.axles[w], m: S.measures[w].m, tyre: S.measures[w].tyre, disc: S.measures[w].disc, loadedRadius: S.measures[w].loadedRadius, grounded: contact.grounded[w] }])), floorDepth: contact.depth });
 }
 
 boot().catch(e => {

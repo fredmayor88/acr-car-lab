@@ -464,6 +464,40 @@ test('drive round 113: floorPoints, where the body stops in press and lift, is t
   });
 });
 
+test('drive round 121: with a profile (S.game.floorProfile) floorPoints is its hull at both sides, over the whole body; useGame puts the profile only on the cars of PROFILE_FLOOR', async () => {
+  const { floorHull, floorStops } = await import('../js/setups/derived.js');
+  const floor = { y0: -0.4, slope: 0.01, zRear: -2, zFront: 1.5, halfWidth: 0.8 };
+  // a nose and a tail far behind and ahead of the axles; a bump at 0 off the hull
+  const floorProfileOf = [{ z: -2, y: -0.2 }, { z: -1, y: -0.38 }, { z: 0, y: -0.3 }, { z: 1, y: -0.4 }, { z: 1.5, y: -0.25 }];
+  const S = { game: { floor, floorProfile: floorProfileOf, baseY: { front: -0.1, rear: -0.06 } } };
+  const L = { zf: 1.2, zr: -1.3, bodyY: z => 0.3 + 0.01 * z };
+  const pts = run(['S', 'floorStops', 'floorHull'], [S, floorStops, floorHull], `${body('floorPoints')}\nreturn floorPoints;`)(L);
+  const baseY = z => -0.06 + (-0.1 + 0.06) * (z + 1.3) / 2.5;
+  const want = [-2, -1, 1, 1.5].flatMap(z => [-0.8, 0.8].map(x => ({ x, z, y: floorProfileOf.find(q => q.z === z).y })));
+  assert.deepEqual(pts.map(p => [p.x, p.z]), want.map(p => [p.x, p.z]));
+  pts.forEach((p, i) => assert.ok(Math.abs(p.h0 - (L.bodyY(p.z) - baseY(p.z) + want[i].y)) < 1e-12, `${i}: ${p.h0}`));
+  // the set, and useGame's use of it: the profile on those cars, null on the others
+  assert.deepEqual([...new Function(`${constant('PROFILE_FLOOR')}\nreturn PROFILE_FLOOR;`)()], ['peugeot-306-ii-maxi-1997']);
+  const useGame = body('useGame');
+  assert.match(useGame, /\n {2}game\.floorProfile = PROFILE_FLOOR\.has\(slug\) \? floorProfile\(body\) : null;\n/);
+});
+
+test('drive round 121: simFrame hands the view the floor\'s contact: each axle\'s grounded sides next to its heights, and the deepest point\'s depth', () => {
+  const frame = body('simFrame');
+  assert.match(frame, /\n {2}const contact = floorContact\(SIM\.sim\.floorTouch\(\), SIM\.axleZ\);\n/);
+  assert.match(frame, /axles\[w\] = \{ [^\n]*heights, grounded: contact\.grounded\[w\], [^\n]*\};\n/);
+  assert.match(frame, /\n {2}view\.set\(\{ car: S\.game, axles, body: \{ y: s\.y, p: s\.p, r: s\.r \}, floorDepth: contact\.depth \}\);\n/);
+  assert.match(body('buildSim'), /\n {2}SIM\.axleZ = \{ front: L\.zf, rear: L\.zr \};[^\n]*\n/);
+});
+
+test('drive round 121: renderView, at rest before the simulation runs, hands the view the floor\'s contact from its points at their static heights (restContact, through floorContact)', () => {
+  const rest = body('restContact');
+  assert.match(rest, /floorContact\(floorPoints\(L\)\.map\(q => \(\{ x: q\.x, z: q\.z, depth: Math\.max\(0, -q\.h0\) \}\)\), \{ front: L\.zf, rear: L\.zr \}\)/);
+  const view = body('renderView');
+  assert.match(view, /\n {2}const contact = restContact\(viewLayout\(\{ car: S\.game, axles: S\.measures \}\)\);\n/);
+  assert.match(view, /loadedRadius: S\.measures\[w\]\.loadedRadius, grounded: contact\.grounded\[w\] \}\]\)\), floorDepth: contact\.depth \}\);\n/);
+});
+
 /** control's element for a setting. */
 function controlRun(p, { locked = false, values = { [p.id]: p.min ?? 'a' } } = {}) {
   const S = { current: { values, base: values }, errors: {}, notes: {} };

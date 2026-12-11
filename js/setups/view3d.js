@@ -447,8 +447,9 @@ export class View3D {
     ctx.beginPath(); ctx.arc(p[0], p[1], 7, 0, TAU); ctx.fillStyle = colours.mark; ctx.fill();
     const F = this.handForce;
     if (Math.abs(F) < 5) return;
-    // the hand's force as an arrow, 0.3 m per thousand newtons, the way it pushes the body
-    const lenM = Math.max(-0.7, Math.min(0.7, F / 1000 * 0.3));
+    // the hand's force as an arrow, the way it pushes the body, its length in proportion to the force over the hand's
+    // whole range (drive round 121: before, 0.3 m per kN cut at 0.7 m, it stopped growing at 2.3 kN)
+    const lenM = F / 1000 * FORCE_ARROW_M_PER_KN;
     const tip = this.project([at[0], at[1] + lenM, at[2]], W, H);
     if (!tip) return;
     ctx.strokeStyle = colours.mark; ctx.lineWidth = 2.5;
@@ -870,7 +871,16 @@ export function buildScene(scene) {
   // along the car: its floor (car.floor, from bodyFloor in derived.js), one rectangle over the whole
   // body at the plane's height, y0 + slope z in the body's frame; a car without one has none drawn
   const floor = car.floor;
-  if (floor) {
+  if (floor && car.floorProfile) {
+    // drive round 121: a car with its real profile (car.floorProfile, derived.js floorProfile) draws that instead, flat
+    // across the width: a rail at each side (± halfWidth) through its points, and a cross line at its first point, its
+    // last and every fifth between. Press and lift stops the body on its hull (page.js floorPoints)
+    const P = bodyPoint(scene, false), pts = car.floorProfile, hw = floor.halfWidth;
+    for (const x of [hw, -hw]) segs.push(...polyline(pts.map(q => P(x, q.y, q.z)), 'chassis', 0.8));
+    pts.forEach((q, i) => {
+      if (i % 5 === 0 || i === pts.length - 1) segs.push({ a: P(hw, q.y, q.z), b: P(-hw, q.y, q.z), kind: 'chassis', width: 0.8 });
+    });
+  } else if (floor) {
     const P = bodyPoint(scene, false); // placed by the pose below, with the rest of the car
     // its four corners (floorCorners), front right first, round the edge. Press and lift stops the body on the same
     // plane at the two axles only (floorStops, page.js floorPoints): the parts ahead of the front axle and behind the
@@ -1124,11 +1134,19 @@ export function pillPlace(dot, w, W, H) {
 
 const RH_OUT = 0.1; // the ride-height marker's distance outboard of the tyre
 
+/** The hand's force arrow: 1 cm of arrow per kN, the same on every car, up and down (the hand's force is limited: 7 × the
+ *  weight down is about 1 m on the heaviest car, 3 × up about 0.45 m). */
+export const FORCE_ARROW_M_PER_KN = 0.01;
+
 /**
  * Ride-height labels: per axle, one on each side, beside the marker outboard of the tyre: the floor's height
- * above the ground there (car.rideRef from the wheel centre), in whole mm. A ride height is a clearance: the text
- * never reads below 0 mm (the floor pressed onto the ground sinks a few millimetres into it, the contact's give);
- * `at` keeps the real height. `grounded` is true exactly when the text reads 0 mm. None for a car without rideRef. -> [{ axle, side, at, text, grounded }]
+ * above the ground there (car.rideRef from the wheel centre), in whole mm. Drive round 121: it reads negative once the
+ * plane is under the ground (a car whose real profile is higher than the plane can be pressed that far), with the
+ * minus sign page.js signed writes, never -0 mm. The ground's give does not show: the floor pressed onto the ground
+ * sinks a few millimetres into it, and every label is raised by the deepest point's depth (scene.floorDepth, 0 when
+ * not given), so a car pressed flat onto its lowest point reads 0 mm. `at` keeps the real height. `grounded` is the
+ * scene's (axles[w].grounded[side], the page's floor contact), false when not given. None for a car without rideRef.
+ * -> [{ axle, side, at, text, grounded }]
  */
 export function rideLabels(scene) {
   const L = layout(scene);
@@ -1140,8 +1158,9 @@ export function rideLabels(scene) {
     const ax = scene.axles[which];
     for (const side of [1, -1]) {
       const y = (ax.heights?.[side] ?? L.bodyY(z0)) + scene.car.rideRef[which];
+      const mm = Math.round((y + (scene.floorDepth ?? 0)) * 1000);
       out.push({ axle: which, side, at: [side * (half + ax.tyre.width / 2 + RH_OUT), y / 2, z0],
-        text: `${Math.max(0, Math.round(y * 1000))} mm`, grounded: Math.round(y * 1000) <= 0 });
+        text: `${mm < 0 ? '−' : ''}${Math.abs(mm)} mm`, grounded: ax.grounded?.[side] === true });
     }
   }
   return out;

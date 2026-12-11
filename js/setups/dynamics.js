@@ -175,7 +175,8 @@ export const HAND_FORCE_DOWN = 7;
  * Each floor point's stiffness and damping for a floor of n points: FLOOR_K and FLOOR_C shared out as over
  * FLOOR_POINTS points, so a floor sampled more finely is no stiffer. With FLOOR_POINTS or fewer, FLOOR_K and FLOOR_C
  * themselves: so the page's floor (page.js floorPoints: since drive round 113 four points, the drawn floor's plane at
- * the two axles, at both sides) gets FLOOR_K and FLOOR_C at each point. -> { k, c }
+ * the two axles, at both sides) gets FLOOR_K and FLOOR_C at each point; a car with its real profile (drive round 121)
+ * has more, and they share them. -> { k, c }
  */
 export function floorRates(n) {
   const share = FLOOR_POINTS / Math.max(FLOOR_POINTS, n);
@@ -223,7 +224,8 @@ export class BodySim {
     this.weight = this.mass * G;
     this.dampers = true; // false: the suspension dampers left out (the tyres keep their own damping)
     // the floor: points fixed to the body (on the page the drawn floor's plane at the two axles, at
-    // both sides, page.js floorPoints), { x, z, h0 } with h0 their height over the ground with the body
+    // both sides, or on a car with its real profile that profile's hull over the whole body: page.js
+    // floorPoints), { x, z, h0 } with h0 their height over the ground with the body
     // at this frame's origin; they push back once they reach it, each with floorRates' share of the
     // whole floor's stiffness and damping
     this.floor = opts.floor ?? [];
@@ -326,6 +328,14 @@ export class BodySim {
     p.base += d; p.target += d; p.x = x; p.z = z;
   }
   release() { this.push = null; }
+
+  /**
+   * Drive round 121: per floor point, in the order given, where it is and how deep it is under the ground now (m, 0 when
+   * clear): a point with a depth touches the ground and pushes back (step). New objects each call. -> [{ x, z, depth }]
+   */
+  floorTouch() {
+    return this.floor.map(q => ({ x: q.x, z: q.z, depth: Math.max(0, -(q.h0 + this.bodyAt(q.x, q.z))) }));
+  }
 
   atRest() {
     const s = this.s;
