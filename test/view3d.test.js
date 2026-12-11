@@ -1592,9 +1592,9 @@ test('drive round 120: the press force label is on a pill drawn last, after the 
 
 // ------------------------------------------------------------------ drive round 121: the hand's force arrow to a real scale
 
-test('drive round 134: forceArrowLength is 0 at 0, odd, 0.35 m at 10 kN, grows with the square root of the force', () => {
+test('drive round 134: forceArrowLength is 0 at 0, odd, 0.49 m at 10 kN, grows with the square root of the force', () => {
   const f = view3d.forceArrowLength;
-  assert.equal(view3d.FORCE_ARROW_M, 0.35);
+  assert.equal(view3d.FORCE_ARROW_M, 0.49);
   assert.equal(view3d.FORCE_ARROW_REF_N, 10000);
   // the two old scales are gone
   assert.equal(view3d.FORCE_ARROW_PRESS_M_PER_KN, undefined);
@@ -1602,7 +1602,7 @@ test('drive round 134: forceArrowLength is 0 at 0, odd, 0.35 m at 10 kN, grows w
   assert.equal(view3d.FORCE_ARROW_M_PER_KN, undefined);
   assert.equal(f(0), 0);
   for (const kg of [50, 100, 500, 1000, 7600]) assert.equal(f(-kg * 9.81), -f(kg * 9.81), `${kg} kg odd`);
-  for (const [kg, m] of [[50, 0.078], [100, 0.110], [500, 0.245], [1000, 0.347], [7600, 0.955]]) {
+  for (const [kg, m] of [[50, 0.109], [100, 0.153], [500, 0.343], [1000, 0.485], [7600, 1.338]]) {
     assert.ok(Math.abs(f(kg * 9.81) - m) < 0.001, `${kg} kg: ${f(kg * 9.81)} m, not ${m}`);
   }
   let last = 0;
@@ -1716,31 +1716,40 @@ test('drive round 129 fix 1: crewSegs with people false leaves out the driver an
   });
 });
 
-// drive round 132: the hand's lift follows the mouse's travel on a curve, fine at the start
-test('round 132: handLift is 0 at 0, a quarter as steep at the start, odd, and rises steadily towards 1', () => {
-  const { handLift, HAND_FINE_START, HAND_FINE_SPAN } = view3d;
+// drive round 135: the hand's lift follows the mouse's travel on a curve, fine at the start, 1.4 times the travel
+test('round 135: handLift is 0 at 0, 0.25 / 1.4 as steep at the start, odd, and rises with a slope between 0.25 / 1.4 and 1 / 1.4', () => {
+  const { handLift, HAND_FINE_START, HAND_FINE_SPAN, HAND_TRAVEL } = view3d;
+  assert.equal(HAND_TRAVEL, 1.4);
   assert.equal(HAND_FINE_START, 0.25);
   assert.equal(HAND_FINE_SPAN, 0.3);
   assert.equal(handLift(0), 0);
   const e = 1e-6;
-  assert.ok(Math.abs(handLift(e) / e - 0.25) < 1e-4, `slope at 0: ${handLift(e) / e}`);
+  assert.ok(Math.abs(handLift(e) / e - 0.25 / 1.4) < 1e-4, `slope at 0: ${handLift(e) / e}`);
   for (const m of [0.01, 0.1, 0.5, 1.12, 2]) assert.equal(handLift(-m), -handLift(m));
   const h = 0.001;
-  for (let m = 0; m < 2; m += h) {
+  for (let m = 0; m < 3; m += h) {
     const slope = (handLift(m + h) - handLift(m)) / h;
-    assert.ok(slope > 0.25 - 1e-3 && slope < 1, `slope at ${m}: ${slope}`);
+    assert.ok(slope > 0.25 / 1.4 - 1e-3 && slope < 1 / 1.4 + 1e-3, `slope at ${m}: ${slope}`);
     assert.ok(handLift(m + h) > handLift(m), `rising at ${m}`);
   }
 });
 
-test('round 132: handLift values from the formula, and the hand ends 0.225 m behind the mouse', () => {
+test('round 135: handLift values from the formula with the travel divided by 1.4, and far out the hand moves 1 / 1.4 as far', () => {
   const { handLift } = view3d;
   const f = a => a - 0.75 * 0.3 * (1 - Math.exp(-a / 0.3));
-  for (const m of [0.1, 0.215, 0.5, 1.12]) assert.ok(Math.abs(handLift(m) - f(m)) < 1e-12, `at ${m}`);
-  assert.ok(Math.abs(handLift(0.215) - 0.10) < 0.003, `0.215 m: ${handLift(0.215)}`);
-  assert.ok(Math.abs(handLift(1.12) - 0.9) < 0.01, `1.12 m reaches about 0.9 m: ${handLift(1.12)}`);
-  assert.ok(Math.abs(handLift(0.72) - 0.5) < 0.02, `0.72 m reaches about 0.5 m: ${handLift(0.72)}`);
-  assert.ok(Math.abs(2 - handLift(2) - 0.225) < 0.001, `lag at 2 m: ${2 - handLift(2)}`);
+  for (const m of [0.1, 0.215, 0.5, 1.12]) assert.ok(Math.abs(handLift(m) - f(m / 1.4)) < 1e-12, `at ${m}`);
+  assert.ok(Math.abs(handLift(1.4 * 0.215) - 0.10) < 0.003, `0.301 m: ${handLift(1.4 * 0.215)}`);
+  assert.ok(Math.abs(handLift(1.4 * 1.12) - 0.9) < 0.01, `1.568 m reaches about 0.9 m: ${handLift(1.4 * 1.12)}`);
+  assert.ok(Math.abs(handLift(1.4 * 0.72) - 0.5) < 0.02, `1.008 m reaches about 0.5 m: ${handLift(1.4 * 0.72)}`);
+  const h = 1e-4, slope = (handLift(4 + h) - handLift(4)) / h;
+  assert.ok(Math.abs(slope - 1 / 1.4) < 0.001, `slope at 4 m: ${slope}`);
+});
+
+test('round 135: handLift of 1.4 times the travel is what the curve gave for the travel before', () => {
+  for (const x of [0.01, 0.1, 0.3, 0.8, 1.5]) {
+    const before = x - 0.75 * 0.3 * (1 - Math.exp(-x / 0.3));
+    assert.ok(Math.abs(view3d.handLift(1.4 * x) - before) < 1e-12, `at ${x}`);
+  }
 });
 
 test('round 132: move hands handLift of the travel to onPull, down and up', () => {

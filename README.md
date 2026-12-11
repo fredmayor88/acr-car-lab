@@ -33,12 +33,12 @@ checked against the running game; what differs on the other cars is listed under
   snaps from a few pixels away: on the centre line it sits over the whole car's centre of mass, so
   lifting there brings all four wheels up together; on an axle line it is the middle. The
   grabbed point follows the hand on a stiff spring (the whole weight per 80 mm), and an arrow
-  shows the force (its length grows with the square root of the force, 0.35 m at 10 kN, so a light touch still shows;
+  shows the force (its length grows with the square root of the force, 0.49 m at 10 kN, so a light touch still shows;
   the exact force is written beside it): at most 3 × the weight lifting, within 0.5 m, and 7 × pressing, within 0.9 m,
   enough to press the floor onto the ground on every car (`HAND_REACH_DOWN`, `HAND_FORCE_DOWN` in
-  `js/setups/dynamics.js`). The hand moves less than the mouse at first (a quarter as far, coming
-  back towards one to one over about 30 cm of travel), so a small force takes a little more mouse
-  travel. Let go and the
+  `js/setups/dynamics.js`). The hand moves less than the mouse (about
+  a sixth as far at first, rising to 1 / 1.4 as far over about 40 cm of travel), so a force takes
+  1.4 times the mouse travel and a small force a little more. Let go and the
   car settles on the setup's springs, bump stops, dampers (slow, fast and the game's knee speeds)
   and anti-roll bars, with the game's sprung mass and pitch and roll inertia. **Wheels welded**
   (off at first) keeps the wheels on the ground; unticked, each wheel is its hub's mass on its tyre (the game's

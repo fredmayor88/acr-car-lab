@@ -66,15 +66,17 @@ function rotY(a) { const c = Math.cos(a), s = Math.sin(a); return p => [c * p[0]
 function rotZ(a) { const c = Math.cos(a), s = Math.sin(a); return p => [c * p[0] - s * p[1], s * p[0] + c * p[1], p[2]]; }
 
 /**
- * Drive round 132: the hand moves less than the mouse at first, so a small force takes a little more travel. At the very
- * start the hand moves HAND_FINE_START (a quarter) as far as the mouse; over about HAND_FINE_SPAN metres of travel the
- * rate comes back towards one to one, and far out the hand stays 0.225 m behind the mouse. The same both ways.
+ * The hand moves less than the mouse, so a force takes more travel. The mouse's travel is first divided by HAND_TRAVEL
+ * (the hand needs 1.4 times the travel); then at the very start the hand moves HAND_FINE_START (a quarter) as far as
+ * that, and over about HAND_FINE_SPAN metres the rate rises towards one to one. So at the very start the hand moves
+ * 0.25 / 1.4 as far as the mouse, and far out 1 / 1.4 as far. The same both ways.
  */
 export const HAND_FINE_START = 0.25;
 export const HAND_FINE_SPAN = 0.3; // m
+export const HAND_TRAVEL = 1.4;
 /** The hand's lift (m, up positive) for the mouse's travel m (m at the car's scale, up positive). */
 export function handLift(m) {
-  const a = Math.abs(m);
+  const a = Math.abs(m) / HAND_TRAVEL;
   return Math.sign(m) * (a - (1 - HAND_FINE_START) * HAND_FINE_SPAN * (1 - Math.exp(-a / HAND_FINE_SPAN)));
 }
 
@@ -1207,7 +1209,7 @@ export function pillPlace(dot, w, W, H) {
 const RH_OUT = 0.1; // the ride-height marker's distance outboard of the tyre
 
 /** The hand's force arrow: FORCE_ARROW_M metres long (at the car's scale) at FORCE_ARROW_REF_N, the same on every car. */
-export const FORCE_ARROW_M = 0.35;
+export const FORCE_ARROW_M = 0.49;
 export const FORCE_ARROW_REF_N = 10000;
 
 /** The arrow's length in metres for the hand's force F (N), signed as F (up positive), the same pressing and lifting.
