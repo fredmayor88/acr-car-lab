@@ -439,7 +439,7 @@
   "List of the slides": "Lista de derrapes",
   "The triangle at the bottom is the car.": "El triángulo de abajo es el coche.",
   "The dot moves away from it when the car slides: to the left in a left turn, to the right in a right turn.": "El punto se aleja de él cuando el coche derrapa: a la izquierda en una curva a la izquierda y a la derecha en una curva a la derecha.",
-  "The dot's angle from the middle line is the slide angle, and its distance from the triangle is how fast the car moves sideways, in km/h.": "El ángulo del punto respecto a la línea central es el ángulo de derrape, y su distancia al triángulo es la velocidad lateral del coche, en km/h.",
+  "The dot's angle from the middle line is the slide angle, and its distance from the triangle is how fast the car moves laterally, in km/h.": "El ángulo del punto respecto a la línea central es el ángulo de derrape, y su distancia al triángulo es la velocidad lateral del coche, en km/h.",
   "Sideways score: one number for the whole drive.": "Puntuación: un solo número para toda la pasada.",
   "Every slide adds to it: the bigger the slide angle and the higher the speed, the more it adds.": "Cada derrape suma: cuanto mayor es el ángulo de derrape y más alta la velocidad, más suma.",
   "A smooth slide counts in full: the angle goes up once and comes down once.": "Un derrape limpio cuenta entero: el ángulo sube una vez y baja una vez.",

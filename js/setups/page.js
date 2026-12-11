@@ -4644,7 +4644,7 @@ function layout() {
                 h('div', { class: 'boxhelp', id: 'slide-help', hidden: true },
                   h('p', {}, sentences(tr('The triangle at the bottom is the car.'),
                     tr('The dot moves away from it when the car slides: to the left in a left turn, to the right in a right turn.'),
-                    tr("The dot's angle from the middle line is the slide angle, and its distance from the triangle is how fast the car moves sideways, in km/h."))),
+                    tr("The dot's angle from the middle line is the slide angle, and its distance from the triangle is how fast the car moves laterally, in km/h."))),
                   h('p', {}, sentences(tr('Sideways score: one number for the whole drive.'),
                     tr('Every slide adds to it: the bigger the slide angle and the higher the speed, the more it adds.'),
                     tr('A smooth slide counts in full: the angle goes up once and comes down once.'),

@@ -439,7 +439,7 @@
   "List of the slides": "スライドの一覧",
   "The triangle at the bottom is the car.": "下の三角形が車です。",
   "The dot moves away from it when the car slides: to the left in a left turn, to the right in a right turn.": "車がスライドすると、点が車から離れます：左コーナーでは左へ、右コーナーでは右へ動きます。",
-  "The dot's angle from the middle line is the slide angle, and its distance from the triangle is how fast the car moves sideways, in km/h.": "中央の線からの点の角度がスライド角、三角形からの距離が車の横方向の速さ（km/h）です。",
+  "The dot's angle from the middle line is the slide angle, and its distance from the triangle is how fast the car moves laterally, in km/h.": "中央の線からの点の角度がスライド角、三角形からの距離が車の横方向の速さ（km/h）です。",
   "Sideways score: one number for the whole drive.": "サイドウェイスコア：走行全体で1つの数値です。",
   "Every slide adds to it: the bigger the slide angle and the higher the speed, the more it adds.": "スライドごとに加算されます：スライド角が大きく、速度が高いほど多く加算されます。",
   "A smooth slide counts in full: the angle goes up once and comes down once.": "なめらかなスライドは、スコアがすべて加算されます：角度が一度上がって一度下がるスライドです。",
