@@ -1592,16 +1592,30 @@ test('drive round 120: the press force label is on a pill drawn last, after the 
 
 // ------------------------------------------------------------------ drive round 121: the hand's force arrow to a real scale
 
-test('drive round 121 (round 122 fix 1): the hand\'s force arrow is 2 cm per kN pressing and 4 cm per kN lifting, over the hand\'s whole range, no cut: its tip against its dot at 1, 10 and 80 kN down and 5, 12 and 30 kN up', () => {
+test('drive round 134: forceArrowLength is 0 at 0, odd, 0.35 m at 10 kN, grows with the square root of the force', () => {
+  const f = view3d.forceArrowLength;
+  assert.equal(view3d.FORCE_ARROW_M, 0.35);
+  assert.equal(view3d.FORCE_ARROW_REF_N, 10000);
+  // the two old scales are gone
+  assert.equal(view3d.FORCE_ARROW_PRESS_M_PER_KN, undefined);
+  assert.equal(view3d.FORCE_ARROW_LIFT_M_PER_KN, undefined);
+  assert.equal(view3d.FORCE_ARROW_M_PER_KN, undefined);
+  assert.equal(f(0), 0);
+  for (const kg of [50, 100, 500, 1000, 7600]) assert.equal(f(-kg * 9.81), -f(kg * 9.81), `${kg} kg odd`);
+  for (const [kg, m] of [[50, 0.078], [100, 0.110], [500, 0.245], [1000, 0.347], [7600, 0.955]]) {
+    assert.ok(Math.abs(f(kg * 9.81) - m) < 0.001, `${kg} kg: ${f(kg * 9.81)} m, not ${m}`);
+  }
+  let last = 0;
+  for (let F = 1; F <= 80000; F *= 1.5) { assert.ok(f(F) > last, `${F} N rises`); last = f(F); }
+  for (const F of [5, 300, 4000, 20000]) assert.ok(Math.abs(f(4 * F) / f(F) - 2) < 1e-12, `${F} N: four times the force, twice the arrow`);
+});
+
+test('drive round 134: the drawn arrow is forceArrowLength long, a press down and a lift up, the same way both ways', () => {
   globalThis.window ??= {};
   globalThis.ResizeObserver ??= class { observe() {} };
   const hadStyle = 'getComputedStyle' in globalThis, style = globalThis.getComputedStyle;
   globalThis.getComputedStyle = () => ({ getPropertyValue: name => `colour${name}` });
   try {
-    // round 122 fix 1: a scale each way (round 121: 0.01 m per kN both ways), and the old one gone
-    assert.deepEqual([view3d.FORCE_ARROW_PRESS_M_PER_KN, view3d.FORCE_ARROW_LIFT_M_PER_KN], [0.02, 0.04]);
-    assert.equal(view3d.FORCE_ARROW_M_PER_KN, undefined);
-    const scaleOf = F => (F < 0 ? 0.02 : 0.04);
     const { ctx, calls } = recordingContext();
     const view = new View3D({ getContext: () => ctx, addEventListener() {}, clientWidth: 800, clientHeight: 500 });
     view.set(scene);
@@ -1614,26 +1628,22 @@ test('drive round 121 (round 122 fix 1): the hand\'s force arrow is 2 cm per kN 
       assert.ok(i > 0, `${F} N: the arrow`);
       return { dot: calls[i - 1].args, tip: calls[i].args };
     };
-    const at = view.liftPoint(0, 0);
-    const len = {};
-    for (const F of [-1000, -10000, -80000, 5000, 12000, 30000]) {
-      const { dot, tip } = arrow(F), want = view.project([at[0], at[1] + F / 1000 * scaleOf(F), at[2]], 800, 500), from = view.project(at, 800, 500);
+    const at = view.liftPoint(0, 0), from = view.project(at, 800, 500);
+    const lenOf = F => { const a = arrow(F); return Math.hypot(a.tip[0] - a.dot[0], a.tip[1] - a.dot[1]); };
+    for (const F of [-981, -10000, -75000, 981, 5000, 30000]) {
+      const { dot, tip } = arrow(F), want = view.project([at[0], at[1] + view3d.forceArrowLength(F), at[2]], 800, 500);
       assert.ok(Math.hypot(dot[0] - from[0], dot[1] - from[1]) < 1e-9, `${F} N: from the dot`);
       assert.ok(Math.hypot(tip[0] - want[0], tip[1] - want[1]) < 1e-9, `${F} N: tip at ${tip}, not ${want}`);
-      len[F] = Math.hypot(tip[0] - dot[0], tip[1] - dot[1]);
     }
-    // 80 kN is far past the old cut (0.7 m at 2.3 kN): longer than 10 kN by far
-    assert.ok(len[-80000] > 5 * len[-10000], JSON.stringify(len));
-    assert.ok(len[30000] > 2 * len[12000], JSON.stringify(len));
-    // doubling the force doubles the length, each way (seen straight from the side, so the screen keeps the scale); a
-    // lift twice as long per kN as a press of the same force
+    // 100 kg: a press and a lift of the same force are the same length, one down, one up (seen from the side)
     view.cam.yaw = Math.PI / 2; view.cam.pitch = 0;
-    const lenOf = F => { const a = arrow(F); return Math.hypot(a.tip[0] - a.dot[0], a.tip[1] - a.dot[1]); };
-    for (const F of [-3000, -20000, 3000, 12000]) {
-      const l1 = lenOf(F), l2 = lenOf(2 * F);
-      assert.ok(Math.abs(l2 / l1 - 2) < 1e-9, `${F} N: ${l1} then ${l2}`);
-    }
-    assert.ok(Math.abs(lenOf(6000) / lenOf(-6000) - 2) < 1e-9, 'up 4 cm per kN, down 2');
+    const down = arrow(-981), up = arrow(981);
+    assert.ok(Math.abs(lenOf(-981) - lenOf(981)) < 1e-9, 'the same length both ways');
+    assert.ok(down.tip[1] > down.dot[1] && up.tip[1] < up.dot[1], 'a press down, a lift up');
+    // visible at low force: 100 kg is far longer than the old 2.6 px at 135 px per metre
+    assert.ok(lenOf(981) > 3 * 0.02 * 0.981 * 135, 'a 100 kg arrow is well over the old one');
+    // four times the force, twice the length
+    assert.ok(Math.abs(lenOf(4 * 3000) / lenOf(3000) - 2) < 1e-9, 'four times, twice');
     // under 5 N: no arrow
     view.handForce = 4; calls.length = 0; view.draw();
     assert.ok(!calls.some(c => c.fn === 'stroke' && c.lineWidth === 2.5));

@@ -458,10 +458,10 @@ export class View3D {
     ctx.beginPath(); ctx.arc(p[0], p[1], 7, 0, TAU); ctx.fillStyle = colours.mark; ctx.fill();
     const F = this.handForce;
     if (Math.abs(F) < 5) return;
-    // the hand's force as an arrow, the way it pushes the body, its length in proportion to the force over the hand's
-    // whole range (drive round 121: before, 0.3 m per kN cut at 0.7 m, it stopped growing at 2.3 kN); round 122 fix 1: a
-    // scale each way, a lift's longer per kN
-    const lenM = F / 1000 * (F > 0 ? FORCE_ARROW_LIFT_M_PER_KN : FORCE_ARROW_PRESS_M_PER_KN);
+    // the hand's force as an arrow, the way it pushes the body, its length forceArrowLength(F): it grows with the square
+    // root of the force, so a light touch is still an arrow you can see and the largest force stays on the screen; the
+    // exact force is in the words beside it
+    const lenM = forceArrowLength(F);
     const tip = this.project([at[0], at[1] + lenM, at[2]], W, H);
     if (!tip) return;
     ctx.strokeStyle = colours.mark; ctx.lineWidth = 2.5;
@@ -1206,12 +1206,16 @@ export function pillPlace(dot, w, W, H) {
 
 const RH_OUT = 0.1; // the ride-height marker's distance outboard of the tyre
 
-/** The hand's force arrow, the same on every car (round 121: 1 cm per kN both ways). Round 122 fix 1: a press (force down)
- *  2 cm per kN, so the arrow grows faster than the hand moves: up to 7 × the weight, about 80 kN, 1.6 m on the heaviest car. */
-export const FORCE_ARROW_PRESS_M_PER_KN = 0.02;
-/** A lift (force up) 4 cm per kN: lifting a car takes no more than about its weight (5 to 13 kN), which at the press's
- *  scale was an arrow of a few centimetres, hardly seen; this makes it 20 to 50 cm. */
-export const FORCE_ARROW_LIFT_M_PER_KN = 0.04;
+/** The hand's force arrow: FORCE_ARROW_M metres long (at the car's scale) at FORCE_ARROW_REF_N, the same on every car. */
+export const FORCE_ARROW_M = 0.35;
+export const FORCE_ARROW_REF_N = 10000;
+
+/** The arrow's length in metres for the hand's force F (N), signed as F (up positive), the same pressing and lifting.
+ *  It grows with the square root of the force: a scale in proportion to the force cannot be seen at 100 kg and still fit
+ *  on the screen at 7600 kg. The exact force is in the words beside the arrow. */
+export function forceArrowLength(F) {
+  return Math.sign(F) * FORCE_ARROW_M * Math.sqrt(Math.abs(F) / FORCE_ARROW_REF_N);
+}
 
 /**
  * Ride-height labels: per axle, one on each side, beside the marker outboard of the tyre: the floor's height

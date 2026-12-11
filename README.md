@@ -33,7 +33,8 @@ checked against the running game; what differs on the other cars is listed under
   snaps from a few pixels away: on the centre line it sits over the whole car's centre of mass, so
   lifting there brings all four wheels up together; on an axle line it is the middle. The
   grabbed point follows the hand on a stiff spring (the whole weight per 80 mm), and an arrow
-  shows the force: at most 3 × the weight lifting, within 0.5 m, and 7 × pressing, within 0.9 m,
+  shows the force (its length grows with the square root of the force, 0.35 m at 10 kN, so a light touch still shows;
+  the exact force is written beside it): at most 3 × the weight lifting, within 0.5 m, and 7 × pressing, within 0.9 m,
   enough to press the floor onto the ground on every car (`HAND_REACH_DOWN`, `HAND_FORCE_DOWN` in
   `js/setups/dynamics.js`). The hand moves less than the mouse at first (a quarter as far, coming
   back towards one to one over about 30 cm of travel), so a small force takes a little more mouse
