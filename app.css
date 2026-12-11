@@ -536,7 +536,7 @@ a.act{text-decoration:none}
 .simtable thead th{height:24px;padding-top:0;padding-bottom:0;vertical-align:top;line-height:18px}
 .simtable tbody th{color:var(--muted-text);font-family:-apple-system,"Segoe UI","Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif}
 .viewctl .weld[hidden]{display:none}
-.viewctl #roadwrap[hidden]{display:none}
+.viewctl #roadwrap[hidden],.viewctl #arrowswrap[hidden]{display:none}
 .viewctl #dampbox[hidden]{display:none}
 .simtable .air{color:var(--accent-text)}
 /* the tyre's squash: a fixed place 7ch wide ("50.0 mm"), right-aligned, so the loads before it line up */

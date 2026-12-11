@@ -709,6 +709,8 @@ export function layout(scene) {
  *                origin, 1.5 m long, with a two-stroke head. The pose does not move it. Without a pose it is
  *                not used. angle (degrees, optional): the slide angle, drawn as a label beyond the tip
  *                (travelLabel).
+ *   scene.arrows true: the two arrows above (scene.travel and scene.accel) and their labels are drawn; false or
+ *                missing: neither arrow nor label (drive round 117: the Arrows checkbox, off at first).
  */
 export function buildScene(scene) {
   const { car, axles, pose } = scene;
@@ -919,7 +921,7 @@ export function buildScene(scene) {
     }
   }
   // the direction of travel: an arrow flat on the ground from the middle of the car (with a pose only)
-  if (pose && scene.travel) {
+  if (pose && scene.arrows && scene.travel) {
     const [x, , z] = scene.travel.dir, tip = [TRAVEL_ARROW * x, 0, TRAVEL_ARROW * z];
     segs.push({ a: [0, 0, 0], b: tip, kind: 'travel', width: 2 });
     for (const t of [TRAVEL_HEAD_ANGLE, -TRAVEL_HEAD_ANGLE]) {
@@ -937,7 +939,7 @@ export function buildScene(scene) {
     }
   }
   // the g: an arrow flat on the ground, 1.5 m per g, where the tyres push the car (with a pose only)
-  if (pose && scene.accel) {
+  if (pose && scene.arrows && scene.accel) {
     const { lat, long } = scene.accel, len = Math.hypot(lat, long) * ACCEL_M_PER_G;
     if (Number.isFinite(len) && len >= ACCEL_MIN_G * ACCEL_M_PER_G) {
       const x = lat * ACCEL_M_PER_G / len, z = long * ACCEL_M_PER_G / len, tip = [lat * ACCEL_M_PER_G, 0, long * ACCEL_M_PER_G];
@@ -960,9 +962,10 @@ const TRAVEL_ARROW = 1.5, TRAVEL_HEAD = 0.25, TRAVEL_HEAD_ANGLE = 25 * Math.PI /
 const TRAVEL_LABEL = 0.15; // the slide angle's label sits this far beyond the arrow's tip (m)
 
 /** The g arrow's label: the size of the g, two decimals and the unit (`0.89 g`), on the ground 0.15 m
- *  beyond the arrow's tip along its direction. null without a pose, an arrow or a usable value. -> { text, at } */
+ *  beyond the arrow's tip along its direction. null without a pose, an arrow (scene.arrows, scene.accel) or a usable
+ *  value. -> { text, at } */
 export function accelLabel(scene) {
-  if (!scene.pose || !scene.accel) return null;
+  if (!scene.pose || !scene.arrows || !scene.accel) return null;
   const { lat, long } = scene.accel, g = Math.hypot(lat, long);
   if (!Number.isFinite(g) || g < ACCEL_MIN_G) return null;
   const d = g * ACCEL_M_PER_G + TRAVEL_LABEL;
@@ -970,9 +973,9 @@ export function accelLabel(scene) {
 }
 
 /** The slide angle's label: the whole number of degrees, on the ground a little beyond the arrow's
- *  tip along its direction. null without a pose, a direction or an angle. -> { text, at } */
+ *  tip along its direction. null without a pose, the arrows (scene.arrows), a direction or an angle. -> { text, at } */
 export function travelLabel(scene) {
-  if (!scene.pose || !scene.travel || !Number.isFinite(scene.travel.angle)) return null;
+  if (!scene.pose || !scene.arrows || !scene.travel || !Number.isFinite(scene.travel.angle)) return null;
   const [x, , z] = scene.travel.dir, d = TRAVEL_ARROW + TRAVEL_LABEL;
   return { text: `${Math.round(scene.travel.angle)}°`, at: [d * x, 0, d * z] };
 }

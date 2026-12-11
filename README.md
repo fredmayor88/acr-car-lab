@@ -149,7 +149,9 @@ checked against the running game; what differs on the other cars is listed under
   chart, the sideways chart and the suspension chart the mouse shows the value under it: the lateral and longitudinal
   g, the slide angle and the speed, or the wheel and its travel from rest. **Road**, first in the row of options in the
   bottom right (on at first, the choice kept), shows or hides the ground drawn under and beside the car: unticked, there
-  are no tracks, cross lines or lines beside them; the timeline's marks and the numbers stay. The recording holds how far each spring is
+  are no tracks, cross lines or lines beside them; the timeline's marks and the numbers stay. **Arrows**, next to it (off
+  at first, the choice kept), shows or hides the two arrows on the ground, the direction of travel and the g, with their
+  labels. The recording holds how far each spring is
   compressed, not the setup, so the drive is drawn with the setup and tyres selected on the page,
   and a line under it warns when that is most likely not the setup that was driven (the check sees
   the adjuster ring, the spring rate and the anti-roll bars only), judged from the springs at the settled end of a standstill; the panel of values says it too and greys the values worked out from the setup. The warning also says that the replay may not be exact and to select the setup that was driven in the list on the left, and it is always shown whole: where it does not fit on one line it wraps onto more. A changed setup draws the same recorded motion with

@@ -2236,19 +2236,21 @@ test('drive round 48: the map zooms out to the drive\'s own size: the wheel and 
   assert.equal([...src.matchAll(/mapZoom\(/g)].length, 3, 'storedMapRadius, mapWheel, useReplay');
 });
 
-test('drive round 48, round 52, round 60, round 84b, round 94, round 102: the options row, from the left: Road, Wheels welded, Collision boxes, Tyres, Heavy parts, then the view\'s ?', () => {
+test('drive round 48, round 52, round 60, round 84b, round 94, round 102, round 117: the options row, from the left: Road, Arrows, Wheels welded, Collision boxes, Tyres, Heavy parts, then the view\'s ?', () => {
   const l = shown(body('layout'));
   const opts = l.slice(l.indexOf("class: 'viewctl viewopts'"), l.indexOf("id: 'viewempty'"));
   const row = opts.slice(opts.indexOf("h('div', { class: 'viewrow' }"));
   // round 84b: Float moved to the top row, Heavy parts added after Tyres;
-  // its follow-up 1: kN and Dampers off moved to the top row too; round 94: Road right after Pedals; round 102: Pedals gone
-  const names = ['Road', 'Wheels welded', 'Collision boxes', 'Tyres', 'Heavy parts'];
+  // its follow-up 1: kN and Dampers off moved to the top row too; round 94: Road right after Pedals; round 102: Pedals gone;
+  // round 117: Arrows right after Road
+  const names = ['Road', 'Arrows', 'Wheels welded', 'Collision boxes', 'Tyres', 'Heavy parts'];
   const seen = [...row.matchAll(/\}\), '([^']+)'\)/g)].map(m => m[1]);
   assert.deepEqual(seen, names, 'round 60: the two chart checkboxes are gone, nothing else in between');
   const labels = [...row.matchAll(/h\('label', \{ class: 'exag[^']*'[^}]*\}/g)].map(m => m[0]);
-  assert.equal(labels.length, 5);
+  assert.equal(labels.length, 6);
   assert.match(labels[0], /id: 'roadwrap'/, 'round 102: the first label of the row');
-  assert.match(labels[1], /id: 'weldbox'/);
+  assert.match(labels[1], /id: 'arrowswrap'/, 'round 117');
+  assert.match(labels[2], /id: 'weldbox'/);
   // round 88 fix 1: read as it shows in English, so a label wrapped in tr is seen too
   assert.ok(!srcShown.includes("'Sideways chart'),") && !srcShown.includes("'G chart'),"), 'no label G chart or Sideways chart anywhere');
   for (const id of ['slidewrap', 'ggwrap', 'slidebox', 'ggbox']) assert.ok(!src.includes(`'${id}'`) && !src.includes(`#${id}`) && !css.includes(`#${id}`), id);
@@ -2484,7 +2486,7 @@ test('drive round 84b follow-up 2: every label of the 3D view\'s rows hidden thr
   const ctl = l.slice(l.indexOf("h('div', { class: 'viewctl' }"), l.indexOf("id: 'viewempty'"));
   // the labels of both rows that start hidden, with their classes (taken from the page, not listed by hand)
   const hidden = [...ctl.matchAll(/h\('label', \{ class: '([^']*)', id: '([^']+)', hidden: true/g)].map(m => ({ id: m[2], classes: m[1].split(' ') }));
-  assert.deepEqual(hidden.map(h => h.id).sort(), ['dampbox', 'roadwrap', 'weldbox']); // round 102: no pedalwrap
+  assert.deepEqual(hidden.map(h => h.id).sort(), ['arrowswrap', 'dampbox', 'roadwrap', 'weldbox']); // round 102: no pedalwrap; round 117: arrowswrap
   const rules = [...css.replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{}]+)\{([^}]*)\}/g)].map((m, at) => ({ sels: m[1].split(',').map(s => s.trim()), decl: m[2], at }));
   // specificity [ids, classes + attributes]; no element selectors in these rules
   const spec = sel => [(sel.match(/#[\w-]+/g) || []).length, (sel.match(/\.[\w-]+/g) || []).length + (sel.match(/\[[^\]]*\]/g) || []).length];

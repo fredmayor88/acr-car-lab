@@ -301,7 +301,7 @@ test('the direction of travel: an arrow on the ground from the middle of the car
   const c = Math.cos(0.2), s = Math.sin(0.2);
   const pose = { R: [[c, s, 0], [-s, c, 0], [0, 0, 1]], t: [0.1, 0.2, 0.3] };
   const close = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol, `${what}: ${a} vs ${b}`);
-  const arrow = buildScene({ ...scene, pose, travel: { dir } }).filter(x => x.kind === 'travel');
+  const arrow = buildScene({ ...scene, arrows: true, pose, travel: { dir } }).filter(x => x.kind === 'travel');
   assert.equal(arrow.length, 3, 'a shaft and two strokes');
   for (const x of arrow) { assert.equal(x.width, 2); assert.equal(x.a[1], 0); assert.equal(x.b[1], 0); }
   const tip = dir.map(v => 1.5 * v);
@@ -317,9 +317,9 @@ test('the direction of travel: an arrow on the ground from the middle of the car
   }
   assert.deepEqual(side.sort(), [-1, 1], 'one stroke each side');
   // none without it, with null, or without a pose
-  assert.equal(buildScene({ ...scene, pose }).filter(x => x.kind === 'travel').length, 0);
-  assert.equal(buildScene({ ...scene, pose, travel: null }).filter(x => x.kind === 'travel').length, 0);
-  assert.equal(buildScene({ ...scene, travel: { dir } }).filter(x => x.kind === 'travel').length, 0);
+  assert.equal(buildScene({ ...scene, arrows: true, pose }).filter(x => x.kind === 'travel').length, 0);
+  assert.equal(buildScene({ ...scene, arrows: true, pose, travel: null }).filter(x => x.kind === 'travel').length, 0);
+  assert.equal(buildScene({ ...scene, arrows: true, travel: { dir } }).filter(x => x.kind === 'travel').length, 0);
   // documented next to scene.ground, drawn in the accent colour
   const src = readFileSync(new URL('../js/setups/view3d.js', import.meta.url), 'utf8');
   const doc = src.slice(src.indexOf('The scene as line segments'), src.indexOf('export function buildScene'));
@@ -330,19 +330,19 @@ test('the direction of travel: an arrow on the ground from the middle of the car
 test('the slide angle: a label with the whole number of degrees, a little beyond the arrow tip, with a pose and an arrow only', () => {
   const dir = [Math.sin(0.4), 0, Math.cos(0.4)];
   const pose = { R: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], t: [0.1, 0.2, 0.3] };
-  const lab = travelLabel({ ...scene, pose, travel: { dir, angle: 12.4 } });
+  const lab = travelLabel({ ...scene, arrows: true, pose, travel: { dir, angle: 12.4 } });
   assert.equal(lab.text, '12°');
   near(lab.at, dir.map(v => 1.65 * v), 1e-12, '0.15 m beyond the 1.5 m tip, on the ground');
-  assert.equal(travelLabel({ ...scene, pose, travel: { dir, angle: 12.6 } }).text, '13°');
-  assert.equal(travelLabel({ ...scene, pose }), null);
-  assert.equal(travelLabel({ ...scene, pose, travel: null }), null);
-  assert.equal(travelLabel({ ...scene, travel: { dir, angle: 12.4 } }), null, 'no pose');
+  assert.equal(travelLabel({ ...scene, arrows: true, pose, travel: { dir, angle: 12.6 } }).text, '13°');
+  assert.equal(travelLabel({ ...scene, arrows: true, pose }), null);
+  assert.equal(travelLabel({ ...scene, arrows: true, pose, travel: null }), null);
+  assert.equal(travelLabel({ ...scene, arrows: true, travel: { dir, angle: 12.4 } }), null, 'no pose');
   // drawn in the arrow's colour, from the scene's label, with no segment of its own
   const src = readFileSync(new URL('../js/setups/view3d.js', import.meta.url), 'utf8');
   const draw = src.slice(src.indexOf('travelLabel(this.scene)'), src.indexOf("if (this.mode === 'push') this.drawHandles"));
   assert.match(draw, /fillStyle = colours\.travel;/);
   assert.match(draw, /fillText\(slide\.text/);
-  assert.equal(buildScene({ ...scene, pose, travel: { dir, angle: 12.4 } }).filter(x => x.kind === 'travel').length, 3);
+  assert.equal(buildScene({ ...scene, arrows: true, pose, travel: { dir, angle: 12.4 } }).filter(x => x.kind === 'travel').length, 3);
 });
 
 test('ground lines coloured by kind: 0 as before, 1 in the air, 2 on the bump stop, 2 wide; cross lines as they were', () => {
@@ -373,7 +373,7 @@ test('ground lines coloured by kind: 0 as before, 1 in the air, 2 on the bump st
 
 test('the g arrow: flat on the ground from the middle of the car, 1.5 m per g, with a pose and a usable value only', () => {
   const pose = { R: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], t: [0.1, 0.2, 0.3] };
-  const arrow = (accel, sc = { ...scene, pose }) => buildScene({ ...sc, accel }).filter(x => x.kind === 'accel');
+  const arrow = (accel, sc = { ...scene, arrows: true, pose }) => buildScene({ ...sc, accel, arrows: true }).filter(x => x.kind === 'accel');
   const close = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol, `${what}: ${a} vs ${b}`);
   // braking at 0.6 g: the shaft runs back, 0.9 m
   let a = arrow({ lat: 0, long: -0.6 });
@@ -443,7 +443,7 @@ test('brake lights: two bars on the rear face of the rearmost box, thicker the h
 
 test('the g label: the size of the g with two decimals and the unit, 0.15 m beyond the arrow\'s tip, with a pose and an arrow only', () => {
   const pose = { R: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], t: [0.1, 0.2, 0.3] };
-  const lab = accel => accelLabel({ ...scene, pose, accel });
+  const lab = accel => accelLabel({ ...scene, arrows: true, pose, accel });
   let l = lab({ lat: 0, long: -0.6 });
   assert.equal(l.text, '0.60 g');
   near(l.at, [0, 0, -1.05], 1e-12, 'beyond the 0.9 m tip');
@@ -454,7 +454,7 @@ test('the g label: the size of the g with two decimals and the unit, 0.15 m beyo
   assert.equal(lab({ lat: 0.03, long: 0.03 }), null);
   assert.equal(lab(null), null);
   assert.equal(lab({ lat: NaN, long: 0.5 }), null);
-  assert.equal(accelLabel({ ...scene, accel: { lat: 0, long: -0.6 } }), null, 'no pose');
+  assert.equal(accelLabel({ ...scene, arrows: true, accel: { lat: 0, long: -0.6 } }), null, 'no pose');
   const src = readFileSync(new URL('../js/setups/view3d.js', import.meta.url), 'utf8');
   const draw = src.slice(src.indexOf('accelLabel(this.scene)'), src.indexOf("if (this.mode === 'push') this.drawHandles"));
   assert.match(draw, /fillStyle = colours\.accel;/);
@@ -1156,4 +1156,28 @@ test('drive round 112 fix 1: a ride-height label never reads below 0 mm: the flo
     const flat = { ...scene, axles: { ...pressed.axles, front: { ...scene.axles.front, heights: { 1: h - scene.car.rideRef.front, [-1]: h - scene.car.rideRef.front } } } };
     assert.deepEqual(rideLabels(flat).filter(l => l.axle === 'front').map(l => l.text), ['0 mm', '0 mm'], `${h}`);
   }
+});
+
+test('drive round 117: the two arrows and their labels only with scene.arrows (the Arrows checkbox): off or missing, no travel arrow, no g arrow, neither label; on, all four', () => {
+  const dir = [Math.sin(0.4), 0, Math.cos(0.4)];
+  const pose = { R: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], t: [0.1, 0.2, 0.3] };
+  const moment = { ...scene, pose, travel: { dir, angle: 12.4 }, accel: { lat: 0.3, long: 0.4 }, brake: 1, car: { ...scene.car, boxes: [{ centre: [0, 0.1, -0.2], half: [0.8, 0.3, 1.5] }] } };
+  const kinds = sc => buildScene(sc).reduce((n, x) => ({ ...n, [x.kind]: (n[x.kind] ?? 0) + 1 }), {});
+  const on = { ...moment, arrows: true };
+  assert.equal(kinds(on).travel, 3, 'the travel arrow');
+  assert.equal(kinds(on).accel, 3, 'the g arrow');
+  assert.equal(travelLabel(on).text, '12°');
+  assert.equal(accelLabel(on).text, '0.50 g');
+  for (const off of [{ ...moment, arrows: false }, moment, { ...moment, arrows: undefined }]) {
+    assert.equal(kinds(off).travel, undefined, 'no travel arrow');
+    assert.equal(kinds(off).accel, undefined, 'no g arrow');
+    assert.equal(travelLabel(off), null, 'no slide angle label');
+    assert.equal(accelLabel(off), null, 'no g label');
+    // everything else as with the arrows: the same segments, the arrows' only left out
+    assert.deepEqual(buildScene(off), buildScene(on).filter(x => x.kind !== 'travel' && x.kind !== 'accel'));
+  }
+  // documented with the arrows
+  const src = readFileSync(new URL('../js/setups/view3d.js', import.meta.url), 'utf8');
+  const doc = src.slice(src.indexOf('The scene as line segments'), src.indexOf('export function buildScene'));
+  assert.match(doc, /scene\.arrows/);
 });

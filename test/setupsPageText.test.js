@@ -882,12 +882,12 @@ test('drive round 94: a Road checkbox first in the row (round 102: the Pedals ch
   assert.equal(box.attrs.type, 'checkbox');
   assert.equal(box.attrs.id, 'roadbox');
   assert.equal(box.attrs.checked, true, 'ticked by default');
-  // first in the row, Wheels welded after it
+  // first in the row, Arrows after it (round 117), then Wheels welded
   const root = keeper();
   scoped(body('layout'), { root, h: hListening, localStorage: { getItem: () => null, setItem() {} }, RP: {} }, 'layout()');
   const [row] = find({ kids: root.kids }, n => n.attrs?.class === 'viewrow' && find(n, k => k.attrs?.id === 'roadwrap').length);
   const ids = row.kids.filter(k => k.tag === 'label').map(k => k.attrs.id ?? text(k));
-  assert.deepEqual(ids.slice(0, 2), ['roadwrap', 'weldbox']);
+  assert.deepEqual(ids.slice(0, 3), ['roadwrap', 'arrowswrap', 'weldbox']);
   // unticked: stored under its own key, and the moment marked to be drawn again (also while paused)
   box.attrs.onchange({ target: { checked: false } });
   assert.deepEqual(kept, { 'acr-car-lab-road': 'hidden' });
@@ -933,6 +933,71 @@ test('drive round 94: Road unticked, the view gets no ground at all and ground()
   // the timeline's marks are built without it
   assert.ok(!body('rebuildReplay').includes('roadbox'));
   assert.equal(src.split("'roadbox'").length, 3, 'the checkbox and drawMoment only');
+});
+
+/** Drive round 117: layout run on stand-ins with this storage: the Arrows label and its checkbox, and RP. */
+function arrowsLayout(kept) {
+  const root = keeper(), RP = {};
+  const localStorage = { getItem: k => kept[k] ?? null, setItem: (k, v) => { kept[k] = String(v); } };
+  scoped(`${src.match(/\nconst ARROWS_KEY = [^\n]*\n/)?.[0] ?? ''}${body('layout')}`, { root, h: hListening, localStorage, RP }, 'layout()');
+  const [label] = find({ kids: root.kids }, n => n.attrs?.id === 'arrowswrap');
+  assert.ok(label, 'the Arrows label is built');
+  const [box] = find(label, n => n.tag === 'input');
+  return { label, box, RP };
+}
+
+test('drive round 117: an Arrows checkbox right after Road, hidden outside a replay as Road is, unticked at first, its choice kept, a change drawn at once', () => {
+  const kept = {};
+  const { label, box, RP } = arrowsLayout(kept);
+  assert.equal(label.tag, 'label');
+  assert.deepEqual(label.attrs, { class: 'exag', id: 'arrowswrap', hidden: true }, 'hidden at first, no title');
+  assert.equal(text(label), 'Arrows');
+  assert.equal(box.attrs.type, 'checkbox');
+  assert.equal(box.attrs.id, 'arrowsbox');
+  assert.equal(box.attrs.checked, false, 'unticked when nothing is kept');
+  // ticked: kept under its own key, as the row's other kept choices are ('shown' / 'hidden'), and the moment drawn again
+  box.attrs.onchange({ target: { checked: true } });
+  assert.deepEqual(kept, { 'acr-car-lab-arrows': 'shown' });
+  assert.equal(RP.dirty, true);
+  const again = arrowsLayout(kept);
+  assert.equal(again.box.attrs.checked, true, 'a reload: ticked');
+  again.box.attrs.onchange({ target: { checked: false } });
+  assert.equal(kept['acr-car-lab-arrows'], 'hidden');
+  assert.equal(again.RP.dirty, true);
+  assert.equal(arrowsLayout(kept).box.attrs.checked, false);
+  // only 'shown' kept is ticked
+  assert.equal(arrowsLayout({ 'acr-car-lab-arrows': 'x' }).box.attrs.checked, false);
+  assert.ok(src.includes("const ARROWS_KEY = 'acr-car-lab-arrows';"));
+  // shown and hidden with the mode as Road is: by renderAll, while a drive is loaded; app.css lets `hidden` hide it
+  const shownWith = replay => {
+    const p = keepers();
+    scoped(body('renderAll'), { S: { data: {}, measures: {}, replay }, $: sel => p.get(sel.slice(1)) }, 'renderAll()');
+    return [p.els.roadwrap.hidden, p.els.arrowswrap?.hidden];
+  };
+  assert.deepEqual(shownWith(null), [true, true]);
+  assert.deepEqual(shownWith({}), [false, false]);
+  assert.deepEqual(decls('.viewctl #arrowswrap[hidden]', 'display'), ['none']);
+  // its words in Spanish and Japanese
+  const lang = l => JSON.parse(readFileSync(new URL(`../lang/${l}.json`, import.meta.url), 'utf8'));
+  assert.equal(lang('es').Arrows, 'Flechas');
+  assert.equal(lang('ja').Arrows, '矢印');
+  // the README lists it with the view's options
+  assert.ok(readFileSync(new URL('../README.md', import.meta.url), 'utf8').includes('**Arrows**'));
+});
+
+test('drive round 117: Arrows ticked, the view is told to draw the arrows; unticked or not on the page, not; the rest of the scene and the numbers table alike', () => {
+  const on = momentRun({ arrowsbox: true }), off = momentRun({ arrowsbox: false }), none = momentRun({});
+  assert.equal(on.scenes[0].arrows, true);
+  for (const run of [off, none]) {
+    assert.equal(run.scenes.length, 1, 'the moment is drawn');
+    assert.equal(run.scenes[0].arrows, false, 'no arrows');
+  }
+  // the direction of travel and the g still handed over (the view leaves them out), everything else as with the arrows
+  const { arrows: _a, ...rest } = on.scenes[0], { arrows: _o, ...restOff } = off.scenes[0];
+  assert.deepEqual(Object.keys(restOff), Object.keys(rest));
+  assert.ok('travel' in restOff && 'accel' in restOff);
+  assert.deepEqual(off.readouts, on.readouts);
+  assert.equal(src.split("'arrowsbox'").length, 3, 'the checkbox and drawMoment only');
 });
 
 const TABLE_WORDS = {

@@ -2264,6 +2264,7 @@ const GG_SIZE_KEY = 'acr-car-lab-ggsize'; // 'big' | 'small'
 // the 3D view draws the ground this far beside each track (m); the help writes the number out: 0.75 m
 const GROUND_BESIDE_M = 0.75;
 const ROAD_KEY = 'acr-car-lab-road'; // localStorage: 'hidden' = the Road checkbox off (ticked otherwise)
+const ARROWS_KEY = 'acr-car-lab-arrows'; // localStorage: 'shown' = the Arrows checkbox ticked; 'hidden' or nothing = off (round 117: off at first)
 const PARTS_KEY = 'acr-car-lab-parts'; // localStorage: 'shown' = the Heavy parts checkbox ticked; 'hidden' or nothing = off (round 98 fix 1: off at first)
 const SLIDE_KEY = 'acr-car-lab-slidechart'; // 'shown' = the sideways chart open, anything else = collapsed to its tab
 const SLIDE_WHOLE_KEY = 'acr-car-lab-slidewhole'; // 'shown' | 'hidden': the whole drive as a cloud in the sideways chart
@@ -3546,7 +3547,9 @@ function drawMoment() {
   snap.pedals = { gas: R.cols.gas[mo.index], brake: R.cols.brake[mo.index] };
   // the road (the tracks, the cross lines, the ground beside them and the middle line) while Road is ticked; else none
   const road = document.getElementById('roadbox')?.checked ? ground(R.cols, mo.index, { states: R.states, beside: GROUND_BESIDE_M }) : null;
-  view.set({ car: S.game, axles, pose: mo.pose, steer, under, ground: road, travel: motion, accel: g, brake: R.cols.brake[mo.index], spin });
+  // round 117: the direction of travel and the g, arrows and labels, drawn while Arrows is ticked (the view leaves them out else)
+  const arrows = !!document.getElementById('arrowsbox')?.checked;
+  view.set({ car: S.game, axles, pose: mo.pose, steer, under, ground: road, travel: motion, accel: g, arrows, brake: R.cols.brake[mo.index], spin });
   // the weight bars: the shares on the front tyres and on the left tyres, averaged over WEIGHT_WINDOW_S around the record
   // drawn, from the recorded loads (the Tyre column keeps the moment's own)
   const weight = [R.cols.t, R.cols.wheelLoad, mo.index, WEIGHT_WINDOW_S];
@@ -4667,6 +4670,14 @@ function layout() {
                         localStorage.setItem(ROAD_KEY, e.target.checked ? 'shown' : 'hidden');
                         RP.dirty = true; // the next frame draws the moment again, also while paused
                       } }), tr('Road')),
+                  // round 117: the two arrows on the ground (the direction of travel and the g) and their labels, while a drive
+                  // is played; off at first
+                  h('label', { class: 'exag', id: 'arrowswrap', hidden: true },
+                    h('input', { type: 'checkbox', id: 'arrowsbox', checked: localStorage.getItem(ARROWS_KEY) === 'shown',
+                      onchange: e => {
+                        localStorage.setItem(ARROWS_KEY, e.target.checked ? 'shown' : 'hidden');
+                        RP.dirty = true; // the next frame draws the moment again, also while paused
+                      } }), tr('Arrows')),
                   h('label', { class: 'exag weld', id: 'weldbox', hidden: true },
                     h('input', { type: 'checkbox', id: 'weld' }), tr('Wheels welded')),
                   h('label', { class: 'exag' },
@@ -4783,6 +4794,7 @@ function renderAll() {
     $('#replaydash').hidden = !S.replay;
     $('#replaymapbox').hidden = !S.replay;
     $('#roadwrap').hidden = !S.replay;
+    $('#arrowswrap').hidden = !S.replay;
     showCharts();
     if (S.replay) startReplay();
     else startSim();
