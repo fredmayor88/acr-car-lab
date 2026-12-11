@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import * as i18n from '../js/i18n.js';
 import { rangeTip, check, decimals, isNumeric, format, options, step, parse } from '../js/setups/model.js';
 import { CompanionError, refusalText } from '../js/setups/companion.js';
-import { floorProfile, rideRefOfProfile } from '../js/setups/derived.js';
+import { rideLanes, rideRefOfLanes } from '../js/setups/derived.js';
 import { charUnits } from '../js/svg.js';
 
 const src = readFileSync(new URL('../js/setups/page.js', import.meta.url), 'utf8');
@@ -444,30 +444,36 @@ test('hintFor: every hint, the ride height with and without the bump stop, toe e
   assert.equal(hintRun({}, { suffix: 'Toe', axle: 'Both' }), '');
 });
 
-test('drive round 121 (round 124: every car): floorPoints is the profile\'s hull (S.game.floorProfile) at both sides, over the whole body; useGame gives every car its profile through floorProfileFor', async () => {
+test('drive round 121 (round 129: per lane; fix 1: and the ride points): floorPoints is each lane\'s hull (S.game.floorLanes) at that lane\'s x, over the whole body, lane 0 first, each point with its lane; a lane without a point gives none; then one ride point per lane and axle with a ride value (S.game.rideLanes), front first', async () => {
   const { floorHull } = await import('../js/setups/derived.js');
-  const floor = { y0: -0.4, slope: 0.01, zRear: -2, zFront: 1.5, halfWidth: 0.8 };
-  // a nose and a tail far behind and ahead of the axles; a bump at 0 off the hull
-  const floorProfileOf = [{ z: -2, y: -0.2 }, { z: -1, y: -0.38 }, { z: 0, y: -0.3 }, { z: 1, y: -0.4 }, { z: 1.5, y: -0.25 }];
-  const S = { game: { floor, floorProfile: floorProfileOf, baseY: { front: -0.1, rear: -0.06 } } };
+  // a nose and a tail far behind and ahead of the axles; a bump at 0 off the middle lane's hull; lane 1 one point; lane 4 none
+  const mid = [{ z: -2, y: -0.2 }, { z: -1, y: -0.38 }, { z: 0, y: -0.3 }, { z: 1, y: -0.4 }, { z: 1.5, y: -0.25 }];
+  const lanes = [{ x: -0.48, profile: [{ z: -1, y: -0.3 }, { z: 1, y: -0.31 }] }, { x: -0.24, profile: [{ z: 0.5, y: -0.36 }] },
+    { x: 0, profile: mid }, { x: 0.24, profile: [{ z: -1.5, y: -0.25 }, { z: -0.5, y: -0.2 }, { z: 0.5, y: -0.33 }] }, { x: 0.48, profile: [] }];
+  // fix 1: ride values (from the wheel centre) for lanes 0 and 2 at the front, lane 3 at the rear
+  const rides = { front: [{ x: -0.48, lane: 0, y: -0.2 }, { x: 0, lane: 2, y: -0.25 }], rear: [{ x: 0.24, lane: 3, y: -0.19 }] };
+  const S = { game: { floorLanes: lanes, rideLanes: rides, baseY: { front: -0.1, rear: -0.06 } } };
   const L = { zf: 1.2, zr: -1.3, bodyY: z => 0.3 + 0.01 * z };
   const pts = run(['S', 'floorHull'], [S, floorHull], `${body('floorPoints')}\nreturn floorPoints;`)(L);
   const baseY = z => -0.06 + (-0.1 + 0.06) * (z + 1.3) / 2.5;
-  const want = [-2, -1, 1, 1.5].flatMap(z => [-0.8, 0.8].map(x => ({ x, z, y: floorProfileOf.find(q => q.z === z).y })));
-  assert.deepEqual(pts.map(p => [p.x, p.z]), want.map(p => [p.x, p.z]));
-  pts.forEach((p, i) => assert.ok(Math.abs(p.h0 - (L.bodyY(p.z) - baseY(p.z) + want[i].y)) < 1e-12, `${i}: ${p.h0}`));
-  // drive round 124: no set of cars, no plane's four stops any more; useGame's profile from floorProfileFor alone
-  assert.ok(!src.includes('PROFILE_FLOOR') && !src.includes('floorStops'));
-  assert.match(body('useGame'), /\n {2}game\.floorProfile = floorProfileFor\(body, game\);\n/);
-  // round 122 fix 1: a body whose data gives no profile point does not stop the page there; round 124: it takes the plane
-  // between the axles as its profile (the test of it: setupsAllCars.test.js)
-  assert.match(body('floorProfileFor'), /\n {2}const profile = floorProfile\(body\);\n {2}if \(profile\.length\) return profile;\n/);
+  const want = [[-0.48, -1, 0, -0.3], [-0.48, 1, 0, -0.31], [-0.24, 0.5, 1, -0.36],
+    ...[-2, -1, 1, 1.5].map(z => [0, z, 2, mid.find(q => q.z === z).y]), [0.24, -1.5, 3, -0.25], [0.24, 0.5, 3, -0.33]];
+  const hull = pts.slice(0, want.length);
+  assert.deepEqual(hull.map(p => [p.x, p.z, p.lane, p.ride]), want.map(([x, z, lane]) => [x, z, lane, undefined]));
+  hull.forEach((p, i) => assert.ok(Math.abs(p.h0 - (L.bodyY(p.z) - baseY(p.z) + want[i][3])) < 1e-12, `${i}: ${p.h0}`));
+  // the ride points: at the lane's x and the axle's z, the body's static height there plus the ride value
+  const ride = pts.slice(want.length);
+  assert.deepEqual(ride.map(p => [p.x, p.z, p.lane, p.ride]), [[-0.48, 1.2, 0, 'front'], [0, 1.2, 2, 'front'], [0.24, -1.3, 3, 'rear']]);
+  [-0.2, -0.25, -0.19].forEach((y, i) => assert.ok(Math.abs(ride[i].h0 - (L.bodyY(ride[i].z) + y)) < 1e-12, `ride ${i}: ${ride[i].h0}`));
+  // no plane's four stops, no profile of its own: the lanes alone
+  assert.ok(!src.includes('PROFILE_FLOOR') && !src.includes('floorStops') && !src.includes('floorProfileFor'));
+  assert.match(body('useGame'), /\n {2}game\.floorLanes = floorLanes\(body\);\n/);
 });
 
-test('drive round 122 (round 124: every car): useGame measures ride height once, on the profile at the axles (rideRefOfProfile), once the profile is set', () => {
+test('drive round 122 (round 129 fix 1: per lane): useGame measures ride height once, per lane at the axles (rideLanes) and the least of them (rideRefOfLanes), after the lanes are set', () => {
   const useGame = body('useGame');
-  const profileAt = useGame.indexOf('\n  game.floorProfile = '), refAt = useGame.indexOf('\n  game.rideRef = rideRefOfProfile(game.floorProfile, game);\n');
-  assert.ok(profileAt > 0 && refAt > profileAt, 'rideRef set from the profile after floorProfile');
+  const lanesAt = useGame.indexOf('\n  game.floorLanes = '), refAt = useGame.indexOf('\n  game.rideLanes = rideLanes(body, game);\n  game.rideRef = rideRefOfLanes(game.rideLanes);\n');
+  assert.ok(lanesAt > 0 && refAt > lanesAt, 'rideRef set from the lanes\' ride values after the lanes');
   assert.equal(useGame.match(/game\.rideRef = /g).length, 1);
   assert.ok(!src.includes('rideRefFor') && !src.includes('rideRefOf('));
 });
@@ -486,9 +492,11 @@ test('drive round 121: simFrame hands the view the floor\'s contact: each axle\'
 
 test('drive round 121: renderView, at rest before the simulation runs, hands the view the floor\'s contact from its points at their static heights (restContact, through floorContact)', () => {
   const rest = body('restContact');
-  assert.match(rest, /floorContact\(floorPoints\(L\)\.map\(q => \(\{ x: q\.x, z: q\.z, depth: Math\.max\(0, -q\.h0\) \}\)\), \{ front: L\.zf, rear: L\.zr \}\)/);
+  // round 129: each point with its lane
+  assert.match(rest, /floorContact\(floorPoints\(L\)\.map\(q => \(\{ x: q\.x, z: q\.z, lane: q\.lane, depth: Math\.max\(0, -q\.h0\) \}\)\), \{ front: L\.zf, rear: L\.zr \}\)/);
   const view = body('renderView');
-  assert.match(view, /\n {2}const contact = restContact\(viewLayout\(\{ car: S\.game, axles: S\.measures \}\)\);\n/);
+  // round 129 fix 1: only while the floor is in the contact (floorInContact); else none
+  assert.match(view, /\n {2}const L = viewLayout\(\{ car: S\.game, axles: S\.measures \}\);\n {2}const contact = floorInContact\(\) \? restContact\(L\) : floorContact\(\[\], \{ front: L\.zf, rear: L\.zr \}\);\n/);
   // round 122: and the touching points
   assert.match(view, /loadedRadius: S\.measures\[w\]\.loadedRadius, grounded: contact\.grounded\[w\], give: contact\.give\[w\] \}\]\)\), touching: contact\.touching \}\);\n/);
 });
@@ -498,6 +506,47 @@ test('drive round 122: the scene gets the floor points on the ground (floorConta
   assert.match(body('floorContact'), /\n {2}return \{ depth, grounded, give, touching \};\n/);
   // the replay's frame hands none
   assert.ok(!body('drawMoment').includes('touching'), 'drawMoment');
+});
+
+test('drive round 129 fix 1: the Floor checkbox decides, read in one place (floorInContact), whether the floor is in press and lift: buildSim hands the simulation its points only then, and the simulation is rebuilt when it changes as for a changed value; at rest the contact is worked out only then; showFloor is the drawing', () => {
+  // read in one place: the checkbox, as #weld is (round 129 had it read nowhere but the drawing)
+  assert.equal(src.match(/\$\('#floorbox'\)/g).length, 2, 'floorInContact and where the view starts');
+  assert.match(src, /\nconst floorInContact = \(\) => \$\('#floorbox'\)\?\.checked \?\? true;\n/);
+  // part of what the simulation is built for, so a change rebuilds it as a changed value does
+  assert.match(src, /\nconst SIM_KEYS = \['values', 'weld', 'compound', 'floor'\];\n/);
+  assert.match(src, /\nconst simKey = \(\) => \(\{ values: S\.current\.values, weld: \$\('#weld'\)\.checked, compound: S\.compound, floor: floorInContact\(\) \}\);\n/);
+  assert.match(src, /\nconst simCurrent = \(\) => SIM\.sim && SIM\.built && SIM_KEYS\.every\(k => SIM\.built\[k\] === simKey\(\)\[k\]\);\n/);
+  assert.match(body('simFrame'), /if \(!SIM\.pending \|\| SIM_KEYS\.some\(k => SIM\.pending\[k\] !== key\[k\]\)\) \{/);
+  const build = body('buildSim');
+  assert.match(build, /\n {2}const key = simKey\(\), axles = \{\};\n/);
+  assert.match(build, /\{ welded: key\.weld, tyres, floor: key\.floor \? floorPoints\(L\) : \[\] \}\);\n/);
+  assert.match(build, /\n {2}SIM\.built = key;\n/);
+  // what decides it: floorInContact alone (buildSim through the key, renderView); nothing else reads the box
+  for (const fn of ['useGame', 'floorPoints', 'floorContact', 'restContact', 'buildSim', 'simFrame', 'drawMoment', 'startSim']) {
+    assert.ok(!/showFloor|floorbox|FLOOR_KEY|floorInContact/.test(body(fn)), fn);
+  }
+  assert.ok(!/showFloor|floorbox|FLOOR_KEY/.test(body('renderView')) && /floorInContact\(\)/.test(body('renderView')), 'renderView');
+  assert.equal(src.match(/floorInContact\(\)/g).length, 2, 'simKey and renderView');
+  // the box: kept, the drawing, then the view at rest again (renderView) and the drawing at once
+  assert.match(src, /id: 'floorbox', checked: localStorage\.getItem\(FLOOR_KEY\) !== 'hidden',\s*onchange: e => \{\s*localStorage\.setItem\(FLOOR_KEY, e\.target\.checked \? 'shown' : 'hidden'\);\s*view\.showFloor = e\.target\.checked;\s*renderView\(\);\s*view\.draw\(\);\s*\} \}\), tr\('Floor'\)\)/);
+  assert.equal(src.match(/showFloor/g).length, 2, 'set by the checkbox and when the view starts');
+  const view = readFileSync(new URL('../js/setups/view3d.js', import.meta.url), 'utf8');
+  const fnOf = name => { const at = view.indexOf(`\nexport function ${name}(`); return view.slice(at, view.indexOf('\n}\n', at)); };
+  for (const fn of ['buildScene', 'rideLabels']) assert.ok(fnOf(fn).length > 100 && !fnOf(fn).includes('showFloor'), fn);
+  assert.equal(view.match(/this\.showFloor/g).length, 2, 'set in the constructor, read in draw()');
+});
+
+test('drive round 129 fix 1: the Crew checkbox is the drawing only: nothing of the simulation, the contact, the labels or the numbers reads it; view3d.js reads showCrew in draw() alone, through crewSegs\' people', () => {
+  for (const fn of ['useGame', 'floorPoints', 'floorContact', 'restContact', 'buildSim', 'simFrame', 'renderView', 'drawMoment', 'startSim', 'centreOfMassZ', 'measureRows']) {
+    assert.ok(!/showCrew|crewbox|CREW_KEY/.test(body(fn)), fn);
+  }
+  assert.equal(src.match(/showCrew/g).length, 2, 'set by the checkbox and when the view starts');
+  assert.equal(src.match(/crewbox/g).length, 2, 'the checkbox and where the view starts');
+  const view = readFileSync(new URL('../js/setups/view3d.js', import.meta.url), 'utf8');
+  const fnOf = name => { const at = view.indexOf(`\nexport function ${name}(`); return view.slice(at, view.indexOf('\n}\n', at)); };
+  for (const fn of ['buildScene', 'rideLabels', 'crewSegs', 'partIcons']) assert.ok(fnOf(fn).length > 100 && !fnOf(fn).includes('showCrew'), fn);
+  assert.equal(view.match(/this\.showCrew/g).length, 2, 'set in the constructor, read in draw()');
+  assert.match(view, /for \(const s of crewSegs\(this\.scene, this\.showParts, this\.showCrew\)\) \{/);
 });
 
 /** control's element for a setting. */
@@ -1338,7 +1387,8 @@ function panelEl(tag, attrs = {}, ...kids) {
 function stratosS(values = {}, replay = null) {
   const json = p => JSON.parse(readFileSync(new URL(`../${p}`, import.meta.url), 'utf8'));
   const data = json('setups-data/lancia-stratos.json'), game = json('setups-data/lancia-stratos.game.json').car;
-  game.rideRef = rideRefOfProfile(floorProfile(data.body), game); // drive round 124: on the real profile, as useGame measures it
+  game.rideLanes = rideLanes(data.body, game); // drive round 124: on the real profile, as useGame measures it (round 129 fix 1: per lane)
+  game.rideRef = rideRefOfLanes(game.rideLanes);
   return { game, values: { ...data.setups[0].values, ...values }, replay };
 }
 
@@ -2698,7 +2748,8 @@ test('drive round 107: the panel\'s help gets the pedals\' line right after the 
 function carS(slug, values = {}) {
   const json = p => JSON.parse(readFileSync(new URL(`../${p}`, import.meta.url), 'utf8'));
   const data = json(`setups-data/${slug}.json`), game = json(`setups-data/${slug}.game.json`).car;
-  game.rideRef = rideRefOfProfile(floorProfile(data.body), game); // drive round 124: on the real profile, as useGame measures it
+  game.rideLanes = rideLanes(data.body, game); // drive round 124: on the real profile, as useGame measures it (round 129 fix 1: per lane)
+  game.rideRef = rideRefOfLanes(game.rideLanes);
   return { game, values: { ...data.setups[0].values, ...values }, replay: null };
 }
 

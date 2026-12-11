@@ -2315,18 +2315,19 @@ test('drive round 48: the map zooms out to the drive\'s own size: the wheel and 
   assert.equal([...src.matchAll(/mapZoom\(/g)].length, 3, 'storedMapRadius, mapWheel, useReplay');
 });
 
-test('drive round 48, round 52, round 60, round 84b, round 94, round 102, round 117: the options row, from the left: Road, Arrows, Wheels welded, Tyres, Heavy parts, then the view\'s ?', () => {
+test('drive round 48, round 52, round 60, round 84b, round 94, round 102, round 117, round 129 (and its fix 1): the options row, from the left: Road, Arrows, Wheels welded, Tyres, Floor, Crew, Heavy parts, then the view\'s ?', () => {
   const l = shown(body('layout'));
   const opts = l.slice(l.indexOf("class: 'viewctl viewopts'"), l.indexOf("id: 'viewempty'"));
   const row = opts.slice(opts.indexOf("h('div', { class: 'viewrow' }"));
   // round 84b: Float moved to the top row, Heavy parts added after Tyres;
   // its follow-up 1: kN and Dampers off moved to the top row too; round 94: Road right after Pedals; round 102: Pedals gone;
-  // round 117: Arrows right after Road; round 123: Collision boxes gone
-  const names = ['Road', 'Arrows', 'Wheels welded', 'Tyres', 'Heavy parts'];
+  // round 117: Arrows right after Road; round 123: Collision boxes gone; round 129: Floor between Tyres and Heavy parts;
+  // its fix 1: Crew between Floor and Heavy parts
+  const names = ['Road', 'Arrows', 'Wheels welded', 'Tyres', 'Floor', 'Crew', 'Heavy parts'];
   const seen = [...row.matchAll(/\}\), '([^']+)'\)/g)].map(m => m[1]);
   assert.deepEqual(seen, names, 'round 60: the two chart checkboxes are gone, nothing else in between');
   const labels = [...row.matchAll(/h\('label', \{ class: 'exag[^']*'[^}]*\}/g)].map(m => m[0]);
-  assert.equal(labels.length, 5);
+  assert.equal(labels.length, 7);
   assert.match(labels[0], /id: 'roadwrap'/, 'round 102: the first label of the row');
   assert.match(labels[1], /id: 'arrowswrap'/, 'round 117');
   assert.match(labels[2], /id: 'weldbox'/);
@@ -2547,12 +2548,12 @@ test('drive round 84b and its follow-up 1 (round 89: in two rows; round 97: Angl
   }
 });
 
-test('drive round 84b: Heavy parts directly after Tyres, its title, ticked only when kept shown (round 98 fix 1: off at first), the view redrawn at once, no tracking', () => {
+test('drive round 84b (round 129: after Floor; its fix 1: after Crew): Heavy parts directly after Crew, its title, ticked only when kept shown (round 98 fix 1: off at first), the view redrawn at once, no tracking', () => {
   const l = shown(body('layout'));
   const opts = l.slice(l.indexOf("class: 'viewctl viewopts'"), l.indexOf("id: 'viewempty'"));
   // follow-up 1: Dampers off moved to the top row, so the label is followed by the view's help (the slice ends at its id)
-  const label = opts.slice(opts.indexOf("'Tyres'),"), opts.indexOf("id: 'simhelp'"));
-  assert.match(label, /^'Tyres'\),\s*(?:\/\/[^\n]*\s*)*h\('label', \{ class: 'exag', title: 'The engine, the gearbox and the fuel tank' \},\s*h\('input', \{ type: 'checkbox', id: 'parts', checked: localStorage\.getItem\(PARTS_KEY\) === 'shown',\s*onchange: e => \{\s*localStorage\.setItem\(PARTS_KEY, e\.target\.checked \? 'shown' : 'hidden'\);\s*view\.showParts = e\.target\.checked;\s*view\.draw\(\);\s*\} \}\), 'Heavy parts'\),\s*(?:\/\/[^\n]*\s*)*h\('div', \{ class: 'simhelp', $/, 'directly after Tyres, the last checkbox of the row');
+  const label = opts.slice(opts.indexOf("'Crew'),"), opts.indexOf("id: 'simhelp'"));
+  assert.match(label, /^'Crew'\),\s*(?:\/\/[^\n]*\s*)*h\('label', \{ class: 'exag', title: 'The engine, the gearbox and the fuel tank' \},\s*h\('input', \{ type: 'checkbox', id: 'parts', checked: localStorage\.getItem\(PARTS_KEY\) === 'shown',\s*onchange: e => \{\s*localStorage\.setItem\(PARTS_KEY, e\.target\.checked \? 'shown' : 'hidden'\);\s*view\.showParts = e\.target\.checked;\s*view\.draw\(\);\s*\} \}\), 'Heavy parts'\),\s*(?:\/\/[^\n]*\s*)*h\('div', \{ class: 'simhelp', $/, 'directly after Crew, the last checkbox of the row');
   assert.doesNotMatch(label, /trackEvent/, 'no tracking event');
   assert.ok(src.includes("const PARTS_KEY = 'acr-car-lab-parts';"));
   assert.equal([...src.matchAll(/localStorage\.setItem\(PARTS_KEY/g)].length, 1);
@@ -2565,6 +2566,47 @@ test('drive round 84b: Heavy parts directly after Tyres, its title, ticked only 
   assert.ok(readFileSync(new URL('../README.md', import.meta.url), 'utf8').includes('**Heavy parts** (off at first, the choice kept)'));
   // the view starts in the stored state: as soon as it is made, from the checkbox
   assert.match(l, /\n {2}view = new View3D\(\$\('#view'\)\);\n {2}view\.showParts = \$\('#parts'\)\.checked;/);
+});
+
+test('drive round 129 (fix 1): Floor between Tyres and Crew, shown at rest and with a drive loaded, ticked unless kept hidden (nothing kept: ticked), kept as Heavy parts keeps its own, the view at rest drawn again (renderView: fix 1, without the floor\'s contact) and redrawn at once without its floor, no tracking', () => {
+  const l = shown(body('layout'));
+  const opts = l.slice(l.indexOf("class: 'viewctl viewopts'"), l.indexOf("id: 'viewempty'"));
+  const label = opts.slice(opts.indexOf("'Tyres'),"), opts.indexOf("'Crew'),"));
+  assert.match(label, /^'Tyres'\),\s*(?:\/\/[^\n]*\s*)*h\('label', \{ class: 'exag' \},\s*h\('input', \{ type: 'checkbox', id: 'floorbox', checked: localStorage\.getItem\(FLOOR_KEY\) !== 'hidden',\s*onchange: e => \{\s*localStorage\.setItem\(FLOOR_KEY, e\.target\.checked \? 'shown' : 'hidden'\);\s*view\.showFloor = e\.target\.checked;\s*renderView\(\);\s*view\.draw\(\);\s*\} \}\), 'Floor'\),\s*(?:\/\/[^\n]*\s*)*h\('label', \{ class: 'exag' \},\s*h\('input', \{ type: 'checkbox', id: 'crewbox', checked: [^\n]*\n(?:[^\n]*\n){4}\s*\} \}\), $/, 'between Tyres and Crew');
+  // no id and no hidden on its label: shown at rest and with a drive loaded, as Tyres and Heavy parts
+  assert.doesNotMatch(label.slice(label.indexOf("'Tyres'),") + 9), /hidden: true|id: '\w+wrap'/);
+  assert.doesNotMatch(label, /trackEvent/, 'no tracking event');
+  assert.ok(src.includes("const FLOOR_KEY = 'acr-car-lab-floor';"));
+  assert.equal([...src.matchAll(/localStorage\.setItem\(FLOOR_KEY/g)].length, 1);
+  assert.equal([...src.matchAll(/localStorage\.getItem\(FLOOR_KEY\)/g)].length, 1, 'read once, by the checkbox');
+  assert.equal(src.split("id: 'floorbox'").length, 2, 'one Floor');
+  // nothing kept or 'shown': ticked; 'hidden': not
+  const checked = src.match(/id: 'floorbox', checked: ([^,]+),/)[1];
+  const tick = v => new Function('localStorage', 'FLOOR_KEY', `return ${checked};`)({ getItem: k => (k === 'acr-car-lab-floor' ? v : 'x') }, 'acr-car-lab-floor');
+  assert.deepEqual([null, 'shown', 'hidden'].map(tick), [true, true, false]);
+  assert.ok(readFileSync(new URL('../README.md', import.meta.url), 'utf8').includes('**Floor** (on at first, the choice kept)'));
+  // the view starts in the stored state: as soon as it is made, from the checkbox, after Heavy parts'
+  assert.match(l, /\n {2}view\.showParts = \$\('#parts'\)\.checked;[^\n]*\n {2}view\.showFloor = \$\('#floorbox'\)\.checked;/);
+});
+
+test('drive round 129 fix 1: Crew between Floor and Heavy parts, shown whenever Heavy parts is, ticked unless kept hidden (nothing kept: ticked), kept, the view redrawn at once without the driver and co-driver, no tracking', () => {
+  const l = shown(body('layout'));
+  const opts = l.slice(l.indexOf("class: 'viewctl viewopts'"), l.indexOf("id: 'viewempty'"));
+  const label = opts.slice(opts.indexOf("'Floor'),"), opts.indexOf("'Heavy parts'),"));
+  assert.match(label, /^'Floor'\),\s*(?:\/\/[^\n]*\s*)*h\('label', \{ class: 'exag' \},\s*h\('input', \{ type: 'checkbox', id: 'crewbox', checked: localStorage\.getItem\(CREW_KEY\) !== 'hidden',\s*onchange: e => \{\s*localStorage\.setItem\(CREW_KEY, e\.target\.checked \? 'shown' : 'hidden'\);\s*view\.showCrew = e\.target\.checked;\s*view\.draw\(\);\s*\} \}\), 'Crew'\),\s*(?:\/\/[^\n]*\s*)*h\('label', \{ class: 'exag', title: 'The engine, the gearbox and the fuel tank' \},\s*h\('input', \{ type: 'checkbox', id: 'parts', checked: [^\n]*\n(?:[^\n]*\n){4}\s*\} \}\), $/, 'between Floor and Heavy parts');
+  // no id and no hidden on its label: shown whenever Heavy parts is (neither is ever hidden)
+  assert.doesNotMatch(label.slice(label.indexOf("'Floor'),") + 9), /hidden: true|id: '\w+wrap'/);
+  assert.doesNotMatch(label, /trackEvent/, 'no tracking event');
+  assert.ok(src.includes("const CREW_KEY = 'acr-car-lab-crew';"));
+  assert.equal([...src.matchAll(/localStorage\.setItem\(CREW_KEY/g)].length, 1);
+  assert.equal([...src.matchAll(/localStorage\.getItem\(CREW_KEY\)/g)].length, 1, 'read once, by the checkbox');
+  assert.equal(src.split("id: 'crewbox'").length, 2, 'one Crew');
+  const checked = src.match(/id: 'crewbox', checked: ([^,]+),/)[1];
+  const tick = v => new Function('localStorage', 'CREW_KEY', `return ${checked};`)({ getItem: k => (k === 'acr-car-lab-crew' ? v : 'x') }, 'acr-car-lab-crew');
+  assert.deepEqual([null, 'shown', 'hidden'].map(tick), [true, true, false]);
+  assert.ok(readFileSync(new URL('../README.md', import.meta.url), 'utf8').includes('**Crew** (on at first, the choice kept)'));
+  // the view starts in the stored state, after the Floor's
+  assert.match(l, /\n {2}view\.showFloor = \$\('#floorbox'\)\.checked;[^\n]*\n {2}view\.showCrew = \$\('#crewbox'\)\.checked;/);
 });
 
 // Follow-up 2: `.viewctl .exag{display:flex}` is an author rule, so it beats the browser's own

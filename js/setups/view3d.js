@@ -73,6 +73,8 @@ export class View3D {
     this.scene = null;
     this.showTyres = true; // false: the tyres are left out (rims, discs and the rest stay)
     this.showParts = true; // false: the fuel tank, the engine and the gearbox are left out (boxes and pictograms; the crew stays)
+    this.showCrew = true; // drive round 129 fix 1: false: the driver and the co-driver are left out (the drawing only; the parts follow showParts)
+    this.showFloor = true; // drive round 129: false: the floor's lines (segments marked `floor`) are left out (fix 1: the page then also leaves the floor out of press and lift)
     this.cgZ = 0; // where the whole car's centre of mass is along it (m, forward +)
     this.onChange = onChange;
     this.pointers = new Map();
@@ -225,10 +227,11 @@ export class View3D {
     const lines = [];
     for (const s of segs) {
       if (s.kind === 'tyre' && !this.showTyres) continue;
+      if (s.floor && !this.showFloor) continue; // drive round 129: the Floor checkbox (fix 1: the page also leaves the floor out of press and lift)
       const a = this.project(s.a, W, H), b = this.project(s.b, W, H);
       if (a && b) lines.push({ a, b, colour: colours[s.kind], alpha: KIND_ALPHA[s.kind], width: s.width ?? 1, depth: (a[2] + b[2]) / 2, dash: s.dash });
     }
-    for (const s of crewSegs(this.scene, this.showParts)) {
+    for (const s of crewSegs(this.scene, this.showParts, this.showCrew)) {
       const a = this.project(s.a, W, H), b = this.project(s.b, W, H);
       if (a && b) lines.push({ a, b, colour: colours.crew, width: s.width ?? 1.4, depth: (a[2] + b[2]) / 2, dash: s.dash });
     }
@@ -527,16 +530,17 @@ function placer(pose) {
  * The driver and co-driver as schematic seated figures, heads at their eyes (the game's first-person
  * camera, mirrored for the co-driver), the fuel tank as a box of its capacity at its position (dashed),
  * then, solid, the engine's box and the gearbox's (crew.engine, crew.gearbox), each only when given.
- * `parts` false: the figures only, none of the three boxes (the Heavy parts checkbox unticked).
+ * `parts` false: the figures only, none of the three boxes (the Heavy parts checkbox unticked). `people` false (drive
+ * round 129 fix 1, the Crew checkbox unticked): no figures, the boxes as `parts` says.
  */
-export function crewSegs(scene, parts = true) {
+export function crewSegs(scene, parts = true, people = true) {
   const crew = scene?.car?.crew;
   if (!crew) return [];
   const P = bodyPoint(scene);
   const segs = [];
   const line = (a, b, width) => segs.push({ a: P(...a), b: P(...b), width });
   const add = (p, d) => [p[0] + d[0], p[1] + d[1], p[2] + d[2]];
-  for (const [eye, driving] of [[crew.driverEye, true], [crew.coDriverEye, false]]) {
+  for (const [eye, driving] of people ? [[crew.driverEye, true], [crew.coDriverEye, false]] : []) {
     if (!eye) continue;
     // head: two circles round the eye point
     const head = add(eye, [0, 0.02, -0.03]);
@@ -690,18 +694,22 @@ export function layout(scene) {
  *                (travelLabel).
  *   scene.arrows true: the two arrows above (scene.travel and scene.accel) and their labels are drawn; false or
  *                missing: neither arrow nor label (drive round 117: the Arrows checkbox, off at first).
- * And for the car's floor and its ride heights (drive round 121), at rest and in press and lift:
- *   scene.car.floorProfile [{ z, y }] | null: the body's real underside along the car (derived.js floorProfile; the
- *                page gives every car one, drive round 124), drawn as two rails and cross lines at ± car.floor's
- *                half width. Only with car.floor; null or missing: no floor drawn.
+ * And for the car's floor and its ride heights (drive round 121), at rest, in press and lift and in a replay:
+ *   scene.car.floorLanes [{ x, profile: [{ z, y }] }] | null: the floor, five lanes between the wheels (derived.js
+ *                floorLanes, drive round 129; the page gives every car them), each drawn as a line along the car at its
+ *                x through its points, and lines across at the first row with a point, the last and every fifth between,
+ *                each through the lanes with a point at that row, in lane order. A lane without a point is not drawn.
+ *                Every segment of the floor carries `floor: true` (the view leaves them out with showFloor false). Only
+ *                with car.floor; null or missing: no floor drawn.
  *   scene.axles[w].grounded { 1: bool, [-1]: bool }: per side, whether that ride-height label is on the ground (red);
  *                missing: not (rideLabels).
  *   scene.axles[w].give { 1: m, [-1]: m }: per side, how far that label is raised: the ground's give where the floor
  *                touches it (round 121 fix 1, page.js floorContact); missing: 0 (rideLabels).
- *   scene.touching [{ x, z, side }] (drive round 122): the floor points on the ground (page.js floorContact), body frame,
- *                side the sign of x: the floor's rail on that side drawn red (kind `touch`) within 0.1 m along the
- *                car each way, and a red line across where both sides of one z touch. Empty or missing: none. The red
- *                takes the place of the grey line there (round 122 fix 1).
+ *   scene.touching [{ x, z, side, lane }] (drive round 122; round 129 per lane): the floor points on the ground (page.js
+ *                floorContact), body frame: that lane's line drawn red (kind `touch`) within 0.1 m along the car each way,
+ *                and a line across's piece between two neighbouring lanes red where both lanes are red at its row. Empty
+ *                or missing: none (a replay hands over none). The red takes the place of the grey line there (round 122
+ *                fix 1).
  */
 export function buildScene(scene) {
   const { car, axles, pose } = scene;
@@ -863,22 +871,34 @@ export function buildScene(scene) {
     const n = pts.length / 2;
     for (let i = 0; i < n; i++) segs.push({ a: pts[i], b: pts[i + n], kind: 'chassis', width: 0.8 });
   }
-  // along the car: its floor, the body's real underside (car.floorProfile, derived.js floorProfile; drive round 121, round
-  // 124 on every car), flat across the width: a rail at each side (± car.floor.halfWidth) through its points, and a cross
-  // line at its first point, its last and every fifth between. Press and lift stops the body on its hull (page.js
-  // floorPoints). A car without a floor or a profile has none drawn
-  const floor = car.floor;
-  if (floor && car.floorProfile) {
-    const P = bodyPoint(scene, false), pts = car.floorProfile, hw = floor.halfWidth; // placed by the pose below, with the rest of the car
-    // drive round 122 fix 1: where it is on the ground (scene.touching, the page's floor contact) a rail is red within
-    // TOUCH_SPAN along the car of each touching point, and a cross line red where both sides of one point touch: in place
-    // of the grey line there, not over it (the view draws far to near, so a line on top is not reliably on top)
-    const across = new Set((scene.touching ?? []).filter(q => q.side === 1 && scene.touching.some(o => o.side === -1 && o.z === q.z)).map(q => q.z));
-    for (const [x, side] of [[hw, 1], [-hw, -1]]) segs.push(...railSegs(pts, touchSpans(pts, scene.touching, side), z => P(x, floorProfileAt(pts, z), z)));
-    pts.forEach((q, i) => {
-      if ((i % 5 === 0 || i === pts.length - 1) && !across.has(q.z)) segs.push({ a: P(hw, q.y, q.z), b: P(-hw, q.y, q.z), kind: 'chassis', width: 0.8 });
+  // along the car: its floor, five lanes between the wheels (car.floorLanes, derived.js floorLanes; drive round 129): a line
+  // along the car at each lane's x through its points, and lines across at the first row with a point, the last and every
+  // fifth between. Press and lift stops the body on each lane's hull (page.js floorPoints). A car without a floor or lanes
+  // has none drawn
+  const floor = car.floor, lanes = (car.floorLanes ?? []).map((l, k) => ({ ...l, k })).filter(l => l.profile.length);
+  if (floor && lanes.length) {
+    const P = bodyPoint(scene, false); // placed by the pose below, with the rest of the car
+    // drive round 122 fix 1 (round 129: per lane): where it is on the ground (scene.touching, the page's floor contact) a
+    // lane's line is red within TOUCH_SPAN along the car of each of that lane's touching points: in place of the grey
+    // line there, not over it (the view draws far to near, so a line on top is not reliably on top)
+    const red = new Map();
+    for (const { x, profile: pts, k } of lanes) {
+      const spans = touchSpans(pts, scene.touching, k);
+      red.set(k, spans);
+      segs.push(...railSegs(pts, spans, z => P(x, floorProfileAt(pts, z), z)));
+    }
+    // the lines across, through the lanes with a point at that row, in lane order: a piece between two neighbouring lanes
+    // red where both are red at that row (its z inside a red stretch of each, ends included)
+    const isRed = (k, z) => red.get(k).some(s => z >= s.lo && z <= s.hi);
+    const rows = [...new Set(lanes.flatMap(l => l.profile.map(q => q.z)))].sort((a, b) => a - b);
+    rows.forEach((z, i) => {
+      if (i % 5 && i !== rows.length - 1) return;
+      const on = lanes.map(l => ({ k: l.k, x: l.x, q: l.profile.find(q => q.z === z) })).filter(o => o.q);
+      for (let j = 1; j < on.length; j++) {
+        const a = on[j - 1], b = on[j], hot = isRed(a.k, z) && isRed(b.k, z);
+        segs.push({ a: P(a.x, a.q.y, z), b: P(b.x, b.q.y, z), kind: hot ? 'touch' : 'chassis', width: hot ? 2.4 : 0.8, floor: true });
+      }
     });
-    for (const z of across) segs.push({ a: P(hw, floorProfileAt(pts, z), z), b: P(-hw, floorProfileAt(pts, z), z), kind: 'touch', width: 2.4 });
   }
   if (pose) {
     // the whole car placed by the pose. Segments share end points (a polyline's, a wheel centre),
@@ -967,15 +987,15 @@ const KIND_ALPHA = { groundside: 0.5 }; // segment kinds drawn fainter (opacity)
 const TOUCH_SPAN = 0.1; // drive round 122: how far along the car each way from a touching floor point its red stretch goes (m)
 
 /**
- * Drive round 122 fix 1: the red stretches of one rail of a profile floor (pts, rear to front): for each touching point on
- * that side (touching, [{ z, side }]), TOUCH_SPAN each way along the car, cut at the rail's ends; an end within 1e-9 m of a
- * rail point is that point (z ± 0.1 drifts a floating step from the rows); stretches that overlap or meet merged, so no
- * place is drawn twice. -> [{ lo, hi }], rear to front
+ * Drive round 122 fix 1: the red stretches of one line of the floor (pts, rear to front; round 129: one lane's): for each
+ * touching point of that lane (touching, [{ z, lane }]), TOUCH_SPAN each way along the car, cut at the line's ends; an end
+ * within 1e-9 m of a point of the line is that point (z ± 0.1 drifts a floating step from the rows); stretches that overlap
+ * or meet merged, so no place is drawn twice. -> [{ lo, hi }], rear to front
  */
-function touchSpans(pts, touching, side) {
+function touchSpans(pts, touching, lane) {
   const z0 = pts[0].z, z1 = pts.at(-1).z;
   const snap = z => pts.find(p => Math.abs(p.z - z) <= 1e-9)?.z ?? z;
-  const spans = (touching ?? []).filter(q => q.side === side)
+  const spans = (touching ?? []).filter(q => q.lane === lane)
     .map(q => ({ lo: snap(Math.max(z0, q.z - TOUCH_SPAN)), hi: snap(Math.min(z1, q.z + TOUCH_SPAN)) })).sort((a, b) => a.lo - b.lo);
   const out = [];
   for (const s of spans) {
@@ -986,16 +1006,17 @@ function touchSpans(pts, touching, side) {
 }
 
 /**
- * Drive round 122 fix 1: one rail of a profile floor from its first point to its last, through its points and the ends of
- * its red stretches (spans, touchSpans): each piece inside a stretch red (`touch`, 2.4 wide), every other grey (`chassis`,
- * 0.8), each place once. at(z) -> the rail's point there, as drawn; without a stretch the rail as before.
+ * Drive round 122 fix 1: one line of the floor (round 129: a lane's) from its first point to its last, through its points
+ * and the ends of its red stretches (spans, touchSpans): each piece inside a stretch red (`touch`, 2.4 wide), every other
+ * grey (`chassis`, 0.8), each place once, each marked `floor`. at(z) -> the line's point there, as drawn; without a
+ * stretch the line as before.
  */
 function railSegs(pts, spans, at) {
   const zs = [...new Set([...pts.map(p => p.z), ...spans.flatMap(s => [s.lo, s.hi])])].sort((a, b) => a - b);
   const points = zs.map(at), out = [];
   for (let i = 1; i < zs.length; i++) {
     const red = spans.some(s => zs[i - 1] >= s.lo && zs[i] <= s.hi);
-    out.push({ a: points[i - 1], b: points[i], kind: red ? 'touch' : 'chassis', width: red ? 2.4 : 0.8 });
+    out.push({ a: points[i - 1], b: points[i], kind: red ? 'touch' : 'chassis', width: red ? 2.4 : 0.8, floor: true });
   }
   return out;
 }
@@ -1181,14 +1202,18 @@ export const FORCE_ARROW_LIFT_M_PER_KN = 0.04;
 
 /**
  * Ride-height labels: per axle, one on each side, beside the marker outboard of the tyre: the floor's height
- * above the ground there (car.rideRef from the wheel centre), in whole mm. Drive round 121: it reads negative once that
- * floor is under the ground, with the minus sign page.js signed writes, never -0 mm (round 122, round 124 on every car:
- * the floor is the real profile at the axle and the body stops on that profile's hull, so a label on the ground reads 0 mm
- * or more: the profile's height at the axle over the points it rests on near it). The ground's give does not show: the floor pressed onto the ground
- * sinks a few millimetres into it, and each label is raised by its own give (axles[w].give[side], 0 when not given:
- * since round 121 fix 1 the depth of the floor points counted for it, page.js floorContact), so a car pressed flat onto
- * its lowest point reads 0 mm. `at` keeps the real height. `grounded` is the
- * scene's (axles[w].grounded[side], the page's floor contact), false when not given. None for a car without rideRef.
+ * above the ground there, in whole mm. Drive round 129 fix 1: the lowest, over the lanes of the label's own side and the
+ * middle lane (car.rideLanes[axle], x of the side's sign or 0), of that lane's ride value (from the wheel centre) plus
+ * the body's height at that lane's x: on the straight line between the axle's two wheels' heights (axles[w].heights, at
+ * ± half the track), or L.bodyY at every x without them. So at rest the lower of an axle's two labels is its ride height
+ * (car.rideRef, the lowest lane's), and a car whose lanes differ left and right reads two values. Without rideLanes (a
+ * hand-made scene) each side reads car.rideRef at its own wheel's height. Drive round 121: it reads negative once that
+ * floor is under the ground, with the minus sign page.js signed writes, never -0 mm; the page stops the body on the points
+ * the labels read (page.js floorPoints), so a label there reads 0 mm or more. The ground's give does not show: the floor
+ * pressed onto the ground sinks a few millimetres into it, and each label is raised by its own give (axles[w].give[side],
+ * 0 when not given: since round 121 fix 1 the depth of the floor points counted for it, page.js floorContact), so a car
+ * pressed flat onto its lowest point reads 0 mm. `at` keeps the real height. `grounded` is the scene's
+ * (axles[w].grounded[side], the page's floor contact), false when not given. None for a car without rideRef.
  * -> [{ axle, side, at, text, grounded }]
  */
 export function rideLabels(scene) {
@@ -1199,8 +1224,12 @@ export function rideLabels(scene) {
     const z0 = which === 'front' ? L.zf : L.zr;
     const half = scene.car.track[which] / 2;
     const ax = scene.axles[which];
+    // the body's height at x across this axle: between the wheels' heights, else the static one everywhere
+    const bodyAt = x => (ax.heights ? ax.heights[-1] + (ax.heights[1] - ax.heights[-1]) * (x + half) / (2 * half) : L.bodyY(z0));
+    const lanes = scene.car.rideLanes?.[which];
     for (const side of [1, -1]) {
-      const y = (ax.heights?.[side] ?? L.bodyY(z0)) + scene.car.rideRef[which];
+      const own = lanes?.filter(l => l.x === 0 || Math.sign(l.x) === side);
+      const y = own?.length ? Math.min(...own.map(l => l.y + bodyAt(l.x))) : (ax.heights?.[side] ?? L.bodyY(z0)) + scene.car.rideRef[which];
       const mm = Math.round((y + (ax.give?.[side] ?? 0)) * 1000);
       out.push({ axle: which, side, at: [side * (half + ax.tyre.width / 2 + RH_OUT), y / 2, z0],
         text: `${mm < 0 ? '−' : ''}${Math.abs(mm)} mm`, grounded: ax.grounded?.[side] === true });

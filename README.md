@@ -60,7 +60,11 @@ checked against the running game; what differs on the other cars is listed under
   with. Forces are in kg, or in kN with **kN** ticked.
   The ride heights sit outboard of the tyres on the side facing the camera; the help is
   behind the **?** at the right end of the row of options in the bottom right. **Tyres** (on at first) shows or hides the tyres, leaving
-  the rims and discs. The driver, co-driver (heads at the game's first-person camera, mirrored for
+  the rims and discs. **Floor** (on at first, the choice kept) shows or hides the floor's lines, and with them the floor's
+  part in press and lift: unticked, the body is not stopped on the floor, so a car pressed down goes as far as its
+  suspension, bump stops and tyres let it; the ride heights keep reading the floor's height over the ground (below 0 mm
+  when it is under the ground) and never turn red. **Crew** (on at first, the choice kept) shows or hides the driver and
+  co-driver; their weight and every number stay. The driver, co-driver (heads at the game's first-person camera, mirrored for
   the co-driver), the fuel tank (dashed, at its position, sized to its 80 litres), the engine and
   the gearbox (solid boxes, 0.5 m and 0.3 m on each side, at the places the game plays their sounds
   from: the car's skeleton sockets `Socket_Audio_Engine` and `Socket_Audio_Transmission`; their
@@ -68,9 +72,9 @@ checked against the running game; what differs on the other cars is listed under
   the 20 cars on game 0.7) are drawn schematically; each of the three parts carries a small
   pictogram at its centre, flat on the screen (a drop, an engine symbol, a cog); **Heavy parts** (off at first, the choice kept)
   shows or hides the three parts, boxes and pictograms, the driver and co-driver staying. The floor,
-  the body's real underside along the car, is described under **Ride height** below; in press and
-  lift the body stops where the floor reaches the ground, nose and tail included, and the part on
-  the ground is drawn red. **Dampers off** leaves the suspension dampers out (the tyres keep
+  five lanes of the body's real underside between the wheels, is described under **Ride height**
+  below; in press and lift the body stops where the floor reaches the ground, nose and tail
+  included, and the part on the ground is drawn red. **Dampers off** leaves the suspension dampers out (the tyres keep
   their own damping), to see the springs alone. **Float** (off at first) pins the 3D view to
   the top of the window (and to the visible part when zoomed) while the editor scrolls under it, at
   the same size unless it would not fit. The bar under the view drags it taller or shorter: down to
@@ -215,25 +219,36 @@ How the numbers are made:
   a search within 150 mm of the design position either way, then on in 2 mm steps up to the links'
   reach where the rest lies further, as on the i20 and the Fabia with the ring at its max, whose
   droop stops sit deeper; each search starts the geometry from the design position, so it does not
-  depend on what was worked out before). Ride height is the
-  height of the car's floor above the ground at each axle, on all 20 cars: how far the body can
-  drop there before its floor touches the ground. The floor is the body's real underside along the
-  car, from the underside of the game's body mesh (`body.underside` in `setups-data/`, below): a
-  point every 0.1 m on the mesh's centre strip, each the lowest of its row and the rows next to it
-  (a few rows see through a gap in the floor to the roof; this leaves them out), flat across the
-  width (`floorProfile` in `js/setups/derived.js`). The 3D view draws it as a rail along each side
-  and lines across, with the ride-height markers from the ground up to it at each axle. In press
-  and lift the body stops where the floor reaches the ground, on both sides and over its whole
-  length, nose and tail included (`floorHull` in `js/setups/derived.js`, `floorPoints` in
-  `js/setups/page.js`): a car lifted far enough by one end puts its other end on the ground, as
-  the real car would (on the Fabia the front bumper is 30 mm lower than the floor between the
-  axles). The part on the ground is drawn red. Pressed down, the body rests on the lowest points of
-  the floor near an axle, not always at it, so a ride height on the ground reads 0 mm or more: how
-  much higher the floor at the axle itself is. The rake is measured on a plane fixed to the
+  depend on what was worked out before). The floor is the body's real underside between the
+  wheels, from the underside of the game's body mesh (`body.underside` in `setups-data/`, below):
+  a board across the car as wide as the room between the tyres' inner faces at the narrower axle,
+  cut into five lanes side by side, each the lowest line of the body's surfaces in its strip along
+  the car, a point every 0.1 m (`floorLanes` in `js/setups/derived.js`). Ride height is the height
+  of that floor above the ground at each axle, on all 20 cars: how far the body can drop there
+  before its floor touches the ground, the lowest of the five lanes within one station (0.1 m) of
+  the axle (`rideLanes`, `rideRefOfLanes` in `js/setups/derived.js`: each lane's values, each the
+  least of its own station and the stations next to it, at the axle, and the lowest lane's; on a
+  car with a live rear axle the floor rises right over the axle and is low again 0.1 m away, and
+  this reads the low part). Each ride-height label reads the lanes of its own side and the middle
+  lane, so on a car whose lanes differ left and right the two labels of an axle differ, the lower
+  one the measured ride height. The 3D view draws the floor as a line along the car for each lane and lines across,
+  with the ride-height markers from the ground up to it at each axle. In press and lift the body
+  stops where a lane reaches the ground, over its whole length, nose and tail included
+  (`floorHull` in `js/setups/derived.js`, `floorPoints` in `js/setups/page.js`), and on the points
+  the ride-height labels read, one per lane at each axle: a car lifted far
+  enough by one end puts its other end on the ground, as the real car would, and a body pressed
+  down on one side touches with that side's lanes. Each lane is drawn red where it is on the
+  ground, and a ride height turns red while a point of its side's lanes (the middle lane counts
+  for both sides) near its axle is on the ground. Pressed down, the body rests on the lowest points
+  of the floor near an axle, not always at it, so a ride height on the ground reads 0 mm or more:
+  how much higher the floor at the axle itself is; never under 0 mm, since the body also stops on
+  what it reads. Each lane takes its share of the ground's stiffness as one of two rails of its
+  points would. The rake is measured on a plane fixed to the
   body instead, tilted by the body's own pitch where the game draws the body at one
-  (`body.floorSlope`), through the lowest point of the mesh's centre strip between the axles
+  (`body.floorSlope`), through the lowest point of the mesh's middle strip between the axles
   (`bodyFloor` in `js/setups/derived.js`), so a level body reads 0. A replay draws the floor with
-  the car, and its brake lights sit at the floor's rear end. The collision boxes (`body.boxes`,
+  the car, never in red (a replay does not work out where the floor touches the road), and its
+  brake lights sit at the body's rear end. The collision boxes (`body.boxes`,
   from the car's Blueprint) are in the data but not drawn; the replay's brake lights take their
   height from the rearmost one. The game's own ride-height pickup points (`body.pickup`,
   from the car's Blueprint) are in the data but the page does not use them: ten cars have them,
@@ -354,9 +369,7 @@ Both data files are built on a machine with the game installed, in this order:
    by where the data puts it); `--car <slug>` for one. `body.underside` is the underside of the
    body as the game's own body mesh has it (`Deformable/SK_Body` and its panels, read and placed
    by `tools/body_mesh.py`): the lowest corner point (mesh vertex) every 0.1 m along the car, over
-   the full width and on the centre strip, and the body's length and width; the page draws the
-   floor and measures ride
-   height from it (**Ride height** above). Each row also has the lowest point under a board held
+   the full width and on the centre strip, and the body's length and width. Each row also has the lowest point under a board held
    across the car, as wide as the room between the left and the right wheels
    (`boardHalfWidth`: at the narrower axle, half the track less half the widest tyre the car can
    fit there, so up to the tyres' inner faces): what would hit something under the car first,
@@ -368,7 +381,8 @@ Both data files are built on a machine with the game installed, in this order:
    0.1 m cell with no corner in it still counts, so the board can be lower than every corner point
    of its row. The track and the tyre
    widths are read from the game's files by this same step (the values the next step writes into
-   the `.game.json`); the page does not use the board or the lanes yet. Needs an acr-setup-engineer checkout
+   the `.game.json`). The page's floor is the lanes, and ride height the lowest lane at each
+   axle (**Ride height** above). Needs an acr-setup-engineer checkout
    next to this one (only imported, never changed).
 2. `node tools/build_setups_game.mjs`: `setups-data/<slug>.game.json` (the car itself), with the
    same reader the tests check against the Python decode. `test/setupsGame.test.js` fails when

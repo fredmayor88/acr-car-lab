@@ -13,7 +13,7 @@ import '../theme.js';
 import '../sitefooter.js';
 import { markSeen as markNewsSeen } from '../news.js';
 import { onThemeChange } from '../theme.js';
-import { Axle, WEIGHT_WINDOW_S, axleZ, bodyFloor, floorAt, floorHull, floorProfile, frontShare, frontShareAround, heldWidths, leftShare, leftShareAround, rideRefOfProfile, springWidth, stepZones, stiffnessAt,
+import { Axle, WEIGHT_WINDOW_S, bodyFloor, floorHull, floorLanes, frontShare, frontShareAround, heldWidths, leftShare, leftShareAround, rideLanes, rideRefOfLanes, springWidth, stepZones, stiffnessAt,
   stiffnessProfile, stopWidth, travelAtShare, travelBar, travelEnds } from './derived.js';
 import { charUnits } from '../svg.js';
 import { ORBIT_KEYS, View3D, layout as viewLayout } from './view3d.js';
@@ -250,33 +250,24 @@ function pickFiles(accept, multiple) {
 // HTTP instead of through the file picker, which automation cannot operate, and never writes it.
 const DEV = location.hostname === 'localhost' && new URLSearchParams(location.search).has('dev');
 
-/**
- * Drive round 121 (round 124: every car): the car's floor along the car (game.floorProfile), decided here alone: the body's
- * real underside (floorProfile), drawn through, stopped on in press and lift (its hull, floorPoints) and measured on for
- * ride height. Round 122 fix 1: a body whose data gives no profile point (no shipped car) does not stop the page here; it
- * takes the floor's plane (game.floor) between the axles, as two points at the axles: drawn there, stopped on there, its
- * ride heights the plane's.
- */
-function floorProfileFor(body, game) {
-  const profile = floorProfile(body);
-  if (profile.length) return profile;
-  const z = axleZ(game);
-  return [z.rear, z.front].map(at => ({ z: at, y: floorAt(game.floor, at) }));
-}
-
 function useGame(game) {
   S.game = game;
   const body = S.data.body;
   // The floor's plane (bodyFloor): fixed to the body (tilted on the cars whose body the game draws
-  // at a pitch), touching the lowest point of the game's body mesh near the centre line between the
-  // axles. It gives the rake its level, the floor its extent and the figures their floor. The collision boxes are not
-  // drawn; the replay's brake lights take their height from them.
+  // at a pitch), touching the lowest point of the game's body mesh in the middle strip between the
+  // axles. It gives the rake its level, the brake lights their place and the figures their floor; a body without a
+  // middle-strip value between the axles stops here. The collision boxes are not drawn; the replay's brake lights take
+  // their height from them.
   game.floor = bodyFloor(body, game);
   game.floorSlope = game.floor.slope;
-  // drive round 124: on every car the floor is the body's real profile along the car: drawn, stopped on in press and
-  // lift, and ride height measured on it at each axle, from the wheel centre (the hubs sit at BaseY in the body's frame)
-  game.floorProfile = floorProfileFor(body, game);
-  game.rideRef = rideRefOfProfile(game.floorProfile, game);
+  // drive round 129: the floor is five lanes between the wheels (floorLanes), kept here alone: drawn, stopped on in press
+  // and lift and turned red per lane, all from this one list
+  game.floorLanes = floorLanes(body);
+  // ride height (drive round 129 fix 1): per lane and axle the lane's lowest within one station of the axle, from the
+  // wheel centre (the hubs sit at BaseY in the body's frame), rideLanes: each label reads its own side's and the middle
+  // one, and the body stops on them too (floorPoints); the table's ride height is the lowest lane's, rideRef
+  game.rideLanes = rideLanes(body, game);
+  game.rideRef = rideRefOfLanes(game.rideLanes);
   game.boxes = body.boxes;
   game.crew = { driverEye: body.driverEye, coDriverEye: body.coDriverEye, fuelTank: body.fuelTank, engine: body.engine, gearbox: body.gearbox,
     floorY: game.floor.y0 };
@@ -1112,30 +1103,38 @@ function setupFor(w) {
 }
 
 /**
- * The floor for the simulation, the points the body stops on in press and lift. Drive round 121 (round 124: every car):
- * the floor's profile (S.game.floorProfile) at its hull's points (floorHull, the only points that can touch flat ground,
- * at any pitch), at both sides (± the floor's half width), nose and tail included: the real body is drawn there, so a car
- * lifted far enough by one end puts its other end on the ground as the real one would. Each point with its height over the
- * ground at the static solution (the body frame's origin sits -BaseY above the wheel centres, which the layout puts at
- * their loaded height).
+ * The floor for the simulation, the points the body stops on in press and lift. Drive round 129: per lane of the floor
+ * (S.game.floorLanes, lane 0 first), the points of that lane's lower hull (floorHull, the only points of it that can touch
+ * flat ground, at any pitch and roll) at that lane's x, nose and tail included: the real body is there, so a car lifted
+ * far enough by one end puts its other end on the ground as the real one would. A lane without a point gives none. Each
+ * point with its lane and its height over the ground at the static solution (the body frame's origin sits -BaseY above the
+ * wheel centres, which the layout puts at their loaded height). Drive round 129 fix 1: then each lane's ride points
+ * (S.game.rideLanes), one per lane and axle with a ride value, at the lane's x and the axle's z, `ride` its axle: what
+ * the ride-height labels read, so a label's reading is a point the body stops on and none reads under 0 mm.
+ * -> [{ x, z, lane, h0, ride? }]
  */
 function floorPoints(L) {
   const baseY = z => S.game.baseY.rear + (S.game.baseY.front - S.game.baseY.rear) * (z - L.zr) / (L.zf - L.zr);
-  const hw = S.game.floor.halfWidth;
-  const stops = floorHull(S.game.floorProfile).flatMap(({ y, z }) => [-hw, hw].map(x => ({ x, y, z })));
-  return stops.map(({ x, y, z }) => ({ x, z, h0: L.bodyY(z) - baseY(z) + y }));
+  const stops = S.game.floorLanes.flatMap(({ x, profile }, lane) => floorHull(profile).map(({ y, z }) => ({ x, y, z, lane })));
+  const hull = stops.map(({ x, y, z, lane }) => ({ x, z, lane, h0: L.bodyY(z) - baseY(z) + y }));
+  // a ride value is from the wheel centre, which sits BaseY below the body frame's origin at its axle
+  const ride = ['front', 'rear'].flatMap(w => S.game.rideLanes[w].map(({ x, lane, y }) => {
+    const z = w === 'front' ? L.zf : L.zr;
+    return { x, z, lane, h0: L.bodyY(z) + y, ride: w };
+  }));
+  return [...hull, ...ride];
 }
 
 /**
  * Drive round 121: what the ride-height labels take from the floor's contact with the ground (BodySim.floorTouch, `z`
  * the axles along the car): `depth`, the deepest point's depth under the ground (m, 0 when none touches); `grounded`,
- * per axle and side, whether a point that touches is counted for that label: on that side (the sign of its x) and
- * nearer that axle than the other; `give` (fix 1), per axle and side, how far that label is raised to hide the
- * ground's give: the deepest of the points counted for it, or with none the deepest overall (a car pressed flat onto
- * its lowest point reads 0 mm at the other axle too, not less). One depth for all labels made an axle that touched
- * less deeply read the difference. Drive round 122: `touching`, every point on the ground with its side, for the view to
- * draw that part of the floor red. -> { depth, grounded: { front: { 1, [-1] }, rear: { 1, [-1] } }, give: (the same shape),
- * touching: [{ x, z, side }] }
+ * per axle and side, whether a point that touches is counted for that label: on that side (the sign of its x; drive
+ * round 129: a point of the middle lane, x = 0, on both sides) and nearer that axle than the other; `give` (fix 1), per
+ * axle and side, how far that label is raised to hide the ground's give: the deepest of the points counted for it, or
+ * with none the deepest overall (a car pressed flat onto its lowest point reads 0 mm at the other axle too, not less).
+ * One depth for all labels made an axle that touched less deeply read the difference. Drive round 122: `touching`, every
+ * point on the ground with its side and (round 129) its lane, for the view to draw that lane red there.
+ * -> { depth, grounded: { front: { 1, [-1] }, rear: { 1, [-1] } }, give: (the same shape), touching: [{ x, z, side, lane }] }
  */
 function floorContact(touch, z) {
   const grounded = { front: { 1: false, [-1]: false }, rear: { 1: false, [-1]: false } };
@@ -1145,12 +1144,14 @@ function floorContact(touch, z) {
   for (const q of touch) {
     if (!(q.depth > 0)) continue;
     depth = Math.max(depth, q.depth);
-    touching.push({ x: q.x, z: q.z, side: Math.sign(q.x) });
+    touching.push({ x: q.x, z: q.z, side: Math.sign(q.x), lane: q.lane });
     const df = Math.abs(q.z - z.front), dr = Math.abs(q.z - z.rear);
-    if (df === dr || q.x === 0) continue;
-    const w = df < dr ? 'front' : 'rear', side = Math.sign(q.x);
-    grounded[w][side] = true;
-    own[w][side] = Math.max(own[w][side], q.depth);
+    if (df === dr) continue;
+    const w = df < dr ? 'front' : 'rear';
+    for (const side of q.x === 0 ? [1, -1] : [Math.sign(q.x)]) {
+      grounded[w][side] = true;
+      own[w][side] = Math.max(own[w][side], q.depth);
+    }
   }
   const give = Object.fromEntries(['front', 'rear'].map(w => [w, { 1: grounded[w][1] ? own[w][1] : depth, [-1]: grounded[w][-1] ? own[w][-1] : depth }]));
   return { depth, grounded, give, touching };
@@ -1158,11 +1159,14 @@ function floorContact(touch, z) {
 
 /**
  * The same contact at rest, before the simulation runs (renderView): the floor points (floorPoints) at their static
- * heights, a point with its h0 under the ground touching that far in. So a static ride height under the ground reads
- * 0 mm in red as the simulation's would, and the labels follow one rule. -> as floorContact
+ * heights, a point with its h0 under the ground touching that far in. The labels follow the simulation's rule: a label is
+ * red while a floor point counted for it is under the ground, and reads the lowest ride point of its side's lanes and the
+ * middle lane (drive round 129 fix 1) raised by the deepest such point's depth; that point need not be at the axle, so a
+ * red label can read well over 0 mm, and the ride points are among them, so none reads under 0 mm.
+ * -> as floorContact
  */
 function restContact(L) {
-  return floorContact(floorPoints(L).map(q => ({ x: q.x, z: q.z, depth: Math.max(0, -q.h0) })), { front: L.zf, rear: L.zr });
+  return floorContact(floorPoints(L).map(q => ({ x: q.x, z: q.z, lane: q.lane, depth: Math.max(0, -q.h0) })), { front: L.zf, rear: L.zr });
 }
 
 /** Along the car, the whole car's centre of mass in the simulation: the body's at `z0` (where the sprung loads balance, BodySim), each axle's unsprung mass (hubs, a live axle's body) at that axle. */
@@ -1174,20 +1178,22 @@ function centreOfMassZ(L, z0) {
 
 function buildSim() {
   if (!S.measures) return;
-  const axles = {};
+  const key = simKey(), axles = {};
   for (const w of ['front', 'rear']) axles[w] = new AxleSim(S.axles[w], setupFor(w), S.measures[w].m.travel);
   const L = viewLayout({ car: S.game, axles: S.measures });
   const comp = S.game.compounds[S.compound] ?? Object.values(S.game.compounds)[0];
   const tyres = Object.fromEntries(['front', 'rear'].map(w =>
     [w, { stiffness: S.measures[w].stiffness, damping: comp[w].tyre.damping || 450 }]));
-  SIM.sim = new BodySim(S.game, axles, { zf: L.zf, zr: L.zr }, { welded: $('#weld').checked, tyres, floor: floorPoints(L) });
+  // drive round 129 fix 1: the floor only while the Floor checkbox is ticked (the key, simKey); unticked the body goes down as
+  // far as the suspension, its bump stops and the tyres let it, and nothing of the floor touches the ground
+  SIM.sim = new BodySim(S.game, axles, { zf: L.zf, zr: L.zr }, { welded: key.weld, tyres, floor: key.floor ? floorPoints(L) : [] });
   SIM.sim.dampers = !$('#nodamp').checked;
   view.cgZ = centreOfMassZ(L, SIM.sim.z0);
   SIM.axleZ = { front: L.zf, rear: L.zr }; // floorContact: which axle a floor point is nearer
   SIM.corners = Object.fromEntries(['front', 'rear'].map(w => [w,
     { 1: new Corner(S.axles[w].susp), [-1]: new Corner(S.axles[w].susp), rod: axles[w].rod }]));
   SIM.values = S.current.values;
-  SIM.built = simKey();
+  SIM.built = key;
 }
 
 /**
@@ -1196,9 +1202,17 @@ function buildSim() {
  * simulation is rebuilt for a changed setup only once the value stops changing (building it takes
  * a moment); until then the 3D view shows the static solution.
  */
-/** What the simulation was built for: the setup's values, the welding, the tyres fitted. */
-const simKey = () => ({ values: S.current.values, weld: $('#weld').checked, compound: S.compound });
-const simCurrent = () => SIM.sim && SIM.built && ['values', 'weld', 'compound'].every(k => SIM.built[k] === simKey()[k]);
+/**
+ * Drive round 129 fix 1: whether the floor takes part in press and lift and in the contact the labels read (at rest and in
+ * the simulation): the Floor checkbox, read here alone. Unticked the floor is neither drawn (the view's own flag) nor stopped
+ * on; the page loaded with it kept hidden starts without it.
+ */
+const floorInContact = () => $('#floorbox')?.checked ?? true;
+
+/** What the simulation was built for: the setup's values, the welding, the tyres fitted, (drive round 129 fix 1) the floor. */
+const SIM_KEYS = ['values', 'weld', 'compound', 'floor'];
+const simKey = () => ({ values: S.current.values, weld: $('#weld').checked, compound: S.compound, floor: floorInContact() });
+const simCurrent = () => SIM.sim && SIM.built && SIM_KEYS.every(k => SIM.built[k] === simKey()[k]);
 
 function startSim() {
   if (SIM.on || !S.measures || S.replay) return;
@@ -1216,7 +1230,7 @@ function simFrame(ts) {
   const now = performance.now();
   if (!SIM.sim || !simCurrent()) {
     const key = simKey();
-    if (!SIM.pending || ['values', 'weld', 'compound'].some(k => SIM.pending[k] !== key[k])) {
+    if (!SIM.pending || SIM_KEYS.some(k => SIM.pending[k] !== key[k])) {
       SIM.pending = key; SIM.changedAt = now;
     }
     if (now - SIM.changedAt < 300) return; // still changing: the static view stands in
@@ -1244,7 +1258,9 @@ function simFrame(ts) {
       states[c.side] = st;
       // body over the ground at the wheel: the exact static height (as in the table), moved by
       // what the simulation did since its own rest on its suspension alone (its 1 mm tables rest a fraction away
-      // from it; drive round 121 fix 1: from there, as the floor's points are, so a label on the ground reads 0 mm)
+      // from it; drive round 121 fix 1: from there, as the floor's points are, so a label and the floor's points move
+      // together; a label reads its side's lowest ride point, which the body stops on, so never under 0 mm, and a red
+      // one over 0 mm when the point on the ground is not at the axle)
       heights[c.side] = M.loadedRadius - M.m.travel + c.rise;
       angles[c.side] = {
         toeOut: -deg(st.toeIn - ax.design.toeIn),
@@ -2334,6 +2350,8 @@ const GROUND_BESIDE_M = 0.75;
 const ROAD_KEY = 'acr-car-lab-road'; // localStorage: 'hidden' = the Road checkbox off (ticked otherwise)
 const ARROWS_KEY = 'acr-car-lab-arrows'; // localStorage: 'shown' = the Arrows checkbox ticked; 'hidden' or nothing = off (round 117: off at first)
 const PARTS_KEY = 'acr-car-lab-parts'; // localStorage: 'shown' = the Heavy parts checkbox ticked; 'hidden' or nothing = off (round 98 fix 1: off at first)
+const FLOOR_KEY = 'acr-car-lab-floor'; // localStorage: 'hidden' = the Floor checkbox off; 'shown' or nothing = ticked (drive round 129)
+const CREW_KEY = 'acr-car-lab-crew'; // localStorage: 'hidden' = the Crew checkbox off; 'shown' or nothing = ticked (drive round 129 fix 1)
 const SLIDE_KEY = 'acr-car-lab-slidechart'; // 'shown' = the sideways chart open, anything else = collapsed to its tab
 const SLIDE_WHOLE_KEY = 'acr-car-lab-slidewhole'; // 'shown' | 'hidden': the whole drive as a cloud in the sideways chart
 const SLIDE_SIZE_KEY = 'acr-car-lab-slidesize'; // 'big' | 'small'
@@ -4750,6 +4768,26 @@ function layout() {
                     h('input', { type: 'checkbox', id: 'weld' }), tr('Wheels welded')),
                   h('label', { class: 'exag' },
                     h('input', { type: 'checkbox', id: 'tyres', checked: true, onchange: e => { view.showTyres = e.target.checked; view.draw(); } }), tr('Tyres')),
+                  // drive round 129: the floor's lines (its five lanes, the lines across and their red); kept. Fix 1: unticked
+                  // the floor is also out of press and lift (floorInContact): the simulation is rebuilt as for a changed
+                  // value, and the view at rest drawn again without its contact (no red, every give 0)
+                  h('label', { class: 'exag' },
+                    h('input', { type: 'checkbox', id: 'floorbox', checked: localStorage.getItem(FLOOR_KEY) !== 'hidden',
+                      onchange: e => {
+                        localStorage.setItem(FLOOR_KEY, e.target.checked ? 'shown' : 'hidden');
+                        view.showFloor = e.target.checked;
+                        renderView();
+                        view.draw();
+                      } }), tr('Floor')),
+                  // drive round 129 fix 1: the driver and the co-driver; kept. The drawing only: the masses, the weights and
+                  // every number stay; the heavy parts follow their own checkbox
+                  h('label', { class: 'exag' },
+                    h('input', { type: 'checkbox', id: 'crewbox', checked: localStorage.getItem(CREW_KEY) !== 'hidden',
+                      onchange: e => {
+                        localStorage.setItem(CREW_KEY, e.target.checked ? 'shown' : 'hidden');
+                        view.showCrew = e.target.checked;
+                        view.draw();
+                      } }), tr('Crew')),
                   // the tank, engine and gearbox boxes and their pictograms; kept; view.draw() redraws the scene it holds,
                   // so the picture is right at once in press and lift and in a replay, playing or paused
                   h('label', { class: 'exag', title: tr('The engine, the gearbox and the fuel tank') },
@@ -4785,6 +4823,8 @@ function layout() {
   $('#grid').classList.toggle('collapsed', !listOpen);
   view = new View3D($('#view'));
   view.showParts = $('#parts').checked; // the heavy parts as the checkbox starts (PARTS_KEY)
+  view.showFloor = $('#floorbox').checked; // drive round 129: the floor's lines as the checkbox starts (FLOOR_KEY)
+  view.showCrew = $('#crewbox').checked; // drive round 129 fix 1: the driver and the co-driver as the checkbox starts (CREW_KEY)
   // the view sized again with the replay row; the help panels over the view fitted again when the stage, the panel of
   // values or a chart box changes size
   const resized = new ResizeObserver(readoutResized);
@@ -5042,9 +5082,10 @@ function measureRows() {
   const M = S.measures;
   const both = (label, fn, note, help) => h('tr', {},
     h('th', {}, label, help && tip(...help), note && h('span', { class: 'mnote' }, note)), h('td', {}, fn('front')), h('td', {}, fn('rear')));
-  // rake: the body's tilt between the axles, 0 = level: the floor's plane (bodyFloor) at the rear axle
-  // less at the front. Drive round 124: ride height is the real profile at each axle on every car, so
-  // rake is no longer the rear ride height less the front's
+  // rake: the body's tilt between the axles, 0 = level: the floor's plane (bodyFloor, through the middle
+  // strip between the axles) at the rear axle less at the front. Since drive round 124 ride height is not
+  // measured on that plane (round 129: on the board's profile at each axle), so rake is not the rear ride
+  // height less the front's
   const bodyAt = w => M[w].loadedRadius - M[w].m.travel - S.game.baseY[w];
   const rake = bodyAt('rear') - bodyAt('front') - S.game.floorSlope * S.game.wheelbase;
   const pitchDeg = Math.atan2(rake, S.game.wheelbase) * 180 / Math.PI;
@@ -5380,7 +5421,9 @@ function renderView() {
     return;
   }
   empty.hidden = true;
-  const contact = restContact(viewLayout({ car: S.game, axles: S.measures }));
+  // drive round 129 fix 1: with the floor out of the contact (the Floor checkbox unticked) nothing touches: no red, give 0
+  const L = viewLayout({ car: S.game, axles: S.measures });
+  const contact = floorInContact() ? restContact(L) : floorContact([], { front: L.zf, rear: L.zr });
   view.set({ car: S.game, axles: Object.fromEntries(['front', 'rear'].map(w => [w,
     { axle: S.axles[w], m: S.measures[w].m, tyre: S.measures[w].tyre, disc: S.measures[w].disc, loadedRadius: S.measures[w].loadedRadius, grounded: contact.grounded[w], give: contact.give[w] }])), touching: contact.touching });
 }

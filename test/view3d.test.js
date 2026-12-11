@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { Axle, bodyFloor, floorProfile, rideRefOfProfile } from '../js/setups/derived.js';
+import { Axle, bodyFloor, floorLanes, rideLanes, rideRefOfLanes } from '../js/setups/derived.js';
 import { Corner, rotation } from '../js/setups/kinematics.js';
 import * as view3d from '../js/setups/view3d.js';
 import { View3D, buildScene, crewSegs, layout, rideLabels, travelLabel, accelLabel,
@@ -19,9 +19,10 @@ function stratosScene() {
   const body = data.body;
   game.floor = bodyFloor(body, game);
   game.floorSlope = game.floor.slope;
-  // drive round 124: its real profile, drawn and measured on, as on every car
-  game.floorProfile = floorProfile(body);
-  game.rideRef = rideRefOfProfile(game.floorProfile, game);
+  // drive round 129: its five lanes, drawn, and (fix 1) ride height per lane and the least of them, as on every car
+  game.floorLanes = floorLanes(body);
+  game.rideLanes = rideLanes(body, game);
+  game.rideRef = rideRefOfLanes(game.rideLanes);
   game.boxes = body.boxes;
   game.crew = { driverEye: body.driverEye, coDriverEye: body.coDriverEye, fuelTank: body.fuelTank, engine: body.engine, gearbox: body.gearbox,
     floorY: game.floor.y0 };
@@ -804,8 +805,9 @@ test('drive round 82 follow-ups 1 and 2: the view strokes each pictogram over th
   // follow-up 2: after every line of the scene (the one loop that strokes them, after the crew's are
   // added) and before the first text the view draws
   const strokeLines = draw.indexOf('for (const l of lines)');
-  assert.ok(strokeLines > draw.indexOf('buildScene(this.scene)') && strokeLines > draw.indexOf('crewSegs(this.scene, this.showParts)'), 'every line in the one list');
-  assert.ok(at > 0 && draw.indexOf('crewSegs(this.scene, this.showParts)') > 0, 'both calls found');
+  // drive round 129 fix 1: crewSegs also with showCrew (the Crew checkbox)
+  assert.ok(strokeLines > draw.indexOf('buildScene(this.scene)') && strokeLines > draw.indexOf('crewSegs(this.scene, this.showParts, this.showCrew)'), 'every line in the one list');
+  assert.ok(at > 0 && draw.indexOf('crewSegs(this.scene, this.showParts, this.showCrew)') > 0, 'both calls found');
   assert.ok(at > strokeLines, 'after the lines');
   assert.ok(at < draw.indexOf('fillText') && at < draw.indexOf('strokeText'), 'before the texts');
   const block = draw.slice(draw.lastIndexOf('ctx.save();', at), draw.indexOf('ctx.restore();', at) + 'ctx.restore();'.length);
@@ -1162,17 +1164,20 @@ const viewPoint = (sc, x, y, z) => {
   return [x, L.bodyY(z) - (baseY.rear + (baseY.front - baseY.rear) * (z - L.zr) / (L.zf - L.zr)) + y, z];
 };
 
-test('drive round 111 (round 124): the Stratos\' floor is its real profile, two rails and the cross lines, and its labels are its ride heights there', () => {
-  const { floor, floorProfile: profile } = scene.car, u = json('setups-data/lancia-stratos.json').body.underside;
+test('drive round 111 (round 124, round 129): the Stratos\' floor is its five lanes, a line along each and the lines across, and its labels are its ride heights there', () => {
+  const { floor, floorLanes: lanes } = scene.car, u = json('setups-data/lancia-stratos.json').body.underside;
   assert.deepEqual([floor.zRear, floor.zFront, floor.halfWidth, floor.slope], [u.zRear, u.zFront, u.halfWidth, 0]);
   // the plane still touches the lowest centre value of the mesh between the axles (the figures stand on it)
   const zf = layout(scene).zf, zr = layout(scene).zr;
   assert.equal(floor.y0, Math.min(...u.profile.filter(r => r[2] !== null && r[0] >= zr && r[0] <= zf).map(r => r[2])));
-  const segs = floorOf(scene), n = profile.length;
-  assert.ok(segs.every(s => s.kind === 'chassis' && s.width === 0.8));
-  assert.equal(segs.length, 2 * (n - 1) + Math.floor((n - 2) / 5) + 2);
-  // the labels: the profile's height above the ground at each axle, both sides, 74 mm front and 82 mm rear (68 and 67 mm
-  // on the plane before round 124)
+  const segs = floorOf(scene);
+  assert.ok(segs.every(s => s.kind === 'chassis' && s.width === 0.8 && s.floor === true));
+  // a line along the car per lane (its points less one), and the lines across, a piece between each two lanes with a point
+  const along = lanes.reduce((n, l) => n + Math.max(0, l.profile.length - 1), 0);
+  assert.equal(segs.filter(s => s.a[0] === s.b[0]).length, along);
+  assert.ok(segs.length - along >= 4 * 8, `${segs.length - along} pieces across`);
+  // the labels: the board's profile above the ground at each axle, both sides, 74 mm front and 82 mm rear (as on the centre
+  // strip in round 124; 68 and 67 mm on the plane before)
   const labels = rideLabels(scene);
   assert.deepEqual(labels.map(l => [l.axle, l.side, l.text]),
     [['front', 1, '74 mm'], ['front', -1, '74 mm'], ['rear', 1, '82 mm'], ['rear', -1, '82 mm']]);
@@ -1253,86 +1258,108 @@ test('drive round 121 fix 1: each label is raised by its own give (axles[w].give
   assert.deepEqual(rideLabels(sc).map(l => [l.axle, l.side, l.text]), [['front', 1, '0 mm'], ['front', -1, '0 mm'], ['rear', 1, '0 mm'], ['rear', -1, '−1 mm']]);
 });
 
-test('drive round 121: a car with a profile (car.floorProfile) draws two rails through its points at ± halfWidth and cross lines at its first, last and every fifth point, placed with the body', () => {
-  const profile = [-1.9, -1.4, -1, -0.6, -0.2, 0.2, 0.6, 1, 1.4, 1.8, 2.1, 2.3].map((z, i) => ({ z, y: -0.3 + 0.01 * (i % 3) }));
-  const car = { ...scene.car, floorProfile: profile }, hw = car.floor.halfWidth;
-  const sc = { ...scene, car };
+/**
+ * Drive round 129: hand-made lanes (b = 0.6) over twelve rows: lane 0 without the first and the last row, lanes 1 and 2 on
+ * every row, lane 3 without the sixth (z 0.2), lane 4 empty. -> [{ x, profile }]
+ */
+const ROWS = [-1.9, -1.4, -1, -0.6, -0.2, 0.2, 0.6, 1, 1.4, 1.8, 2.1, 2.3];
+function handLanes() {
+  const has = [i => i > 0 && i < 11, () => true, () => true, i => i !== 5, () => false];
+  return has.map((on, k) => ({ x: (k - 2) * 0.4 * 0.6, profile: ROWS.flatMap((z, i) => (on(i) ? [{ z, y: -0.3 + 0.01 * ((i + k) % 3) }] : [])) }));
+}
+
+test('drive round 129: a car with lanes (car.floorLanes) draws a line along the car per lane through its points at its x, and lines across at the first row, the last and every fifth between, each through the lanes with a point at that row in lane order; an empty lane is not drawn; placed with the body', () => {
+  const lanes = handLanes(), car = { ...scene.car, floorLanes: lanes }, sc = { ...scene, car };
   const segs = floorOf(sc);
-  assert.ok(segs.every(s => s.kind === 'chassis' && s.width === 0.8));
+  assert.ok(segs.every(s => s.kind === 'chassis' && s.width === 0.8 && s.floor === true));
   const P = (x, q) => viewPoint(sc, x, q.y, q.z);
-  const rails = [hw, -hw].flatMap(x => profile.slice(1).map((q, i) => ({ a: P(x, profile[i]), b: P(x, q) })));
-  const cross = [0, 5, 10, 11].map(i => ({ a: P(hw, profile[i]), b: P(-hw, profile[i]) }));
-  samePoints(segs, [...rails, ...cross], 1e-12, 'profile');
+  const lines = lanes.flatMap(l => l.profile.slice(1).map((q, i) => ({ a: P(l.x, l.profile[i]), b: P(l.x, q) })));
+  assert.equal(lines.length, 9 + 11 + 11 + 10);
+  // rows 0, 5, 10 and 11: lanes 1 to 3 (lane 0 has no first row); lanes 0 to 2 (lane 3 has no sixth); lanes 0 to 3; 1 to 3
+  const at = (k, i) => lanes[k].profile.find(q => q.z === ROWS[i]);
+  const cross = [[0, [1, 2, 3]], [5, [0, 1, 2]], [10, [0, 1, 2, 3]], [11, [1, 2, 3]]]
+    .flatMap(([i, ks]) => ks.slice(1).map((k, j) => ({ a: P(lanes[ks[j]].x, at(ks[j], i)), b: P(lanes[k].x, at(k, i)) })));
+  samePoints(segs, [...lines, ...cross], 1e-12, 'lanes');
   // the body's own pose in press and lift moves it as the rest of the body
   const b = { y: -0.02, p: 0.01, r: -0.005 };
-  const moved = floorOf({ ...sc, body: b });
-  samePoints(moved, [...rails, ...cross].map(({ a, b: e }) => ({ a: [a[0], a[1] + b.y + b.p * a[2] + b.r * a[0], a[2]], b: [e[0], e[1] + b.y + b.p * e[2] + b.r * e[0], e[2]] })), 1e-12, 'moved');
+  samePoints(floorOf({ ...sc, body: b }), [...lines, ...cross].map(({ a, b: e }) => ({ a: [a[0], a[1] + b.y + b.p * a[2] + b.r * a[0], a[2]], b: [e[0], e[1] + b.y + b.p * e[2] + b.r * e[0], e[2]] })), 1e-12, 'moved');
   // a replay pose places it with the car
   const pose = { R: rotation([0.12, 0.4, 0.08]), t: [0.5, 0.1, -2] };
-  samePoints(floorOf({ ...sc, pose }), [...rails, ...cross].map(({ a, b: e }) => ({ a: apply(pose, a), b: apply(pose, e) })), 1e-12, 'posed');
-  // a car without a floor draws none; round 124: nor one without a profile (the page gives every car one, the rectangle is
-  // gone); the marker is the car's rideRef, whatever is drawn
+  samePoints(floorOf({ ...sc, pose }), [...lines, ...cross].map(({ a, b: e }) => ({ a: apply(pose, a), b: apply(pose, e) })), 1e-12, 'posed');
+  // a car without a floor draws none, nor one without lanes or with every lane empty; the marker is the car's rideRef
   assert.equal(floorOf({ ...sc, car: { ...car, floor: null } }).length, 0);
-  assert.equal(floorOf({ ...sc, car: { ...car, floorProfile: null } }).length, 0);
-  assert.equal(floorOf({ ...sc, car: { ...car, floorProfile: undefined } }).length, 0);
+  assert.equal(floorOf({ ...sc, car: { ...car, floorLanes: null } }).length, 0);
+  assert.equal(floorOf({ ...sc, car: { ...car, floorLanes: undefined } }).length, 0);
+  assert.equal(floorOf({ ...sc, car: { ...car, floorLanes: lanes.map(l => ({ ...l, profile: [] })) } }).length, 0);
   assert.deepEqual(buildScene(sc).filter(s => s.kind === 'mark'), buildScene(scene).filter(s => s.kind === 'mark'));
-  // two points: the two rails' one segment each and the two ends' cross lines
-  assert.equal(floorOf({ ...sc, car: { ...car, floorProfile: profile.slice(0, 2) } }).length, 4);
+  // one lane alone: its line, no line across (fewer than two lanes at every row)
+  const one = floorOf({ ...sc, car: { ...car, floorLanes: lanes.map((l, k) => (k === 2 ? l : { ...l, profile: [] })) } });
+  assert.equal(one.length, 11);
+  assert.ok(one.every(s => s.a[0] === 0 && s.b[0] === 0));
 });
 
 // ------------------------------------------------------------------ drive round 122: the part of the floor on the ground in red
 
-/** The profile's height at z, on the straight line between its points (what the test expects the red stretch to follow). */
+/** A lane's height at z, on the straight line between its points (what the test expects the red stretch to follow). */
 const profileY = (profile, z) => {
   const i = profile.findIndex(q => q.z >= z), a = profile[Math.max(0, i - 1)], b = profile[Math.max(1, i)];
   return a.y + (b.y - a.y) * (z - a.z) / (b.z - a.z);
 };
 
-test('drive round 122: a profile floor with a touching point (scene.touching) draws that side\'s rail red within 0.1 m each way along its own points, cut at the rail\'s end; both sides of one station touching add a red line across', () => {
-  // points 0.05 m apart between -1 and 1, then two 0.4 m apart: the stretch follows the rail's own points
-  const profile = [...Array.from({ length: 41 }, (_, i) => ({ z: -1 + i * 0.05, y: -0.3 + 0.004 * (i % 4) })), { z: 1.4, y: -0.28 }, { z: 1.8, y: -0.25 }];
-  const car = { ...scene.car, floorProfile: profile }, hw = car.floor.halfWidth;
-  const sc = { ...scene, car };
-  const P = (x, z) => viewPoint(sc, x, profileY(profile, z), z);
+test('drive round 122 (round 129: per lane): a touching point (scene.touching) draws its own lane\'s line red within 0.1 m each way along that lane\'s points, cut at the lane\'s end; a line across red between two neighbouring lanes where both are red at its row', () => {
+  // the middle lane's points 0.05 m apart between -1 and 1, then two 0.4 m apart; lane 1 the same rows, lane 3 0.1 m apart
+  const mid = [...Array.from({ length: 41 }, (_, i) => ({ z: -1 + i * 0.05, y: -0.3 + 0.004 * (i % 4) })), { z: 1.4, y: -0.28 }, { z: 1.8, y: -0.25 }];
+  const lanes = [{ x: -0.48, profile: [] }, { x: -0.24, profile: mid.map(q => ({ ...q, y: q.y + 0.01 })) }, { x: 0, profile: mid },
+    { x: 0.24, profile: Array.from({ length: 21 }, (_, i) => ({ z: -1 + i * 0.1, y: -0.29 })) }, { x: 0.48, profile: [] }];
+  const sc = { ...scene, car: { ...scene.car, floorLanes: lanes } };
+  const P = (k, z) => viewPoint(sc, lanes[k].x, profileY(lanes[k].profile, z), z);
   const touchOf = s => buildScene(s).filter(q => q.kind === 'touch');
-  // one point on the left at z = 0 (index 20): the left rail from -0.1 to 0.1 through its points -0.05, 0, 0.05
-  const one = touchOf({ ...sc, touching: [{ x: hw, z: profile[20].z, side: 1 }] });
-  const zs = [-0.1, -0.05, 0, 0.05, 0.1].map(d => profile[20].z + d);
-  samePoints(one, zs.slice(1).map((z, i) => ({ a: P(hw, zs[i]), b: P(hw, z) })), 1e-9, 'left, at z 0');
-  assert.ok(one.every(s => s.width === 2.4), 'width 2.4');
-  // on the right, between two points 0.4 m apart (z = 1.4): the rail's line from 1.3 to 1.5, through the point at 1.4
-  const wide = touchOf({ ...sc, touching: [{ x: -hw, z: 1.4, side: -1 }] });
-  samePoints(wide, [{ a: P(-hw, 1.3), b: P(-hw, 1.4) }, { a: P(-hw, 1.4), b: P(-hw, 1.5) }], 1e-9, 'right, at z 1.4');
-  // at the rail's end (the nose, z = 1.8): cut there; at its other end (z = -1) likewise
-  samePoints(touchOf({ ...sc, touching: [{ x: hw, z: 1.8, side: 1 }] }), [{ a: P(hw, 1.7), b: P(hw, 1.8) }], 1e-9, 'the nose');
-  const tail = touchOf({ ...sc, touching: [{ x: hw, z: -1, side: 1 }] });
-  samePoints(tail, [{ a: P(hw, -1), b: P(hw, -0.95) }, { a: P(hw, -0.95), b: P(hw, -0.9) }], 1e-9, 'the tail');
-  // both sides of one station: the two stretches and one line across between them
-  const both = touchOf({ ...sc, touching: [{ x: hw, z: 1.4, side: 1 }, { x: -hw, z: 1.4, side: -1 }] });
-  samePoints(both, [{ a: P(hw, 1.3), b: P(hw, 1.4) }, { a: P(hw, 1.4), b: P(hw, 1.5) }, { a: P(-hw, 1.3), b: P(-hw, 1.4) }, { a: P(-hw, 1.4), b: P(-hw, 1.5) },
-    { a: P(hw, 1.4), b: P(-hw, 1.4) }], 1e-9, 'both sides');
+  assert.ok(touchOf(sc).length === 0);
+  // one point of the middle lane at z = 0 (index 20): that lane from -0.1 to 0.1 through its points -0.05, 0, 0.05
+  const one = touchOf({ ...sc, touching: [{ x: 0, z: mid[20].z, side: 0, lane: 2 }] });
+  const zs = [-0.1, -0.05, 0, 0.05, 0.1].map(d => mid[20].z + d);
+  samePoints(one, zs.slice(1).map((z, i) => ({ a: P(2, zs[i]), b: P(2, z) })), 1e-9, 'the middle lane, at z 0');
+  assert.ok(one.every(s => s.width === 2.4 && s.floor === true), 'width 2.4, the floor\'s');
+  // between two points 0.4 m apart (z = 1.4): the lane's line from 1.3 to 1.5, through the point at 1.4
+  const wide = touchOf({ ...sc, touching: [{ x: 0, z: 1.4, side: 0, lane: 2 }] });
+  samePoints(wide, [{ a: P(2, 1.3), b: P(2, 1.4) }, { a: P(2, 1.4), b: P(2, 1.5) }], 1e-9, 'at z 1.4');
+  // at the lane's end (the nose, z = 1.8): cut there; lane 3 ends at z 1: cut at its own end, not the others'
+  samePoints(touchOf({ ...sc, touching: [{ x: 0, z: 1.8, side: 0, lane: 2 }] }), [{ a: P(2, 1.7), b: P(2, 1.8) }], 1e-9, 'the nose');
+  samePoints(touchOf({ ...sc, touching: [{ x: 0.24, z: 1, side: 1, lane: 3 }] }), [{ a: P(3, 0.9), b: P(3, 1) }], 1e-9, 'lane 3\'s end');
+  // two neighbouring lanes red at a row with a line across (row 0 of 41 + 2 + ... : z -1, the first): its piece between them
+  // red, the other pieces grey; one lane red alone: no red across
+  const cross = (k0, k1, z) => s => s.a[0] === lanes[k0].x && s.b[0] === lanes[k1].x && s.a[2] === z && s.b[2] === z;
+  const both = buildScene({ ...sc, touching: [{ x: 0, z: -1, side: 0, lane: 2 }, { x: 0.24, z: -1, side: 1, lane: 3 }] });
+  assert.deepEqual(both.filter(cross(2, 3, -1)).map(s => [s.kind, s.width]), [['touch', 2.4]]);
+  assert.deepEqual(both.filter(cross(1, 2, -1)).map(s => s.kind), ['chassis']);
+  const alone = buildScene({ ...sc, touching: [{ x: 0, z: -1, side: 0, lane: 2 }] });
+  assert.deepEqual([cross(1, 2, -1), cross(2, 3, -1)].map(f => alone.filter(f).map(s => s.kind)), [['chassis'], ['chassis']]);
+  // red at the row from a point 0.1 m away (the stretch reaches it, ends included); 0.15 m away: not
+  const near_ = buildScene({ ...sc, touching: [{ x: 0, z: -0.9, side: 0, lane: 2 }, { x: 0.24, z: -0.9, side: 1, lane: 3 }] });
+  assert.deepEqual(near_.filter(cross(2, 3, -1)).map(s => s.kind), ['touch']);
+  const far = buildScene({ ...sc, touching: [{ x: 0, z: -0.85, side: 0, lane: 2 }, { x: 0.24, z: -0.8, side: 1, lane: 3 }] });
+  assert.deepEqual(far.filter(cross(2, 3, -1)).map(s => s.kind), ['chassis']);
   // placed with the body exactly as the floor is
   const b = { y: -0.02, p: 0.01, r: -0.005 };
   const lift = p => [p[0], p[1] + b.y + b.p * p[2] + b.r * p[0], p[2]];
-  samePoints(touchOf({ ...sc, body: b, touching: [{ x: -hw, z: 1.4, side: -1 }] }), wide.map(s => ({ a: lift(s.a), b: lift(s.b) })), 1e-12, 'moved');
-  // round 122 fix 1: no longer drawn after the floor's lines on top of them, but in their place (the test below); every
-  // line that is not the floor's as without any touch
-  const t = { ...sc, touching: [{ x: hw, z: 1.4, side: 1 }] }, key = s => JSON.stringify([s.kind, s.width, s.a, s.b]);
+  samePoints(touchOf({ ...sc, body: b, touching: [{ x: 0, z: 1.4, side: 0, lane: 2 }] }), wide.map(s => ({ a: lift(s.a), b: lift(s.b) })), 1e-12, 'moved');
+  // every line that is not the floor's as without any touch
+  const t = { ...sc, touching: [{ x: 0, z: 1.4, side: 0, lane: 2 }] }, key = s => JSON.stringify([s.kind, s.width, s.a, s.b]);
   const others = x => { const f = floorOf(x).map(key); return buildScene(x).map(key).filter(k => { const i = f.indexOf(k); if (i < 0) return true; f.splice(i, 1); return false; }); };
   assert.deepEqual(others(t), others(sc));
 });
 
 /**
- * Drive round 122 fix 1: the profile floor's pieces along the rail at x (rear to front): each { z0, z1, kind, a, b }, the
- * rail's grey segments and the red ones on it (both ends at x; not the cross lines, which go from one side to the other).
+ * Drive round 122 fix 1: the floor's pieces along the line at x (rear to front): each { z0, z1, kind, a, b }, the line's
+ * grey segments and the red ones on it (both ends at x; not the lines across, which go from one lane to another).
  */
 const railPieces = (segs, x) => segs.filter(s => s.a[0] === x && s.b[0] === x && (s.kind === 'chassis' || s.kind === 'touch'))
   .map(s => ({ z0: Math.min(s.a[2], s.b[2]), z1: Math.max(s.a[2], s.b[2]), kind: s.kind, a: s.a[2] < s.b[2] ? s.a : s.b, b: s.a[2] < s.b[2] ? s.b : s.a }))
   .sort((p, q) => p.z0 - q.z0);
 
-/** Whether the pieces cover the rail from z0 to z1 once: each starts exactly where the one before ends (the same point). */
+/** Whether the pieces cover the line from z0 to z1 once: each starts exactly where the one before ends (the same point). */
 function coversOnce(pieces, z0, z1, what) {
-  assert.equal(pieces[0].z0, z0, `${what}: from the rail's first point`);
+  assert.equal(pieces[0].z0, z0, `${what}: from the line's first point`);
   assert.equal(pieces.at(-1).z1, z1, `${what}: to its last`);
   pieces.forEach((p, i) => {
     assert.ok(p.z1 > p.z0, `${what} ${i}: not empty`);
@@ -1340,85 +1367,119 @@ function coversOnce(pieces, z0, z1, what) {
   });
 }
 
-test('drive round 122 fix 1: on the profile floor the red stretch replaces the rail\'s grey line over it: no grey piece inside a red one, together they cover the rail once; its ends on the rail\'s rows exactly; two stretches that overlap drawn once; a red line across replaces a grey one there', () => {
-  // the 306's real profile, rows 0.1 m apart: z ± 0.1 from -1.45 drifts a floating step off the rows -1.55 and -1.35
-  const profile = floorProfile(json('setups-data/peugeot-306-ii-maxi-1997.json').body);
-  const car = { ...scene.car, floorProfile: profile }, hw = car.floor.halfWidth, sc = { ...scene, car };
+test('drive round 122 fix 1 (round 129: per lane): on the 306\'s lanes the red stretch replaces a lane\'s grey line over it: no grey piece inside a red one, together they cover the lane once; its ends on the lane\'s rows exactly; two stretches that overlap drawn once; the other lanes as without', () => {
+  // the 306's real lanes, rows 0.1 m apart: z ± 0.1 from -1.45 drifts a floating step off the rows -1.55 and -1.35
+  const lanes = floorLanes(json('setups-data/peugeot-306-ii-maxi-1997.json').body), k = 4, lane = lanes[k], x = lane.x, profile = lane.profile;
+  const sc = { ...scene, car: { ...scene.car, floorLanes: lanes } };
   const [z0, z1] = [profile[0].z, profile.at(-1).z], row = z => profile.find(q => Math.abs(q.z - z) < 1e-6);
   assert.notEqual(-1.45 + 0.1, row(-1.35).z, 'the drift the test is about');
-  const pieces = touching => railPieces(buildScene({ ...sc, touching }), hw);
-  // one point at z = -1.45 on the left: red from the row -1.55 to the row -1.35, grey before and after, once
-  const one = pieces([{ x: hw, z: -1.45, side: 1 }]);
+  const pieces = touching => railPieces(buildScene({ ...sc, touching }), x);
+  // one point at z = -1.45 on lane 4: red from the row -1.55 to the row -1.35, grey before and after, once
+  const one = pieces([{ x, z: -1.45, side: 1, lane: k }]);
   coversOnce(one, z0, z1, 'one');
   const red = one.filter(p => p.kind === 'touch');
   assert.deepEqual([red[0].z0, red.at(-1).z1], [row(-1.55).z, row(-1.35).z]);
   assert.equal(red[0].a[2], row(-1.55).z);
   assert.ok(red.every(p => p.z0 >= row(-1.55).z && p.z1 <= row(-1.35).z) && red.length === 2);
   assert.ok(one.filter(p => p.kind === 'chassis').every(p => p.z1 <= row(-1.55).z || p.z0 >= row(-1.35).z), 'no grey inside the red');
-  // its ends sit on the rail's rows: the same points the grey pieces next to them end at (their own y)
-  const P = q => viewPoint(sc, hw, q.y, q.z);
+  // its ends sit on the lane's rows: the same points the grey pieces next to them end at (their own y)
+  const P = q => viewPoint(sc, x, q.y, q.z);
   near(red[0].a, P(row(-1.55)), 0, 'the rear end'); near(red.at(-1).b, P(row(-1.35)), 0, 'the front end');
-  // the other rail all grey, as without any touch
-  assert.deepEqual(railPieces(buildScene({ ...sc, touching: [{ x: hw, z: -1.45, side: 1 }] }), -hw), railPieces(buildScene(sc), -hw));
-  coversOnce(railPieces(buildScene(sc), hw), z0, z1, 'no touch');
-  // two points 0.1 m apart on one side: one red stretch from -1.55 to -1.25, each place drawn once
-  const two = pieces([{ x: hw, z: -1.45, side: 1 }, { x: hw, z: -1.35, side: 1 }]);
+  // the other lanes all grey, as without any touch
+  for (const other of lanes.filter((l, j) => j !== k && l.profile.length)) {
+    assert.deepEqual(railPieces(buildScene({ ...sc, touching: [{ x, z: -1.45, side: 1, lane: k }] }), other.x), railPieces(buildScene(sc), other.x));
+  }
+  coversOnce(railPieces(buildScene(sc), x), z0, z1, 'no touch');
+  // two points 0.1 m apart on one lane: one red stretch from -1.55 to -1.25, each place drawn once
+  const two = pieces([{ x, z: -1.45, side: 1, lane: k }, { x, z: -1.35, side: 1, lane: k }]);
   coversOnce(two, z0, z1, 'two');
   const red2 = two.filter(p => p.kind === 'touch');
   assert.deepEqual([red2[0].z0, red2.at(-1).z1, red2.length], [row(-1.55).z, row(-1.25).z, 3]);
-  // both sides at a station with a grey cross line (index 5): the red line across in its place, not over it
-  const at = profile[5], cross = s => s.a[0] === hw && s.b[0] === -hw && s.a[2] === at.z && s.b[2] === at.z;
-  const both = floorOf({ ...sc, touching: [{ x: hw, z: at.z, side: 1 }, { x: -hw, z: at.z, side: -1 }] });
-  assert.deepEqual(both.filter(cross).map(s => s.kind), ['touch']);
-  assert.deepEqual(floorOf(sc).filter(cross).map(s => s.kind), ['chassis']);
-  // the cross lines elsewhere as before
-  assert.equal(both.filter(s => s.a[0] === hw && s.b[0] === -hw && s.kind === 'chassis').length, floorOf(sc).filter(s => s.a[0] === hw && s.b[0] === -hw).length - 1);
 });
 
-test('drive round 122 (round 124: the rectangle floor gone): nothing touching, nothing handed over or no floor: no red line, the scene as without', () => {
-  const sc = scene, hw = sc.car.floor.halfWidth, L = layout(sc);
+test('drive round 122 (round 129: per lane): nothing touching, nothing handed over or no floor: no red line, the scene as without', () => {
+  const sc = scene, L = layout(sc), x = sc.car.floorLanes[4].x;
   const touchOf = s => buildScene(s).filter(q => q.kind === 'touch');
   assert.deepEqual(touchOf({ ...sc, touching: [] }), []);
   assert.deepEqual(touchOf(sc), []);
-  assert.deepEqual(touchOf({ ...sc, car: { ...sc.car, floor: null }, touching: [{ x: hw, z: L.zr, side: 1 }] }), []);
+  assert.deepEqual(touchOf({ ...sc, car: { ...sc.car, floor: null }, touching: [{ x, z: L.zr, side: 1, lane: 4 }] }), []);
   assert.deepEqual(buildScene({ ...sc, touching: [] }), buildScene(sc));
-  // and a touching point does draw red on the Stratos (its real profile), round 122 fix 1's rails
-  assert.ok(touchOf({ ...sc, touching: [{ x: hw, z: L.zr, side: 1 }] }).length > 0);
+  // and a touching point does draw red on the Stratos's lanes
+  assert.ok(touchOf({ ...sc, touching: [{ x, z: L.zr, side: 1, lane: 4 }] }).length > 0);
 });
 
-test('drive round 122: the touch lines are drawn in the alert colour (the grounded labels\' red), opaque, 2.4 wide; no other line changes colour', () => {
+/** The view's strokes after a draw: each [colour, alpha, width, x0, y0, x1, y1], in the order drawn. */
+function strokesOf(view, calls) {
+  calls.length = 0; view.draw();
+  const out = [];
+  calls.forEach((c, i) => {
+    if (c.fn !== 'stroke') return;
+    const m = calls.slice(0, i).findLast(q => q.fn === 'moveTo'), l = calls.slice(0, i).findLast(q => q.fn === 'lineTo');
+    out.push([c.strokeStyle, c.globalAlpha, c.lineWidth, ...m.args, ...l.args]);
+  });
+  return out;
+}
+
+function withCanvas(fn) {
   globalThis.window ??= {};
   globalThis.ResizeObserver ??= class { observe() {} };
   const hadStyle = 'getComputedStyle' in globalThis, style = globalThis.getComputedStyle;
   globalThis.getComputedStyle = () => ({ getPropertyValue: name => `colour${name}` });
   try {
     const { ctx, calls } = recordingContext();
-    const view = new View3D({ getContext: () => ctx, addEventListener() {}, clientWidth: 800, clientHeight: 500 });
-    const L = layout(scene), hw = scene.car.floor.halfWidth;
-    const strokes = touching => {
-      view.set({ ...scene, touching });
-      calls.length = 0; view.draw();
-      return calls.filter(c => c.fn === 'stroke').map(c => [c.strokeStyle, c.globalAlpha, c.lineWidth]);
-    };
-    const touching = [{ x: hw, z: L.zr, side: 1 }, { x: -hw, z: L.zr, side: -1 }];
+    fn(new View3D({ getContext: () => ctx, addEventListener() {}, clientWidth: 800, clientHeight: 500 }), calls);
+  } finally {
+    if (hadStyle) globalThis.getComputedStyle = style; else delete globalThis.getComputedStyle;
+  }
+}
+
+test('drive round 122 (round 129: per lane): the touch lines are drawn in the alert colour (the grounded labels\' red), opaque, 2.4 wide; no other line changes colour', () => {
+  withCanvas((view, calls) => {
+    const L = layout(scene), lanes = scene.car.floorLanes;
+    const strokes = touching => { view.set({ ...scene, touching }); return strokesOf(view, calls).map(q => q.slice(0, 3)); };
+    const touching = [3, 4].map(k => ({ x: lanes[k].x, z: L.zr, side: 1, lane: k }));
     const plain = strokes(undefined), red = strokes(touching);
     const touch = red.filter(([c, , w]) => c === 'colour--brake' && w === 2.4);
-    // drive round 124: on the Stratos's real profile (the rectangle is gone) each stretch is the rail's pieces between its
-    // rows, and the line across: as many red strokes as the scene has touch segments
+    // two stretches, and a red piece across between lanes 3 and 4 where a line across is in reach: as many red strokes as
+    // the scene has touch segments
     const segs = buildScene({ ...scene, touching }).filter(q => q.kind === 'touch');
-    assert.ok(segs.length >= 3 && segs.filter(q => q.a[0] === hw && q.b[0] === -hw).length === 1, 'two stretches and the line across');
+    assert.ok(segs.length >= 3, 'two stretches');
     assert.equal(touch.length, segs.length);
     assert.ok(touch.every(([, a]) => a === 1), 'opaque');
     assert.equal(plain.filter(([c, , w]) => c === 'colour--brake' && w === 2.4).length, 0);
-    // no other line changes colour: every other stroke is drawn as one of the strokes without them (on the profile floor the
-    // red takes the place of the grey pieces under it, round 122 fix 1, so there are fewer of those)
+    // no other line changes colour (the red takes the place of the grey pieces under it, so there are fewer of those)
     const kinds = new Set(plain.map(q => q.join(' ')));
     const rest = [...red]; for (const t of touch) rest.splice(rest.findIndex(q => q.join(' ') === t.join(' ')), 1);
     assert.ok(rest.every(q => kinds.has(q.join(' '))), 'no other colour');
     assert.ok(rest.length < plain.length);
-  } finally {
-    if (hadStyle) globalThis.getComputedStyle = style; else delete globalThis.getComputedStyle;
-  }
+  });
+});
+
+test('drive round 129: with showFloor false (the Floor checkbox unticked) the view draws no floor segment and no touch segment; every other stroke is the one the ticked view draws, in the same order; on at first, and on again as at first', () => {
+  withCanvas((view, calls) => {
+    assert.equal(view.showFloor, true, 'on at first');
+    const L = layout(scene), lanes = scene.car.floorLanes, W = 800, H = 500;
+    for (const touching of [undefined, [3, 4].map(k => ({ x: lanes[k].x, z: L.zr, side: 1, lane: k }))]) {
+      view.set({ ...scene, touching });
+      const on = strokesOf(view, calls);
+      view.showFloor = false;
+      const off = strokesOf(view, calls);
+      view.showFloor = true;
+      assert.deepEqual(strokesOf(view, calls), on, 'on again');
+      // the floor's segments, as the view projects them: the strokes left out
+      const floor = buildScene({ ...scene, touching }).filter(s => s.floor);
+      assert.ok(floor.length > 50 && floor.every(s => s.kind === 'chassis' || s.kind === 'touch'));
+      const ends = floor.map(s => [...view.project(s.a, W, H).slice(0, 2), ...view.project(s.b, W, H).slice(0, 2)].join(' '));
+      const kept = on.filter(q => { const i = ends.indexOf(q.slice(3).join(' ')); if (i < 0) return true; ends.splice(i, 1); return false; });
+      assert.equal(ends.length, 0, 'every floor segment was stroked when ticked');
+      assert.deepEqual(off, kept, 'every other stroke the same, in the same order');
+      assert.equal(off.filter(([c, , w]) => c === 'colour--brake' && w === 2.4).length, 0, 'no red');
+      // buildScene itself does not read it: the scene's segments are the same either way
+      view.showFloor = false;
+      assert.deepEqual(buildScene({ ...scene, touching }), buildScene({ ...scene, touching }));
+      view.showFloor = true;
+    }
+  });
 });
 
 test('drive round 117: the two arrows and their labels only with scene.arrows (the Arrows checkbox): off or missing, no travel arrow, no g arrow, neither label; on, all four', () => {
@@ -1579,4 +1640,68 @@ test('drive round 121 (round 122 fix 1): the hand\'s force arrow is 2 cm per kN 
   } finally {
     if (hadStyle) globalThis.getComputedStyle = style; else delete globalThis.getComputedStyle;
   }
+});
+
+// ------------------------------------------------------------------ drive round 129 fix 1: a label reads its own side's lanes
+
+test('drive round 129 fix 1: a ride-height label reads the lowest of its own side\'s lanes and the middle lane, each its ride value plus the body\'s height at that lane\'s x (between the axle\'s two wheels\' heights): a low lane on the left lowers the left label only, a low middle lane both, a rolled body each lane at its own height; without per-lane values, as before', () => {
+  const L = layout(scene), half = scene.car.track.rear / 2, b = 0.6, x = k => (k - 2) * 0.4 * b;
+  const lanes = ys => ys.map((y, k) => ({ x: x(k), lane: k, y }));
+  const at = (rear, heights) => rideLabels({ ...scene, car: { ...scene.car, rideLanes: { front: scene.car.rideLanes.front, rear } },
+    axles: { ...scene.axles, rear: { ...scene.axles.rear, ...(heights ? { heights } : {}) } } }).filter(l => l.axle === 'rear').map(l => [l.side, l.text]);
+  const mm = y => { const n = Math.round(y * 1000); return `${n < 0 ? '−' : ''}${Math.abs(n)} mm`; }, body = L.bodyY(L.zr);
+  // level lanes: both the same
+  assert.deepEqual(at(lanes([-0.2, -0.2, -0.2, -0.2, -0.2])), [[1, mm(body - 0.2)], [-1, mm(body - 0.2)]]);
+  // lane 4 (the left) 30 mm lower: the left label only
+  assert.deepEqual(at(lanes([-0.2, -0.2, -0.2, -0.2, -0.23])), [[1, mm(body - 0.23)], [-1, mm(body - 0.2)]]);
+  // lane 0 (the right) lower: the right label only
+  assert.deepEqual(at(lanes([-0.25, -0.2, -0.2, -0.2, -0.2])), [[1, mm(body - 0.2)], [-1, mm(body - 0.25)]]);
+  // the middle lane lower: both
+  assert.deepEqual(at(lanes([-0.2, -0.2, -0.24, -0.2, -0.2])), [[1, mm(body - 0.24)], [-1, mm(body - 0.24)]]);
+  // a lane without a value at the axle is left out
+  assert.deepEqual(at(lanes([-0.2, -0.2, -0.24, -0.2, -0.2]).filter(l => l.lane !== 2)), [[1, mm(body - 0.2)], [-1, mm(body - 0.2)]]);
+  // rolled: the wheels' heights 0.15 m (left) and 0.09 m (right); each lane at its own height on the line between them
+  const heights = { 1: 0.15, [-1]: 0.09 }, h = xx => 0.09 + 0.06 * (xx + half) / (2 * half);
+  const ys = [-0.2, -0.21, -0.2, -0.23, -0.2], low = side => Math.min(...lanes(ys).filter(l => l.x === 0 || Math.sign(l.x) === side).map(l => l.y + h(l.x)));
+  assert.deepEqual(at(lanes(ys), heights), [[1, mm(low(1))], [-1, mm(low(-1))]]);
+  assert.equal(mm(low(1)), mm(Math.min(-0.2 + h(0), -0.23 + h(x(3)), -0.2 + h(x(4)))));
+  // the body's height at a wheel is its own: a lane at a wheel's x reads that wheel's height
+  const atWheel = [{ x: half, lane: 4, y: -0.2 }, { x: -half, lane: 0, y: -0.2 }];
+  assert.deepEqual(at(atWheel, heights), [[1, mm(0.15 - 0.2)], [-1, mm(0.09 - 0.2)]]);
+  // without rideLanes (a hand-made scene): rideRef at each wheel's own height, as before
+  const plain = rideLabels({ ...scene, car: { ...scene.car, rideLanes: undefined }, axles: { ...scene.axles, rear: { ...scene.axles.rear, heights } } });
+  assert.deepEqual(plain.filter(l => l.axle === 'rear').map(l => [l.side, l.text]), [[1, mm(0.15 + scene.car.rideRef.rear)], [-1, mm(0.09 + scene.car.rideRef.rear)]]);
+});
+
+// ------------------------------------------------------------------ drive round 129 fix 1: the Crew checkbox
+
+test('drive round 129 fix 1: crewSegs with people false leaves out the driver and the co-driver, the boxes as parts says; the view with showCrew false draws no stroke of the two people and every other stroke and pictogram as ticked, with Heavy parts on and off; on at first', () => {
+  for (const parts of [true, false]) {
+    const all = crewSegs(scene, parts), none = crewSegs(scene, parts, false), figures = all.length - none.length;
+    assert.equal(figures, 90, 'the two figures');
+    assert.deepEqual(none, all.slice(figures), 'the boxes as they are');
+    assert.equal(none.length, parts ? 36 : 0);
+    assert.deepEqual(crewSegs(scene, parts, true), all);
+  }
+  withCanvas((view, calls) => {
+    assert.equal(view.showCrew, true, 'on at first');
+    const W = 800, H = 500;
+    view.set(scene);
+    for (const parts of [true, false]) {
+      view.showParts = parts;
+      const on = strokesOf(view, calls);
+      view.showCrew = false;
+      const off = strokesOf(view, calls);
+      view.showCrew = true;
+      assert.deepEqual(strokesOf(view, calls), on, 'on again');
+      // the two people's lines, as the view projects them: the strokes left out
+      const people = crewSegs(scene, parts).slice(0, 90);
+      const ends = people.map(s => [...view.project(s.a, W, H).slice(0, 2), ...view.project(s.b, W, H).slice(0, 2)].join(' '));
+      const kept = on.filter(q => { const i = ends.indexOf(q.slice(3).join(' ')); if (i < 0) return true; ends.splice(i, 1); return false; });
+      assert.equal(ends.length, 0, 'every line of the two people was stroked when ticked');
+      assert.equal(on.length - kept.length, 90);
+      assert.deepEqual(off, kept, 'every other stroke (the pictograms too) the same, in the same order');
+    }
+    view.showParts = true;
+  });
 });

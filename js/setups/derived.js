@@ -12,16 +12,23 @@
 //   the adjuster ring - its length now, and it pushes with K x + ProgressiveK x^2 / 2 (only the
 //   Mini has a ProgressiveK). So the free length is the design length + RodLength, and the ring
 //   is a spring seat: it moves neither the damper nor the stops.
+// - The floor (drive round 129) is five lanes side by side between the wheels (floorLanes), from the
+//   game's body mesh (setups-data `body.underside`): a board across the car as wide as the room
+//   between the tyres' inner faces at the narrower axle, cut into five strips, each with the lowest
+//   line of the body's surfaces in it along the car. The page draws it, stops the body on it in press
+//   and lift and turns it red where it touches the ground, lane by lane.
 // - Ride height is the height of the car's floor above the ground at each axle, on every car: how
-//   far the body can drop there before its floor touches the ground. The floor is the body's real
-//   underside along the car (floorProfile), from the game's body mesh (setups-data
-//   `body.underside`, its centre strip), flat across the width. The game puts the hubs at y = BaseY
-//   in the body's frame, so the floor at an axle sits (its height there - BaseY) from the wheel
-//   centre: `rideRef` (rideRefOfProfile). The game's own ride-height pickup points (`body.pickup`)
-//   are not used: ten cars have them, at heights that do not compare between cars. The floor's
-//   plane (bodyFloor: tilted by the body's pitch, `floorSlope`, through the mesh's lowest point
-//   between the axles) gives the rake its level, the floor its extent, and a body without a profile
-//   point its floor.
+//   far the body can drop there before its floor touches the ground: per lane, its values at the
+//   axle, each the least of its row and the rows next to it (rideLanes), and the lowest lane's. So
+//   it is the lowest lane within one station of the axle. The game puts the hubs at y = BaseY in the
+//   body's frame, so a lane at an axle sits (its height there - BaseY) from the wheel centre:
+//   `rideLanes`, and the least of them `rideRef` (rideRefOfLanes). Each ride-height label reads the
+//   lanes of its own side and the middle lane; the body also stops on those points (drive round 129
+//   fix 1). The game's own ride-height
+//   pickup points (`body.pickup`) are not used: ten cars have them, at heights that do not compare
+//   between cars. The floor's plane (bodyFloor: tilted by the body's pitch, `floorSlope`, through the
+//   lowest point of the mesh's middle strip between the axles) gives the rake its level and the
+//   brake lights and the figures their place.
 // - Bump stops are the game's (acr.exe 0x144ee2673 sets them up, 0x144ee67f0 works them; ACR 0.7).
 //   Each suspension names a rubber stop (DA_Bumpstop_NN: length, base area, taper, two rubber
 //   constants) for bump and for droop, and how it is mounted:
@@ -153,8 +160,8 @@ export class Axle {
     this.corner = new Corner(susp);
     this.hub = car.hub[which];
     this.baseY = car.baseY[which];
-    // the floor at this axle relative to the wheel centre at the design position (m, up +), from
-    // the real profile (rideRefOfProfile); null on a hand-made car without one
+    // the floor at this axle relative to the wheel centre at the design position (m, up +), the
+    // lowest lane's there (rideRefOfLanes); null on a hand-made car without one
     this.rideRef = car.rideRef?.[which] ?? null;
     this.track = car.track[which];
     this.spring = {
@@ -422,9 +429,10 @@ export function axleZ(car) {
  * (axleZ). Its height in the body's frame at z is y0 + slope z; it spans the body, z from underside.zRear to
  * underside.zFront, x within ± underside.halfWidth. -> { y0, slope, zRear, zFront, halfWidth }. Throws when no row
  * qualifies (every centre value between the axles null, or the axles outside the profile): there is no floor to draw.
- * Drive round 124: no longer drawn nor what ride height measures (the real profile is, on every car); it stays for the
- * rake's level (slope), the floor's extent (the brake lights, the rails' half width), the figures' floor (y0) and, on a
- * body without a profile point, the floor itself (page.js floorProfileFor).
+ * Drive round 124: no longer drawn nor what ride height measures; it stays for the rake's level (slope: the rake reads
+ * this plane through the middle strip between the axles), the body's extent (the brake lights) and the figures' floor
+ * (y0). Drive round 129: the floor is the five lanes (floorLanes). A body with no middle-strip value between the axles
+ * stops the page here.
  */
 export function bodyFloor(body, car) {
   const u = body.underside, slope = body.floorSlope || 0, z = axleZ(car);
@@ -440,24 +448,25 @@ export function bodyFloor(body, car) {
 export const floorAt = (floor, z) => floor.y0 + floor.slope * z;
 
 /**
- * Drive round 121: the body's real underside along the car, from the mesh's centre strip (body.underside.profile), body
- * frame, m, rear to front: one point per row with a yCentre, its y the least yCentre of that row and the rows next to it
- * in the list (a null ignored). A few rows of the data see through a gap in the floor to the roof, over 1 m above their
- * neighbours (one row, sometimes two side by side): the least of three takes them out and keeps every low point. Flat
- * across the width (± underside.halfWidth). -> [{ z, y }]
+ * Drive round 129: the car's floor, five lanes side by side between the wheels, from body.underside (boardHalfWidth b, the
+ * room between the tyres' inner faces at the narrower axle; each row's fifth value, the lowest point of the body's surfaces
+ * in each lane). Lane k spans -b + k 2b/5 to -b + (k + 1) 2b/5 across the car (x to the left: lane 0 on the car's right, 2
+ * the middle, 4 its left). -> five { x, profile: [{ z, y }] }, lane 0 first: x the lane's centre, (k - 2) 0.4 b (the
+ * middle lane's exactly 0); profile rear to front, one point per row whose value in that lane is not null, the value as it
+ * is (not smoothed: a value high above its neighbours is real shape, a wheel arch or a raised middle). A lane with no value
+ * has an empty profile, and nothing draws it or stops on it. The page draws each lane's line, stops the body on each lane's
+ * lower hull (floorHull) and on its ride points (rideLanes) and turns a lane red where it touches the ground.
  */
-export function floorProfile(body) {
-  const rows = body.underside.profile, out = [];
-  rows.forEach(([z, , yc], i) => {
-    if (yc === null) return;
-    const near = [rows[i - 1]?.[2], yc, rows[i + 1]?.[2]].filter(y => y !== null && y !== undefined);
-    out.push({ z, y: Math.min(...near) });
-  });
-  return out;
+export function floorLanes(body) {
+  const u = body.underside, b = u.boardHalfWidth;
+  return [0, 1, 2, 3, 4].map(k => ({
+    x: (k - 2) * 0.4 * b,
+    profile: u.profile.filter(r => r[4][k] !== null).map(r => ({ z: r[0], y: r[4][k] })),
+  }));
 }
 
 /**
- * The points of a profile (floorProfile) on its lower convex hull, rear to front, the first and the last always on it: the
+ * The points of a profile (a lane's of floorLanes) on its lower convex hull, rear to front, the first and the last always on it: the
  * only points that can touch flat ground, at any pitch, so the only ones press and lift needs. Points in a straight line
  * with their neighbours are left out. -> [{ z, y }] (the profile's own objects)
  */
@@ -476,7 +485,7 @@ export function floorHull(profile) {
 }
 
 /**
- * Drive round 122: a profile's (floorProfile, rear to front) height in the body's frame at z (m forward): on the straight
+ * Drive round 122: a profile's (a lane's, rear to front) height in the body's frame at z (m forward): on the straight
  * line between the two points around z; before the first point or after the last, that point's height.
  */
 export function floorProfileAt(profile, z) {
@@ -491,13 +500,42 @@ export function floorProfileAt(profile, z) {
 }
 
 /**
- * Drive round 122 (round 124: every car): where ride height is measured from, at each axle: the profile's height there (how
- * low the body itself reaches, so how far it can drop before its floor touches the ground) over the wheel centre at the
- * design position (the hubs sit at y = BaseY in the body's frame). -> { front, rear } (m, up +), the car's `rideRef`
+ * Drive round 129 fix 1: where ride height is measured from, per lane and axle. For each lane of the floor (floorLanes,
+ * lane 0 first) and each axle: the lane's values (each row's, body.underside.profile's fifth), each the least of its row
+ * and the rows next to it (a null ignored: on a car with a live rear axle the floor rises right over the axle line and is
+ * low again 0.1 m away, and ride height reads the low part), on the straight line between the two around the axle's z
+ * (floorProfileAt), over the wheel centre at the design position (the hubs sit at y = BaseY in the body's frame). A lane
+ * with no point at or behind the axle, or none at or ahead of it, has no value there. -> { front: [{ x, lane, y }], rear }
+ * (m, up +), one entry per lane with a value, lane 0 first: the car's `rideLanes`. The page's ride-height labels read the
+ * lanes of their own side and the middle lane, and the page stops the body on these points too (page.js floorPoints).
  */
-export function rideRefOfProfile(profile, car) {
-  const z = axleZ(car);
-  return { front: floorProfileAt(profile, z.front) - car.baseY.front, rear: floorProfileAt(profile, z.rear) - car.baseY.rear };
+export function rideLanes(body, car) {
+  const rows = body.underside.profile, z = axleZ(car), out = { front: [], rear: [] };
+  floorLanes(body).forEach(({ x }, k) => {
+    const at = r => r?.[4]?.[k] ?? null, line = [];
+    rows.forEach((r, i) => {
+      if (at(r) === null) return;
+      line.push({ z: r[0], y: Math.min(...[at(rows[i - 1]), at(r), at(rows[i + 1])].filter(y => y !== null)) });
+    });
+    for (const w of ['front', 'rear']) {
+      if (line.length && line[0].z <= z[w] && line.at(-1).z >= z[w]) out[w].push({ x, lane: k, y: floorProfileAt(line, z[w]) - car.baseY[w] });
+    }
+  });
+  return out;
+}
+
+/**
+ * Drive round 122 (round 129 fix 1: the least of the lanes, rideLanes): where ride height is measured from, at each axle:
+ * the lowest lane's height there (how low the body itself reaches, so how far it can drop before its floor touches the
+ * ground) over the wheel centre at the design position. Throws when no lane reaches an axle. -> { front, rear } (m, up
+ * +), the car's `rideRef`
+ */
+export function rideRefOfLanes(lanes) {
+  const least = w => {
+    if (!lanes[w].length) throw new Error(`rideRefOfLanes: no lane reaches the ${w} axle`);
+    return Math.min(...lanes[w].map(l => l.y));
+  };
+  return { front: least('front'), rear: least('rear') };
 }
 
 /**

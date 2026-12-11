@@ -174,13 +174,26 @@ export const HAND_FORCE_DOWN = 7;
 /**
  * Each floor point's stiffness and damping for a floor of n points: FLOOR_K and FLOOR_C shared out as over
  * FLOOR_POINTS points, so a floor sampled more finely is no stiffer. With FLOOR_POINTS or fewer, FLOOR_K and FLOOR_C
- * themselves (drive round 113 to 123: the four points of the floor's plane at the two axles). The page's floor (page.js
- * floorPoints: drive round 121, round 124 on every car, its real profile's hull at both sides) has more, and they share
- * them. -> { k, c }
+ * themselves (drive round 113 to 123: the four points of the floor's plane at the two axles). How many points n
+ * counts: floorShareCount. -> { k, c }
  */
 export function floorRates(n) {
   const share = FLOOR_POINTS / Math.max(FLOOR_POINTS, n);
   return { k: FLOOR_K * share, c: FLOOR_C * share };
+}
+
+/**
+ * Drive round 129 fix 1: the n floorRates shares the ground's stiffness over. A floor whose every point has a lane (the
+ * page's: five lanes, page.js floorPoints): twice the point count of the lane with the most, its ride points included.
+ * A press or lift puts the body on a few points of one or two lanes, not on all five; shared over every point of the five,
+ * a point carrying it alone sank up to 21 mm. Twice the largest lane is as the floor of rounds 124 to 128 counted, two
+ * rails of the same points, where the deepest was 7.8 mm. Any other floor (hand-made, points without a lane): its count.
+ */
+export function floorShareCount(floor) {
+  if (!floor.length || floor.some(q => q.lane === undefined)) return floor.length;
+  const per = new Map();
+  for (const q of floor) per.set(q.lane, (per.get(q.lane) ?? 0) + 1);
+  return 2 * Math.max(...per.values());
 }
 
 export class BodySim {
@@ -223,14 +236,14 @@ export class BodySim {
     this.push = null; // { x, z, target } : the grabbed point is pulled towards `target` (body up +)
     this.weight = this.mass * G;
     this.dampers = true; // false: the suspension dampers left out (the tyres keep their own damping)
-    // the floor: points fixed to the body (on the page its real profile's hull over the whole body, at
-    // both sides: page.js floorPoints), { x, z, h0 } with h0 their height over the ground with the body
-    // at the static solution, taken where the body rests on its suspension alone (tableRest, below:
-    // floorHeight); they push back once they reach it, each with floorRates' share of the
-    // whole floor's stiffness and damping
+    // the floor: points fixed to the body (on the page each of its five lanes' hull over the whole body,
+    // at that lane's x, and its ride points: page.js floorPoints), { x, z, h0, lane } with h0 their height over the
+    // ground with the body at the static solution, taken where the body rests on its suspension alone (tableRest,
+    // below: floorHeight); they push back once they reach it, each with floorRates' share of the whole floor's
+    // stiffness and damping, over floorShareCount points
     const floor = opts.floor ?? [];
     this.floor = []; // left out until the body has found its rest on its suspension alone (below)
-    ({ k: this.floorK, c: this.floorC } = floorRates(floor.length));
+    ({ k: this.floorK, c: this.floorC } = floorRates(floorShareCount(floor)));
     this.floorForce = 0;
     this.grabK = (this.mass + this.corners.reduce((a, c) => a + c.m, 0)) * G / 0.08; // full weight at 8 cm
     this.grabC = 2 * Math.sqrt(this.grabK * this.mass / 3);
@@ -343,10 +356,11 @@ export class BodySim {
 
   /**
    * Drive round 121: per floor point, in the order given, where it is and how deep it is under the ground now (m, 0 when
-   * clear): a point with a depth touches the ground and pushes back (step). New objects each call. -> [{ x, z, depth }]
+   * clear): a point with a depth touches the ground and pushes back (step). Drive round 129: with the point's lane, when
+   * it has one (page.js floorPoints). New objects each call. -> [{ x, z, depth }] or [{ x, z, lane, depth }]
    */
   floorTouch() {
-    return this.floor.map(q => ({ x: q.x, z: q.z, depth: Math.max(0, -this.floorHeight(q)) }));
+    return this.floor.map(q => ({ x: q.x, z: q.z, ...(q.lane === undefined ? {} : { lane: q.lane }), depth: Math.max(0, -this.floorHeight(q)) }));
   }
 
   atRest() {
