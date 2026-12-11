@@ -647,9 +647,10 @@ export function mapKinds(cols) {
   return k;
 }
 
-// Small pixel turns (a trackpad) count double. A full mouse notch (100 px) is still exactly one step,
-// because one event never turns more than one notch.
-const MAP_PIXEL_BOOST = 2;
+// Small pixel turns (a trackpad) count four times (drive round 118: twice as fast as before), so 25 px or more is
+// already a full notch. A full mouse notch (100 px) is still exactly one step, because one event never turns more
+// than one notch.
+const MAP_PIXEL_BOOST = 4;
 /** The place shown in the middle of the map's box, in metres in the car's frame (x right, y forward; the car is
  *  0, 0), after a drag of dx, dy pixels (right and down positive) that started at `pan`: the picture follows the
  *  pointer. Each value stays within -radius and radius. A pan that is null or not finite counts as 0, 0; a scale
@@ -663,17 +664,18 @@ export function mapPan(pan, dx, dy, scale, radius) {
   return { x: keep(move ? from.x - dx / scale : from.x), y: keep(move ? from.y + dy / scale : from.y) };
 }
 
+export const MAP_MIN_RADIUS_M = 5; // the map zooms in to this radius at most (m; drive round 118, 25 m before)
 /** The map's radius after a wheel event: zoomed by 1.25 for a full notch (deltaY 100 pixels, 3 lines, or
  *  1 page, towards the reader: out; away: in), by a part of that for a smaller turn (a trackpad sends
  *  many small ones), never by more than one notch an event. deltaMode: 0 pixels, 1 lines, 2 pages (any
- *  other counts as 0). Unchanged for deltaY 0 or not a number; kept within 25 m and `most` (a drive's
- *  mapReach; a `most` that is not a finite number, or is under 400, counts as 400). A radius that is
- *  not a finite positive number counts as 80. */
+ *  other counts as 0). Unchanged for deltaY 0 or not a number; kept within MAP_MIN_RADIUS_M (5 m) and
+ *  `most` (a drive's mapReach; a `most` that is not a finite number, or is under 400, counts as 400). A
+ *  radius that is not a finite positive number counts as 80. */
 export function mapZoom(radius, deltaY, deltaMode = 0, most = 400) {
   const r = Number.isFinite(radius) && radius > 0 ? radius : 80;
   const turn = Number.isFinite(deltaY) ? Math.max(-1, Math.min(1, deltaMode === 1 ? deltaY / 3 : deltaMode === 2 ? deltaY : deltaY / 100 * MAP_PIXEL_BOOST)) : 0;
   const top = typeof most === 'number' && Number.isFinite(most) && most >= 400 ? most : 400;
-  return Math.max(25, Math.min(top, r * 1.25 ** turn));
+  return Math.max(MAP_MIN_RADIUS_M, Math.min(top, r * 1.25 ** turn));
 }
 
 const MAP_REACHES = new WeakMap(); // cols -> mapReach

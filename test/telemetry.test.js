@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { columns, slice, join, staticNames, drives, driveLine, noDriveText, marks, ground, gearText, playStep, playKey, travel, wheelStates, mapLine, mapAround, zoomSpan, followSpan, panSpan, gAt, ggPoints, ggSpan, ggScale, ggClamp, slideAt, slidePoints, slideScale, slideRing, isSlid, sidewaysScore, driveLengthM, distanceText, slides, slideBlock, mapSlides, keyForReplay, typingIn, mapKinds, mapZoom, mapReach, mapPick, mapPan, dragSpan, wheelTurns, speedStep,
+import { columns, slice, join, staticNames, drives, driveLine, noDriveText, marks, ground, gearText, playStep, playKey, travel, wheelStates, mapLine, mapAround, zoomSpan, followSpan, panSpan, gAt, ggPoints, ggSpan, ggScale, ggClamp, slideAt, slidePoints, slideScale, slideRing, isSlid, sidewaysScore, driveLengthM, distanceText, slides, slideBlock, mapSlides, keyForReplay, typingIn, mapKinds, mapZoom, mapReach, mapPick, mapPan, dragSpan, wheelTurns, speedStep, MAP_MIN_RADIUS_M,
   ggPieceStarts, travelTimes, travelDotUnit, travelDots, pileOffsets, FIELDS, RECORD_BYTES, PACKET_BYTES } from '../js/setups/telemetry.js';
 import { levelFrame } from '../js/setups/replay.js';
 
@@ -1343,32 +1343,32 @@ test('drive round 62: typingIn, the rule of a field the player types or picks in
   assert.equal(src.split("'checkbox', 'radio', 'button', 'submit', 'reset'").length, 2);
 });
 
-test('mapZoom: a wheel notch changes the map radius by 1.25, kept within 25 m and 400 m', () => {
+test('mapZoom: a wheel notch changes the map radius by 1.25, kept within 5 m (drive round 118; 25 m before) and 400 m', () => {
   const close = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-9, `${what}: ${a} vs ${b}`);
   close(mapZoom(80, -100), 64, 'in');
   close(mapZoom(80, 100), 100, 'out');
   assert.equal(mapZoom(80, 0), 80);
   assert.equal(mapZoom(80, NaN), 80);
-  assert.equal(mapZoom(26, -100), 25);
-  assert.equal(mapZoom(25, -100), 25);
+  assert.equal(mapZoom(6, -100), 5);
+  assert.equal(mapZoom(5, -100), 5);
   assert.equal(mapZoom(390, 100), 400);
   assert.equal(mapZoom(400, 100), 400);
   close(mapZoom(NaN, 100), 100, 'not a number counts as 80');
   close(mapZoom(-5, -100), 64, 'negative counts as 80');
   let r = 80;
-  // four notches each way (eight in from 80 would run into the 25 m limit: 80 / 1.25^8 is 13)
+  // four notches each way; eight in from 80 is 80 / 1.25^8, 13 m (round 118: no longer the 25 m limit)
   for (let k = 0; k < 4; k++) r = mapZoom(r, -100);
   for (let k = 0; k < 4; k++) r = mapZoom(r, 100);
   close(r, 80, 'four in, four out');
-  assert.equal(mapZoom(mapZoom(mapZoom(mapZoom(mapZoom(mapZoom(mapZoom(mapZoom(80, -100), -100), -100), -100), -100), -100), -100), -100), 25, 'eight in stops at 25');
+  close(mapZoom(mapZoom(mapZoom(mapZoom(mapZoom(mapZoom(mapZoom(mapZoom(80, -100), -100), -100), -100), -100), -100), -100), -100), 80 / 1.25 ** 8, 'eight in');
 });
 
-test('mapZoom: the zoom follows how far the wheel was turned, one notch at most per event', () => {
+test('mapZoom: the zoom follows how far the wheel was turned, one notch at most per event (drive round 118: pixels count four times)', () => {
   const close = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-9, `${what}: ${a} vs ${b}`);
-  close(mapZoom(80, -25), 80 / 1.25 ** 0.5, 'a quarter of a notch of pixels is half a step');
-  close(mapZoom(80, 10), 80 * 1.25 ** 0.2, 'a tenth out counts double');
-  close(mapZoom(80, -50), 64, '50 px is a full notch');
-  close(mapZoom(80, -49), 80 / 1.25 ** 0.98, '49 px does not quite');
+  close(mapZoom(80, -12.5), 80 / 1.25 ** 0.5, 'an eighth of a notch of pixels is half a step');
+  close(mapZoom(80, 10), 80 * 1.25 ** 0.4, 'a tenth out counts four times');
+  close(mapZoom(80, -25), 64, '25 px is a full notch (50 px before round 118)');
+  close(mapZoom(80, -24), 80 / 1.25 ** 0.96, '24 px does not quite');
   close(mapZoom(80, -240), 64, 'never more than one notch');
   close(mapZoom(80, 1000), 100, 'never more than one notch, out');
   close(mapZoom(80, 3, 1), 100, 'three lines');
@@ -1378,7 +1378,43 @@ test('mapZoom: the zoom follows how far the wheel was turned, one notch at most 
   close(mapZoom(80, -100, 7), 64, 'an unknown mode counts as pixels');
   let r = 80;
   for (let k = 0; k < 25; k++) r = mapZoom(r, -4);
-  close(r, 80 / 1.25 ** 2, 'a slow trackpad scroll of 100 px is 2 notches');
+  close(r, 80 / 1.25 ** 4, 'a slow trackpad scroll of 100 px is 4 notches (2 before round 118)');
+});
+
+test('drive round 118: a 10 px pixel-mode turn zooms by 1.25^0.4 (1.25^0.2 before): a trackpad zooms the map twice as fast; lines, pages and a full notch as before', () => {
+  const close = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-9, `${what}: ${a} vs ${b}`);
+  close(mapZoom(80, -10), 80 / 1.25 ** 0.4, 'in');
+  close(mapZoom(80, 10), 80 * 1.25 ** 0.4, 'out');
+  close(mapZoom(80, -100), 64, 'a mouse notch: one step');
+  close(mapZoom(80, -1000), 64, 'never more than one notch an event');
+  close(mapZoom(80, -1, 1), 80 / 1.25 ** (1 / 3), 'a line as before');
+  close(mapZoom(80, 1, 2), 100, 'a page as before');
+  const src = readFileSync(new URL('../js/setups/telemetry.js', import.meta.url), 'utf8');
+  assert.ok(src.includes('const MAP_PIXEL_BOOST = 4;'));
+});
+
+test('drive round 118: mapZoom zooms in to MAP_MIN_RADIUS_M, 5 m, and stops there; a kept 5 m stays, a smaller radius is raised to it', () => {
+  const close = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-9, `${what}: ${a} vs ${b}`);
+  assert.equal(MAP_MIN_RADIUS_M, 5);
+  // from 25 m (the old limit) a few notches in: 20, 16, 12.8, 10.24, 8.19, 6.55, 5.24, then 5
+  let r = 25;
+  for (let k = 1; k <= 7; k++) { r = mapZoom(r, -100); close(r, 25 / 1.25 ** k, `notch ${k}`); }
+  r = mapZoom(r, -100);
+  assert.equal(r, 5, 'the eighth stops at 5 m');
+  assert.equal(mapZoom(r, -100), 5, 'and stays there');
+  assert.equal(mapZoom(5, -3, 1), 5, 'lines too');
+  close(mapZoom(5, 100), 6.25, 'out again from 5 m');
+  // a kept radius (storedMapRadius: no turn, the page's upper limit)
+  assert.equal(mapZoom(5, 0, 0, 1e6), 5, 'a kept 5 m stays');
+  assert.equal(mapZoom(12, 0, 0, 1e6), 12, 'between the old and the new limit: kept as it is');
+  for (const v of [4.99, 3, 0.5]) assert.equal(mapZoom(v, 0, 0, 1e6), 5, `${v} m raised to 5 m`);
+  // with a drive's limit (useReplay)
+  assert.equal(mapZoom(5, 0, 0, 400), 5);
+  // the doc comment states it
+  const src = readFileSync(new URL('../js/setups/telemetry.js', import.meta.url), 'utf8');
+  const doc = src.slice(src.lastIndexOf('/**', src.indexOf('export function mapZoom(')), src.indexOf('export function mapZoom('));
+  assert.match(doc, /MAP_MIN_RADIUS_M/);
+  assert.doesNotMatch(doc, /25 m/);
 });
 
 // ------------------------------------------------------------------ the wheels' angles
@@ -1874,7 +1910,7 @@ test('mapZoom: the upper limit is `most`; under 400 or not a number counts as 40
   assert.equal(mapZoom(1000, 100, 0, 1000), 1000);
   assert.equal(mapZoom(5000, 0, 0, 1000), 1000, 'a kept radius above it comes down to it');
   for (const most of [300, 399.9, NaN, Infinity, undefined, -1, '1000', null]) assert.equal(mapZoom(390, 100, 0, most), 400, `most ${most}`);
-  assert.equal(mapZoom(26, -100, 0, 1000), 25, 'the lower limit is unchanged');
+  assert.equal(mapZoom(6, -100, 0, 1000), 5, 'the lower limit is unchanged by most (round 118: 5 m)');
   assert.ok(Math.abs(mapZoom(80, 100, 0, 1000) - 100) < 1e-9, 'the step is unchanged');
 });
 
@@ -1945,6 +1981,36 @@ test('mapAround: with no change of colour a part has one point a pixel: 2000 m a
   const c = trackDrive(...line(2001, 1, 0)), i = 0, a = mapAround(c, i, levelFrame(c, i), { radius: 1000 });
   assert.ok(a.ahead.length >= 140 && a.ahead.length <= 152, `${a.ahead.length}`);
   assert.equal(a.aheadRecords.at(-1), 2000);
+});
+
+test('drive round 118: at a 5 m radius the line crosses the box where no point of it lies inside, and a click on that segment picks it', () => {
+  // the car on a straight leg (x = 0, northwards, a point a metre); the drive comes back on a parallel leg 4 m to the car's
+  // left, much later, and its records there are 12 m apart, from 6 m ahead of the car to 6 m behind it: no point of the
+  // returning leg lies inside the box (10 m wide), its segment goes right through it
+  const xs = [], zs = [];
+  for (let z = 0; z <= 100; z++) { xs.push(0); zs.push(z); }
+  for (let x = 1; x <= 4; x++) { xs.push(x); zs.push(100); }
+  for (let z = 99; z >= 26; z--) { xs.push(4); zs.push(z); }
+  for (let z = 14; z >= -60; z--) { xs.push(4); zs.push(z); } // 26 to 14: one step of 12 m
+  const c = trackDrive(xs, zs), i = 20, radius = 5, frame = levelFrame(c, i);
+  const map = mapAround(c, i, frame, { radius });
+  assert.deepEqual(map, mapAround(c, i, frame, { radius, box: 1e9 }), 'not thinned at 5 m (0.07 m a pixel)');
+  // the returning leg (its x is 4 m to the car's left: -4 on the map) is handed over, far as it is along the path (158 m)
+  const leg = map.ahead.map((p, k) => [p, k]).filter(([p]) => Math.abs(p[0] + 4) < 1e-6);
+  const inBox = leg.filter(([p]) => Math.abs(p[1]) <= radius);
+  assert.equal(inBox.length, 0, 'no point of it inside the box');
+  const k = map.ahead.findIndex((p, q) => q > 0 && Math.abs(p[0] + 4) < 1e-6 && Math.abs(p[1] + 6) < 1e-6 && Math.abs(map.ahead[q - 1][1] - 6) < 1e-6);
+  assert.ok(k > 0, 'the segment from 6 m ahead to 6 m behind is there, its two points next to each other');
+  assert.deepEqual(map.ahead[k - 1].map(v => Math.round(v * 1e6) / 1e6), [-4, 6]);
+  // a click on it (the page's 12 px at 15 px a metre in the 150 px box: 0.8 m) picks it, between its two records
+  const reach = 12 / (150 / 2 / radius);
+  const on = mapPick(c, map, -3.6, 0, reach);
+  assert.ok(on, 'picked');
+  assert.ok(Math.abs(on.x + 4) < 1e-6 && Math.abs(on.y) < 1e-6, `on the segment: ${on.x}, ${on.y}`);
+  const [r0, r1] = [map.aheadRecords[k - 1], map.aheadRecords[k]];
+  assert.ok(Math.abs(on.time - (c.t[r0] + c.t[r1]) / 2) < 1e-6, 'its time halfway between the two records');
+  // a click 2 m off the line (and off the car's own leg) picks nothing
+  assert.equal(mapPick(c, map, -2, 3, reach), null);
 });
 
 test('mapAround: a radius that shows few metres a pixel is not thinned', () => {
