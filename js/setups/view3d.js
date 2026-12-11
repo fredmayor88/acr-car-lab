@@ -72,7 +72,6 @@ export class View3D {
     this.cam = { ...VIEWS.three, dist: DIST };
     this.scene = null;
     this.showTyres = true; // false: the tyres are left out (rims, discs and the rest stay)
-    this.showBoxes = false; // true: the game's collision boxes are drawn
     this.showParts = true; // false: the fuel tank, the engine and the gearbox are left out (boxes and pictograms; the crew stays)
     this.cgZ = 0; // where the whole car's centre of mass is along it (m, forward +)
     this.onChange = onChange;
@@ -215,7 +214,7 @@ export class View3D {
     const css = getComputedStyle(c);
     const col = name => css.getPropertyValue(name).trim();
     const colours = { grid: col('--line'), chassis: col('--muted'), link: col('--data'), stop: col('--fg-strong'), arb: col('--fg-strong'),
-      tyre: col('--fg'), box: col('--warn'), crew: col('--muted-text'), disc: col('--warn'), spring: col('--accent'), text: col('--muted-text'), pill: col('--bg'),
+      tyre: col('--fg'), crew: col('--muted-text'), disc: col('--warn'), spring: col('--accent'), text: col('--muted-text'), pill: col('--bg'),
       mark: col('--accent-text'), ground: col('--fg'), travel: col('--accent'), accel: col('--gforce'), brake: col('--brake'), alert: col('--brake'),
       air: col('--accent'), bump: col('--warn'), backdrop: backdropColour(col('--surface'), col('--bg')) };
     colours.spoke = colours.chassis; // the spokes are drawn like the rim circle
@@ -226,17 +225,12 @@ export class View3D {
     const lines = [];
     for (const s of segs) {
       if (s.kind === 'tyre' && !this.showTyres) continue;
-      if (s.kind === 'box' && !this.showBoxes) continue;
       const a = this.project(s.a, W, H), b = this.project(s.b, W, H);
       if (a && b) lines.push({ a, b, colour: colours[s.kind], alpha: KIND_ALPHA[s.kind], width: s.width ?? 1, depth: (a[2] + b[2]) / 2, dash: s.dash });
     }
     for (const s of crewSegs(this.scene, this.showParts)) {
       const a = this.project(s.a, W, H), b = this.project(s.b, W, H);
       if (a && b) lines.push({ a, b, colour: colours.crew, width: s.width ?? 1.4, depth: (a[2] + b[2]) / 2, dash: s.dash });
-    }
-    if (this.showBoxes) for (const s of boxSegs(this.scene)) {
-      const a = this.project(s.a, W, H), b = this.project(s.b, W, H);
-      if (a && b) lines.push({ a, b, colour: colours.box, width: 1.2, depth: (a[2] + b[2]) / 2, dash: [5, 4] });
     }
     lines.sort((x, y) => y.depth - x.depth);
     ctx.lineCap = 'round';
@@ -619,26 +613,6 @@ export function partIcons(scene, parts = true) {
     .map(([kind, key]) => ({ kind, at: P(...crew[key]), size: Math.min(...PART_HALF[kind]) }));
 }
 
-/**
- * The game's collision boxes (scene.car.boxes, body frame: x, y up from the centre of gravity,
- * z forward), placed on the body as it sits now (or by the pose): 12 edges each.
- */
-export function boxSegs(scene) {
-  const boxes = scene?.car?.boxes;
-  if (!boxes) return [];
-  // a body-frame point in the view: the wheel-centre line, up to the origin (-BaseY), then up y
-  const P = bodyPoint(scene);
-  const segs = [];
-  for (const box of boxes) {
-    const [cx, cy, cz] = box.centre, [hx, hy, hz] = box.half;
-    const c = [];
-    for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) c.push(P(cx + sx * hx, cy + sy * hy, cz + sz * hz));
-    // corners indexed by bits (x, y, z): an edge joins two that differ in one bit
-    for (let i = 0; i < 8; i++) for (const bit of [1, 2, 4]) if (!(i & bit)) segs.push({ a: c[i], b: c[i | bit] });
-  }
-  return segs;
-}
-
 const circle = (centre, u, v, r, n = 28, phase = 0) => {
   const pts = [];
   for (let i = 0; i <= n; i++) {
@@ -692,10 +666,12 @@ export function layout(scene) {
  *                ...] (optional, one per cross line): each cross line continued from its two ends to these,
  *                drawn as the cross lines are. With outer, also the middle line: the polyline through the
  *                midpoints of the cross lines, drawn as they are. Without outer and crossOuter, nothing more.
- *   scene.brake  0 to 1, the brake pedal: with a pose, two bars on the rear face of the rearmost collision
- *                box (x from 0.45 to 0.85 of its half width each side, at 0.2 of its half height above its
- *                middle), placed with the body, `--brake` coloured, 2 + 3 brake px wide; none under 0.02,
- *                for a value that is not a number, or without boxes.
+ *   scene.brake  0 to 1, the brake pedal: with a pose, two bars at the body's rear end: at the car's floor
+ *                (car.floor, from the body mesh) z at its rear end and x from 0.45 to 0.85 of its half width
+ *                each side of the centre line, without a floor on the rear face of the rearmost collision
+ *                box (x from 0.45 to 0.85 of its half width each side of its centre); always at 0.2 of that
+ *                box's half height above its middle. Placed with the body, `--brake` coloured, 2 + 3 brake px
+ *                wide; none under 0.02, for a value that is not a number, or without boxes.
  *   scene.accel { lat, long } | null: with a pose, the g the car feels (what gAt gives: lat positive to the
  *                car's left, long positive accelerating): an arrow flat on the ground from the frame's
  *                origin, 1.5 m per g (x to the left, z forward), with a two-stroke head, `--gforce` coloured and
@@ -964,12 +940,17 @@ export function buildScene(scene) {
       segs.push({ a: tip, b: [tip[0] - TRAVEL_HEAD * (x * c + z * s), 0, tip[2] - TRAVEL_HEAD * (z * c - x * s)], kind: 'travel', width: 2 });
     }
   }
-  // brake lights: two bars on the rear face of the body's rearmost box, lit by the brake pedal (with a pose only)
+  // brake lights: two bars at the body's rear end, lit by the brake pedal (with a pose only). Height: the data has no
+  // place for the lights on the body, so the rearmost collision box's centre plus 0.2 of its half height. With a floor
+  // (the body mesh's own extent): z at its rear end and x from 0.45 to 0.85 of its half width each side of the car's
+  // centre line, because the box's rear face is up to 26 cm off the body's (Stratos) and its sides narrower. Without
+  // a floor: z and x from the box's rear face and centre, as before.
   if (pose && scene.brake >= BRAKE_MIN && car.boxes?.length) {
     const box = car.boxes.reduce((r, b) => (b.centre[2] - b.half[2] < r.centre[2] - r.half[2] ? b : r));
     const [cx, cy, cz] = box.centre, [hx, hy, hz] = box.half, P = bodyPoint(scene), y = cy + 0.2 * hy;
+    const [x0, w, z] = car.floor ? [0, car.floor.halfWidth, car.floor.zRear] : [cx, hx, cz - hz];
     for (const s of [-1, 1]) {
-      segs.push({ a: P(cx + s * 0.45 * hx, y, cz - hz), b: P(cx + s * 0.85 * hx, y, cz - hz), kind: 'brake', width: 2 + 3 * scene.brake });
+      segs.push({ a: P(x0 + s * 0.45 * w, y, z), b: P(x0 + s * 0.85 * w, y, z), kind: 'brake', width: 2 + 3 * scene.brake });
     }
   }
   // the g: an arrow flat on the ground, 1.5 m per g, where the tyres push the car (with a pose only)

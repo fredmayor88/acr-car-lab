@@ -2315,18 +2315,18 @@ test('drive round 48: the map zooms out to the drive\'s own size: the wheel and 
   assert.equal([...src.matchAll(/mapZoom\(/g)].length, 3, 'storedMapRadius, mapWheel, useReplay');
 });
 
-test('drive round 48, round 52, round 60, round 84b, round 94, round 102, round 117: the options row, from the left: Road, Arrows, Wheels welded, Collision boxes, Tyres, Heavy parts, then the view\'s ?', () => {
+test('drive round 48, round 52, round 60, round 84b, round 94, round 102, round 117: the options row, from the left: Road, Arrows, Wheels welded, Tyres, Heavy parts, then the view\'s ?', () => {
   const l = shown(body('layout'));
   const opts = l.slice(l.indexOf("class: 'viewctl viewopts'"), l.indexOf("id: 'viewempty'"));
   const row = opts.slice(opts.indexOf("h('div', { class: 'viewrow' }"));
   // round 84b: Float moved to the top row, Heavy parts added after Tyres;
   // its follow-up 1: kN and Dampers off moved to the top row too; round 94: Road right after Pedals; round 102: Pedals gone;
-  // round 117: Arrows right after Road
-  const names = ['Road', 'Arrows', 'Wheels welded', 'Collision boxes', 'Tyres', 'Heavy parts'];
+  // round 117: Arrows right after Road; round 123: Collision boxes gone
+  const names = ['Road', 'Arrows', 'Wheels welded', 'Tyres', 'Heavy parts'];
   const seen = [...row.matchAll(/\}\), '([^']+)'\)/g)].map(m => m[1]);
   assert.deepEqual(seen, names, 'round 60: the two chart checkboxes are gone, nothing else in between');
   const labels = [...row.matchAll(/h\('label', \{ class: 'exag[^']*'[^}]*\}/g)].map(m => m[0]);
-  assert.equal(labels.length, 6);
+  assert.equal(labels.length, 5);
   assert.match(labels[0], /id: 'roadwrap'/, 'round 102: the first label of the row');
   assert.match(labels[1], /id: 'arrowswrap'/, 'round 117');
   assert.match(labels[2], /id: 'weldbox'/);
@@ -2354,6 +2354,15 @@ test('drive round 48, round 52, round 60, round 84b, round 94, round 102, round 
   const col = l.slice(l.indexOf("class: 'replayboxes'"), l.indexOf("class: 'viewctl viewopts'"));
   const at = id => col.indexOf(`id: '${id}'`);
   assert.ok(at('ggtab') > 0 && at('ggtab') < at('replayggbox') && at('replayggbox') < at('slidetab') && at('slidetab') < at('replayslidebox'), 'G chart tab, G chart box, sideways tab, sideways box');
+});
+
+test('drive round 123: the page has no Collision boxes checkbox (#boxes) and the view no showBoxes, boxSegs or box colour; the data stays for the brake lights', () => {
+  const v3 = readFileSync(new URL('../js/setups/view3d.js', import.meta.url), 'utf8');
+  assert.ok(!src.includes("id: 'boxes'") && !src.includes('#boxes') && !srcShown.includes('Collision boxes'), 'no checkbox, no label');
+  assert.ok(!src.includes('showBoxes') && !v3.includes('showBoxes'), 'no flag');
+  assert.ok(!v3.includes('boxSegs') && !/\bbox: col\(/.test(v3) && !v3.includes("kind === 'box'"), 'no drawing of the boxes');
+  assert.ok(src.includes('game.boxes = body.boxes;'), 'the boxes stay in the car, for the brake lights\' height');
+  for (const f of ['es', 'ja']) assert.ok(!('Collision boxes' in JSON.parse(readFileSync(new URL(`../lang/${f}.json`, import.meta.url), 'utf8'))), f);
 });
 
 // ------------------------------------------------------------------ round 50: the list of the best slides

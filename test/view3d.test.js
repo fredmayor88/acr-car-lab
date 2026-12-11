@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { Axle, bodyFloor, rideRefOf } from '../js/setups/derived.js';
 import { Corner, rotation } from '../js/setups/kinematics.js';
 import * as view3d from '../js/setups/view3d.js';
-import { View3D, boxSegs, buildScene, crewSegs, layout, rideLabels, travelLabel, accelLabel,
+import { View3D, buildScene, crewSegs, layout, rideLabels, travelLabel, accelLabel,
   ORBIT_KEYS, KEY_TURN, KEY_ZOOM, KEY_TAP_TURN, KEY_TAP_ZOOM, orbitKeys, PART_ICONS, partIcons, backdropColour } from '../js/setups/view3d.js';
 
 const json = p => JSON.parse(readFileSync(new URL(`../${p}`, import.meta.url), 'utf8'));
@@ -38,6 +38,15 @@ function stratosScene() {
   return { car: game, axles };
 }
 const scene = stratosScene();
+
+/**
+ * A body-frame point (x, y up from the centre of gravity, z forward) in the view's frame for a scene without a pose
+ * or with the identity pose and no press-and-lift angles: x and z as given, y up from the body's own height there.
+ */
+function bodyAt(sc) {
+  const L = layout(sc), b = sc.car.baseY;
+  return (x, y, z) => [x, L.bodyY(z) - (b.rear + (b.front - b.rear) * (z - L.zr) / (L.zf - L.zr)) + y, z];
+}
 
 const IDENTITY = { R: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], t: [0, 0, 0] };
 const apply = (pose, p) => [0, 1, 2].map(r => pose.R[r][0] * p[0] + pose.R[r][1] * p[1] + pose.R[r][2] * p[2] + pose.t[r]);
@@ -88,12 +97,11 @@ const turnAbout = (axis, angle, p) => {
 const BEFORE = {
   count: 1426,
   samples: [[0,"link",1.4,[0.39149998903274535,0.2975080815558775,1.3743400382137299],[0.5915254077384755,0.3111064081237205,1.396860415345377]],[75,"stop",1.3,[0.4483646037467086,0.31382386161987597,1.2640071160842659],[0.4419979810506171,0.308679448590301,1.2585371321719914]],[150,"spring",1.2,[0.44945584181455434,0.3075591346064602,1.251215505242056],[0.46012656874231717,0.3131752621364368,1.2606506650215972]],[225,"tyre",1.4,[0.8404483483908016,0.00200354738605657,1.347766938688224],[0.839641454313016,0.02388092950242615,1.4103301969112172]],[300,"disc",1.6,[0.6381340410788567,0.37786893125529375,1.3762659528042063],[0.6373667074423615,0.3990705190453168,1.348617070985209]],[375,"stop",1.3,[-0.37152762417008106,0.34816441365157574,1.2818420822777397],[-0.37273270116987073,0.34913756828264264,1.2740575786873198]],[450,"spring",1.2,[-0.3544992028781523,0.37813781423301035,1.2512077499169094],[-0.346766009424728,0.3688840916229733,1.2606414066063234]],[525,"spring",1.2,[-0.464709493428274,0.2417279987307412,1.3124826342642495],[-0.47765341236181547,0.24918040110817707,1.315850749926161]],[600,"tyre",1.4,[-0.603627112271085,0,1.2159952809132994],[-0.603886213316289,0,1.2818615220733907]],[675,"disc",1.6,[-0.6089053369394467,0.4113796320876536,1.3164146958371798],[-0.6087455562898222,0.4159255221381404,1.2818623276786656]],[750,"chassis",1.4,[0.5519007374728954,0.6607766502954442,-0.8749665787575798],[0.5589557430656752,0.6616617073763598,-0.8856078984062451]],[825,"spring",1.2,[0.5143974022494662,0.6548798718153961,-0.8675272575335082],[0.5031448736312583,0.6495357283595511,-0.8769615514195251]],[900,"tyre",1.4,[0.8787265657366801,0.3557169977587999,-0.6095826192753926],[0.876648878850767,0.4182458817732807,-0.6314744918975104]],[975,"chassis",1,[0.8745870014534405,0.480282058124912,-0.8981612755037481],[0.8748024490576741,0.47379450824495206,-0.9474663040902032]],[1050,"stop",1.3,[-0.5229371111916358,0.7828938031906701,-0.9214707694313964],[-0.5310590819807063,0.7839126933551701,-0.9160013044385509]],[1125,"stop",1.3,[-0.5620031209633927,0.5811877750035115,-0.8885046664535214],[-0.5565761935843312,0.5805069618643457,-0.8803190359545481]],[1200,"spring",1.2,[-0.5572713572963038,0.5501475124289416,-0.8675273680742587],[-0.5694952656944732,0.5477484726824554,-0.8769616588518383]],[1275,"tyre",1.4,[-0.5639003077859521,0.34525631890018654,-0.6095818969789211],[-0.5618226209000391,0.40778520291466736,-0.6314737696010388]],[1350,"disc",1.6,[-0.651321768567149,0.34904537568312854,-1.0137751502392802],[-0.6523909739834335,0.3168654782026016,-1.02711185858464]],[1425,"grid",0.6,[-1.5,0,2.4],[1.5,0,2.4]]],
-  // the crew and the collision boxes, sampled the same way, 5 each (drive round 82: the crew's list
+  // the crew, sampled the same way, 5 (drive round 82: the crew's list
   // ends with the engine's and the gearbox's boxes, 12 edges each, after the samples: 102 + 24). Drive round 111:
   // the figures sit on the floor from the body mesh (bodyFloor), 28.4 mm lower than the collision boxes' bottom
   // was: sample 80 ends at a hip, 0.21529 before
   crew: { count: 126, samples: [[0,[0.34903,0.914781843290403,-0.09269],[0.34141795325112867,0.953050186526912,-0.09269]],[27,[0.24903,0.822374784500008,-0.13095834323650904],[0.24903,0.814781843290403,-0.09269000000000001]],[48,[-0.210761656763491,1.0071697965415316,-0.09269],[-0.24903,1.014781843290403,-0.09269]],[80,[-0.05903,0.6747468956643616,-0.16269],[-0.12903,0.18691200789431422,-0.31269]],[101,[0.3,0.7300026666217672,-0.732],[0.3,0.7302273299320332,-0.28200000000000003]]] },
-  box: { count: 36, samples: [[0,[-0.83728,0.09477176255546732,-1.35474],[-0.83728,0.09590686144929073,0.91886]],[9,[0.83728,0.09477176255546732,-1.35474],[0.83728,1.2554517625554673,-1.35474]],[18,[-0.84604,0.8801968664418087,0.91887],[0.84604,0.8801968664418087,0.91887]],[26,[-0.79529,0.21781207171174033,-1.91496],[0.79529,0.21781207171174033,-1.91496]],[35,[0.79529,0.8483120717117403,-1.91496],[0.79529,0.8485917625554673,-1.3547399999999998]]] },
 };
 
 test('without the new fields the segments are exactly as before', () => {
@@ -105,7 +113,7 @@ test('without the new fields the segments are exactly as before', () => {
     near(segs[i].a, a, 1e-9, `segment ${i} a`);
     near(segs[i].b, b, 1e-9, `segment ${i} b`);
   }
-  for (const [list, want] of [[crewSegs(scene), BEFORE.crew], [boxSegs(scene), BEFORE.box]]) {
+  for (const [list, want] of [[crewSegs(scene), BEFORE.crew]]) {
     assert.equal(list.length, want.count);
     for (const [i, a, b] of want.samples) { near(list[i].a, a, 1e-9, `${i} a`); near(list[i].b, b, 1e-9, `${i} b`); }
   }
@@ -125,7 +133,6 @@ test('pose identity moves nothing but drops the grid and ride-height markers', (
     near(flat(s.a), kept[i].a, 1e-12, `${i} a`); near(flat(s.b), kept[i].b, 1e-12, `${i} b`);
   });
   samePoints(crewSegs({ ...scene, pose: IDENTITY }), crewSegs(scene), 1e-12, 'crew');
-  samePoints(boxSegs({ ...scene, pose: IDENTITY }), boxSegs(scene), 1e-12, 'boxes');
 });
 
 test('pose with t = [0, 0.1, 0] lifts every car segment by 0.1', () => {
@@ -137,7 +144,6 @@ test('pose with t = [0, 0.1, 0] lifts every car segment by 0.1', () => {
   const want = buildScene(at({ pose: IDENTITY })).map(s => ({ a: up(s.a), b: up(s.b) }));
   samePoints(buildScene(at({ pose: lift, body })), want, 1e-12, 'scene');
   samePoints(crewSegs(at({ pose: lift, body })), crewSegs(at({ pose: IDENTITY })).map(s => ({ a: up(s.a), b: up(s.b) })), 1e-12, 'crew');
-  samePoints(boxSegs(at({ pose: lift, body })), boxSegs(at({ pose: IDENTITY })).map(s => ({ a: up(s.a), b: up(s.b) })), 1e-12, 'boxes');
 });
 
 test('pose rolled 0.2 rad: the left wheel centre is lower than the right by about track × sin 0.2', () => {
@@ -408,23 +414,19 @@ test('the g arrow: flat on the ground from the middle of the car, 1.5 m per g, w
   assert.match(doc, /scene\.accel \{ lat, long \} \| null/);
 });
 
-test('brake lights: two bars on the rear face of the rearmost box, thicker the harder the brake, with a pose only', () => {
+test('brake lights, a car without a floor: two bars on the rear face of the rearmost box, thicker the harder the brake, with a pose only', () => {
   const boxes = [{ centre: [0, 0.1, -0.2], half: [0.8, 0.3, 1.5] }, { centre: [0.05, 0.2, -0.9], half: [0.7, 0.25, 1.0] }]; // the second reaches further back
-  const car = { ...scene.car, boxes };
+  const car = { ...scene.car, floor: undefined, boxes };
   const lit = (brake, extra = {}) => buildScene({ ...scene, car, pose: IDENTITY, brake, ...extra }).filter(x => x.kind === 'brake');
   const bars = lit(1);
   assert.equal(bars.length, 2);
-  // the same placing as boxSegs: with the identity pose a body-frame point differs from a corner by the offset only
+  const P = bodyAt({ ...scene, car });
   const [cx, cy, cz] = boxes[1].centre, [hx, hy, hz] = boxes[1].half;
-  // the lower left rear corner is the one of the two with the smaller y at x = cx - hx, z = cz - hz
-  const rearLeft = boxSegs({ ...scene, car: { ...car, boxes: [boxes[1]] }, pose: IDENTITY }).flatMap(s => [s.a, s.b])
-    .filter(p => Math.abs(p[0] - (cx - hx)) < 1e-9 && Math.abs(p[2] - (cz - hz)) < 1e-9).sort((a, b) => a[1] - b[1])[0];
-  const at = (x, y) => [rearLeft[0] + (x - (cx - hx)), rearLeft[1] + (y - (cy - hy)), rearLeft[2]];
   const y = cy + 0.2 * hy;
   const want = [[cx - 0.45 * hx, cx - 0.85 * hx], [cx + 0.45 * hx, cx + 0.85 * hx]];
   for (const [i, [x0, x1]] of want.entries()) {
-    near(bars[i].a, at(x0, y), 1e-9, `bar ${i} start`);
-    near(bars[i].b, at(x1, y), 1e-9, `bar ${i} end`);
+    near(bars[i].a, P(x0, y, cz - hz), 1e-9, `bar ${i} start`);
+    near(bars[i].b, P(x1, y, cz - hz), 1e-9, `bar ${i} end`);
     assert.equal(bars[i].width, 5);
   }
   assert.equal(lit(0.5)[0].width, 3.5);
@@ -439,6 +441,32 @@ test('brake lights: two bars on the rear face of the rearmost box, thicker the h
   assert.match(src, /brake: col\('--brake'\)/);
   const doc = src.slice(src.indexOf('The scene as line segments'), src.indexOf('export function buildScene'));
   assert.match(doc, /scene\.brake/);
+});
+
+test('drive round 123: brake lights on a car with a floor: z at the floor\'s rear end, x from 0.45 to 0.85 of its half width each side, the height as before; the Stratos\'s box is 26 cm behind the body', () => {
+  const { floor, boxes } = scene.car;
+  const bars = buildScene({ ...scene, pose: IDENTITY, brake: 1 }).filter(x => x.kind === 'brake');
+  assert.equal(bars.length, 2);
+  // the Stratos's real data: the floor from the body mesh ends 26 cm in front of its rearmost box's rear face
+  const box = boxes.reduce((r, b) => (b.centre[2] - b.half[2] < r.centre[2] - r.half[2] ? b : r));
+  assert.ok(Math.abs((box.centre[2] - box.half[2]) - floor.zRear + 0.26) < 0.005, 'the box is 26 cm behind');
+  const P = bodyAt(scene), y = box.centre[1] + 0.2 * box.half[1];
+  const hw = floor.halfWidth;
+  assert.ok(hw > box.half[0], 'the body is wider than its box');
+  for (const [i, s] of [-1, 1].entries()) {
+    near(bars[i].a, P(s * 0.45 * hw, y, floor.zRear), 1e-9, `bar ${i} start`);
+    near(bars[i].b, P(s * 0.85 * hw, y, floor.zRear), 1e-9, `bar ${i} end`);
+    assert.equal(bars[i].a[2], floor.zRear);
+    assert.equal(bars[i].width, 5);
+  }
+  assert.equal(buildScene({ ...scene, pose: IDENTITY, brake: 0.5 }).find(x => x.kind === 'brake').width, 3.5);
+  // a floor but no boxes: no lights, as before (the height comes from the box)
+  assert.equal(buildScene({ ...scene, car: { ...scene.car, boxes: [] }, pose: IDENTITY, brake: 1 }).filter(x => x.kind === 'brake').length, 0);
+  // the floor does not move the box's centre line: x is from the car's centre line (x = 0), not the box's centre
+  const off = { ...scene.car, boxes: boxes.map(b => ({ ...b, centre: [b.centre[0] + 0.1, b.centre[1], b.centre[2]] })) };
+  const moved = buildScene({ ...scene, car: off, pose: IDENTITY, brake: 1 }).filter(x => x.kind === 'brake');
+  near(moved[0].a, bars[0].a, 1e-12, 'left bar start');
+  near(moved[1].b, bars[1].b, 1e-12, 'right bar end');
 });
 
 test('the g label: the size of the g with two decimals and the unit, 0.15 m beyond the arrow\'s tip, with a pose and an arrow only', () => {
@@ -689,8 +717,10 @@ test('drive round 82: the engine (0.5 m) and the gearbox (0.3 m) are solid boxes
     assert.equal(segs.length, 12);
     assert.ok(segs.every(s => !s.dash && s.width === 1.2), 'solid, 1.2');
     // the box centred on the part's point, half sizes `half` in the body's frame, placed on the body
-    // the way the collision boxes are (the same corners and edges as boxSegs draws for such a box)
-    const want = boxSegs({ ...scene, car: { ...scene.car, boxes: [{ centre: at, half: [half, half, half] }] } });
+    // the 12 edges of a box of half sizes `half` about the point, corners indexed by bits (x, y, z), an edge joining two that differ in one bit
+    const P = bodyAt(scene), c = [], want = [];
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) c.push(P(at[0] + sx * half, at[1] + sy * half, at[2] + sz * half));
+    for (let i = 0; i < 8; i++) for (const bit of [1, 2, 4]) if (!(i & bit)) want.push({ a: c[i], b: c[i | bit] });
     samePoints(segs, want, 1e-12, `the box at ${JSON.stringify(at)}`);
     // across and along the car the view keeps the body's axes: there each corner is `half` from the point
     for (const k of [0, 2]) {
@@ -764,10 +794,10 @@ test('drive round 82 follow-ups 1 and 2: the view strokes each pictogram over th
   const draw = src.slice(src.indexOf('  draw() {'), src.indexOf('\n  }\n', src.indexOf('  draw() {')));
   // round 84b: both called with the view's showParts (the Heavy parts checkbox)
   const at = draw.indexOf('partIcons(this.scene, this.showParts)');
-  // follow-up 2: after every line of the scene (the one loop that strokes them, after the boxes are
+  // follow-up 2: after every line of the scene (the one loop that strokes them, after the crew's are
   // added) and before the first text the view draws
   const strokeLines = draw.indexOf('for (const l of lines)');
-  assert.ok(strokeLines > draw.indexOf('boxSegs(this.scene)') && strokeLines > draw.indexOf('crewSegs(this.scene, this.showParts)'), 'every line in the one list');
+  assert.ok(strokeLines > draw.indexOf('buildScene(this.scene)') && strokeLines > draw.indexOf('crewSegs(this.scene, this.showParts)'), 'every line in the one list');
   assert.ok(at > 0 && draw.indexOf('crewSegs(this.scene, this.showParts)') > 0, 'both calls found');
   assert.ok(at > strokeLines, 'after the lines');
   assert.ok(at < draw.indexOf('fillText') && at < draw.indexOf('strokeText'), 'before the texts');

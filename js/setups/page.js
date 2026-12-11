@@ -270,7 +270,7 @@ function useGame(game) {
   // The floor (bodyFloor), on every car: a plane fixed to the body (tilted on the cars whose body
   // the game draws at a pitch) touching the lowest point of the game's body mesh near the centre
   // line between the axles. Ride height is measured at it, from the wheel centre (the hubs sit at
-  // BaseY in the body's frame). The collision boxes are only drawn.
+  // BaseY in the body's frame). The collision boxes are not drawn; the replay's brake lights take their height from them.
   game.floor = bodyFloor(body, game);
   game.floorSlope = game.floor.slope;
   // the real profile along the car on the cars of PROFILE_FLOOR (drawn and stopped on; round 122: ride height measured on it)
@@ -4753,8 +4753,6 @@ function layout() {
                       } }), tr('Arrows')),
                   h('label', { class: 'exag weld', id: 'weldbox', hidden: true },
                     h('input', { type: 'checkbox', id: 'weld' }), tr('Wheels welded')),
-                  h('label', { class: 'exag' },
-                    h('input', { type: 'checkbox', id: 'boxes', onchange: e => { view.showBoxes = e.target.checked; view.draw(); } }), tr('Collision boxes')),
                   h('label', { class: 'exag' },
                     h('input', { type: 'checkbox', id: 'tyres', checked: true, onchange: e => { view.showTyres = e.target.checked; view.draw(); } }), tr('Tyres')),
                   // the tank, engine and gearbox boxes and their pictograms; kept; view.draw() redraws the scene it holds,

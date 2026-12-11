@@ -67,8 +67,7 @@ checked against the running game; what differs on the other cars is listed under
   sizes are not in the game files; the gearbox only where the body's skeleton has its point, 18 of
   the 20 cars on game 0.7) are drawn schematically; each of the three parts carries a small
   pictogram at its centre, flat on the screen (a drop, an engine symbol, a cog); **Heavy parts** (off at first, the choice kept)
-  shows or hides the three parts, boxes and pictograms, the driver and co-driver staying. **Collision boxes** (off at first) shows the boxes the game uses for the body
-  hitting things (from the car's Blueprint), as a drawing only. The floor, one rectangle under the
+  shows or hides the three parts, boxes and pictograms, the driver and co-driver staying. The floor, one rectangle under the
   whole body, is the plane described under **Ride height** below; in press and lift the body stops
   when the floor reaches the ground at either axle (its ends ahead of the front axle and behind the
   rear one are only drawn). **Dampers off** leaves the suspension dampers out (the tyres keep
@@ -226,7 +225,7 @@ How the numbers are made:
   rear one are only drawn, not stops, because the real nose and tail are not at the floor's level
   (higher on most cars; on the Fabia the front bumper is 30 mm lower). So in a far lift of one end
   the drawn floor's other end can go under the ground. A replay does not use the floor. The
-  collision boxes are only a drawing. The game's own ride-height pickup points (`body.pickup`,
+  collision boxes (`body.boxes`, from the car's Blueprint) are in the data but not drawn; the replay's brake lights take their height from the rearmost one. The game's own ride-height pickup points (`body.pickup`,
   from the car's Blueprint) are in the data but the page does not use them: ten cars have them,
   and they sit at heights that do not compare between cars. The wheel centre sits at the tyre's
   radius less its squash under the corner's weight (the tyre's vertical stiffness from the game at
