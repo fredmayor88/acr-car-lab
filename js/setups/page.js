@@ -2116,7 +2116,12 @@ function setFloat(on) {
 // the height dragged with the bar under the view (px); null: the default. Kept as dragged: the least height for the
 // present state (viewMinHeight) is applied when the view is sized, so it comes back when a drive is closed
 let viewHeight = null;
-const defaultViewHeight = () => Math.min(innerWidth * 0.62, 540);
+// drive round 119: a phone, a window at most this wide (px): the site's phone breakpoint, @media (max-width:720px) in app.css
+const PHONE_MAX_WIDTH = 720;
+// The view's height with nothing dragged: 0.62 of the window's width, at most 540 px. On a phone 1.1 of it (at most 540 px
+// too): there the panel of values at the top and the two rows of checkboxes at the bottom take about 200 px of the view, and
+// the whole car needs the room between them. Read at each sizing, so it follows the width when a phone is turned.
+const defaultViewHeight = () => Math.min(innerWidth * (innerWidth <= PHONE_MAX_WIDTH ? 1.1 : 0.62), 540);
 const VIEW_MIN_HEIGHT = 300; // the least height the view can be dragged to (px)
 const VIEW_MIN_HEIGHT_REPLAY = 380; // the same while a drive is loaded: the charts at the left and the boxes at the right need it
 

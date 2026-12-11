@@ -278,7 +278,7 @@ test('floating, the view leaves room for the replay row and its list on a short 
 function viewSizing({ width = 1280, height = 900 } = {}) {
   const decl = name => src.match(new RegExp(`\\n((?:let|const) ${name} = [^\\n]*)\\n`))[1];
   const make = pageFunction('$', 'h', 'document', 'window', 'innerWidth', 'innerHeight', 'S',
-    `${['viewHeight', 'defaultViewHeight', 'VIEW_MIN_HEIGHT', 'VIEW_MIN_HEIGHT_REPLAY'].map(decl).join('\n')}
+    `${['viewHeight', 'PHONE_MAX_WIDTH', 'defaultViewHeight', 'VIEW_MIN_HEIGHT', 'VIEW_MIN_HEIGHT_REPLAY'].map(decl).join('\n')}
 ${body('viewMinHeight')}${body('draggedViewHeight')}${body('sizeView')}${body('resizeBar')}
 return { sizeView, resizeBar };`);
   const canvas = { style: {}, getBoundingClientRect: () => ({ height: parseFloat(canvas.style.height) }) };
@@ -314,9 +314,9 @@ test('drive round 89: with nothing dragged, and after a double-click on the bar,
   assert.equal(v.shown(), 540);
   assert.equal(v.load(), 540);
   assert.equal(v.close(), 540);
-  const narrow = viewSizing({ width: 700 }); // default: 434
-  assert.equal(narrow.shown(), 434);
-  assert.equal(narrow.load(), 434);
+  const narrow = viewSizing({ width: 800 }); // default: 496 (round 119: 700 px is a phone's width now, see below)
+  assert.equal(narrow.shown(), 496);
+  assert.equal(narrow.load(), 496);
   // dragged, then double-clicked: the default again
   assert.equal(v.drag(320), 320);
   assert.equal(v.reset(), 540);
@@ -345,14 +345,74 @@ test('drive round 89: the bar drags the view down to 300 px, 380 px while a driv
   assert.equal(t.drag(5000), 1800);
 });
 
-test('drive round 89: on a narrow window, where the default is lower than the least height, the view is never above the default', () => {
-  const v = viewSizing({ width: 400 }); // default: 248
-  assert.equal(v.shown(), 248);
-  assert.equal(v.load(), 248);
-  assert.equal(v.drag(100), 248);
-  assert.equal(v.close(), 248);
-  assert.equal(v.drag(100), 248);
-  assert.equal(v.load(), 248);
+test('drive round 89: on a narrow window, where the default is lower than the least height, the view is never above the default (round 119: at 320 px, a phone, with a drive loaded)', () => {
+  const v = viewSizing({ width: 320 }); // default: 352 (round 119), under the 380 px of a loaded drive
+  assert.equal(v.shown(), 352);
+  assert.equal(v.load(), 352, 'the least height with a drive is the default, not 380');
+  assert.equal(v.drag(100), 352);
+  assert.equal(v.close(), 352);
+  assert.equal(v.drag(100), 300, 'no drive: 300, under the default');
+  assert.equal(v.load(), 352);
+});
+
+test('drive round 119: the default height is 1.1 times the window\'s width on a phone (at most 720 px wide, at most 540 px high), 0.62 times it above, as before', () => {
+  const decl = name => src.match(new RegExp(`\\n((?:let|const) ${name} = [^\\n]*)\\n`))[1];
+  const at = w => pageFunction('innerWidth', `${decl('PHONE_MAX_WIDTH')}\n${decl('defaultViewHeight')}\nreturn defaultViewHeight();`)(w);
+  // a phone: the new rule (393 px: the owner's phone)
+  for (const [w, want] of [[320, 352], [360, 396], [393, 432.3], [720, 540]]) {
+    assert.ok(Math.abs(at(w) - want) < 1e-9, `${w} px: ${at(w)}, not ${want}`);
+    assert.equal(at(w), Math.min(w * 1.1, 540), `${w} px`);
+  }
+  // wider: the old rule, to the pixel
+  for (const [w, want] of [[721, 447.02], [800, 496], [1400, 540]]) {
+    assert.equal(at(w), Math.min(w * 0.62, 540), `${w} px`);
+    assert.ok(Math.abs(at(w) - want) < 1e-9, `${w} px: ${at(w)}`);
+  }
+  // as the page sizes it (rounded to the pixel)
+  for (const [w, want] of [[320, 352], [360, 396], [393, 432], [720, 540], [721, 447], [800, 496], [1400, 540]]) {
+    assert.equal(viewSizing({ width: w }).shown(), want, `${w} px`);
+  }
+  // the breakpoint is the site's phone breakpoint
+  assert.equal(decl('PHONE_MAX_WIDTH'), 'const PHONE_MAX_WIDTH = 720;');
+  assert.ok(css.includes('@media (max-width:720px)'));
+  // the least height at 320 px is still never above the default, drive or no drive
+  const least = replay => pageFunction('innerWidth', 'S', `${['PHONE_MAX_WIDTH', 'defaultViewHeight', 'VIEW_MIN_HEIGHT', 'VIEW_MIN_HEIGHT_REPLAY'].map(decl).join('\n')}
+${body('viewMinHeight')}return viewMinHeight();`)(320, { replay });
+  assert.equal(least(null), 300);
+  assert.equal(least({}), 352);
+});
+
+test('drive round 119: a phone turned or a window resized across 720 px: the default follows the width at once; the dragged height and the double-click as before', () => {
+  // the page's sizing with a window whose width changes (innerWidth read at each sizing)
+  const decl = name => src.match(new RegExp(`\\n((?:let|const) ${name} = [^\\n]*)\\n`))[1];
+  const win = { innerWidth: 393, innerHeight: 800, S: { replay: null } };
+  const canvas = { style: {}, getBoundingClientRect: () => ({ height: parseFloat(canvas.style.height) }) };
+  const viewer = { style: {}, classList: { contains: () => false }, getBoundingClientRect: () => ({ height: 0 }) };
+  const listeners = {};
+  const page = pageFunction('live', '$', 'h', 'document', 'window', `with (live) {
+${['viewHeight', 'PHONE_MAX_WIDTH', 'defaultViewHeight', 'VIEW_MIN_HEIGHT', 'VIEW_MIN_HEIGHT_REPLAY'].map(decl).join('\n')}
+${body('viewMinHeight')}${body('draggedViewHeight')}${body('sizeView')}${body('resizeBar')}
+return { sizeView, resizeBar };
+}`)(win, sel => ({ '.viewer': viewer, '#view': canvas }[sel] ?? null),
+    () => ({ addEventListener: (type, f) => { listeners[type] = f; }, removeEventListener: () => {}, setPointerCapture: () => {} }),
+    { body: { classList: { add: () => {}, remove: () => {} } } }, { visualViewport: { offsetTop: 0, height: 800 } });
+  page.resizeBar();
+  const shown = () => { page.sizeView(); return parseFloat(canvas.style.height); };
+  assert.equal(shown(), 432, 'a 393 px phone, upright');
+  win.innerWidth = 852; // turned: wider than 720 px
+  assert.equal(shown(), 528, 'the old rule at once: 852 x 0.62');
+  win.innerWidth = 393;
+  assert.equal(shown(), 432, 'upright again');
+  // dragged on the phone: kept across the turn; a double-click: the phone's default again
+  listeners.pointerdown({ button: 0, clientY: 1000, pointerId: 1, preventDefault: () => {} });
+  listeners.pointermove({ clientY: 1000 + 500 - 432 });
+  listeners.pointerup();
+  assert.equal(shown(), 500, 'dragged to 500');
+  win.innerWidth = 852;
+  assert.equal(shown(), 500, 'kept when turned');
+  win.innerWidth = 393;
+  listeners.dblclick();
+  assert.equal(shown(), 432, 'double-click: the phone\'s default');
 });
 
 test('drive round 89: floating on a short window, the cap of the visible part still wins over the least height', () => {
