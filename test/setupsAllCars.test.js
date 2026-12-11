@@ -1362,9 +1362,10 @@ function staticTravelBefore116(axle, ring, k, rod, load = axle.load + axle.sprin
 /**
  * Every axle of every car on both surfaces: the default setup, and the default with its AdjusterRing at its min and max
  * and its SpringStiffness at its min and max (the four pairs), on the range the page gives each on that surface (as
- * page.js paramsFor merges it). -> [{ name, axle, g, fresh }], `fresh()` a new Axle of the same car and side: the
+ * page.js paramsFor merges it). -> [{ name, axle, g, fresh, toe }], `fresh()` a new Axle of the same car and side: the
  * kinematics solver starts from its last solution, so a travel worked out on an axle that solved other travels before
  * can differ in its last bits (1e-14 m) from one worked out on a new one, and the comparison below uses new ones.
+ * `toe`: the axle's Toe setting on that surface ({ min, max }), or undefined where the car has none (fix 1).
  */
 function restSweep() {
   const out = [];
@@ -1377,16 +1378,35 @@ function restSweep() {
       for (const w of ['front', 'rear']) {
         const axle = new Axle(game, w), A = cap(w), fresh = () => new Axle(game, w);
         const ring = params.find(q => q.id === `Suspensions.${A}.AdjusterRing`), k = params.find(q => q.id === `Suspensions.${A}.SpringStiffness`);
-        out.push({ name: `${slug} ${surface} ${w} default`, axle, g: given(v, w), fresh });
+        const toe = params.find(q => q.id === `Wheels.${A}.Toe`);
+        out.push({ name: `${slug} ${surface} ${w} default`, axle, g: given(v, w), fresh, toe });
         for (const [rn, rv] of ring ? [['min', ring.min], ['max', ring.max]] : [['car', undefined]]) {
           for (const [kn, kv] of k ? [['min', k.min], ['max', k.max]] : [['car', undefined]]) {
-            out.push({ name: `${slug} ${surface} ${w} ring ${rn} spring ${kn}`, axle, g: { ...given(v, w), ring: rv, k: kv }, fresh });
+            out.push({ name: `${slug} ${surface} ${w} ring ${rn} spring ${kn}`, axle, g: { ...given(v, w), ring: rv, k: kv }, fresh, toe });
           }
         }
       }
     }
   }
   return out;
+}
+
+let sweepDone;
+/**
+ * Drive round 116 fix 1: restSweep() worked out once, for the tests below to share (each case as before, none left
+ * out). Per case, in this order, as the tests did it one by one: `shared` and `again`, two calls in a row on the axle
+ * the case shares with the others of its car, surface and side (as the page asks); `alone`, the same on a new axle;
+ * `before`, staticTravelBefore116 on another new axle. -> [{ name, axle, g, fresh, toe, shared, again, alone, before }]
+ */
+function sweepResults() {
+  if (sweepDone) return sweepDone;
+  sweepDone = restSweep().map(c => {
+    const v = c.axle.values(c.g), rod = rodOf(c.axle, c.g);
+    const shared = c.axle.staticTravel(v.ring, v.k, rod), again = c.axle.staticTravel(v.ring, v.k, rod);
+    const alone = c.fresh().staticTravel(v.ring, v.k, rod), before = staticTravelBefore116(c.fresh(), v.ring, v.k, rod);
+    return { ...c, shared, again, alone, before };
+  });
+  return sweepDone;
 }
 
 test('drive round 116: on the three setups whose rest lies deeper in droop than 150 mm, the rest balances the load and the car stands above the ground', () => {
@@ -1413,13 +1433,13 @@ test('drive round 116: on the three setups whose rest lies deeper in droop than 
 });
 
 test('drive round 116: every car, both surfaces, every axle with its ring and spring at their min and max and on the default: the rest found holds the load or is a real end of travel', () => {
-  const sweep = restSweep();
+  const sweep = sweepResults();
   // 20 cars x 2 surfaces x 2 axles, each its default and the four ring and spring ends (one pair where a car has no
   // ring setting or no spring setting on an axle)
   assert.equal(sweep.length, 372);
   const wrong = [];
-  for (const { name, axle, g } of sweep) {
-    const v = axle.values(g), t = axle.staticTravel(v.ring, v.k, rodOf(axle, g));
+  for (const { name, axle, g, shared: t } of sweep) {
+    const v = axle.values(g);
     if (!restHolds(axle, t, g)) {
       const off = axle.forces(t, rodOf(axle, g), v.ring, v.k).wheel - (axle.load + axle.springExtra);
       wrong.push(`${name}: travel ${(t * 1000).toFixed(1)} mm, ${off.toFixed(0)} N off the load`);
@@ -1431,12 +1451,10 @@ test('drive round 116: every car, both surfaces, every axle with its ring and sp
 test('drive round 116: wherever the old ±150 mm search found the rest (every default among them), the new one gives exactly the same travel', () => {
   let same = 0;
   const changed = [], defaults = [];
-  for (const { name, axle, g, fresh } of restSweep()) {
-    const v = axle.values(g), rod = rodOf(axle, g);
-    const before = staticTravelBefore116(fresh(), v.ring, v.k, rod);
+  for (const { name, axle, g, before, alone: now } of sweepResults()) {
+    // both on new axles (sweepResults)
     if (!restHolds(axle, before, g)) continue;
     if (name.endsWith(' default')) defaults.push(name);
-    const now = fresh().staticTravel(v.ring, v.k, rod);
     if (now === before) same++;
     else changed.push(`${name}: ${before} m before, ${now} m now`);
   }
@@ -1448,10 +1466,7 @@ test('drive round 116: wherever the old ±150 mm search found the rest (every de
 test('drive round 116: the rest found does not depend on what the axle solved before (the Alpine\'s front, ring and spring at max, found its rest only every other time)', () => {
   // on one axle, one case after another as the page asks: each the same, to the last bit, as on a new axle
   const differ = [];
-  for (const { name, axle, g, fresh } of restSweep()) {
-    const v = axle.values(g), rod = rodOf(axle, g);
-    const shared = axle.staticTravel(v.ring, v.k, rod), again = axle.staticTravel(v.ring, v.k, rod);
-    const alone = fresh().staticTravel(v.ring, v.k, rod);
+  for (const { name, shared, again, alone } of sweepResults()) {
     if (shared !== alone || again !== alone) differ.push(`${name}: ${shared}, then ${again}, on a new axle ${alone}`);
   }
   assert.deepEqual(differ, []);
@@ -1460,4 +1475,47 @@ test('drive round 116: the rest found does not depend on what the axle solved be
   const g = given(values, 'front'), v = axle.values(g);
   const runs = [0, 1, 2].map(() => axle.staticTravel(v.ring, v.k, rodOf(axle, g)));
   assert.ok(runs.every(t => t === runs[0] && restHolds(axle, t, g)), JSON.stringify(runs));
+});
+
+test('drive round 116 fix 1: every rest outside the old ±150 mm window balances the load with the toe at either end of its range, on the axle as the page uses it and on a new one, and the walk past the window gives the same travel wherever the solver was left', () => {
+  const out = sweepResults().filter(c => Math.abs(c.alone) > 0.15);
+  assert.equal(out.length, 7, out.map(c => c.name).join('; '));
+  // the three setups' five axles (rings and springs at max) are among them
+  for (const n of ['hyundai-i20-rally2-2021 Tarmac front', 'skoda-fabia-rs-rally2-2022 Tarmac front', 'skoda-fabia-rs-rally2-2022 Tarmac rear',
+    'skoda-fabia-rs-rally2-2022 Gravel front', 'skoda-fabia-rs-rally2-2022 Gravel rear']) {
+    assert.ok(out.some(c => c.name === `${n} ring max spring max`), n);
+  }
+  const wrong = [], tried = [];
+  for (const { name, axle, g, fresh, toe } of out) {
+    if (!toe || !axle.hasToe) continue;
+    for (const [tn, tv] of [['min', toe.min], ['max', toe.max]]) {
+      const gt = { ...g, toe: tv }, v = axle.values(gt), rod = rodOf(axle, gt), at = `${name} toe ${tn} (${tv})`;
+      tried.push(at);
+      // on the shared axle, right after the default toe's search (so the solver starts wherever that one left it)
+      axle.staticTravel(v.ring, v.k, rodOf(axle, g));
+      const alone = fresh();
+      for (const [where, ax] of [['shared', axle], ['new', alone]]) {
+        // the force checked on the axle that found the rest, right after (its solver at that travel), and here the
+        // load itself: these rests all lie where the force crosses it, not at an end of travel
+        const t = ax.staticTravel(v.ring, v.k, rod), load = ax.load + ax.springExtra;
+        let off;
+        try { off = ax.forces(t, rod, v.ring, v.k).wheel - load; } catch { off = NaN; }
+        if (!(Math.abs(off) <= 1e-3 * load)) wrong.push(`${at}, ${where} axle: travel ${(t * 1000).toFixed(1)} mm, ${off.toFixed(0)} N off the load`);
+      }
+    }
+  }
+  assert.ok(tried.length >= 10, tried.join('; '));
+  assert.deepEqual(wrong, []);
+  // the walk past the window starts the geometry from the design position as the window's search does, whatever the
+  // axle solved last (the window's search leaves it 300 mm away): the same travel, to the last bit, from each
+  const moved = [];
+  for (const { name, g, fresh, alone } of out) {
+    for (const pre of [0.149, 0, -0.149, -0.2]) {
+      const ax = fresh(), v = ax.values(g), rod = rodOf(ax, g);
+      try { ax.forces(pre, rod, v.ring, v.k); } catch { continue; }
+      const t = ax.restBeyond(alone < 0 ? -0.15 : 0.15, alone < 0 ? -1 : 1, rod, v.ring, v.k, ax.load + ax.springExtra);
+      if (t !== alone) moved.push(`${name}, the solver last at ${pre * 1000} mm: ${t}, not ${alone}`);
+    }
+  }
+  assert.deepEqual(moved, []);
 });

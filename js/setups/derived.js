@@ -329,10 +329,12 @@ export class Axle {
    * staticTravel outside its window: from travel `from` (m), walk `dir` (−1 droop, +1 bump) in 2 mm
    * steps until the force at the wheel crosses `load`, then bisect that step (44 halvings, as the
    * window's own search). If the links reach no further first (forces throws), the last travel they
-   * reach. The walk stops at 1 m of travel either way, far past any car's links.
+   * reach. The walk stops at 1 m of travel either way, far past any car's links. It starts the geometry solver
+   * from searchStart too (fix 1): the window's search can leave it at the other end, 300 mm from `from`.
    */
   restBeyond(from, dir, rod, ring, k, load) {
     const f = t => this.forces(t, rod, ring, k).wheel - load;
+    this.corner.x = this.searchStart.slice();
     let a = from, fa;
     try { fa = f(a); } catch { return a; }
     for (let i = 1; i <= 500 - Math.round(Math.abs(from) / 0.002); i++) {
