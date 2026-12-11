@@ -2804,7 +2804,15 @@ async function loadDrive(d) {
       openReplayList();
       return;
     }
-    useReplay({ cols, drive: { track: d.track, started: d.started, app: companion.version() } });
+    // the version of the app that holds these records: asked now, not the one remembered from the connect (the app may
+    // have been replaced since); when it cannot be asked the drive has none, and is shown all the same
+    let app = null;
+    try {
+      await companion.status();
+      app = companion.version();
+    } catch { /* no version is better than a remembered one */ }
+    if (run !== replayRun) return;
+    useReplay({ cols, drive: { track: d.track, started: d.started, app } });
     keepReplay();
     trackEvent('setups-replay-load');
   } catch (e) {

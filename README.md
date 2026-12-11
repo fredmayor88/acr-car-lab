@@ -182,8 +182,10 @@ checked against the running game; what differs on the other cars is listed under
   reads it again, with the app connected or not; the page keeps no list of those files. The file also holds the setup
   selected on the page when it was saved (its name, surface, values with any unsaved changes, and the tyres), and the
   file's name holds the setup's name after the stage; when the line under the drive says it is most likely not the
-  setup that was driven, the file holds no setup. A file saved from a drive that came from the app, or from a file that had it, also holds the version of the companion app that recorded the drive; nothing on the page shows it. Opening a file that holds a setup selects the setup in the list that
-  is the same (name, surface and values), with the file's tyres; if there is none, the file's setup is one more entry,
+  setup that was driven, the file holds no setup. A file saved from a drive that came from the app, or from a file
+  that had it, also holds the version of the companion app that recorded the drive; nothing on the page shows it.
+  Opening a file that holds a setup selects the setup in the list that is the same (name, surface and values), with
+  the file's tyres; if there is none, the file's setup is one more entry,
   first in the list, marked "From the drive file", which can be edited and saved into the game like your own setups.
   A file saved with an empty surface for its setup (older files) is not dropped: its surface is the one of the first
   setup in the list with the same name, else the first surface of the stage named in the drive, else the one of the

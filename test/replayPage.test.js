@@ -252,7 +252,7 @@ test('the setup check line: the three sentences when it does not fit, nothing ot
 });
 
 test('a drive with no records is not loaded: the list is made again', () => {
-  assert.match(body('loadDrive'), /const cols = join\(pieces\);\s*if \(!cols\.n\) \{[^}]*openReplayList\(\);[^}]*return;\s*\}\s*useReplay\(\{ cols,/);
+  assert.match(body('loadDrive'), /const cols = join\(pieces\);\s*if \(!cols\.n\) \{[^}]*openReplayList\(\);[^}]*return;\s*\}[\s\S]*?useReplay\(\{ cols,/);
 });
 
 test('an app whose records are of another size is treated as too old', () => {
@@ -3036,7 +3036,7 @@ test('drive round 61: opening a file puts its setup on screen through pick (aske
   const asked = pick.indexOf("confirm(sentences(tr('Your changes to this setup are not saved.'), tr('Switch anyway?')))");
   assert.ok(pick.indexOf('if (!own) return false;') < asked && asked < pick.indexOf('S.current = {'));
   // the app's drives have no setup; the kept drive brings its own back and selects nothing
-  assert.match(body('loadDrive'), /useReplay\(\{ cols, drive: \{ track: d\.track, started: d\.started, app: companion\.version\(\) \} \}\);/);
+  assert.match(body('loadDrive'), /useReplay\(\{ cols, drive: \{ track: d\.track, started: d\.started, app \} \}\);/);
   assert.match(body('restoreReplay'), /useReplay\(\{ cols: kept\.cols, drive: \{ track: kept\.track, started: new Date\(kept\.started\), app: appVersionText\(kept\.app\) \}, setup: readDriveSetup\(kept\.setup\) \}\);/);
   assert.match(body('keepReplay'), /cols: R\.cols,\s*setup: R\.setup, app: R\.drive\.app \}\)/);
   assert.match(src, /const REPLAY_KEPT_VERSION = 1;/, 'an old kept drive reads as one without a setup');
@@ -5283,3 +5283,42 @@ test('drive round 137: a kept drive carries the version through keepReplay and r
   assert.equal((await restored(old)).app, null);
   assert.equal((await restored({ ...put, version: 1, app: 9 })).app, null);
 });
+
+test('drive round 137 fix 1: loadDrive asks the app\'s status at the load and stamps the drive with that answer, or none; an overtaken load shows nothing', async () => {
+  const { CompanionError } = await import('../js/setups/companion.js');
+  const run = async ({ status, overtake = false }) => {
+    const seen = { used: [], kept: 0, events: [] };
+    let version = '0.2.0'; // what the connect left behind
+    const companion = {
+      telemetryRecords: async () => new Uint8Array(808),
+      status: async () => { await status(() => { version = '0.3.0'; }, () => api.bump()); if (overtake) api.bump(); return {}; },
+      version: () => version,
+    };
+    const RL = { stretches: [], progress: null, state: 'loading' };
+    const S = { comp: { state: 'connected' }, game: { replay: { carModel: 'c' } } };
+    const d = { carModel: 'c', track: 't', started: new Date(1), live: false, parts: [{ stretch: 1, from: 0, to: 1 }] };
+    const names = ['COMPANION', 'S', 'RL', 'companion', 'RECORD_BYTES', 'document', 'progressText', 'renderReplayBar', 'columns', 'join', 'useReplay',
+      'keepReplay', 'trackEvent', 'openReplayList', 'loseCompanion', 'renderAll', 'console', 'listRun'];
+    const args = [true, S, RL, companion, 808, { getElementById: () => null }, () => '', () => {}, b => ({ n: b.length }), ps => ps[0],
+      x => seen.used.push(x), () => { seen.kept++; }, e => seen.events.push(e), () => { seen.list = true; }, async () => {}, () => {}, console, 0];
+    const make = pageFunction(...names, `let replayRun = 0;\n${body('loadDrive')}\nreturn { loadDrive, bump: () => { replayRun++; } };`);
+    const api = make(...args);
+    await api.loadDrive(d);
+    return { seen, RL };
+  };
+  // the app answered 0.2.0 at the connect and answers 0.3.0 to the status asked at the load
+  const newer = await run({ status: async set => set() });
+  assert.equal(newer.seen.used.length, 1);
+  assert.equal(newer.seen.used[0].drive.app, '0.3.0');
+  // the status fails: no version, the drive is still shown, no error state
+  const failed = await run({ status: async () => { throw new CompanionError('unreachable'); } });
+  assert.equal(failed.seen.used.length, 1);
+  assert.equal(failed.seen.used[0].drive.app, null);
+  assert.notEqual(failed.RL.state, 'failed');
+  assert.equal(failed.seen.kept, 1);
+  // a load overtaken during that status shows nothing
+  const late = await run({ status: async () => {}, overtake: true });
+  assert.equal(late.seen.used.length, 0);
+  assert.equal(late.seen.kept, 0);
+});
+
